@@ -55,6 +55,28 @@ test('threshold below', () => {
   assert.deepEqual(s.legs.map((l) => l.key), [70000, 80000, 90000]);
 });
 
+const board = (qs) => ev(qs.map((q) => mk(q, { description: 'Touch/level rules.' })));
+
+test('touch / marker-less / mixed-direction boards are NOT threshold (live wording)', () => {
+  const boards = {
+    gold: ['Will Gold (XAUUSD) hit (LOW) $3,300 in December?', 'Will Gold (XAUUSD) hit (LOW) $3,600 in December?'],
+    meta: ['Will META hit (LOW) $590 Week of November 30?', 'Will META hit (LOW) $650 Week of November 30?'],
+    high: ['Will Gold (XAUUSD) hit (HIGH) $4,500 in December?', 'Will Gold (XAUUSD) hit (HIGH) $4,800 in December?'],
+    reach: ['Will Bitcoin reach $110,000 in December?', 'Will Bitcoin reach $120,000 in December?'],
+    hit: ['Will Bitcoin hit $110,000 in December?', 'Will Bitcoin hit $120,000 in December?'],
+    mixed: ['Will BTC be above $100,000 on Dec 31?', 'Will BTC be below $90,000 on Dec 31?'],
+  };
+  for (const [name, qs] of Object.entries(boards)) {
+    assert.equal(classifyEventStructure(board(qs)), null, name);
+  }
+});
+
+test('"at least $X" ladder → threshold above', () => {
+  const s = classifyEventStructure(board(['Will BTC be at least $100,000 on Dec 31?', 'Will BTC be at least $110,000 on Dec 31?']));
+  assert.equal(s.family, 'threshold');
+  assert.equal(s.direction, 'above');
+});
+
 const named = (extra = {}) => ev([
   mk('Will Alice win?', { volume: '1000', outcomePrices: '["0.3","0.7"]' }),
   mk('Will Bob win?', { volume: '1000', outcomePrices: '["0.4","0.6"]' }),

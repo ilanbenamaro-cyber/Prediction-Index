@@ -7,7 +7,7 @@
 
 import { parseByDeadline } from '../categorical.js';
 import { parseBucketLeg } from '../bucket.js';
-import { parseClobTokenIds } from '../fetch.js';
+import { parseClobTokenIds, ladderShapeFromMarkets } from '../fetch.js';
 
 const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const MASKS = [
@@ -79,7 +79,23 @@ function singleBound(q) {
   return null; // "between X and Y" or unparseable
 }
 
+const ABOVE_RE = /\b(above|greater than|more than|at least|or more|or higher|higher than|over)\b/i;
+const BELOW_RE = /\b(below|less than|under|at most|or less|or lower|lower than)\b/i;
+const TOUCH_WORD_RE = /\((LOW|HIGH)\)|\b(hit|hits|reach|reaches|dip|dips|touch|touches)\b/i;
+
+/** Explicit direction wording on one question: 'above' | 'below' | null (neither or both). */
+function wordedDirection(q) {
+  const a = ABOVE_RE.test(q), b = BELOW_RE.test(q);
+  return a === b ? null : (a ? 'above' : 'below');
+}
+
 function tryThreshold(rows) {
+  const qs = rows.map((r) => String(r.m.question ?? ''));
+  // Touch boards (P(touch), not P(>X)) are out of phase 1: a dip-to ladder runs the OPPOSITE way.
+  if (qs.some((q) => TOUCH_WORD_RE.test(q))) return null;
+  if (ladderShapeFromMarkets(rows.map((r) => r.m)) !== 'survival') return null;
+  const dirs = qs.map(wordedDirection);
+  if (dirs.some((d) => d == null || d !== dirs[0])) return null;
   const parsed = rows.map((r) => singleBound(r.m.question));
   if (parsed.some((p) => !p)) return null;
   if (!parsed.every((p) => p.dir === parsed[0].dir && p.unit === parsed[0].unit)) return null;
