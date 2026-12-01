@@ -1,7 +1,7 @@
 // test/edge-detail-format.test.js — pure helpers behind the edge detail page (lib/edge-format.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mathsLine, fmtUsd2, fmtShares, levelRows, fmtUtc, historyRows, RESOLUTION_RISK_NOTE, legTitle, tamperCanonical } from '../lib/edge-format.mjs';
+import { mathsLine, fmtUsd2, fmtShares, levelRows, fmtUtc, historyRows, RESOLUTION_RISK_NOTE, legTitle, tamperCanonical, statusLabel, fillLine } from '../lib/edge-format.mjs';
 
 const edge = (o = {}) => ({
   id: 'a'.repeat(16), family: 'deadline', eventId: 'e1',
@@ -38,12 +38,31 @@ test('fmtUsd2 / fmtShares', () => {
   assert.equal(fmtShares(12.3456), '12.35');
 });
 
-test('levelRows: cumulative shares and cost per level', () => {
-  const r = levelRows([{ price: 0.5, size: 60 }, { price: 0.52, size: 40 }]);
-  assert.deepEqual(r, [
-    { price: 0.5, size: 60, cumSize: 60, cost: 30, cumCost: 30 },
-    { price: 0.52, size: 40, cumSize: 100, cost: 20.8, cumCost: 50.8 },
-  ]);
+test('levelRows: price and full size only (no walked cost columns)', () => {
+  assert.deepEqual(levelRows([{ price: 0.5, size: 60 }, { price: 0.52, size: 40 }]),
+    [{ price: 0.5, size: 60 }, { price: 0.52, size: 40 }]);
+});
+
+test('mathsLine: fee_unknown never shows a $0 fee', () => {
+  const m = mathsLine(edge({ reason: 'fee_unknown', tradable: false }));
+  assert.equal(m.perShare.fees, null);
+  assert.equal(m.total.fees, null);
+  assert.equal(m.feesUnknown, true);
+  assert.equal(m.netLabel, 'net before fees (fees unknown)');
+  assert.equal(m.text.perShare, '$1.0000 − $0.9000 − fees unknown (not included) = $0.0800');
+  assert.equal(m.text.total, '$100.00 − $90.00 − fees unknown (not included) = $8.00');
+  assert.equal(mathsLine(edge()).netLabel, 'net');
+});
+
+test('statusLabel: any reason rendered generically', () => {
+  assert.equal(statusLabel(edge()), 'tradable');
+  assert.equal(statusLabel(edge({ tradable: false, reason: 'past_end_date' })), 'untradable: past_end_date');
+  assert.equal(statusLabel(edge({ tradable: false, reason: 'brand_new_reason' })), 'untradable: brand_new_reason');
+  assert.equal(statusLabel(edge({ tradable: false, reason: null })), 'untradable');
+});
+
+test('fillLine uses stored shares and perShareCost', () => {
+  assert.equal(fillLine(edge()), 'The trade fills 100 shares across these levels; per-share cost $0.9000');
 });
 
 test('legTitle: side + question', () => {
@@ -65,6 +84,8 @@ test('historyRows: newest first, with net/sh and size from the event edge', () =
   assert.equal(rows[0].kind, 'closed');
   assert.equal(rows[0].netPerShare, 0.05);
   assert.equal(rows[0].sizeUsd, 45);
+  assert.equal(rows[0].feesUnknown, false);
+  assert.equal(historyRows([{ seq: 3, kind: 'opened', at: '2026-12-01T10:00:00Z', edge: edge({ reason: 'fee_unknown' }) }])[0].feesUnknown, true);
   assert.equal(rows[1].at, '2026-12-01 10:00:00 UTC');
 });
 

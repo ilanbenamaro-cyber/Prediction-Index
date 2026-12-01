@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { fmtCents, fmtPct, fmtDays } from '@/lib/screener-format.mjs';
 import {
-  mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, legTitle, RESOLUTION_RISK_NOTE,
+  mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, legTitle, statusLabel, fillLine, RESOLUTION_RISK_NOTE,
 } from '@/lib/edge-format.mjs';
 import { EdgeBooksVerify } from './EdgeBooksVerify';
 
 interface Level { price: number; size: number }
-interface LevelRow { price: number; size: number; cumSize: number; cost: number; cumCost: number }
+interface LevelRow { price: number; size: number }
 interface Leg { marketId: string; token: string; side: 'YES' | 'NO'; question: string }
 export interface EdgeData {
   id: string; family: string; eventId: string; legs: Leg[]; payout: number; maxLevels: number;
@@ -22,16 +22,17 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
   edge: EdgeData; current: boolean; firstSeenAt: string; updatedAt: string; events: EdgeEvent[]; canonical: string;
 }) {
   const m = mathsLine(edge);
-  const up = edge.netPerShare > 0;
+  const up = edge.netPerShare > 0 && !m.feesUnknown;
   const hist = historyRows(events);
   return (
     <section className="ed">
       <div className="ed-nav"><Link href="/screener" className="mono">← Edge screener</Link></div>
       <h1 className="ed-h label">Edge {edge.id} · {edge.family}</h1>
       <div className="ed-status mono">
-        {current
-          ? (edge.tradable ? <span className="is-up">tradable</span> : <span className="conf-med">untradable: {edge.reason ?? 'unknown'}</span>)
-          : <span className="faint" data-field="closed">no longer current (closed)</span>}
+        {edge.tradable && !edge.reason
+          ? <span className="is-up">{statusLabel(edge)}</span>
+          : <span className="conf-med" data-field="status">{statusLabel(edge)}</span>}
+        {!current && <span className="faint" data-field="closed"> · no longer current (closed)</span>}
         <span className="faint"> · event {edge.eventId}</span>
       </div>
 
@@ -53,11 +54,11 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
       <div className="ed-maths mono" data-field="maths">
         <div><span className="faint">per share </span><span data-field="maths-ps">{m.text.perShare}</span></div>
         <div><span className="faint">total ({fmtShares(edge.shares)} sh) </span><span data-field="maths-total">{m.text.total}</span></div>
-        <div className="faint ed-key">payout − cost − fees = net · asks walked up to {edge.maxLevels} level{edge.maxLevels === 1 ? '' : 's'}</div>
+        <div className="faint ed-key">payout − cost − fees = {m.netLabel} · asks walked up to {edge.maxLevels} level{edge.maxLevels === 1 ? '' : 's'}</div>
       </div>
       <dl className="ed-kv mono">
-        <div><dt className="label">Net / share</dt><dd className={up ? 'is-up' : 'is-down'}>{fmtCents(edge.netPerShare)}</dd></div>
-        <div><dt className="label">Net total</dt><dd className={edge.net > 0 ? 'is-up' : 'is-down'}>{fmtUsd2(edge.net)}</dd></div>
+        <div><dt className="label">{m.feesUnknown ? 'Net before fees / share' : 'Net / share'}</dt><dd className={m.feesUnknown ? '' : up ? 'is-up' : 'is-down'}>{fmtCents(edge.netPerShare)}</dd></div>
+        <div><dt className="label">{m.feesUnknown ? 'Net before fees' : 'Net total'}</dt><dd className={m.feesUnknown ? '' : edge.net > 0 ? 'is-up' : 'is-down'}>{fmtUsd2(edge.net)}</dd></div>
         <div><dt className="label">Size</dt><dd>{fmtUsd2(edge.shares * edge.perShareCost)} · {fmtShares(edge.shares)} sh</dd></div>
         <div><dt className="label">Annualized</dt><dd>{fmtPct(edge.annualized)}</dd></div>
         <div><dt className="label">Days to resolution</dt><dd>{fmtDays(edge.daysToResolution)}</dd></div>
@@ -65,21 +66,18 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
         <div><dt className="label">{current ? 'Last scan' : 'Last seen'}</dt><dd>{fmtUtc(updatedAt)}</dd></div>
       </dl>
 
-      <h2 className="ed-s label">Walked book levels (asks)</h2>
+      <h2 className="ed-s label">Book levels touched (full displayed depth — the hashed evidence)</h2>
       <div className="ed-books">
         {edge.legs.map((l, i) => (
           <div key={l.token} className="ed-book" data-field="book">
             <div className="mono ed-book-h">{i + 1}. {l.side} <span className="faint">{l.question}</span></div>
             <table className="ed-table">
-              <thead><tr><th className="r">Price</th><th className="r">Size</th><th className="r">Cum. size</th><th className="r">Level cost</th><th className="r">Cum. cost</th></tr></thead>
+              <thead><tr><th className="r">Price</th><th className="r">Size</th></tr></thead>
               <tbody>
                 {(levelRows(edge.booksUsed[i] ?? []) as LevelRow[]).map((r, k) => (
                   <tr key={k}>
                     <td className="r mono">{fmtCents(r.price)}</td>
                     <td className="r mono">{fmtShares(r.size)}</td>
-                    <td className="r mono">{fmtShares(r.cumSize)}</td>
-                    <td className="r mono">{fmtUsd2(r.cost)}</td>
-                    <td className="r mono">{fmtUsd2(r.cumCost)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -87,6 +85,8 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
           </div>
         ))}
       </div>
+
+      <div className="faint mono ed-note" data-field="fill-line">{fillLine(edge)}</div>
 
       <h2 className="ed-s label">Books hash</h2>
       <div className="faint mono ed-note">sha256 of the canonical JSON of the books above. Recompute it in this browser.</div>
@@ -105,7 +105,7 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
                 <tr key={h.seq}>
                   <td className="mono">{h.at}</td>
                   <td className="mono">{h.kind}</td>
-                  <td className="r mono">{h.netPerShare == null ? '—' : fmtCents(h.netPerShare)}</td>
+                  <td className="r mono">{h.netPerShare == null ? '—' : fmtCents(h.netPerShare)}{h.feesUnknown && <span className="conf-med"> fees unknown</span>}</td>
                   <td className="r mono">{h.sizeUsd == null ? '—' : fmtUsd2(h.sizeUsd)}</td>
                 </tr>
               ))}
