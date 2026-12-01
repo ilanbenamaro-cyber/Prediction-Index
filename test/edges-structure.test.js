@@ -77,6 +77,37 @@ test('"at least $X" ladder → threshold above', () => {
   assert.equal(s.direction, 'above');
 });
 
+test('direction words the parser does not share → right direction or null, never opposite', () => {
+  const cases = [
+    ['at most', 'below'], ['lower than', 'below'], ['or lower', 'below'], ['or less', 'below'],
+    ['more than', 'above'], ['over', 'above'], ['higher than', 'above'], ['or higher', 'above'],
+  ];
+  for (const [w, want] of cases) {
+    const lead = /^or /.test(w) ? '' : `${w} `;
+    const tail = /^or /.test(w) ? ` ${w}` : '';
+    const s = classifyEventStructure(board([
+      `Will BTC close ${lead}$100,000${tail} on Dec 31?`, `Will BTC close ${lead}$110,000${tail} on Dec 31?`]));
+    assert.ok(s === null || s.direction === want, `${w}: got ${s && s.direction}`);
+  }
+  for (const q of ['Will the underlying index be above $%d?', 'Will Thunder Inc close above $%d?']) {
+    const s = classifyEventStructure(board([q.replace('%d', '100'), q.replace('%d', '110')]));
+    assert.ok(s === null || s.direction === 'above', q);
+  }
+});
+
+test('"cross above" board → null', () => {
+  assert.equal(classifyEventStructure(board(['Will BTC cross above $100,000 in December?', 'Will BTC cross above $110,000 in December?'])), null);
+});
+
+test('negRisk board of (HIGH) touch levels → null; negRisk "between" buckets stay exclusive', () => {
+  const touch = ev([mk('Will Gold hit (HIGH) $4,500 in December?'), mk('Will Gold hit (HIGH) $4,800 in December?')], { negRisk: true });
+  assert.equal(classifyEventStructure(touch), null);
+  const buckets = ev([
+    mk('Will BTC be between $90,000 and $100,000?'), mk('Will BTC be between $100,000 and $110,000?'),
+  ], { negRisk: true });
+  assert.equal(classifyEventStructure(buckets).family, 'exclusive');
+});
+
 const named = (extra = {}) => ev([
   mk('Will Alice win?', { volume: '1000', outcomePrices: '["0.3","0.7"]' }),
   mk('Will Bob win?', { volume: '1000', outcomePrices: '["0.4","0.6"]' }),

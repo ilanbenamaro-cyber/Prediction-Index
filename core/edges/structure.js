@@ -81,7 +81,7 @@ function singleBound(q) {
 
 const ABOVE_RE = /\b(above|greater than|more than|at least|or more|or higher|higher than|over)\b/i;
 const BELOW_RE = /\b(below|less than|under|at most|or less|or lower|lower than)\b/i;
-const TOUCH_WORD_RE = /\((LOW|HIGH)\)|\b(hit|hits|reach|reaches|dip|dips|touch|touches)\b/i;
+const TOUCH_WORD_RE = /\((LOW|HIGH)\)|\b(hit|hits|reach|reaches|dip|dips|touch|touches|cross|crosses|crossed)\b/i;
 
 /** Explicit direction wording on one question: 'above' | 'below' | null (neither or both). */
 function wordedDirection(q) {
@@ -98,10 +98,11 @@ function tryThreshold(rows) {
   if (dirs.some((d) => d == null || d !== dirs[0])) return null;
   const parsed = rows.map((r) => singleBound(r.m.question));
   if (parsed.some((p) => !p)) return null;
-  if (!parsed.every((p) => p.dir === parsed[0].dir && p.unit === parsed[0].unit)) return null;
+  // published direction is the WORDED one; the parser's reading must agree on every leg
+  if (!parsed.every((p) => p.dir === dirs[0] && p.unit === parsed[0].unit)) return null;
   const keys = parsed.map((p) => p.key);
   if (!distinct(keys)) return null;
-  return { family: 'threshold', direction: parsed[0].dir, rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };
+  return { family: 'threshold', direction: dirs[0], rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };
 }
 
 /** event → Structure | null. Text-only: prices are never consulted for the structural verdict
@@ -118,6 +119,9 @@ export function classifyEventStructure(event) {
   if (!picked && event.negRisk === true) {
     const real = rows.filter((r) => !isPlaceholderLabel(r.m));
     if (real.length < 2) return null;
+    // defence in depth: touch / survival-shaped boards are never an exclusive partition
+    const shape = ladderShapeFromMarkets(real.map((r) => r.m));
+    if (shape === 'directional_touch' || shape === 'survival') return null;
     picked = { family: 'exclusive', rows: real.map((r, i) => ({ ...r, key: i })) };
   }
   if (!picked) return null;
