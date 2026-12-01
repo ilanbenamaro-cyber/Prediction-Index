@@ -1,4 +1,4 @@
-// scripts/verify-edges-schema.mjs — verifies migration 0017 (edges tables) on a live project.
+// scripts/verify-edges-schema.mjs — verifies migrations 0017 + 0018 (edges tables, chunked universe) on a live project.
 //
 //   node scripts/verify-edges-schema.mjs           # dev (shell env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
 //                                                  #   NEXT_PUBLIC_SUPABASE_ANON_KEY)
@@ -8,7 +8,7 @@
 // service role: insert + read back a row in each table. edge_events and edge_anchors are append-only /
 // insert-once, so ONE fixed marked row each ('verify-edges-schema-LEAVE-ME') is inserted once and re-used
 // on later runs (no new rows per run). edges_current gets a `verify-` row that is deleted; scan_universe is
-// only probed if empty (own marked row, deleted after) — a real id=1 row is never touched. Every cleanup
+// only probed if empty (own marked row, deleted after); scan_universe_chunks gets a marked row, deleted after — a real id=1 row is never touched. Every cleanup
 // error is a FAIL.
 // anon key: select on each table passes only on empty data with no error, or Postgres 42501.
 // Exit (D19): 0 pass · 1 fail · 2 not run (env missing / migration not applied) + recipe.
@@ -17,7 +17,7 @@ import { createClient } from '@supabase/supabase-js';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolveTarget } from './operator-env.mjs';
 
-const RECIPE = 'recipe: apply supabase/migrations/0017_edges.sql in the Supabase SQL editor for this project, then re-run.';
+const RECIPE = 'recipe: apply supabase/migrations/0017_edges.sql then 0018_universe_chunks.sql in the Supabase SQL editor for this project, then re-run.';
 const notRun = (m) => { console.error(`[edges-schema] NOT RUN: ${m}\n  ${RECIPE}`); process.exit(2); };
 
 const { url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
@@ -32,13 +32,13 @@ if (!anonKey) notRun('anon key missing (NEXT_PUBLIC_SUPABASE_ANON_KEY for dev, P
 
 const sr = createClient(url, serviceKey, { auth: { persistSession: false } });
 const anon = createClient(url, anonKey, { auth: { persistSession: false } });
-const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors'];
+const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors', 'scan_universe_chunks'];
 const failures = [];
 const check = (ok, msg) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failures.push(msg); };
 const missing = (e) => e && (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message));
 
 const MARK = 'verify-edges-schema-LEAVE-ME';
-// existence probe FIRST, over all four tables (non-head select: a HEAD 404 carries no error body/code).
+// existence probe FIRST, over all five tables (non-head select: a HEAD 404 carries no error body/code).
 // Any missing table -> exit 2 with the list + recipe, before any other check. Other probe errors -> exit 1.
 const absent = [], probeErrors = [];
 for (const t of TABLES) {
@@ -48,7 +48,7 @@ for (const t of TABLES) {
 }
 if (absent.length) {
   console.error(`[edges-schema] NOT RUN: missing table(s): ${absent.map((t) => `public.${t}`).join(', ')}\n`
-    + "  recipe: apply supabase/migrations/0017_edges.sql in the Supabase SQL editor for this project, then `notify pgrst, 'reload schema';`");
+    + "  recipe: apply supabase/migrations/0017_edges.sql then 0018_universe_chunks.sql in the Supabase SQL editor for this project, then `notify pgrst, 'reload schema';`");
   process.exit(2);
 }
 if (probeErrors.length) { console.error(`[edges-schema] FAIL: probe errors:\n  ${probeErrors.join('\n  ')}`); process.exit(1); }
@@ -94,13 +94,22 @@ try {
   if (cur.error) check(false, `scan_universe probe: ${cur.error.message}`);
   else if (cur.data) console.log('  skip scan_universe write test: a real id=1 row exists (not touching it)');
   else {
-    const ins = await sr.from('scan_universe').insert({ id: 1, structures: [{ verify: MARK }], fees: {}, events: 0, refreshed_at: now });
-    check(!ins.error, `scan_universe insert ${ins.error?.message ?? ''}`);
-    r = await sr.from('scan_universe').select('id,structures').eq('id', 1).maybeSingle();
-    check(r.data?.id === 1, 'scan_universe read-back');
+    // pointer shape (0018): version/sha256/chunk_count/gz_bytes; structures/fees nullable
+    const ins = await sr.from('scan_universe').insert({ id: 1, version: MARK, sha256: MARK, chunk_count: 0, gz_bytes: 0, events: 0, refreshed_at: now });
+    check(!ins.error, `scan_universe insert (pointer columns, structures/fees null) ${ins.error?.message ?? ''}`);
+    r = await sr.from('scan_universe').select('id,version').eq('id', 1).maybeSingle();
+    check(r.data?.id === 1 && r.data?.version === MARK, 'scan_universe read-back');
     // delete only our own marked row
-    if (r.data?.structures?.[0]?.verify === MARK) await cleanup('scan_universe', sr.from('scan_universe').delete().eq('id', 1));
+    if (r.data?.version === MARK) await cleanup('scan_universe', sr.from('scan_universe').delete().eq('id', 1));
   }
+
+  // scan_universe_chunks: own marked row, written, read back, deleted (never touches real versions)
+  const CK = { version: MARK, idx: 0, data: 'verify' };
+  r = await sr.from('scan_universe_chunks').upsert(CK, { onConflict: 'version,idx' });
+  check(!r.error, `scan_universe_chunks upsert ${r.error?.message ?? ''}`);
+  r = await sr.from('scan_universe_chunks').select('version,idx,data').eq('version', MARK).eq('idx', 0).maybeSingle();
+  check(r.data?.data === 'verify', 'scan_universe_chunks read-back');
+  await cleanup('scan_universe_chunks', sr.from('scan_universe_chunks').delete().eq('version', MARK));
 } finally {
   await cleanup('edges_current', sr.from('edges_current').delete().eq('id', ID));
 }

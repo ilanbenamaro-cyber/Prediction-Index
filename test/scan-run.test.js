@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { runScan } from '../lib/scan-run.mjs';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
-const leg = (n, key, endDate) => ({ marketId: `m${n}`, question: `Q${n}`, key, yesToken: `y${n}`, noToken: `n${n}`, endDate });
+const leg = (n, key, endDate, fee = 0) => ({ marketId: `m${n}`, question: `Q${n}`, key, yesToken: `y${n}`, noToken: `n${n}`, endDate, fee });
 const structure = { family: 'deadline', eventId: 'e1', legs: [leg(1, 1, '2027-03-31T00:00:00Z'), leg(2, 2, '2027-06-30T00:00:00Z')] };
 const fee0 = { feesEnabled: false };
-const fees = { y1: fee0, n1: fee0, y2: fee0, n2: fee0 };
+const feeSchedules = [fee0];
 const book = (p, size = 100) => ({ asks: [{ price: String(p), size: String(size) }] });
 const goodBooks = () => new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
-const fresh = (ageMs = 60_000) => ({ structures: [structure], fees, refreshedAt: new Date(NOW - ageMs).toISOString() });
+const fresh = (ageMs = 60_000) => ({ structures: [structure], feeSchedules, refreshedAt: new Date(NOW - ageMs).toISOString() });
 
 function mk({ universe = fresh(), books = goodBooks, prev = new Map(), booksImpl, writeImpl, validate, detect } = {}) {
   const calls = { getBooks: [], write: [], logs: [] };
@@ -102,15 +102,26 @@ test('invalid edge is dropped and logged loudly; valid ones still written', asyn
   assert.ok(calls.logs.some((l) => /invalid/i.test(JSON.stringify(l))));
 });
 
-test('fees come from the stored fees map (unknown token fee -> fee_unknown, untradable)', async () => {
-  const universe = { ...fresh(), fees: { y1: fee0, n1: fee0, y2: fee0 } }; // n2 missing, but unused leg n1,y2 fine
-  const a = mk({ universe });
+test('fees come from leg.fee -> feeSchedules (fee null -> fee_unknown, untradable)', async () => {
+  const a = mk();
   assert.equal((await runScan(a.deps, opts())).tradable, 1);
-  const u2 = { ...fresh(), fees: { y1: fee0, n1: fee0, n2: fee0 } }; // y2 missing -> unknown fee
-  const b = mk({ universe: u2 });
+  // leg 2 (its y2 token is used) has no fee info
+  const noFee = { ...structure, legs: [structure.legs[0], { ...structure.legs[1], fee: null }] };
+  const b = mk({ universe: { ...fresh(), structures: [noFee] } });
   const r = await runScan(b.deps, opts());
   assert.equal(r.edges, 1);
   assert.equal(r.tradable, 0);
+  // an out-of-range index is treated as unknown, not a crash
+  const bad = { ...structure, legs: [structure.legs[0], { ...structure.legs[1], fee: 9 }] };
+  const c = mk({ universe: { ...fresh(), structures: [bad] } });
+  assert.equal((await runScan(c.deps, opts())).tradable, 0);
+});
+
+test('summary reports universeCacheHit', async () => {
+  const hit = mk({ universe: { ...fresh(), cacheHit: true } });
+  assert.equal((await runScan(hit.deps, opts())).universeCacheHit, true);
+  const miss = mk();
+  assert.equal((await runScan(miss.deps, opts())).universeCacheHit, false);
 });
 
 test('writeScan failure -> aborted with reason (not thrown)', async () => {

@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runUniverseRefresh } from '../lib/universe-run.mjs';
+import { decodeUniverse } from '../lib/universe-codec.mjs';
 
 const mkt = (n, extra = {}) => ({
   id: `m${n}`, question: `Will X happen by deadline ${n}?`, groupItemTitle: `g${n}`, description: 'd', resolutionSource: 'src',
@@ -18,24 +19,40 @@ function deps({ events, listImpl, writeImpl } = {}) {
     calls,
     deps: {
       ingest: { listUniverse: listImpl ?? (async () => { calls.list++; return events; }) },
-      store: { writeUniverse: writeImpl ?? (async (x) => { calls.write.push(x); }) },
+      store: { writeUniverse: writeImpl ?? (async (x, meta) => { calls.write.push({ ...x, meta }); return {}; }) },
       log: (...a) => calls.logs.push(a),
     },
   };
 }
 
-test('complete walk writes once, only structured events, with fees for every token', async () => {
+test('complete walk writes once, encoded; legs carry fee index into deduped feeSchedules', async () => {
   const { deps: d, calls } = deps({ events: [goodEvent('e1'), lonelyEvent, goodEvent('e2')] });
   const r = await runUniverseRefresh(d, { budgetMs: 10_000 });
   assert.equal(r.status, 'complete');
   assert.equal(r.structures, 2);
   assert.equal(r.events, 3);
+  assert.ok(r.bytes > 0 && r.gzBytes > 0 && r.chunks >= 1);
   assert.equal(calls.write.length, 1);
   const w = calls.write[0];
-  assert.equal(w.structures.length, 2);
-  assert.equal(w.events, 3);
-  assert.deepEqual(Object.keys(w.fees).sort(), ['ye1a', 'ne1a', 'ye1b', 'ne1b', 'ye2a', 'ne2a', 'ye2b', 'ne2b'].sort());
-  assert.deepEqual(w.fees.ye1a, { feesEnabled: true, feeSchedule: { rate: 0.04, exponent: 1, takerOnly: true } });
+  assert.equal(w.meta.events, 3);
+  const dec = decodeUniverse({ chunks: w.chunks, sha256: w.sha256 });
+  assert.equal(dec.structures.length, 2);
+  assert.equal(dec.events, 3);
+  // 4 markets share one schedule -> exactly one entry, every leg points at it
+  assert.deepEqual(dec.feeSchedules, [{ feesEnabled: true, feeSchedule: { rate: 0.04, exponent: 1, takerOnly: true } }]);
+  for (const s of dec.structures) for (const l of s.legs) assert.equal(l.fee, 0);
+  assert.equal(dec.structures[0].legs[0].yesToken, 'ye1a');
+});
+
+test('distinct schedules get distinct indexes; market without fee info -> fee null', async () => {
+  const other = { rate: 0.1, exponent: 1, takerOnly: true };
+  const ev = { id: 'f', negRisk: true, markets: [mkt('a'), mkt('b', { feeSchedule: other }), mkt('c', { feesEnabled: undefined, feeSchedule: undefined })] };
+  const { deps: d, calls } = deps({ events: [ev] });
+  assert.equal((await runUniverseRefresh(d, { budgetMs: 10_000 })).status, 'complete');
+  const dec = decodeUniverse({ chunks: calls.write[0].chunks, sha256: calls.write[0].sha256 });
+  assert.equal(dec.feeSchedules.length, 2);
+  const byTok = Object.fromEntries(dec.structures[0].legs.map((l) => [l.yesToken, l.fee]));
+  assert.deepEqual(byTok, { ya: 0, yb: 1, yc: null });
 });
 
 test('listUniverse rejection -> aborted, nothing written', async () => {
@@ -70,10 +87,19 @@ test('empty structured set is refused (never overwrite universe with nothing)', 
   assert.equal(calls.write.length, 0);
 });
 
-test('numeric clob token ids still get fees (string comparison)', async () => {
+test('numeric clob token ids still map to their leg fee (string comparison)', async () => {
   const ev = { id: 'num', negRisk: true, markets: [mkt('p', { clobTokenIds: [111, 222] }), mkt('q', { clobTokenIds: [333, 444] })] };
   const { deps: d, calls } = deps({ events: [ev] });
   const r = await runUniverseRefresh(d, { budgetMs: 10_000 });
   assert.equal(r.status, 'complete');
-  assert.deepEqual(Object.keys(calls.write[0].fees).sort(), ['111', '222', '333', '444']);
+  const dec = decodeUniverse({ chunks: calls.write[0].chunks, sha256: calls.write[0].sha256 });
+  assert.equal(dec.structures[0].legs.length, 2);
+  for (const l of dec.structures[0].legs) assert.equal(l.fee, 0);
+});
+
+test('cleanupError from the store is logged but the run is still complete', async () => {
+  const { deps: d, calls } = deps({ events: [goodEvent('e1')], writeImpl: async () => ({ cleanupError: 'del down' }) });
+  const r = await runUniverseRefresh(d, { budgetMs: 10_000 });
+  assert.equal(r.status, 'complete');
+  assert.ok(calls.logs.some((l) => /del down/.test(JSON.stringify(l))));
 });
