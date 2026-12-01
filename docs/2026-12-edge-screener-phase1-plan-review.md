@@ -136,7 +136,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
   - exclusive: buy NO on every leg **that has a NO-side ask witness** (legs with no asks are left out, never estimated); with k such legs (k ≥ 2, else no edge) the payout is k − 1. A NO-basket over any subset of legs pays ≥ k − 1 under at-most-one, and adding a leg adds 1 to the payout for less than 1 in cost, so using every witnessed leg is optimal. Test: `exclusive basket skips a leg with empty NO asks and uses payout k − 1`.
   - `tradable = net > 0 && every fee known`; `reason` ∈ `'fee_unknown' | 'net_not_positive' | null`.
   - `daysToResolution` = days from `now` to the latest leg `endDate`, else null; `annualized = netPerShare / perShareCost × 365 / daysToResolution` when days ≥ 1, else null.
-  - `booksSha256` = sha256 of the canonical JSON of `booksUsed` (the walked levels per leg, legs in edge order).
+  - `booksUsed` = the walk's `booksTouched` (Task 2: per leg, the contiguous prefix of the normalized ladder the walk consumed from, with full book sizes; legs in edge order). `booksSha256` = sha256 of `canonicalJson(booksUsed)`. Replaying `walkBasket(booksUsed, payout, feeOfs, walk.maxLevels)` reproduces the edge.
   - Only edges whose walk returned non-null and `gross > 0` are returned.
 
 - [ ] **Step 1: Write the failing tests.**
