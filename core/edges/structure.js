@@ -81,8 +81,19 @@ const sameThresholdTemplate = (rows) => {
   return t[0] != null && t.every((x) => x === t[0]);
 };
 
+// Persistence/window wording reverses or breaks nesting ("remain ... by", "after X but by Y").
+const WINDOW_RE = /\b(remain|remains|still|stay|stays|keep|keeps|continue|continues|through|until|after|from|between|during|only)\b/i;
+const dateTokenCount = (q) => {
+  const t = MASKS.slice(2).reduce((x, re) => x.replace(re, '§'), String(q ?? '').toLowerCase());
+  return (t.match(/§/g) ?? []).length;
+};
+
+// NOTE: parseByDeadline does not parse abbreviated months ("Mar", "Jun"): such boards are simply
+// not classified as deadline (coverage gap, safe).
 function tryDeadline(rows) {
   if (hasNegation(rows) || !sameDeadlineTemplate(rows)) return null;
+  if (rows.some((r) => WINDOW_RE.test(String(r.m.question ?? '')))) return null;
+  if (rows.some((r) => dateTokenCount(r.m.question) > 1)) return null;
   const parsed = rows.map((r) => parseByDeadline(r.m.question));
   if (parsed.some((p) => !p || p.yearless)) return null;
   const keys = parsed.map((p) => p.key);
@@ -111,6 +122,8 @@ function wordedDirection(q) {
 function tryThreshold(rows) {
   const qs = rows.map((r) => String(r.m.question ?? ''));
   if (hasNegation(rows) || !sameThresholdTemplate(rows)) return null;
+  // spaced money suffix ("$900 B") mis-parses the key: reject
+  if (qs.some((q) => /\$\s?\d[\d,.]*\s+[kmbt]\b/i.test(q))) return null;
   // all legs must settle at the same instant (a Dec-31 and a Jan-31 leg do not nest)
   const ends = rows.map((r) => Date.parse(r.m.endDate));
   if (ends.some((t) => !Number.isFinite(t)) || ends.some((t) => t !== ends[0])) return null;

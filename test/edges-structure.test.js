@@ -172,6 +172,24 @@ test('threshold template: one $ token, everything else exact', () => {
   assert.equal(ok.direction, 'above');
 });
 
+test('threshold: spaced money suffix → null; attached suffix keeps keys', () => {
+  assert.equal(classifyEventStructure(thrBoard(['Will NVDA close above $900 B on Dec 31?', 'Will NVDA close above $1 T on Dec 31?'])), null);
+  const s = classifyEventStructure(thrBoard(['Will NVDA close above $900B on Dec 31?', 'Will NVDA close above $1T on Dec 31?']));
+  assert.equal(s.family, 'threshold');
+  assert.deepEqual(s.legs.map((l) => l.key), [9e11, 1e12]);
+});
+
+test('deadline: persistence/window wording and multi-date legs → null; plain control → deadline', () => {
+  for (const qs of [
+    ['Will Powell remain Fed chair by March 31, 2026?', 'Will Powell remain Fed chair by June 30, 2026?'],
+    ['Will BTC stay above $100,000 by March 31, 2026?', 'Will BTC stay above $100,000 by June 30, 2026?'],
+    ['Will X happen after January 1, 2026 but by March 31, 2026?', 'Will X happen after April 1, 2026 but by June 30, 2026?'],
+    ["Will X's 2025 revenue exceed $1B by June 30, 2026?", "Will X's 2026 revenue exceed $1B by December 31, 2026?"],
+    ['Will Q1 GDP exceed 2% by June 30, 2026?', 'Will Q2 GDP exceed 2% by December 31, 2026?'],
+  ]) assert.equal(classifyEventStructure(thrBoard(qs)), null, qs[0]);
+  assert.equal(classifyEventStructure(thrBoard(['Will X happen by March 31, 2026?', 'Will X happen by June 30, 2026?'])).family, 'deadline');
+});
+
 const named = (extra = {}) => ev([
   mk('Will Alice win?', { volume: '1000', outcomePrices: '["0.3","0.7"]' }),
   mk('Will Bob win?', { volume: '1000', outcomePrices: '["0.4","0.6"]' }),
