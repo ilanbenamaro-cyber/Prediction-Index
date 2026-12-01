@@ -2,10 +2,12 @@
 //
 // THIN SHELL over lib/scan-run.mjs (pure, injected deps, unit-tested). Auth mirrors /api/snapshot:
 // timing-safe CRON_SECRET Bearer, FAIL CLOSED when the secret is unset. Vercel Cron attaches the
-// header; set CRON_SECRET in Preview AND Production. An aborted run writes nothing (see the runner).
+// header; set CRON_SECRET in Preview AND Production. An aborted run writes nothing (see the runner)
+// and answers 503 with the summary as the body; 200 only for a complete run.
 
 import { timingSafeEqual } from 'node:crypto';
 import { createPoller } from '@/lib/ingest/poller.mjs';
+import { httpStatusForRun } from '@/lib/cron-route-status.mjs';
 import { runScan } from '@/lib/scan-run.mjs';
 import { readUniverse, readCurrent, writeScan } from '@/lib/edges-store.mjs';
 
@@ -35,7 +37,8 @@ export async function GET(req: Request): Promise<Response> {
       { ingest, store: { readUniverse, readCurrent, writeScan }, log: console.log },
       { budgetMs: BUDGET_MS, now: Date.now() },
     );
-    return Response.json(summary, { status: 200, headers: NO_STORE });
+    // fail loud: an aborted run is 503 (body = the summary), so the cron dashboard shows red
+    return Response.json(summary, { status: httpStatusForRun(summary), headers: NO_STORE });
   } catch (e) {
     console.error('[scan] failed', (e as Error).message);
     return Response.json({ error: `scan failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });
