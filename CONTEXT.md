@@ -35,7 +35,9 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 - **CI:** `.github/workflows/ci.yml`, the `hermetic-tests` job (`node --test` + `tsc --noEmit`, zero env or
   secrets), is a REQUIRED check on `main`. Live `scripts/verify-*` gates stay operator-run.
 - **Legacy v1:** `update.yml` (GitHub Actions snapshot every 2h) + GitHub Pages `docs/api/v1/` serve the frozen
-  resolved SpaceX record. pm2 was decommissioned (its stale entry was deleted 2026-12-01); never re-add it.
+  resolved SpaceX record. pm2 was decommissioned; never re-add it. A stopped, stale
+  `polymarket-tracker` pm2 entry still points at the old `~/Polymarket-tracker` path (owner to remove:
+  `pm2 delete polymarket-tracker && pm2 save`).
 - **Code map:** `core/` holds formulas and pipeline (pure). `lib/` holds server I/O, cache, history and compute
   orchestration. `app/` + `components/zones/` hold the UI (rail / detail / search). `scripts/` holds verify gates
   and operator tools. `test/` holds the hermetic suite.
