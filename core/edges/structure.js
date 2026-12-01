@@ -1,0 +1,115 @@
+// core/edges/structure.js — TEXT-ONLY structure classifier + same-rules guard (pure, no I/O).
+//
+// Decides whether a Polymarket event is a nested-deadline board, a threshold ladder, or a
+// mutually-exclusive (negRisk) board from question/description text ONLY — never prices.
+// (assessExclusivity only calls a board nested when its prices are already monotone, so
+// contradicting boards fall through it; this classifier is the price-independent verdict.)
+
+import { parseByDeadline, isPlaceholderLeg } from '../categorical.js';
+import { parseBucketLeg } from '../bucket.js';
+import { parseClobTokenIds } from '../fetch.js';
+
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const MASKS = [
+  /\$\s?\d[\d,]*(?:\.\d+)?\s?[kmbt]?\b/g,                                   // money
+  /-?\d+(?:\.\d+)?\s*%/g,                                                    // percent
+  new RegExp(`\\b${MONTH}\\.?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d))?(?:,?\\s*\\d{4})?\\b`, 'g'), // month [day] [year]
+  /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,                                     // numeric dates
+  /\bq[1-4](?:\s*,?\s*\d{4})?\b/g,                                           // quarters
+  /\b\d{4}\b/g,                                                              // bare years
+];
+
+function maskText(s) {
+  let t = String(s ?? '').toLowerCase();
+  for (const re of MASKS) t = t.replace(re, '§');
+  return t.replace(/§(?:\s*§)+/g, '§').replace(/\s+/g, ' ').trim();
+}
+
+const rs = (m) => String(m?.resolutionSource ?? '').trim();
+
+/** Same-rules guard. Every leg must share resolutionSource (missing == '' ); for deadline/threshold
+ *  the descriptions must also be identical after masking dates/money/percents. For exclusive the
+ *  descriptions name different outcomes by design, so only resolutionSource is compared. */
+export function sameRules(markets, family) {
+  if (!Array.isArray(markets) || markets.length < 2) return false;
+  const src = rs(markets[0]);
+  if (!markets.every((m) => rs(m) === src)) return false;
+  if (family === 'exclusive') return true;
+  const d0 = maskText(markets[0].description);
+  return markets.every((m) => maskText(m.description) === d0);
+}
+
+function distinct(keys) {
+  return new Set(keys).size === keys.length;
+}
+
+function toLeg(m, key, tokens) {
+  return {
+    marketId: m.id, question: m.question, key,
+    yesToken: String(tokens[0]), noToken: String(tokens[1]),
+    endDate: m.endDate ?? null,
+  };
+}
+
+function firstPrice(m) {
+  try {
+    const p = typeof m.outcomePrices === 'string' ? JSON.parse(m.outcomePrices) : m.outcomePrices;
+    const v = Array.isArray(p) ? Number(p[0]) : NaN;
+    return Number.isFinite(v) ? v : null;
+  } catch { return null; }
+}
+
+function tryDeadline(rows) {
+  const parsed = rows.map((r) => parseByDeadline(r.m.question));
+  if (parsed.some((p) => !p || p.yearless)) return null;
+  const keys = parsed.map((p) => p.key);
+  if (!distinct(keys)) return null;
+  return { family: 'deadline', rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };
+}
+
+function singleBound(q) {
+  const b = parseBucketLeg(q);
+  if (!b) return null;
+  if (b.hi === Infinity && Number.isFinite(b.lo)) return { dir: 'above', key: b.lo, unit: b.unit };
+  if ((b.lo === 0 || b.lo === -Infinity) && Number.isFinite(b.hi)) return { dir: 'below', key: b.hi, unit: b.unit };
+  return null; // "between X and Y" or unparseable
+}
+
+function tryThreshold(rows) {
+  const parsed = rows.map((r) => singleBound(r.m.question));
+  if (parsed.some((p) => !p)) return null;
+  if (!parsed.every((p) => p.dir === parsed[0].dir && p.unit === parsed[0].unit)) return null;
+  const keys = parsed.map((p) => p.key);
+  if (!distinct(keys)) return null;
+  return { family: 'threshold', direction: parsed[0].dir, rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };
+}
+
+/** event → Structure | null. Text-only: prices are never consulted for the structural verdict
+ *  (the only price-adjacent input is the placeholder filter on exclusive boards). */
+export function classifyEventStructure(event) {
+  const all = Array.isArray(event?.markets) ? event.markets : [];
+  const rows = all
+    .filter((m) => m && m.active !== false && m.closed !== true && m.acceptingOrders !== false)
+    .map((m) => ({ m, tokens: parseClobTokenIds(m) }))
+    .filter((r) => r.tokens && r.tokens.length >= 2);
+  if (rows.length < 2) return null;
+
+  let picked = tryDeadline(rows) ?? tryThreshold(rows);
+  if (!picked && event.negRisk === true) {
+    const real = rows.filter((r) => !isPlaceholderLeg({
+      label: r.m.groupItemTitle ?? r.m.question, volume: Number(r.m.volume ?? 0), prob: firstPrice(r.m),
+    }));
+    if (real.length < 2) return null;
+    picked = { family: 'exclusive', rows: real.map((r, i) => ({ ...r, key: i })) };
+  }
+  if (!picked) return null;
+
+  if (!sameRules(picked.rows.map((r) => r.m), picked.family)) return null;
+
+  const legs = picked.rows
+    .map((r) => toLeg(r.m, r.key, r.tokens))
+    .sort((a, b) => a.key - b.key);
+  const out = { family: picked.family, eventId: event.id, legs };
+  if (picked.direction) out.direction = picked.direction;
+  return out;
+}

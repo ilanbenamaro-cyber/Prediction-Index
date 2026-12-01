@@ -1,0 +1,143 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { classifyEventStructure, sameRules } from '../core/edges/structure.js';
+
+let n = 0;
+function mk(question, over = {}) {
+  n += 1;
+  return {
+    id: `m${n}`, question, description: 'generic', resolutionSource: 'https://src.example',
+    active: true, closed: false, acceptingOrders: true, endDate: '2026-12-31T00:00:00Z',
+    clobTokenIds: JSON.stringify([`y${n}`, `n${n}`]), outcomes: '["Yes","No"]', ...over,
+  };
+}
+const ev = (markets, extra = {}) => ({ id: 'e1', slug: 's', title: 't', negRisk: false, markets, ...extra });
+const dl = (d) => `Resolves YES if X happens by ${d}. Otherwise NO.`;
+
+const deadlineEvent = () => ev([
+  mk('Will X happen by December 31, 2026?', { description: dl('December 31, 2026') }),
+  mk('Will X happen by March 31, 2026?', { description: dl('March 31, 2026') }),
+  mk('Will X happen by June 30, 2026?', { description: dl('June 30, 2026') }),
+]);
+
+test('deadline board → family deadline, legs sorted by deadline', () => {
+  const s = classifyEventStructure(deadlineEvent());
+  assert.equal(s.family, 'deadline');
+  assert.equal(s.eventId, 'e1');
+  const keys = s.legs.map((l) => l.key);
+  assert.ok(keys.every((k, i) => i === 0 || k > keys[i - 1]));
+  assert.equal(s.legs[0].question, 'Will X happen by March 31, 2026?');
+  assert.match(s.legs[0].yesToken, /^y/);
+  assert.match(s.legs[0].noToken, /^n/);
+});
+
+test('contradicting prices do not change the verdict (classifier is text-only)', () => {
+  const e = deadlineEvent();
+  const a = classifyEventStructure(e);
+  e.markets.forEach((m, i) => { m.outcomePrices = JSON.stringify([i === 0 ? '0.9' : '0.1', '0.5']); });
+  assert.deepEqual(classifyEventStructure(e), a);
+});
+
+const thr = (word, vals) => ev(vals.map((v) => mk(`Will BTC be ${word} $${v.toLocaleString('en-US')} on Dec 31?`,
+  { description: `Resolves YES if BTC is ${word} $${v.toLocaleString('en-US')} on Dec 31, 2026.` })));
+
+test('threshold above', () => {
+  const s = classifyEventStructure(thr('above', [120000, 100000, 110000]));
+  assert.equal(s.family, 'threshold');
+  assert.equal(s.direction, 'above');
+  assert.deepEqual(s.legs.map((l) => l.key), [100000, 110000, 120000]);
+});
+
+test('threshold below', () => {
+  const s = classifyEventStructure(thr('below', [90000, 80000, 70000]));
+  assert.equal(s.family, 'threshold');
+  assert.equal(s.direction, 'below');
+  assert.deepEqual(s.legs.map((l) => l.key), [70000, 80000, 90000]);
+});
+
+const named = (extra = {}) => ev([
+  mk('Will Alice win?', { volume: '1000', outcomePrices: '["0.3","0.7"]' }),
+  mk('Will Bob win?', { volume: '1000', outcomePrices: '["0.4","0.6"]' }),
+  mk('Will Carol win?', { volume: '1000', outcomePrices: '["0.2","0.8"]' }),
+], { negRisk: true, ...extra });
+
+test('negRisk without ladder → exclusive; negRisk false → null', () => {
+  const s = classifyEventStructure(named());
+  assert.equal(s.family, 'exclusive');
+  assert.deepEqual(s.legs.map((l) => l.key), [0, 1, 2]);
+  assert.equal(classifyEventStructure(named({ negRisk: false })), null);
+});
+
+test('yearless deadline mixed with dated → null', () => {
+  const e = ev([
+    mk('Will X happen by March 31?', { description: dl('March 31') }),
+    mk('Will X happen by June 30, 2026?', { description: dl('June 30, 2026') }),
+  ]);
+  assert.equal(classifyEventStructure(e), null);
+});
+
+test('closed / not-accepting legs dropped; <2 remaining → null', () => {
+  const e = deadlineEvent();
+  e.markets[0].closed = true;
+  assert.equal(classifyEventStructure(e).legs.length, 2);
+  e.markets[1].acceptingOrders = false;
+  assert.equal(classifyEventStructure(e), null);
+});
+
+test('duplicate deadline keys → null', () => {
+  const e = ev([
+    mk('Will X happen by March 31, 2026?', { description: dl('March 31, 2026') }),
+    mk('Will X happen by March 31, 2026?', { description: dl('March 31, 2026') }),
+  ]);
+  assert.equal(classifyEventStructure(e), null);
+});
+
+test('differing resolutionSource → null; missing equals empty only if ALL missing/empty', () => {
+  const e = deadlineEvent();
+  e.markets[0].resolutionSource = 'https://other.example';
+  assert.equal(classifyEventStructure(e), null);
+  const e2 = deadlineEvent();
+  e2.markets.forEach((m, i) => { if (i === 0) delete m.resolutionSource; else m.resolutionSource = ''; });
+  assert.ok(classifyEventStructure(e2));
+  const e3 = deadlineEvent();
+  delete e3.markets[0].resolutionSource;
+  assert.equal(classifyEventStructure(e3), null);
+});
+
+test('descriptions differing beyond masked tokens → null (Kraken IPO wording)', () => {
+  const e = ev([
+    mk('Will Kraken IPO by March 31, 2026?', { description: 'Resolves YES if kraken shares are listed on a public securities exchange by March 31, 2026.' }),
+    mk('Will Kraken IPO by June 30, 2026?', { description: 'Resolves YES if kraken completes an initial public offering (ipo) by June 30, 2026.' }),
+  ]);
+  assert.equal(classifyEventStructure(e), null);
+});
+
+test('sameRules masks dates, money, percents; case/whitespace-insensitive', () => {
+  const a = mk('q', { description: 'Pays if BTC is $1,000K by Q3 2026 or 5%  up on 6/30/2026' });
+  const b = mk('q', { description: 'pays if btc is $2.5M by Jan 5th, 2027 or 7% up on 12/31/2027' });
+  assert.equal(sameRules([a, b], 'deadline'), true);
+  assert.equal(sameRules([a, mk('q', { description: 'different' })], 'threshold'), false);
+});
+
+test('leg without clobTokenIds is dropped', () => {
+  const e = deadlineEvent();
+  e.markets[0].clobTokenIds = undefined;
+  assert.equal(classifyEventStructure(e).legs.length, 2);
+});
+
+test('placeholder legs are excluded from an exclusive structure', () => {
+  const e = named();
+  e.markets.push(mk('Will Person AC win?', { groupItemTitle: 'Person AC', volume: '0', outcomePrices: '["0.5","0.5"]' }));
+  const s = classifyEventStructure(e);
+  assert.equal(s.family, 'exclusive');
+  assert.equal(s.legs.length, 3);
+  assert.ok(!s.legs.some((l) => /Person AC/.test(l.question)));
+});
+
+test('negRisk event with some closed legs → exclusive over open named legs only', () => {
+  const e = named();
+  e.markets[0].closed = true;
+  const s = classifyEventStructure(e);
+  assert.equal(s.family, 'exclusive');
+  assert.equal(s.legs.length, 2);
+});
