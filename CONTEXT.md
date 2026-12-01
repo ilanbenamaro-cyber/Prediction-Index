@@ -10,18 +10,21 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 
 ## Resume here (updated 2026-12-01)
 
-- **Last done:** the P1 fix campaign closed 2026-08-04. All 8 audit increments were merged to `main` @ `42d5cd5`
-  (PRs #7–#14), and the primer was synced at `203d7b9`. Gates: 573/573 tests · parity 4/4 · tsc 0. Methodology
-  **1.14.0** (`core/methodology.json`), schema **2.1.0** (`core/snapshot.js SCHEMA_VERSION`). Re-checked on
-  2026-12-01 after the folder move: `npm test` 573/573.
-- **Next step:** choose the next thread with the owner. Options, in order of size: (a) the 3 open operator
-  items below; (b) approve the plausibility-monitor rules (design report delivered, awaiting prose approval);
-  (c) the deferred P2/P3 audit campaign (a11y pass, `compute.mjs` DI refactor, legacy-stack retirement,
-  duplication); (d) the time-CDF EPIC.
-- **Open operator items (non-blocking):** set `PUBLIC_APP_URL` in the Vercel prod env; run migration 0016's two
-  GRANT lines on dev; `delete from public.cron_runs where id = 1;` (grant-verify test row, run_date 1999-01-01).
-- **Blockers:** none technical. Branch `chore/ai-workspace-migration` (this condensation) is unmerged. `main`
-  is branch-protected, so it needs a PR, and that needs the owner's OK to push.
+- **Last done:** shipped the plausibility monitor. PR #16 was merged @ `07cae79` (operator UI merge, verified with
+  `gh`). It has 15 rules R1–R15 in `lib/plausibility.mjs`, the gate `scripts/verify-plausibility.mjs --prod`
+  (read-only, exit 0/1/2), and the survey `scripts/survey-plausibility.mjs`. The approved rules are in
+  `docs/2026-12-plausibility-monitor-rules-review.md`. Gates: 602/602 tests · tsc 0 · clean build. Prod gate: PASS
+  (1 AMBER, the LeBron stuck transition). Replaying the rules at 2026-09-13 06:00 UTC gives 8 REDs, so they would
+  have caught the September outage.
+- **Next step:** start the **rescope brainstorm** in a fresh session (the superpowers brainstorming skill). The owner
+  wants "a Bloomberg for prediction markets", a top-tier quant resource, not a dashboard. Proposed layers: depth
+  (per-market) → breadth (cross-market, track record) → access (feeds/API). The open question to ask first: **who
+  is the first real user of the new version, and what would make them say "I can't work without this"?** The
+  constraints raised: Polymarket is the only venue; only 7 markets are watched, with 2 snapshots a day; there are
+  38 resolved prod markets, enough to start a calibration track record; the trust layer is the moat.
+- **Blockers:** none technical. The plausibility gate has no alert channel yet (owner to choose: a daily email via
+  `email.js`, or a scheduled GitHub Action). This wrap-up branch `chore/wrap-up-2026-12-01` is unpushed; it needs
+  the owner's OK, then a PR.
 
 ## Stack & deploy
 
@@ -70,7 +73,8 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 | D22 | **Versioning:** methodology, schema and assumptions semver independently. A contract-shape change bumps `schema_version`, even for a relaxation (→ 2.1.0). | A version that never moves is not a signal. |
 | D23 | **LEDGER design:** split signal bar (reliability over liquidity), colour = meaning (blue never on data), 0 radius, IBM Plex Mono for data, headline → trust band → content. | Institutional-terminal language. |
 | D24 | **Detail history reads use `readHistoryLean`.** `readHistory` keeps full records for the provenance re-hash. | Fetch only what's displayed. |
-| D25 | **Merges go through PRs with CI green, via `gh pr merge N --merge`.** The operator's GitHub UI clicks have not landed (3×); verify with `gh`. | `main` is protected; phantom merges happened. |
+| D25 | **Merges go through PRs with CI green, via `gh pr merge N --merge`.** The operator's GitHub UI clicks failed to land 3× (PR #16's landed, 2026-12-01); always verify with `gh pr view N --json state,mergeCommit`. | `main` is protected; phantom merges happened. |
+| D26 | **Plausibility monitor = a read-only gate, rules R1–R15 (approved 2026-12-01).** Pipeline + cron-clock rules (R1–R6) are prod-only (dev has no cron); ledger and jump rules look back 72h only; browse records are INFO-only, because serve-time recompute protects them; RED = exit 1. Thresholds come from one survey of 7 watched markets, so re-survey before tuning. | The September outage (2026-09-04→09-14) went unseen; a ledger nobody reads is not a monitor. |
 
 ## Hard rules
 
@@ -103,7 +107,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 10. Bearer-authed routes (`/api/snapshot`, `/api/backfill`) must be excluded from the session-auth middleware, or they redirect to /login with a 200.
 11. Synthesized records: never invent an enum value (no `tier:'RESOLVED'`). `Number(null) === 0`, so guard null before coercing. `raw_inputs` has a schema-wide `minItems:1`.
 12. Anything that protects the frozen record BY ID uses the event slug, not config id `spacex-ipo-market-cap`. Add a gate check that a pinned id exists.
-13. `verify-history` needs a running server and its positive path runs a REAL snapshot batch, so dev only. `verify-phase2-binary` fixtures are live gamma markets: check gamma before suspecting code.
+13. `verify-history` needs a running server and its positive path runs a REAL snapshot batch, so dev only. `verify-phase2-binary` fixtures are live gamma markets: check gamma before suspecting code. `verify-plausibility` exits 1 on dev by design (dev watched records are pre-1.12.0, no cron); judge it on `--prod`.
 14. `prices-history`: only `fidelity=1440` returns full depth. Align legs by UTC date, not raw `t`; send a User-Agent. History rows can't distinguish bucket from survival (`fineKind`).
 15. Playwright: `browser_close` drops the auth session; `fullPage` misses the detail pane (scroll it); screenshots can hit the 5s cap (use in-page html-to-image). Scope DOM queries to `[data-zone="detail-view"]`.
 
@@ -125,6 +129,14 @@ node scripts/verify-plausibility.mjs --prod   # monitor R1–R15, READ-ONLY; dev
 The full gate table (runs-where, live-API dependency, "if red, check first") is in the archived primer.
 
 ## Known debt / open threads
+
+- ⚠ Plausibility gate: no alert channel yet (REDs are seen only when someone runs it). The original July
+  design report was lost; the 2026-12 survey rebuilt it (see `docs/2026-12-plausibility-monitor-rules-review.md`).
+- ⚠ `nba-lebron-james-next-team` (prod, browse): `markets` = resolved but latest snapshot is OPEN (R7 AMBER).
+  Remediate with dry-run → owner OK → apply.
+- ⚠ Backfill `prices-history` swings: daily |Δ| up to 0.94 (cron max 0.34), e.g. the Senate board flipping
+  0.5 ↔ 1.0 in May 2026. Investigate before pre-watch history feeds narration.
+- ⚠ Prod `cron_runs` #72 (2026-09-08 18:00) is a stale `status='started'` orphan from the September outage (history only).
 
 - ⚠ The time-CDF / competing-vs-cumulative EPIC is unbuilt. Deadline-nested ("hit $X by date₁…ₙ") and
   threshold-nested boards have no honest shape; `[shape-tripwire]` warns are the instrument. This is the
