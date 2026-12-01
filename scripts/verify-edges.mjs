@@ -1,0 +1,107 @@
+// scripts/verify-edges.mjs — READ-ONLY gate for the edge screener (phase 1).
+//
+//   node scripts/verify-edges.mjs           # dev (shell env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+//   node scripts/verify-edges.mjs --prod    # prod (.env.prod)
+//
+// Checks: stored universe fresh (<=45 min, not future), chunk count matches pointer, decodes with sha verified;
+// edges_current updated <=5 min ago (empty is a pass with a note); every edge validates, re-hashes, replays;
+// no tradable edge with net<=0 / unknown fee / daysToResolution<=0; every `opened` id has an earliest-seq anchor;
+// logged_edge non-null; row.id === edge.id; tradable === (net>0 && fee known && !pastEnd && family!=='deadline'
+// && !belowMin) and reason is the precedence-first one; replay matches shares/perShareCost/gross/net/fees;
+// count:'exact' on edges_current equals the paged total. No writes anywhere.
+// Final line: "PASS (N edges, M anchors, universe vX)" or "FAIL (...)".
+// Exit (D19): 0 all passed · 1 real failure · 2 not run by design (env / tables missing) + recipe.
+
+import { createClient } from '@supabase/supabase-js';
+import { resolveTarget } from './operator-env.mjs';
+import { decodeUniverse } from '../lib/universe-codec.mjs';
+import {
+  checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, classifyProbe, checkCount, summaryLine,
+} from '../lib/verify-edges-checks.mjs';
+
+const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors', 'scan_universe_chunks'];
+
+const { url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
+console.log(`[verify-edges] ${banner}`);
+const sr = createClient(url, serviceKey, { auth: { persistSession: false } });
+
+// exit 2 ONLY for a genuinely missing table (PGRST205 / 42P01 / "does not exist"); a bare 404 (wrong URL,
+// project paused) is a real failure (exit 1) and prints the URL + error.
+const absent = [], probeErrors = [];
+for (const t of TABLES) {
+  const { error, status } = await sr.from(t).select('*').limit(0);
+  const kind = classifyProbe({ error, status });
+  if (kind === 'missing') absent.push(t);
+  else if (kind === 'error') probeErrors.push(`${t}: HTTP ${status ?? '?'} ${error.code ?? ''} ${error.message} (url ${url})`);
+}
+if (absent.length) {
+  console.error(`[verify-edges] NOT RUN: missing table(s): ${absent.map((t) => `public.${t}`).join(', ')}\n  recipe: apply 0017 + 0018 + 0019 (supabase/migrations/0017_edges.sql, 0018_universe_chunks.sql, 0019_edges_append_only.sql), then \`notify pgrst, 'reload schema';\`, then re-run.`);
+  process.exit(2);
+}
+if (probeErrors.length) { console.error(`[verify-edges] FAIL: probe errors:\n  ${probeErrors.join('\n  ')}`); process.exit(1); }
+
+async function pageAll(build) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await build().range(from, from + 999);
+    if (error) throw new Error(error.message);
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+const failures = [];
+const notes = [];
+const absorb = (r) => { failures.push(...r.failures); notes.push(...(r.notes ?? [])); };
+const nowMs = Date.now();
+const totals = { edges: 0, anchors: 0, version: null };
+
+try {
+  // universe
+  const { data: pointer, error: pe } = await sr.from('scan_universe').select('version,sha256,chunk_count,gz_bytes,events,refreshed_at').eq('id', 1).maybeSingle();
+  if (pe) throw new Error(`scan_universe: ${pe.message}`);
+  let chunkRows = [];
+  if (pointer?.version) {
+    for (let from = 0; ; from += 5) {
+      const { data, error } = await sr.from('scan_universe_chunks').select('idx,data').eq('version', pointer.version).order('idx').range(from, from + 4);
+      if (error) throw new Error(`scan_universe_chunks: ${error.message}`);
+      chunkRows.push(...data);
+      if (data.length < 5) break;
+    }
+  }
+  const u = checkUniverse({ pointer, chunkRows, nowMs, decode: decodeUniverse });
+  absorb(u);
+  totals.version = pointer?.version ?? null;
+
+  // edges_current
+  const rows = await pageAll(() => sr.from('edges_current').select('id,edge,logged_edge,updated_at').order('id'));
+  totals.edges = rows.length;
+  const exact = await sr.from('edges_current').select('id', { count: 'exact', head: true });
+  if (exact.error) failures.push(`edges_current exact count: ${exact.error.message}`);
+  else absorb(checkCount('edges_current', exact.count, rows.length));
+  absorb(checkEdgesFresh({ rows, nowMs }));
+
+  const tokenFeeFn = u.decoded ? buildTokenFeeFn(u.decoded) : new Map();
+  if (!u.decoded && rows.length) notes.push('universe unreadable: fee replay skipped for all edges');
+  let skipped = 0;
+  for (const r of rows) {
+    const c = checkEdge(r.edge, { tokenFeeFn, logged: r.logged_edge, rowId: r.id });
+    failures.push(...c.failures);
+    if (c.replaySkipped) skipped++;
+  }
+  notes.push(`${rows.length} edges checked (schema, hash, replay, tradable invariants, logged_edge)`);
+  if (skipped) notes.push(`replay skipped (fee unknown): ${skipped} edge(s)`);
+
+  // anchors
+  const events = await pageAll(() => sr.from('edge_events').select('edge_id,kind,seq').eq('kind', 'opened').order('seq'));
+  const anchors = await pageAll(() => sr.from('edge_anchors').select('edge_id,opened_seq').order('edge_id'));
+  totals.anchors = anchors.length;
+  absorb(checkAnchors(events, anchors));
+} catch (e) {
+  failures.push(`read error: ${e.message}`);
+}
+
+for (const n of notes) console.log(`  ok   ${n}`);
+for (const f of failures) console.log(`  FAIL ${f}`);
+console.log(`\n${summaryLine({ failures, ...totals })}`);
+process.exit(failures.length ? 1 : 0);

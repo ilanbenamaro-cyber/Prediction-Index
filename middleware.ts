@@ -16,6 +16,7 @@
 // process.env, so the env resolves deterministically. Stable since Next 15.5.0.
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient, type SetAllCookies } from '@supabase/ssr';
+import { isNonSessionApiPath } from '@/lib/cron-route-status.mjs';
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -51,13 +52,8 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isAuthRoute = pathname === '/login' || pathname.startsWith('/login/')
     || pathname === '/signup' || pathname.startsWith('/signup/'); // invite-acceptance (Enh 6)
-  // Routes whose OWN auth governs them (not the session cookie) — never session-redirect:
-  //   /api/market   = public verified market data (no-store);
-  //   /api/snapshot = the daily cron, gated by CRON_SECRET bearer in the route handler;
-  //   /api/backfill = the per-market history backfill, same CRON_SECRET bearer gate.
-  const isNonSessionApi = pathname.startsWith('/api/market')
-    || pathname.startsWith('/api/snapshot')
-    || pathname.startsWith('/api/backfill');
+  // Routes whose OWN auth governs them (not the session cookie) — see lib/cron-route-status.mjs.
+  const isNonSessionApi = isNonSessionApiPath(pathname);
 
   if (!user && !isAuthRoute && !isNonSessionApi) {
     const loginUrl = request.nextUrl.clone();

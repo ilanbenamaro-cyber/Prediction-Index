@@ -1,0 +1,155 @@
+// components/screener/EdgeDetail.tsx — LEDGER-style edge detail (0 radius, mono numbers, colour =
+// meaning, no blue on data). Server component; only EdgeBooksVerify is client.
+import Link from 'next/link';
+import { fmtCents, fmtPct, fmtDays } from '@/lib/screener-format.mjs';
+import {
+  mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
+} from '@/lib/edge-format.mjs';
+import { EdgeBooksVerify } from './EdgeBooksVerify';
+
+interface Level { price: number; size: number }
+interface LevelRow { price: number; size: number }
+interface Leg { marketId: string; token: string; side: 'YES' | 'NO'; question: string }
+export interface EdgeData {
+  id: string; family: string; eventId: string; legs: Leg[]; payout: number; maxLevels: number;
+  shares: number; perShareCost: number; gross: number; net: number; netPerShare: number;
+  annualized: number | null; daysToResolution: number | null; minOrderShares?: number | null; tradable: boolean; reason: string | null;
+  booksSha256: string; booksUsed: Level[][]; computedAt: string;
+}
+export interface EdgeEvent { seq: number; kind: string; at: string; edge: EdgeData | null }
+
+const TONE: Record<string, string> = { up: 'is-up', warn: 'conf-med', neutral: 'faint' };
+
+export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, canonical, nowMs }: {
+  edge: EdgeData; current: boolean; firstSeenAt: string; updatedAt: string; events: EdgeEvent[]; canonical: string; nowMs: number;
+}) {
+  const m = mathsLine(edge);
+  const st = edgeStatus(edge, { current, nowMs });
+  const live = st.tone === 'up'; // green only for a current, fresh, tradable edge
+  const netCls = (v: number) => (m.feesUnknown ? '' : v > 0 ? (live ? 'is-up' : '') : 'is-down');
+  const hist = historyRows(events);
+  return (
+    <section className="ed">
+      <div className="ed-nav"><Link href="/screener" className="mono">← Edge screener</Link></div>
+      <h1 className="ed-h label">Edge {edge.id} · {edge.family}</h1>
+      <div className="ed-status mono">
+        <span className={TONE[st.tone]} data-field="status">{st.text}</span>
+        {!current && edge.reason && <span className="faint"> · last state: untradable: {edge.reason}</span>}
+        <span className="faint"> · event {edge.eventId}</span>
+      </div>
+
+      <h2 className="ed-s label">Legs (buy all)</h2>
+      <table className="ed-table">
+        <thead><tr><th>#</th><th>Side · question</th><th>Market</th></tr></thead>
+        <tbody>
+          {edge.legs.map((l, i) => (
+            <tr key={l.token}>
+              <td className="mono">{i + 1}</td>
+              <td>{legTitle(l)}</td>
+              <td className="mono faint" title="No Polymarket URL/slug is stored on the edge, so only the market id is shown">market id {l.marketId}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2 className="ed-s label">The maths</h2>
+      <div className="ed-maths mono" data-field="maths">
+        <div><span className="faint">per share </span><span data-field="maths-ps">{m.text.perShare}</span></div>
+        <div><span className="faint">total ({fmtShares(edge.shares)} sh) </span><span data-field="maths-total">{m.text.total}</span></div>
+        <div className="faint ed-key">payout − cost − fees = {m.netLabel} · asks walked up to {edge.maxLevels} level{edge.maxLevels === 1 ? '' : 's'}</div>
+      </div>
+      <dl className="ed-kv mono">
+        <div><dt className="label">{m.feesUnknown ? 'Net before fees / share' : 'Net / share'}</dt><dd className={netCls(edge.netPerShare)}>{fmtCents(edge.netPerShare)}</dd></div>
+        <div><dt className="label">{m.feesUnknown ? 'Net before fees' : 'Net total'}</dt><dd className={netCls(edge.net)}>{fmtUsd2(edge.net)}</dd></div>
+        <div><dt className="label">Size</dt><dd>{fmtUsd2(edge.shares * edge.perShareCost)} · {fmtShares(edge.shares)} sh</dd></div>
+        <div><dt className="label">Annualized</dt><dd>{fmtPct(edge.annualized)}</dd></div>
+        <div><dt className="label">Min order</dt><dd>{edge.minOrderShares == null ? '—' : `${fmtShares(edge.minOrderShares)} sh`}</dd></div>
+        <div><dt className="label">Days to resolution</dt><dd>{fmtDays(edge.daysToResolution)}</dd></div>
+        <div><dt className="label">First seen</dt><dd data-field="first-seen">{fmtUtc(firstSeenAt)}</dd></div>
+        <div><dt className="label">{current ? 'Last scan' : 'Last seen'}</dt><dd>{fmtUtc(updatedAt)}</dd></div>
+      </dl>
+
+      <h2 className="ed-s label">Book levels touched (full displayed depth — the hashed evidence)</h2>
+      <div className="ed-books">
+        {edge.legs.map((l, i) => (
+          <div key={l.token} className="ed-book" data-field="book">
+            <div className="mono ed-book-h">{i + 1}. {l.side} <span className="faint">{l.question}</span></div>
+            <table className="ed-table">
+              <thead><tr><th className="r">Price</th><th className="r">Size</th></tr></thead>
+              <tbody>
+                {(levelRows(edge.booksUsed[i] ?? []) as LevelRow[]).map((r, k) => (
+                  <tr key={k}>
+                    <td className="r mono">{fmtCents(r.price)}</td>
+                    <td className="r mono">{fmtShares(r.size)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+
+      <div className="faint mono ed-note" data-field="fill-line">{fillLine(edge)}</div>
+
+      <h2 className="ed-s label">Books hash</h2>
+      <div className="faint mono ed-note">sha256 of the canonical JSON of the books above. Recompute it in this browser.</div>
+      <EdgeBooksVerify canonical={canonical} publishedHash={edge.booksSha256} />
+
+      <h2 className="ed-s label">Resolution risk</h2>
+      <div className="ed-risk conf-med" data-field="risk-note">{RESOLUTION_RISK_NOTE}</div>
+
+      {hist.length > 0 && (
+        <>
+          <h2 className="ed-s label">History</h2>
+          <table className="ed-table" data-field="history">
+            <thead><tr><th>When</th><th>Event</th><th className="r">Net/sh</th><th className="r">Size</th></tr></thead>
+            <tbody>
+              {hist.map((h) => (
+                <tr key={h.seq}>
+                  <td className="mono">{h.at}</td>
+                  <td className="mono">{h.kind}</td>
+                  <td className="r mono">{h.netPerShare == null ? '—' : fmtCents(h.netPerShare)}{h.feesUnknown && <span className="conf-med"> fees unknown</span>}</td>
+                  <td className="r mono">{h.sizeUsd == null ? '—' : fmtUsd2(h.sizeUsd)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      <Styles />
+    </section>
+  );
+}
+
+function Styles() {
+  return (
+    <style>{`
+      .ed { padding: var(--sp-4); max-width: 960px; }
+      .ed-nav { margin-bottom: var(--sp-3); }
+      .ed-nav a { color: var(--text-muted); }
+      .ed-h { margin: 0 0 var(--sp-2); }
+      .ed-s { margin: var(--sp-6) 0 var(--sp-2); }
+      .ed-status { margin-bottom: var(--sp-2); }
+      .ed-table { width:100%; border-collapse:collapse; font-size:var(--fs-body); }
+      .ed-table th { text-align:left; font-family:var(--font-mono); font-size:var(--fs-micro);
+        text-transform:uppercase; letter-spacing:var(--track-label); color:var(--text-muted);
+        font-weight:400; padding:var(--sp-2); border-bottom:1px solid var(--border-strong); }
+      .ed-table td { padding:var(--sp-2); border-bottom:1px solid var(--border); vertical-align:top; }
+      .ed-table .r { text-align:right; }
+      .ed-maths { border:1px solid var(--border); padding:var(--sp-3); display:flex; flex-direction:column; gap:var(--sp-1); }
+      .ed-key { font-size:var(--fs-tiny); margin-top:var(--sp-1); }
+      .ed-kv { display:flex; flex-wrap:wrap; gap:var(--sp-3) 28px; margin:var(--sp-3) 0 0; }
+      .ed-kv div { display:flex; flex-direction:column; gap:var(--sp-1); }
+      .ed-kv dt, .ed-kv dd { margin:0; }
+      .ed-books { display:flex; flex-direction:column; gap:var(--sp-4); }
+      .ed-book-h { margin-bottom:var(--sp-1); }
+      .ed-note { font-size:var(--fs-tiny); margin-bottom:var(--sp-2); }
+      .ed-verify { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-3); }
+      .ed-btn { background:transparent; color:var(--text-muted); border:1px solid var(--border-strong);
+        border-radius:0; padding:var(--sp-1) var(--sp-2); cursor:pointer; font-size:var(--fs-body); }
+      .ed-canon { flex-basis:100%; }
+      .ed-canon-str { display:block; word-break:break-all; margin-top:var(--sp-2); color:var(--text-muted); font-size:var(--fs-tiny); }
+      .ed-risk { border:1px solid var(--accent-amber); padding:var(--sp-3); }
+    `}</style>
+  );
+}

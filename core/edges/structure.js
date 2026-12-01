@@ -1,0 +1,196 @@
+// core/edges/structure.js — TEXT-ONLY structure classifier + same-rules guard (pure, no I/O).
+//
+// Decides whether a Polymarket event is a nested-deadline board, a threshold ladder, or a
+// mutually-exclusive (negRisk) board from question/description text ONLY — never prices.
+// (assessExclusivity only calls a board nested when its prices are already monotone, so
+// contradicting boards fall through it; this classifier is the price-independent verdict.)
+
+import { parseByDeadline } from '../categorical.js';
+import { parseBucketLeg } from '../bucket.js';
+import { parseClobTokenIds, ladderShapeFromMarkets } from '../fetch.js';
+
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const MASKS = [
+  /\$\s?\d[\d,]*(?:\.\d+)?\s?[kmbt]?\b/g,                                   // money
+  /-?\d+(?:\.\d+)?\s*%/g,                                                    // percent
+  new RegExp(`\\b${MONTH}\\.?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d))?(?:,?\\s*\\d{4})?\\b`, 'g'), // month [day] [year]
+  /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,                                     // numeric dates
+  /\bq[1-4](?:\s*,?\s*\d{4})?\b/g,                                           // quarters
+  /\b\d{4}\b/g,                                                              // bare years
+];
+
+function maskText(s) {
+  let t = String(s ?? '').toLowerCase();
+  for (const re of MASKS) t = t.replace(re, '§');
+  return t.replace(/§(?:\s*§)+/g, '§').replace(/\s+/g, ' ').trim();
+}
+
+const rs = (m) => String(m?.resolutionSource ?? '').trim();
+
+/** Same-rules guard. Every leg must share resolutionSource (missing == '' ); for deadline/threshold
+ *  the descriptions must also be identical after masking dates/money/percents. For exclusive the
+ *  descriptions name different outcomes by design, so only resolutionSource is compared. */
+export function sameRules(markets, family) {
+  if (!Array.isArray(markets) || markets.length < 2) return false;
+  const src = rs(markets[0]);
+  if (!markets.every((m) => rs(m) === src)) return false;
+  if (family === 'exclusive') return true;
+  const d0 = maskText(markets[0].description);
+  return markets.every((m) => maskText(m.description) === d0);
+}
+
+function distinct(keys) {
+  return new Set(keys).size === keys.length;
+}
+
+function toLeg(m, key, tokens) {
+  return {
+    marketId: m.id, question: m.question, key,
+    yesToken: String(tokens[0]), noToken: String(tokens[1]),
+    endDate: m.endDate ?? null,
+  };
+}
+
+// Text-only placeholder rule (spike-measured on live data: "Person AC" etc.).
+const PLACEHOLDER_LABEL = /^(person|candidate|option|team|player|company|outcome|party|choice|name)\s+[a-z0-9]{1,3}$/i;
+const isPlaceholderLabel = (m) => PLACEHOLDER_LABEL.test(String(m.groupItemTitle ?? m.question ?? '').trim());
+
+/** True only for exactly two tokens AND outcomes exactly [Yes, No] (case-insensitive). */
+function isYesNo(m, tokens) {
+  if (!tokens || tokens.length !== 2) return false;
+  let o = m.outcomes;
+  try { if (typeof o === 'string') o = JSON.parse(o); } catch { return false; }
+  return Array.isArray(o) && o.length === 2 && String(o[0]).toLowerCase() === 'yes' && String(o[1]).toLowerCase() === 'no';
+}
+
+const NEGATION_RE = /\b(not|never|fail|fails|failed|no|nothing|neither|nor|cannot|can't|won't|doesn't|isn't|aren't|wasn't|without)\b|n't\b/i;
+const hasNegation = (rows) => rows.some((r) => NEGATION_RE.test(String(r.m.question ?? '')));
+const norm = (t) => t.replace(/§(?:\s*§)+/g, '§').replace(/\s+/g, ' ').trim();
+/** DEADLINE template: mask ONLY date-like tokens; money/percent must match exactly across legs. */
+const dateMask = (q) => norm(MASKS.slice(2).reduce((t, re) => t.replace(re, '§'), String(q ?? '').toLowerCase()));
+const sameDeadlineTemplate = (rows) => rows.every((r) => dateMask(r.m.question) === dateMask(rows[0].m.question));
+/** THRESHOLD template: exactly ONE $<number> token per leg, masked; everything else must match exactly. */
+function thresholdTemplate(q) {
+  const t = String(q ?? '').toLowerCase();
+  const re = new RegExp(MASKS[0].source, 'g');
+  if ((t.match(re) ?? []).length !== 1) return null;
+  return norm(t.replace(re, '§'));
+}
+const sameThresholdTemplate = (rows) => {
+  const t = rows.map((r) => thresholdTemplate(r.m.question));
+  return t[0] != null && t.every((x) => x === t[0]);
+};
+
+// Persistence/window wording reverses or breaks nesting ("remain ... by", "after X but by Y").
+const WINDOW_RE = /\b(remain|remains|still|stay|stays|keep|keeps|continue|continues|through|until|after|from|between|during|only)\b/i;
+const dateTokenCount = (q) => {
+  const t = MASKS.slice(2).reduce((x, re) => x.replace(re, '§'), String(q ?? '').toLowerCase());
+  return (t.match(/§/g) ?? []).length;
+};
+
+/** Date FORM of a deadline question, mirroring parseByDeadline's precedence on the text after
+ *  by/before: 'full' (month+day+year, or numeric), 'month' (month+year), 'quarter', 'year'
+ *  ("before 2027", "end of 2026"). Mixed forms do not nest by key ("before 2027" keys to Dec 31). */
+export function deadlineDateForm(question) {
+  const m = String(question ?? '').toLowerCase().match(/\b(?:by|before)\b([^?]*)/);
+  if (!m) return null;
+  const s = m[1];
+  if (/end of \d{4}/.test(s)) return 'year';
+  const md = s.match(/(january|february|march|april|may|june|july|august|september|october|november|december)\s*(?:(\d{1,2})(?:st|nd|rd|th)?(?!\d))?(?:,?\s*(\d{4}))?/);
+  if (md) return md[2] ? 'full' : 'month';
+  const num = s.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  if (num && Number(num[1]) >= 1 && Number(num[1]) <= 12 && Number(num[2]) >= 1 && Number(num[2]) <= 31) return 'full';
+  if (/q[1-4]/.test(s)) return 'quarter';
+  if (/\d{4}/.test(s)) return 'year';
+  return null;
+}
+
+// NOTE: parseByDeadline does not parse abbreviated months ("Mar", "Jun"): such boards are simply
+// not classified as deadline (coverage gap, safe).
+function tryDeadline(rows) {
+  if (hasNegation(rows) || !sameDeadlineTemplate(rows)) return null;
+  if (rows.some((r) => WINDOW_RE.test(String(r.m.question ?? '')))) return null;
+  if (rows.some((r) => dateTokenCount(r.m.question) > 1)) return null;
+  const parsed = rows.map((r) => parseByDeadline(r.m.question));
+  if (parsed.some((p) => !p || p.yearless)) return null;
+  // every leg must share one date granularity ("before 2027" vs "before June 30, 2027" → null)
+  const forms = rows.map((r) => deadlineDateForm(r.m.question));
+  if (forms.some((f) => f == null || f !== forms[0])) return null;
+  const keys = parsed.map((p) => p.key);
+  if (!distinct(keys)) return null;
+  return { family: 'deadline', rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };
+}
+
+function singleBound(q) {
+  const b = parseBucketLeg(q);
+  if (!b) return null;
+  if (b.hi === Infinity && Number.isFinite(b.lo)) return { dir: 'above', key: b.lo, unit: b.unit };
+  if ((b.lo === 0 || b.lo === -Infinity) && Number.isFinite(b.hi)) return { dir: 'below', key: b.hi, unit: b.unit };
+  return null; // "between X and Y" or unparseable
+}
+
+const ABOVE_RE = /\b(above|greater than|more than|at least|or more|or higher|higher than|over)\b/i;
+const BELOW_RE = /\b(below|less than|under|at most|or less|or lower|lower than)\b/i;
+const TOUCH_WORD_RE = /\((LOW|HIGH)\)|\b(hit|hits|reach|reaches|dip|dips|touch|touches|cross|crosses|crossed)\b/i;
+
+/** Explicit direction wording on one question: 'above' | 'below' | null (neither or both). */
+function wordedDirection(q) {
+  const a = ABOVE_RE.test(q), b = BELOW_RE.test(q);
+  return a === b ? null : (a ? 'above' : 'below');
+}
+
+function tryThreshold(rows) {
+  const qs = rows.map((r) => String(r.m.question ?? ''));
+  if (hasNegation(rows) || !sameThresholdTemplate(rows)) return null;
+  // spaced money suffix ("$900 B") mis-parses the key: reject
+  if (qs.some((q) => /\$\s?\d[\d,.]*\s+[kmbt]\b/i.test(q))) return null;
+  // all legs must settle at the same instant (a Dec-31 and a Jan-31 leg do not nest)
+  const ends = rows.map((r) => Date.parse(r.m.endDate));
+  if (ends.some((t) => !Number.isFinite(t)) || ends.some((t) => t !== ends[0])) return null;
+  // Touch boards (P(touch), not P(>X)) are out of phase 1: a dip-to ladder runs the OPPOSITE way.
+  if (qs.some((q) => TOUCH_WORD_RE.test(q))) return null;
+  if (ladderShapeFromMarkets(rows.map((r) => r.m)) !== 'survival') return null;
+  const dirs = qs.map(wordedDirection);
+  if (dirs.some((d) => d == null || d !== dirs[0])) return null;
+  const parsed = rows.map((r) => singleBound(r.m.question));
+  if (parsed.some((p) => !p)) return null;
+  // published direction is the WORDED one; the parser's reading must agree on every leg
+  if (!parsed.every((p) => p.dir === dirs[0] && p.unit === parsed[0].unit)) return null;
+  const keys = parsed.map((p) => p.key);
+  if (!distinct(keys)) return null;
+  return { family: 'threshold', direction: dirs[0], rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };
+}
+
+/** event → Structure | null. Text-only: prices are never consulted for the structural verdict
+ *  (placeholder detection is label-text only). */
+export function classifyEventStructure(event) {
+  const all = Array.isArray(event?.markets) ? event.markets : [];
+  const rows = all
+    .filter((m) => m && m.active !== false && m.closed !== true && m.acceptingOrders !== false)
+    .map((m) => ({ m, tokens: parseClobTokenIds(m) }))
+    .filter((r) => isYesNo(r.m, r.tokens));
+  if (rows.length < 2) return null;
+
+  let picked = tryDeadline(rows) ?? tryThreshold(rows);
+  if (!picked && event.negRisk === true) {
+    const real = rows.filter((r) => !isPlaceholderLabel(r.m));
+    if (real.length < 2) return null;
+    // Known coverage cost (safe by design): negRisk boards where every leg carries "$<digit>" and
+    // fewer than 2 legs say "between" (dash/"to" ranges, $-valued outcomes, tails-only) classify
+    // as 'survival' and are dropped here.
+    // defence in depth: touch / survival-shaped boards are never an exclusive partition
+    const shape = ladderShapeFromMarkets(real.map((r) => r.m));
+    if (shape === 'directional_touch' || shape === 'survival') return null;
+    picked = { family: 'exclusive', rows: real.map((r, i) => ({ ...r, key: i })) };
+  }
+  if (!picked) return null;
+
+  if (!sameRules(picked.rows.map((r) => r.m), picked.family)) return null;
+
+  const legs = picked.rows
+    .map((r) => toLeg(r.m, r.key, r.tokens))
+    .sort((a, b) => a.key - b.key);
+  const out = { family: picked.family, eventId: event.id, legs };
+  if (picked.direction) out.direction = picked.direction;
+  return out;
+}
