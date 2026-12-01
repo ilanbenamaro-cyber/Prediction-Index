@@ -3,6 +3,7 @@
 // the signed-in user / logout. The MarketSearch island (⌘K) NAVIGATES to a result's
 // detail page (compute-then-serve); adding to a watchlist is a separate explicit action
 // on the detail page (AddToWatchlist), so no org/scope picker is needed here.
+import Link from 'next/link';
 import { LogoutButton } from '@/components/LogoutButton';
 import { MarketSearch } from '@/components/zones/MarketSearch';
 
@@ -14,6 +15,10 @@ export function CommandBar({ userEmail }: { userEmail: string }) {
       </div>
 
       <MarketSearch />
+
+      <nav className="cmdbar-nav">
+        <Link href="/screener" className="mono">SCREENER</Link>
+      </nav>
 
       <div className="cmdbar-user">
         <span className="mono faint" title={userEmail}>{userEmail}</span>
@@ -30,6 +35,8 @@ export function CommandBar({ userEmail }: { userEmail: string }) {
           background:linear-gradient(to right,
             var(--accent-amber) 0 3px, transparent 3px 5px, var(--accent-blue) 5px 8px); }
         .cmdbar-brand .num { color:var(--accent-amber); font-family:var(--font-mono); }
+        .cmdbar-nav a { color:var(--text-muted); font-size:var(--fs-micro); letter-spacing:var(--track-label); white-space:nowrap; }
+        .cmdbar-nav a:hover { color:var(--text); }
         .cmdbar-user { display:flex; align-items:center; gap:var(--sp-3); margin-left:auto;
           font-size:var(--fs-micro); max-width:40vw; overflow:hidden; }
         .cmdbar-user span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

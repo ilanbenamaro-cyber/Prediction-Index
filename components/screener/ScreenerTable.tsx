@@ -1,0 +1,117 @@
+// components/screener/ScreenerTable.tsx — LEDGER-style edge table (0 radius, mono numbers,
+// colour = meaning). Pure presentational server components; no client JS.
+import Link from 'next/link';
+import { fmtAge } from '@/lib/screener-read.mjs';
+
+export interface ScreenerRow {
+  id: string; family: string; event: string; trade: string;
+  netPerShare: number; annualized: number | null; sizeUsd: number;
+  daysToResolution: number | null; ageSec: number | null;
+  tradable: boolean; reason: string | null; href: string;
+}
+
+const cents = (v: number) => `${(v * 100).toFixed(1)}¢`;
+const pct = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(0)}%`);
+const usd = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+const days = (v: number | null) => (v == null ? '—' : v < 10 ? v.toFixed(1) : Math.round(v).toString());
+const fmtScan = (iso: string | null) => (iso ? new Date(iso).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : 'never');
+
+export function ScreenerFilters({ values }: { values: Record<string, string | undefined> }) {
+  return (
+    <form method="get" action="/screener" className="scr-filters">
+      <label className="label">Family
+        <select name="family" defaultValue={values.family ?? ''}>
+          <option value="">all</option>
+          <option value="deadline">deadline</option>
+          <option value="threshold">threshold</option>
+          <option value="exclusive">exclusive</option>
+        </select>
+      </label>
+      <label className="label">Min net ¢
+        <input name="min" inputMode="decimal" defaultValue={values.min ?? ''} className="mono" />
+      </label>
+      <label className="label">Min size $
+        <input name="size" inputMode="decimal" defaultValue={values.size ?? ''} className="mono" />
+      </label>
+      <label className="label">Within days
+        <input name="days" inputMode="decimal" defaultValue={values.days ?? ''} className="mono" />
+      </label>
+      <label className="label scr-chk">
+        <input type="checkbox" name="all" value="1" defaultChecked={values.all === '1'} /> Show untradable
+      </label>
+      <button type="submit" className="mono">Apply</button>
+      <Link href="/screener" className="faint mono">Reset</Link>
+      <Styles />
+    </form>
+  );
+}
+
+export function ScreenerTable({ rows, scannedAt }: { rows: ScreenerRow[]; scannedAt: string | null }) {
+  if (rows.length === 0) {
+    return (
+      <div className="scr-state">
+        <div className="mono">No edges right now</div>
+        <div className="faint mono scr-detail">Last scan: {fmtScan(scannedAt)}</div>
+      </div>
+    );
+  }
+  return (
+    <>
+      <table className="scr-table">
+        <thead>
+          <tr>
+            <th>Family</th><th>Event</th><th>Trade</th>
+            <th className="r">Net/sh</th><th className="r">Ann.</th><th className="r">Size</th>
+            <th className="r">Days</th><th className="r">Quote age</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className={r.tradable ? '' : 'scr-untradable'}>
+              <td className="mono">{r.family}</td>
+              <td><Link href={r.href} className="scr-link">{r.event}</Link></td>
+              <td className="mono">{r.trade}</td>
+              <td className={`r mono ${r.netPerShare > 0 ? 'is-up' : 'is-down'}`}>{cents(r.netPerShare)}</td>
+              <td className="r mono">{pct(r.annualized)}</td>
+              <td className="r mono">{usd(r.sizeUsd)}</td>
+              <td className="r mono">{days(r.daysToResolution)}</td>
+              <td className="r mono">{fmtAge(r.ageSec)}</td>
+              <td className="mono">{r.tradable ? <span className="is-up">tradable</span> : <span className="conf-med">untradable: {r.reason ?? 'unknown'}</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="faint mono scr-detail">{rows.length} edge{rows.length === 1 ? '' : 's'} · last scan {fmtScan(scannedAt)}</div>
+    </>
+  );
+}
+
+/** Rendered once by the filters form (always present on the page). */
+function Styles() {
+  return (
+    <style>{`
+      .scr { padding: var(--sp-4); }
+      .scr-h { margin: 0 0 var(--sp-3); }
+      .scr-filters { display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--sp-3); margin-bottom:var(--sp-4); }
+      .scr-filters label { display:flex; flex-direction:column; gap:var(--sp-1); }
+      .scr-filters .scr-chk { flex-direction:row; align-items:center; }
+      .scr-filters select, .scr-filters input:not([type=checkbox]), .scr-filters button {
+        background:var(--bg-card); color:var(--text); border:1px solid var(--border-strong);
+        border-radius:0; padding:var(--sp-1) var(--sp-2); font-size:var(--fs-body); }
+      .scr-filters input:not([type=checkbox]) { width:88px; }
+      .scr-filters button { cursor:pointer; }
+      .scr-table { width:100%; border-collapse:collapse; font-size:var(--fs-body); }
+      .scr-table th { text-align:left; font-family:var(--font-mono); font-size:var(--fs-micro);
+        text-transform:uppercase; letter-spacing:var(--track-label); color:var(--text-muted);
+        font-weight:400; padding:var(--sp-2); border-bottom:1px solid var(--border-strong); }
+      .scr-table td { padding:var(--sp-2); border-bottom:1px solid var(--border); vertical-align:top; }
+      .scr-table .r { text-align:right; }
+      .scr-link { color:var(--text); }
+      .scr-link:hover { text-decoration:underline; }
+      .scr-untradable td { color:var(--text-faint); }
+      .scr-untradable .scr-link { color:var(--text-faint); }
+      .scr-state { padding:var(--sp-8) var(--sp-4); border:1px solid var(--border); }
+      .scr-detail { margin-top:var(--sp-2); font-size:var(--fs-tiny); }
+    `}</style>
+  );
+}
