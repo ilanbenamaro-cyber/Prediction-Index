@@ -88,6 +88,23 @@ const dateTokenCount = (q) => {
   return (t.match(/§/g) ?? []).length;
 };
 
+/** Date FORM of a deadline question, mirroring parseByDeadline's precedence on the text after
+ *  by/before: 'full' (month+day+year, or numeric), 'month' (month+year), 'quarter', 'year'
+ *  ("before 2027", "end of 2026"). Mixed forms do not nest by key ("before 2027" keys to Dec 31). */
+export function deadlineDateForm(question) {
+  const m = String(question ?? '').toLowerCase().match(/\b(?:by|before)\b([^?]*)/);
+  if (!m) return null;
+  const s = m[1];
+  if (/end of \d{4}/.test(s)) return 'year';
+  const md = s.match(/(january|february|march|april|may|june|july|august|september|october|november|december)\s*(?:(\d{1,2})(?:st|nd|rd|th)?(?!\d))?(?:,?\s*(\d{4}))?/);
+  if (md) return md[2] ? 'full' : 'month';
+  const num = s.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  if (num && Number(num[1]) >= 1 && Number(num[1]) <= 12 && Number(num[2]) >= 1 && Number(num[2]) <= 31) return 'full';
+  if (/q[1-4]/.test(s)) return 'quarter';
+  if (/\d{4}/.test(s)) return 'year';
+  return null;
+}
+
 // NOTE: parseByDeadline does not parse abbreviated months ("Mar", "Jun"): such boards are simply
 // not classified as deadline (coverage gap, safe).
 function tryDeadline(rows) {
@@ -96,6 +113,9 @@ function tryDeadline(rows) {
   if (rows.some((r) => dateTokenCount(r.m.question) > 1)) return null;
   const parsed = rows.map((r) => parseByDeadline(r.m.question));
   if (parsed.some((p) => !p || p.yearless)) return null;
+  // every leg must share one date granularity ("before 2027" vs "before June 30, 2027" → null)
+  const forms = rows.map((r) => deadlineDateForm(r.m.question));
+  if (forms.some((f) => f == null || f !== forms[0])) return null;
   const keys = parsed.map((p) => p.key);
   if (!distinct(keys)) return null;
   return { family: 'deadline', rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };

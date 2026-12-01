@@ -307,3 +307,16 @@ test('negRisk event with some closed legs → exclusive over open named legs onl
   assert.equal(s.family, 'exclusive');
   assert.equal(s.legs.length, 2);
 });
+
+test('deadline: mixed date granularity across legs → null; uniform granularity → deadline', () => {
+  for (const qs of [
+    ['Will X happen before 2027?', 'Will X happen before June 30, 2027?'],
+    ['Will X happen before July 2027?', 'Will X happen before July 15, 2027?'],
+    ['Will X happen by 2027?', 'Will X happen by March 31, 2027?'],
+  ]) assert.equal(classifyEventStructure(thrBoard(qs)), null, qs.join(' | '));
+  for (const qs of [
+    ['Will X happen by March 31, 2026?', 'Will X happen by June 30, 2026?'],
+    ['Will X happen by Q1 2026?', 'Will X happen by Q2 2026?'],
+    ['Will X happen by end of 2026?', 'Will X happen by end of 2027?'],
+  ]) assert.equal(classifyEventStructure(thrBoard(qs))?.family, 'deadline', qs.join(' | '));
+});
