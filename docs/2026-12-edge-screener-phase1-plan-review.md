@@ -71,7 +71,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
   - `classifyEventStructure(event) → Structure | null`, where `event = { id, slug, title, negRisk, markets: [{ id, question, description, resolutionSource, active, closed, acceptingOrders, endDate, clobTokenIds, outcomes }] }` (the gamma shape after `parseClobTokenIds`).
   - `Structure = { family: 'deadline'|'threshold'|'exclusive', eventId, legs: Leg[], direction?: 'above'|'below' }`.
   - `Leg = { marketId, question, key: number, yesToken: string, noToken: string, endDate: string|null }`, sorted by `key` ascending (for `exclusive`, `key` = index).
-  - `sameRules(markets) → boolean` (exported for tests).
+  - `sameRules(markets, family) → boolean` (exported for tests).
 
 - [ ] **Step 1: Write the failing tests.** Build events with a small `ev(markets, extra)` helper. The tests and their assertions:
   - `deadline board → family 'deadline', legs sorted by deadline`: three "X by March 31, 2026 / June 30, 2026 / Dec 31, 2026?" legs, sharing description "…resolves YES if X happens by {date}…" with the dates differing → `family === 'deadline'`, `legs.map(l=>l.key)` strictly ascending.
@@ -85,7 +85,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
   - `differing resolutionSource → null`; `descriptions that differ beyond the masked token → null`.
   - `leg without clobTokenIds is dropped` (gotcha 4).
 - [ ] **Step 2: Run** `node --test test/edges-structure.test.js` → FAIL (module not found).
-- [ ] **Step 3: Implement `core/edges/structure.js`.** Order: drop inactive/closed/non-accepting/tokenless legs → if < 2 legs return null → `sameRules` else null → deadline (every leg parses with `parseByDeadline`, none yearless, keys distinct) → threshold (every leg parses a single bound with the same direction and unit, keys distinct) → exclusive (`negRisk === true`) → null. Masking for `sameRules`: replace every date-like and money/percent token in `description` with `§` before comparing.
+- [ ] **Step 3: Implement `core/edges/structure.js`.** Order: drop inactive/closed/non-accepting/tokenless legs → if < 2 legs return null → pick the family: deadline (every leg parses with `parseByDeadline`, none yearless, keys distinct) → threshold (every leg parses a single bound with the same direction and unit, keys distinct) → exclusive (`negRisk === true`) → else null → then apply `sameRules(markets, family)`; if it fails return null. `sameRules(markets, family)`: every leg has an equal `resolutionSource`; for `deadline`/`threshold` the `description` texts must also be identical once every date-like and money/percent token is replaced with `§`. For `exclusive` the descriptions name different outcomes by design, so only `resolutionSource` equality is checked (negRisk already asserts one shared resolution).
 - [ ] **Step 4: Run** `node --test test/edges-structure.test.js` → PASS; `npm test` → all green.
 - [ ] **Step 5: Commit** `git commit -m "feat(edges): text-only structure classifier + same-rules guard"`
 
@@ -100,12 +100,12 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 **Interfaces:**
 - Produces:
   - `normalizeAsks(book) → Level[] | null`, where `book = { asks: [{price: string|number, size: string|number}] }` and `Level = { price: number, size: number }`, sorted ascending by price. Returns `null` (no witness) when asks are empty, or when every level is invalid (price ≤ 0 or ≥ 1, size ≤ 0, non-finite).
-  - `walkBasket(ladders: Level[][], payout: number, feeOf: (price:number)=>number, maxLevels = 10) → Walk | null`, where `Walk = { shares, cost, gross, net, perShareCost, levelsUsed: Level[][] }`. It buys one share of every leg per unit, takes the minimum remaining size at each leg's current level, and stops when the marginal per-share `payout − Σ(price + feeOf(price))` ≤ 0 or a ladder is exhausted. Returns `null` if any ladder is `null` or if the first unit is not profitable before fees (gross ≤ 0).
+  - `walkBasket(ladders: Level[][], payout: number, feeOfs: Array<(price:number)=>number>, maxLevels = 10) → Walk | null`, where `feeOfs[i]` is leg i's per-share fee function and `Walk = { shares, cost, fees, gross, net, perShareCost, levelsUsed: Level[][] }` (`cost` excludes fees; `gross = shares × payout − cost`; `net = gross − fees`). It buys one share of every leg per unit, takes the minimum remaining size at each leg's current level, and stops when the marginal per-share `payout − Σ(price_i + feeOfs[i](price_i))` ≤ 0, `maxLevels` steps are used, or a ladder is exhausted. **The first step is always taken when its pre-fee margin `payout − Σprice_i` > 0**, even if fees make it ≤ 0, so the caller can report `net_not_positive`. Returns `null` if any ladder is `null` or the first step's pre-fee margin ≤ 0.
 
 - [ ] **Step 1: Write the failing tests.**
   - `empty asks → null`; `asks with price 1.0 and 0 only → null`; `unsorted asks → sorted ascending` (Review Focus 5).
   - `two-leg pair, payout 1`: ladders `[[{0.40,100},{0.45,50}], [{0.55,80}]]`, zero fee → walks 80 shares at 0.95 (the next level 0.45+0.55 = 1.00 has no edge) → `shares 80`, `perShareCost 0.95`, `gross ≈ 4.00`, `net ≈ 4.00`.
-  - `fees can remove the edge`: same ladders, `feeOf = p => 0.03` → the first unit is 0.95 + 0.06 = 1.01 > 1 → `net ≤ 0` (the walk still returns its gross; `detectEdges` decides tradability).
+  - `fees can remove the edge`: same ladders, each `feeOfs[i] = p => 0.03` → the first step is taken (pre-fee 0.95 < 1) and the walk stops there: `shares 80`, `gross ≈ 4.00`, `fees ≈ 4.80`, `net ≈ −0.80`.
   - `NO basket of 3 legs, payout 2`: ladders each `[{0.60,10}]` → cost 1.80 per unit, `gross ≈ 2.0` for 10 shares.
   - `a null ladder → null`.
 - [ ] **Step 2: Run** `node --test test/edges-book.test.js` → FAIL.
@@ -124,7 +124,8 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 **Interfaces:**
 - Consumes: `Structure`/`Leg` (Task 1), `normalizeAsks`, `walkBasket` (Task 2).
 - Produces:
-  - `detectEdges(structure, books, { feeBpsOf, now }) → Edge[]`, where `books: Map<tokenId, {asks}>` and `feeBpsOf(tokenId) → number | null` (null = unknown).
+  - `detectEdges(structure, books, { feeFnOf, now }) → Edge[]`, where `books: Map<tokenId, {asks}>` and `feeFnOf(tokenId) → ((price:number)=>number) | null` returns the per-share fee function for that token, or null when the fee is unknown. (The fee formula itself is filled in by Task 4 from the spike; core never hardcodes it.) When unknown, the walk uses a zero fee for that leg and the edge is marked `fee_unknown`.
+  - `canonicalJson(value) → string` (sorted keys, no whitespace), exported; `booksSha256` hashes `canonicalJson(booksUsed)`. Task 8's in-browser recompute imports this same function.
   - `Edge = { id, family, eventId, legs: [{ marketId, token, side: 'YES'|'NO', question }], payout, shares, perShareCost, gross, net, netPerShare, annualized: number|null, daysToResolution: number|null, tradable: boolean, reason: string|null, booksSha256, booksUsed, computedAt }`.
   - `validateEdge(edge) → { ok: true } | { ok: false, errors }` (ajv 2020, same pattern as `core/validate.js`).
   - `edgeId(family, eventId, legs) → string`: the first 16 hex chars of sha256(`family|eventId|` + legs sorted by token as `token:side`, joined by `,`).
@@ -164,8 +165,8 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 - Produces (the contract the future streaming worker must also meet):
   - `listUniverse() → Promise<Event[]>`: active events with ≥ 2 markets, in the `classifyEventStructure` input shape, with `clobTokenIds` parsed via `parseClobTokenIds`.
   - `getBooks(tokenIds: string[]) → Promise<Map<string, {asks}>>`: missing tokens are absent from the map (never filled with defaults).
-  - `getFeeBps(tokenId) → number | null`.
-  - `createPoller({ fetchImpl = fetch, userAgent }) → { listUniverse, getBooks, getFeeBps }`.
+  - `feeFnOf(tokenId) → ((price:number)=>number) | null` (the formula from the spike; null when unknown), available after `listUniverse`/`getBooks` have loaded that token's market.
+  - `createPoller({ fetchImpl = fetch, userAgent }) → { listUniverse, getBooks, feeFnOf }`.
 - Endpoint details from Task 0: gamma paging `[FILL FROM SPIKE]`; books endpoint and batch size `[FILL FROM SPIKE]`; fee field `[FILL FROM SPIKE]`.
 
 - [ ] **Step 1: Write the failing tests** with an injected `fetchImpl` that records URLs and returns fixtures: paging stops on a short page; single-market events are filtered out; tokens are batched at the spike's batch size; a 429 or 5xx response rejects loudly (no partial map is returned as complete); a token absent from the response is absent from the map; the User-Agent header is sent.
@@ -208,7 +209,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 - Test: `test/scan-run.test.js`
 
 **Interfaces:**
-- Produces: `runScan(deps, { budgetMs, now }) → Promise<ScanSummary>`, where `deps = { ingest: {listUniverse,getBooks,getFeeBps}, store: {readCurrent,writeScan}, log }` and `ScanSummary = { status: 'complete'|'aborted', events, structures, edges, tradable, opened, resized, closed, ms, reason? }`.
+- Produces: `runScan(deps, { budgetMs, now }) → Promise<ScanSummary>`, where `deps = { ingest: {listUniverse,getBooks,feeFnOf}, store: {readCurrent,writeScan}, log }` and `ScanSummary = { status: 'complete'|'aborted', events, structures, edges, tradable, opened, resized, closed, ms, reason? }`.
 - Behavior: classify every event → collect tokens for structured events only → `getBooks` → `detectEdges` → `validateEdge` (an invalid edge is logged loudly and dropped) → if every step finished within `budgetMs` and no fetch failed: `diffEdges` + `writeScan`; otherwise return `status:'aborted'` and **write nothing** (Review Focus 1).
 - The route copies `/api/snapshot`'s timing-safe `CRON_SECRET` bearer check (fail closed), `runtime='nodejs'`, `dynamic='force-dynamic'`, `maxDuration` from the Task 0 findings, and `budgetMs = (maxDuration − 5) × 1000`.
 
@@ -244,7 +245,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 - Create: `app/(app)/edge/[id]/page.tsx`, `components/screener/EdgeDetail.tsx`
 - Test: `test/edge-detail-format.test.js` (pure formatting helpers)
 
-**Content:** the event and each leg (side, question, link to Polymarket); the walked book levels per leg; the maths, shown as `payout − cost − fees = net`, per share and total; size and annualized; the books' sha256 with a "recompute" check that re-hashes `booksUsed` client-side (reuse the `HashVerify` pattern); a fixed **resolution-risk note** (UMA disputes or ambiguous wording can break the guarantee; same-rules guard applied); first-seen time; a closed edge's history from `edge_events`.
+**Content:** the event and each leg (side, question, link to Polymarket); the walked book levels per leg; the maths, shown as `payout − cost − fees = net`, per share and total; size and annualized; the books' sha256 with a "recompute" check that re-hashes `booksUsed` client-side (reuse the `HashVerify` pattern and Task 3's `canonicalJson`); a fixed **resolution-risk note** (UMA disputes or ambiguous wording can break the guarantee; same-rules guard applied); first-seen time; a closed edge's history from `edge_events`.
 
 - [ ] **Step 1: Write the failing tests** for the maths-line and trade-text formatters. **Step 2:** run → FAIL. **Step 3:** implement. **Step 4:** `npm test` + `tsc` + build green.
 - [ ] **Step 5: Playwright check:** open from a screener row; the hash recompute shows a match; tampering with one level in-page shows a mismatch; 0 console errors.
