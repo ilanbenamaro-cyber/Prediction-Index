@@ -119,6 +119,7 @@ set -a; . <(sed 's/^export //' .env.local); set +a; export SUPABASE_ANON_KEY="$N
 node scripts/verify-phase2b-isolation.mjs   # THE RLS regression proof; red = P0, re-run after any auth change
 node scripts/verify-invite-flows.mjs        # 45 checks; also verify-phase2b-auth / -watchlist, verify-2c*, verify-gc-browse
 BASE_URL=http://localhost:<port> node scripts/verify-history.mjs   # needs server + CRON_SECRET; DEV ONLY
+node scripts/verify-plausibility.mjs --prod   # monitor R1–R15, READ-ONLY; dev skips R1–R6 (no cron there)
 ```
 
 The full gate table (runs-where, live-API dependency, "if red, check first") is in the archived primer.
