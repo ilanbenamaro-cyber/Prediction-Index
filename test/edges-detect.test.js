@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { detectEdges, canonicalJson, edgeId } from '../core/edges/detect.js';
+import { validateEdge } from '../core/edges/validate.js';
+
+const NOW = new Date('2026-12-01T00:00:00Z');
+const leg = (n, key, endDate = '2027-03-31T00:00:00Z') => ({ marketId: `m${n}`, question: `Q${n}`, key, yesToken: `y${n}`, noToken: `n${n}`, endDate });
+const book = (price, size = 100) => ({ asks: [{ price: String(price), size: String(size) }] });
+const zeroFee = () => () => 0;
+const opts = { feeFnOf: zeroFee, now: NOW };
+
+const deadline = () => ({ family: 'deadline', eventId: 'e1', legs: [leg(1, 1, '2027-03-31T00:00:00Z'), leg(2, 2, '2027-06-30T00:00:00Z')] });
+
+test('deadline contradiction is found', () => {
+  const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  const edges = detectEdges(deadline(), books, opts);
+  assert.equal(edges.length, 1);
+  const e = edges[0];
+  assert.deepEqual(e.legs.map((l) => [l.marketId, l.side]), [['m2', 'YES'], ['m1', 'NO']]);
+  assert.equal(e.perShareCost, 0.87);
+  assert.equal(e.netPerShare, 0.13);
+  assert.equal(e.tradable, true);
+  assert.equal(e.reason, null);
+  assert.equal(e.computedAt, NOW.toISOString());
+  assert.ok(e.daysToResolution > 100 && e.annualized > 0);
+});
+
+test('consistent board yields no edge', () => {
+  const books = new Map([['n1', book(0.60)], ['y2', book(0.55)]]);
+  assert.deepEqual(detectEdges(deadline(), books, opts), []);
+});
+
+test('fee unknown -> tradable false, reason fee_unknown', () => {
+  const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  const [e] = detectEdges(deadline(), books, { feeFnOf: () => null, now: NOW });
+  assert.equal(e.tradable, false);
+  assert.equal(e.reason, 'fee_unknown');
+});
+
+test('fees above the gap -> tradable false, reason net_not_positive', () => {
+  const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  const [e] = detectEdges(deadline(), books, { feeFnOf: () => () => 0.1, now: NOW });
+  assert.equal(e.tradable, false);
+  assert.equal(e.reason, 'net_not_positive');
+});
+
+test('missing book on one leg -> no edge', () => {
+  assert.deepEqual(detectEdges(deadline(), new Map([['n1', book(0.42)]]), opts), []);
+  assert.deepEqual(detectEdges(deadline(), new Map([['n1', book(0.42)], ['y2', { asks: [] }]]), opts), []);
+});
+
+test("threshold 'below' pairs the right sides", () => {
+  const s = { family: 'threshold', eventId: 'e2', direction: 'below', legs: [leg(1, 10), leg(2, 20)] };
+  // below: YES on high (leg 2) + NO on low (leg 1)
+  const books = new Map([['y2', book(0.3)], ['n1', book(0.3)]]);
+  const [e] = detectEdges(s, books, opts);
+  assert.deepEqual(e.legs.map((l) => [l.marketId, l.side]), [['m2', 'YES'], ['m1', 'NO']]);
+  const sa = { ...s, direction: 'above' };
+  const booksA = new Map([['y1', book(0.3)], ['n2', book(0.3)]]);
+  const [ea] = detectEdges(sa, booksA, opts);
+  assert.deepEqual(ea.legs.map((l) => [l.marketId, l.side]), [['m1', 'YES'], ['m2', 'NO']]);
+});
+
+test('exclusive NO basket of 4 legs at 0.70 each -> payout 3, perShareCost 2.80', () => {
+  const s = { family: 'exclusive', eventId: 'e3', legs: [1, 2, 3, 4].map((n) => leg(n, n)) };
+  const books = new Map([1, 2, 3, 4].map((n) => [`n${n}`, book(0.7)]));
+  const [e] = detectEdges(s, books, opts);
+  assert.equal(e.payout, 3);
+  assert.equal(e.perShareCost, 2.8);
+  assert.equal(e.legs.length, 4);
+});
+
+test('exclusive basket skips a leg with empty NO asks and uses payout k - 1', () => {
+  const s = { family: 'exclusive', eventId: 'e3', legs: [1, 2, 3, 4].map((n) => leg(n, n)) };
+  const books = new Map([['n1', book(0.6)], ['n2', book(0.6)], ['n3', book(0.6)], ['n4', { asks: [] }]]);
+  const [e] = detectEdges(s, books, opts);
+  assert.equal(e.payout, 2);
+  assert.equal(e.legs.length, 3);
+  assert.ok(e.legs.every((l) => l.marketId !== 'm4'));
+  // k < 2 -> no edge
+  assert.deepEqual(detectEdges(s, new Map([['n1', book(0.3)]]), opts), []);
+});
+
+test('edgeId is stable across leg order', () => {
+  const a = [{ token: 'a', side: 'YES' }, { token: 'b', side: 'NO' }];
+  assert.equal(edgeId('deadline', 'e', a), edgeId('deadline', 'e', [...a].reverse()));
+  assert.match(edgeId('deadline', 'e', a), /^[0-9a-f]{16}$/);
+});
+
+test('booksSha256 changes when one level changes', () => {
+  const b1 = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  const b2 = new Map([['n1', book(0.42)], ['y2', book(0.46)]]);
+  const [e1] = detectEdges(deadline(), b1, opts);
+  const [e2] = detectEdges(deadline(), b2, opts);
+  assert.notEqual(e1.booksSha256, e2.booksSha256);
+});
+
+test('canonicalJson sorts keys, no whitespace', () => {
+  assert.equal(canonicalJson({ b: 1, a: [{ d: 2, c: 3 }] }), '{"a":[{"c":3,"d":2}],"b":1}');
+});
+
+test('every returned edge passes validateEdge; missing booksSha256 fails', () => {
+  const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  const [e] = detectEdges(deadline(), books, opts);
+  assert.deepEqual(validateEdge(e), { ok: true });
+  const { booksSha256, ...bad } = e;
+  const r = validateEdge(bad);
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.length > 0);
+});

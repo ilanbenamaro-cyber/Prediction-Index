@@ -1,0 +1,107 @@
+// core/edges/detect.js — edge detection over a classified structure + order books. Pure, no I/O, no clock.
+// Never fabricates: legs without a valid ask ladder are left out / produce no edge.
+
+import { createHash } from 'node:crypto';
+import { normalizeAsks, walkBasket } from './book.js';
+
+const r6 = (x) => Math.round(x * 1e6) / 1e6;
+const DAY_MS = 86400000;
+
+/** Deterministic JSON: object keys sorted, no whitespace. */
+export function canonicalJson(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+}
+
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+
+export function edgeId(family, eventId, legs) {
+  const parts = legs.map((l) => `${l.token}:${l.side}`).sort();
+  return sha256(`${family}|${eventId}|${parts.join(',')}`).slice(0, 16);
+}
+
+function tokenOf(leg, side) {
+  return side === 'YES' ? leg.yesToken : leg.noToken;
+}
+
+/** Candidate baskets: arrays of { leg, side } plus the payout. */
+function candidates(structure, hasAsk) {
+  const { family, legs } = structure;
+  const out = [];
+  if (family === 'deadline') {
+    for (let i = 0; i < legs.length; i++)
+      for (let j = i + 1; j < legs.length; j++)
+        out.push({ payout: 1, picks: [{ leg: legs[j], side: 'YES' }, { leg: legs[i], side: 'NO' }] });
+  } else if (family === 'threshold') {
+    const below = structure.direction === 'below';
+    for (let i = 0; i < legs.length; i++)
+      for (let j = i + 1; j < legs.length; j++) {
+        const low = legs[i], high = legs[j];
+        out.push({ payout: 1, picks: below
+          ? [{ leg: high, side: 'YES' }, { leg: low, side: 'NO' }]
+          : [{ leg: low, side: 'YES' }, { leg: high, side: 'NO' }] });
+      }
+  } else if (family === 'exclusive') {
+    const picks = legs.filter((l) => hasAsk(l.noToken)).map((leg) => ({ leg, side: 'NO' }));
+    if (picks.length >= 2) out.push({ payout: picks.length - 1, picks });
+  }
+  return out;
+}
+
+export function detectEdges(structure, books, { feeFnOf, now } = {}) {
+  if (!structure || !Array.isArray(structure.legs)) return [];
+  if (typeof feeFnOf !== 'function') throw new TypeError('detectEdges: feeFnOf is required');
+  if (now === undefined || now === null) throw new TypeError('detectEdges: now is required');
+  const nowMs = now instanceof Date ? now.getTime() : Number(now);
+  if (!Number.isFinite(nowMs)) throw new TypeError('detectEdges: now must be a Date or ms number');
+  const computedAt = new Date(nowMs).toISOString();
+
+  const ladders = new Map();
+  const ladderOf = (token) => {
+    if (!ladders.has(token)) ladders.set(token, normalizeAsks(books.get(token)));
+    return ladders.get(token);
+  };
+  const hasAsk = (token) => ladderOf(token) !== null;
+
+  const edges = [];
+  for (const { payout, picks } of candidates(structure, hasAsk)) {
+    const tokens = picks.map((p) => tokenOf(p.leg, p.side));
+    const ls = tokens.map(ladderOf);
+    if (ls.some((l) => l === null)) continue;
+    const fns = tokens.map((t) => feeFnOf(t));
+    const feeUnknown = fns.some((f) => typeof f !== 'function');
+    const feeOfs = fns.map((f) => (typeof f === 'function' ? f : () => 0));
+    const walk = walkBasket(ls, payout, feeOfs);
+    if (!walk || !(walk.gross > 0)) continue;
+
+    const legs = picks.map((p, i) => ({ marketId: p.leg.marketId, token: tokens[i], side: p.side, question: p.leg.question }));
+    const netPerShare = r6(walk.net / walk.shares);
+    const ends = picks.map((p) => Date.parse(p.leg.endDate)).filter(Number.isFinite);
+    const daysToResolution = ends.length ? r6((Math.max(...ends) - nowMs) / DAY_MS) : null;
+    const annualized = daysToResolution !== null && daysToResolution >= 1
+      ? r6((netPerShare / walk.perShareCost) * 365 / daysToResolution) : null;
+    const tradable = walk.net > 0 && !feeUnknown;
+    edges.push({
+      id: edgeId(structure.family, structure.eventId, legs),
+      family: structure.family,
+      eventId: structure.eventId,
+      legs,
+      payout,
+      shares: walk.shares,
+      perShareCost: walk.perShareCost,
+      gross: walk.gross,
+      net: walk.net,
+      netPerShare,
+      annualized,
+      daysToResolution,
+      tradable,
+      reason: feeUnknown ? 'fee_unknown' : walk.net > 0 ? null : 'net_not_positive',
+      booksSha256: sha256(canonicalJson(walk.booksTouched)),
+      booksUsed: walk.booksTouched,
+      computedAt,
+    });
+  }
+  return edges;
+}
