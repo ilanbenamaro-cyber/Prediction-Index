@@ -120,7 +120,10 @@ test('threshold legs with different endDate / missing endDate → null', () => {
   const qs = ['Will BTC close above $100,000 on Dec 31?', 'Will BTC close above $110,000 on Jan 31?'];
   assert.equal(classifyEventStructure(thrBoard(qs, ['2026-12-31T00:00:00Z', '2027-01-31T00:00:00Z'])), null);
   assert.equal(classifyEventStructure(thrBoard(qs, ['2026-12-31T00:00:00Z', undefined])), null);
-  assert.ok(classifyEventStructure(thrBoard(qs, ['2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'])));
+  const same = ['Will BTC close above $100,000 on Dec 31?', 'Will BTC close above $110,000 on Dec 31?'];
+  assert.ok(classifyEventStructure(thrBoard(same, ['2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'])));
+  assert.equal(classifyEventStructure(thrBoard(same, ['2026-12-31T00:00:00Z', '2027-01-31T00:00:00Z'])), null);
+  assert.equal(classifyEventStructure(thrBoard(same, ['2026-12-31T00:00:00Z', undefined])), null);
 });
 
 test('different question templates → null (threshold and deadline)', () => {
@@ -138,6 +141,35 @@ test('positive direction: "or less" → below, "or more" → above', () => {
   assert.equal(lo.direction, 'below');
   const hi = classifyEventStructure(thrBoard(['Will BTC close at $100,000 or more on Dec 31?', 'Will BTC close at $110,000 or more on Dec 31?']));
   assert.equal(hi.direction, 'above');
+});
+
+test('no/nothing comparators are negation → null', () => {
+  for (const w of ['no more than', 'no less than', 'nothing less than', 'no higher than', 'no greater than']) {
+    assert.equal(classifyEventStructure(thrBoard([`Will BTC close ${w} $100,000 on Dec 31?`, `Will BTC close ${w} $110,000 on Dec 31?`])), null, w);
+  }
+});
+
+test('deadline template: money/percent must match exactly; same strike still deadline', () => {
+  for (const qs of [
+    ['Will BTC be above $100,000 by March 31, 2026?', 'Will BTC be above $150,000 by June 30, 2026?'],
+    ['Will CPI exceed 3% by March 31, 2026?', 'Will CPI exceed 4% by June 30, 2026?'],
+    ['Will X acquire Y for $5B by March 31, 2026?', 'Will X acquire Y for $10B by June 30, 2026?'],
+  ]) assert.equal(classifyEventStructure(thrBoard(qs)), null, qs[0]);
+  const ok = classifyEventStructure(thrBoard(['Will BTC be above $100,000 by March 31, 2026?', 'Will BTC be above $100,000 by June 30, 2026?']));
+  assert.equal(ok.family, 'deadline');
+});
+
+test('threshold template: one $ token, everything else exact', () => {
+  for (const qs of [
+    ['Will BTC close above $100,000 on Dec 30?', 'Will BTC close above $110,000 on Dec 31?'],
+    ['Will BTC close above $100,000 on Dec 31, 2026?', 'Will BTC close above $110,000 on Dec 31, 2027?'],
+    ['Will BTC close above $100,000 in Q1?', 'Will BTC close above $110,000 in Q2?'],
+    ['Will BTC close above $100,000 if ETH above $5,000?', 'Will BTC close above $110,000 if ETH above $9,000?'],
+    ['Will BTC close above $100,000 with 5% cap?', 'Will BTC close above $110,000 with 50% cap?'],
+  ]) assert.equal(classifyEventStructure(thrBoard(qs)), null, qs[0]);
+  const ok = classifyEventStructure(thrBoard(['Will BTC close above $100,000 on Dec 31?', 'Will BTC close above $110,000 on Dec 31?']));
+  assert.equal(ok.family, 'threshold');
+  assert.equal(ok.direction, 'above');
 });
 
 const named = (extra = {}) => ev([

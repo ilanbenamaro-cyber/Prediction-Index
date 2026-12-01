@@ -63,16 +63,26 @@ function isYesNo(m, tokens) {
   return Array.isArray(o) && o.length === 2 && String(o[0]).toLowerCase() === 'yes' && String(o[1]).toLowerCase() === 'no';
 }
 
-const NEGATION_RE = /\b(not|never|fail|fails|failed|won't|doesn't|isn't|aren't|wasn't|without)\b|n't\b/i;
+const NEGATION_RE = /\b(not|never|fail|fails|failed|no|nothing|neither|nor|cannot|can't|won't|doesn't|isn't|aren't|wasn't|without)\b|n't\b/i;
 const hasNegation = (rows) => rows.some((r) => NEGATION_RE.test(String(r.m.question ?? '')));
-/** One contract template: questions identical once dates/money/percents are masked. */
-const sameTemplate = (rows) => {
-  const t0 = maskText(rows[0].m.question);
-  return rows.every((r) => maskText(r.m.question) === t0);
+const norm = (t) => t.replace(/§(?:\s*§)+/g, '§').replace(/\s+/g, ' ').trim();
+/** DEADLINE template: mask ONLY date-like tokens; money/percent must match exactly across legs. */
+const dateMask = (q) => norm(MASKS.slice(2).reduce((t, re) => t.replace(re, '§'), String(q ?? '').toLowerCase()));
+const sameDeadlineTemplate = (rows) => rows.every((r) => dateMask(r.m.question) === dateMask(rows[0].m.question));
+/** THRESHOLD template: exactly ONE $<number> token per leg, masked; everything else must match exactly. */
+function thresholdTemplate(q) {
+  const t = String(q ?? '').toLowerCase();
+  const re = new RegExp(MASKS[0].source, 'g');
+  if ((t.match(re) ?? []).length !== 1) return null;
+  return norm(t.replace(re, '§'));
+}
+const sameThresholdTemplate = (rows) => {
+  const t = rows.map((r) => thresholdTemplate(r.m.question));
+  return t[0] != null && t.every((x) => x === t[0]);
 };
 
 function tryDeadline(rows) {
-  if (hasNegation(rows) || !sameTemplate(rows)) return null;
+  if (hasNegation(rows) || !sameDeadlineTemplate(rows)) return null;
   const parsed = rows.map((r) => parseByDeadline(r.m.question));
   if (parsed.some((p) => !p || p.yearless)) return null;
   const keys = parsed.map((p) => p.key);
@@ -100,7 +110,7 @@ function wordedDirection(q) {
 
 function tryThreshold(rows) {
   const qs = rows.map((r) => String(r.m.question ?? ''));
-  if (hasNegation(rows) || !sameTemplate(rows)) return null;
+  if (hasNegation(rows) || !sameThresholdTemplate(rows)) return null;
   // all legs must settle at the same instant (a Dec-31 and a Jan-31 leg do not nest)
   const ends = rows.map((r) => Date.parse(r.m.endDate));
   if (ends.some((t) => !Number.isFinite(t)) || ends.some((t) => t !== ends[0])) return null;
