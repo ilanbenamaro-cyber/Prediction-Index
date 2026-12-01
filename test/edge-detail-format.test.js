@@ -1,7 +1,7 @@
 // test/edge-detail-format.test.js — pure helpers behind the edge detail page (lib/edge-format.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mathsLine, fmtUsd2, fmtShares, levelRows, fmtUtc, historyRows, RESOLUTION_RISK_NOTE, legTitle, tamperCanonical, statusLabel, fillLine } from '../lib/edge-format.mjs';
+import { mathsLine, fmtUsd2, fmtShares, levelRows, fmtUtc, historyRows, RESOLUTION_RISK_NOTE, legTitle, tamperCanonical, statusLabel, fillLine, edgeStatus } from '../lib/edge-format.mjs';
 
 const edge = (o = {}) => ({
   id: 'a'.repeat(16), family: 'deadline', eventId: 'e1',
@@ -100,4 +100,14 @@ test('tamperCanonical changes exactly the first size digit', () => {
   const t = tamperCanonical(c);
   assert.notEqual(t, c);
   assert.equal(t, '[[{"price":0.5,"size":70},{"price":0.52,"size":40}]]');
+});
+
+test('edgeStatus: closed is neutral "closed (no longer current)", stale is neutral, never green', () => {
+  const NOWMS = Date.parse('2026-12-01T12:00:00Z');
+  assert.deepEqual(edgeStatus(edge(), { current: true, nowMs: NOWMS }), { text: 'tradable', tone: 'up' });
+  assert.deepEqual(edgeStatus(edge(), { current: false, nowMs: NOWMS }), { text: 'closed (no longer current)', tone: 'neutral' });
+  assert.deepEqual(edgeStatus(edge({ computedAt: '2026-12-01T11:50:00Z' }), { current: true, nowMs: NOWMS }),
+    { text: 'stale — not tradable now', tone: 'neutral' });
+  assert.deepEqual(edgeStatus(edge({ tradable: false, reason: 'below_min_order' }), { current: true, nowMs: NOWMS }),
+    { text: 'untradable: below_min_order', tone: 'warn' });
 });

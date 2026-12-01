@@ -1,13 +1,20 @@
 // components/screener/ScreenerTable.tsx — LEDGER-style edge table (0 radius, mono numbers,
 // colour = meaning). Pure presentational server components; no client JS.
 import Link from 'next/link';
-import { fmtAge, fmtCents, fmtPct, fmtDays, fmtUsd } from '@/lib/screener-format.mjs';
+import { fmtAge, fmtCents, fmtPct, fmtDays, fmtUsd, rowStatus, SIZE_NOTE } from '@/lib/screener-format.mjs';
 
 export interface ScreenerRow {
   id: string; family: string; event: string; trade: string;
   netPerShare: number; annualized: number | null; sizeUsd: number;
   daysToResolution: number | null; ageSec: number | null;
-  tradable: boolean; reason: string | null; href: string;
+  stale: boolean; tradable: boolean; reason: string | null; href: string;
+}
+
+const TONE: Record<string, string> = { up: 'is-up', warn: 'conf-med', neutral: 'faint' };
+
+export function StaleBanner({ text }: { text: string | null }) {
+  if (!text) return null;
+  return <div className="scr-banner mono" role="alert" data-field="stale-banner">{text}</div>;
 }
 
 const fmtScan = (iso: string | null) => (iso ? new Date(iso).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : 'never');
@@ -62,21 +69,25 @@ export function ScreenerTable({ rows, scannedAt }: { rows: ScreenerRow[]; scanne
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {rows.map((r) => {
+            const st = rowStatus(r);
+            return (
             <tr key={r.id} className={r.tradable ? '' : 'scr-untradable'}>
               <td className="mono">{r.family}</td>
               <td><Link href={r.href} className="scr-link">{r.event}</Link></td>
               <td className="mono">{r.trade}</td>
-              <td className={`r mono ${r.netPerShare > 0 ? 'is-up' : 'is-down'}`}>{fmtCents(r.netPerShare)}</td>
+              <td className={`r mono ${r.netPerShare > 0 ? (r.tradable ? 'is-up' : '') : 'is-down'}`}>{fmtCents(r.netPerShare)}</td>
               <td className="r mono">{fmtPct(r.annualized)}</td>
               <td className="r mono">{fmtUsd(r.sizeUsd)}</td>
               <td className="r mono">{fmtDays(r.daysToResolution)}</td>
               <td className="r mono">{fmtAge(r.ageSec)}</td>
-              <td className="mono">{r.tradable ? <span className="is-up">tradable</span> : <span className="conf-med">untradable: {r.reason ?? 'unknown'}</span>}</td>
+              <td className="mono"><span className={TONE[st.tone]} data-field="status">{st.text}</span></td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
+      <div className="faint mono scr-detail" data-field="size-note">{SIZE_NOTE}</div>
       <div className="faint mono scr-detail">{rows.length} edge{rows.length === 1 ? '' : 's'} · last scan {fmtScan(scannedAt)}</div>
     </>
   );
@@ -106,6 +117,7 @@ function Styles() {
       .scr-link:hover { text-decoration:underline; }
       .scr-untradable td { color:var(--text-faint); }
       .scr-untradable .scr-link { color:var(--text-faint); }
+      .scr-banner { border:1px solid var(--accent-amber); padding:var(--sp-2) var(--sp-3); margin-bottom:var(--sp-3); color:var(--text-muted); }
       .scr-state { padding:var(--sp-8) var(--sp-4); border:1px solid var(--border); }
       .scr-detail { margin-top:var(--sp-2); font-size:var(--fs-tiny); }
     `}</style>

@@ -3,7 +3,7 @@
 // search params applied by a plain GET form (no client JS).
 import { readScreener } from '@/lib/screener-read.mjs';
 import { parseParams } from '@/lib/screener-format.mjs';
-import { ScreenerTable, ScreenerFilters } from '@/components/screener/ScreenerTable';
+import { ScreenerTable, ScreenerFilters, StaleBanner } from '@/components/screener/ScreenerTable';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +33,10 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
           <div className="faint mono scr-detail">{error}</div>
         </div>
       ) : (
-        <ScreenerTable rows={result.rows} scannedAt={result.scannedAt} />
+        <>
+          <StaleBanner text={result.banner} />
+          <ScreenerTable rows={result.rows} scannedAt={result.scannedAt} />
+        </>
       )}
     </section>
   );

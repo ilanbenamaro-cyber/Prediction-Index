@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { fmtCents, fmtPct, fmtDays } from '@/lib/screener-format.mjs';
 import {
-  mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, legTitle, statusLabel, fillLine, RESOLUTION_RISK_NOTE,
+  mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
 } from '@/lib/edge-format.mjs';
 import { EdgeBooksVerify } from './EdgeBooksVerify';
 
@@ -13,26 +13,28 @@ interface Leg { marketId: string; token: string; side: 'YES' | 'NO'; question: s
 export interface EdgeData {
   id: string; family: string; eventId: string; legs: Leg[]; payout: number; maxLevels: number;
   shares: number; perShareCost: number; gross: number; net: number; netPerShare: number;
-  annualized: number | null; daysToResolution: number | null; tradable: boolean; reason: string | null;
+  annualized: number | null; daysToResolution: number | null; minOrderShares?: number | null; tradable: boolean; reason: string | null;
   booksSha256: string; booksUsed: Level[][]; computedAt: string;
 }
 export interface EdgeEvent { seq: number; kind: string; at: string; edge: EdgeData | null }
 
-export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, canonical }: {
-  edge: EdgeData; current: boolean; firstSeenAt: string; updatedAt: string; events: EdgeEvent[]; canonical: string;
+const TONE: Record<string, string> = { up: 'is-up', warn: 'conf-med', neutral: 'faint' };
+
+export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, canonical, nowMs }: {
+  edge: EdgeData; current: boolean; firstSeenAt: string; updatedAt: string; events: EdgeEvent[]; canonical: string; nowMs: number;
 }) {
   const m = mathsLine(edge);
-  const up = edge.netPerShare > 0 && !m.feesUnknown;
+  const st = edgeStatus(edge, { current, nowMs });
+  const live = st.tone === 'up'; // green only for a current, fresh, tradable edge
+  const netCls = (v: number) => (m.feesUnknown ? '' : v > 0 ? (live ? 'is-up' : '') : 'is-down');
   const hist = historyRows(events);
   return (
     <section className="ed">
       <div className="ed-nav"><Link href="/screener" className="mono">← Edge screener</Link></div>
       <h1 className="ed-h label">Edge {edge.id} · {edge.family}</h1>
       <div className="ed-status mono">
-        {edge.tradable && !edge.reason
-          ? <span className="is-up">{statusLabel(edge)}</span>
-          : <span className="conf-med" data-field="status">{statusLabel(edge)}</span>}
-        {!current && <span className="faint" data-field="closed"> · no longer current (closed)</span>}
+        <span className={TONE[st.tone]} data-field="status">{st.text}</span>
+        {!current && edge.reason && <span className="faint"> · last state: untradable: {edge.reason}</span>}
         <span className="faint"> · event {edge.eventId}</span>
       </div>
 
@@ -57,10 +59,11 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
         <div className="faint ed-key">payout − cost − fees = {m.netLabel} · asks walked up to {edge.maxLevels} level{edge.maxLevels === 1 ? '' : 's'}</div>
       </div>
       <dl className="ed-kv mono">
-        <div><dt className="label">{m.feesUnknown ? 'Net before fees / share' : 'Net / share'}</dt><dd className={m.feesUnknown ? '' : up ? 'is-up' : 'is-down'}>{fmtCents(edge.netPerShare)}</dd></div>
-        <div><dt className="label">{m.feesUnknown ? 'Net before fees' : 'Net total'}</dt><dd className={m.feesUnknown ? '' : edge.net > 0 ? 'is-up' : 'is-down'}>{fmtUsd2(edge.net)}</dd></div>
+        <div><dt className="label">{m.feesUnknown ? 'Net before fees / share' : 'Net / share'}</dt><dd className={netCls(edge.netPerShare)}>{fmtCents(edge.netPerShare)}</dd></div>
+        <div><dt className="label">{m.feesUnknown ? 'Net before fees' : 'Net total'}</dt><dd className={netCls(edge.net)}>{fmtUsd2(edge.net)}</dd></div>
         <div><dt className="label">Size</dt><dd>{fmtUsd2(edge.shares * edge.perShareCost)} · {fmtShares(edge.shares)} sh</dd></div>
         <div><dt className="label">Annualized</dt><dd>{fmtPct(edge.annualized)}</dd></div>
+        <div><dt className="label">Min order</dt><dd>{edge.minOrderShares == null ? '—' : `${fmtShares(edge.minOrderShares)} sh`}</dd></div>
         <div><dt className="label">Days to resolution</dt><dd>{fmtDays(edge.daysToResolution)}</dd></div>
         <div><dt className="label">First seen</dt><dd data-field="first-seen">{fmtUtc(firstSeenAt)}</dd></div>
         <div><dt className="label">{current ? 'Last scan' : 'Last seen'}</dt><dd>{fmtUtc(updatedAt)}</dd></div>

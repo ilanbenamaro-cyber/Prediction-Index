@@ -1,7 +1,7 @@
 // test/screener-read.test.js — pure helpers behind the screener page (lib/screener-read.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eventTitle, legLabels, tradeText, toRow, filterRows, sortRows, buildRows, parseParams, fmtAge, fmtCents, fmtPct, fmtDays } from '../lib/screener-format.mjs';
+import { eventTitle, legLabels, tradeText, toRow, filterRows, sortRows, buildRows, parseParams, fmtAge, fmtCents, fmtPct, fmtDays, isStale, staleBanner, rowStatus, STALE_MS, SIZE_NOTE } from '../lib/screener-format.mjs';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const mk = (o = {}) => ({
@@ -80,7 +80,7 @@ test('buildRows composes; scannedAt is max updated_at, null when empty', () => {
   const out = buildRows(db, {}, NOW);
   assert.equal(out.rows.length, 2);
   assert.equal(out.scannedAt, '2026-12-01T11:30:00.000Z');
-  assert.deepEqual(buildRows([], {}, NOW), { rows: [], scannedAt: null });
+  assert.deepEqual(buildRows([], {}, NOW), { rows: [], scannedAt: null, newestComputedAt: null, banner: null });
 });
 
 test('parseParams: strict, ignores junk', () => {
@@ -98,4 +98,58 @@ test('small-value floors', () => {
   assert.equal(fmtCents(0), '0.0¢'); assert.equal(fmtCents(-0.0004), '-0.0¢');
   assert.equal(fmtPct(0.004), '<1%'); assert.equal(fmtPct(0.5), '50%'); assert.equal(fmtPct(0), '0%'); assert.equal(fmtPct(null), '—');
   assert.equal(fmtDays(0.04), '<0.1'); assert.equal(fmtDays(0), '0.0'); assert.equal(fmtDays(3.25), '3.3'); assert.equal(fmtDays(30), '30');
+});
+
+test('isStale: older than 3 min (strict) or unparseable', () => {
+  assert.equal(STALE_MS, 180_000);
+  assert.equal(isStale(new Date(NOW - 180_000).toISOString(), NOW), false);
+  assert.equal(isStale(new Date(NOW - 180_001).toISOString(), NOW), true);
+  assert.equal(isStale('garbage', NOW), true);
+  assert.equal(isStale(new Date(NOW - 10_000).toISOString(), NOW), false);
+});
+
+test('stale row: never tradable, neutral status, hidden by default like untradable', () => {
+  const r = toRow(mk({ computedAt: new Date(NOW - 4 * 60_000).toISOString() }), NOW);
+  assert.equal(r.stale, true);
+  assert.equal(r.tradable, false);
+  assert.deepEqual(rowStatus(r), { text: 'stale — not tradable now', tone: 'neutral' });
+  assert.equal(filterRows([r], {}).length, 0);
+  assert.equal(filterRows([r], { includeUntradable: true }).length, 1);
+  const fresh = toRow(mk(), NOW);
+  assert.equal(fresh.stale, false);
+  assert.deepEqual(rowStatus(fresh), { text: 'tradable', tone: 'up' });
+  assert.deepEqual(rowStatus(toRow(mk({ tradable: false, reason: 'deadline_unverified' }), NOW)),
+    { text: 'untradable: deadline_unverified', tone: 'warn' });
+  // a stale row sorts after a live tradable one
+  assert.deepEqual(sortRows([r, fresh]).map((x) => x.stale), [false, true]);
+});
+
+test('staleBanner: newest computedAt older than 3 min -> banner with minutes; fresh/none -> null', () => {
+  assert.equal(staleBanner(new Date(NOW - 7 * 60_000 - 5000).toISOString(), NOW),
+    'Data is stale (last scan 7 min ago) — nothing here is tradable until the scan recovers.');
+  assert.equal(staleBanner(new Date(NOW - 60_000).toISOString(), NOW), null);
+  assert.equal(staleBanner(null, NOW), null);
+  const db = [{ id: 'x', edge: mk({ computedAt: new Date(NOW - 10 * 60_000).toISOString() }), updated_at: '2026-12-01T11:50:00Z' },
+    { id: 'y', edge: mk({ id: 'c'.repeat(16), computedAt: new Date(NOW - 5 * 60_000).toISOString() }), updated_at: '2026-12-01T11:55:00Z' }];
+  const out = buildRows(db, {}, NOW);
+  assert.equal(out.rows.length, 0); // both stale, hidden by default
+  assert.equal(out.newestComputedAt, new Date(NOW - 5 * 60_000).toISOString());
+  assert.match(out.banner, /last scan 5 min ago/);
+});
+
+test('size note: rows can share legs', () => {
+  assert.equal(SIZE_NOTE, 'Rows can share legs, so sizes are not additive across rows.');
+});
+
+test('readAllPages: pages 1000 at a time until a short page, nothing cut off', async () => {
+  const { readAllPages } = await import('../lib/screener-format.mjs');
+  const all = Array.from({ length: 2345 }, (_, i) => ({ id: String(i).padStart(5, '0') }));
+  const calls = [];
+  const got = await readAllPages(async (from, to) => { calls.push([from, to]); return { data: all.slice(from, to + 1), error: null }; });
+  assert.equal(got.length, 2345);
+  assert.deepEqual(calls, [[0, 999], [1000, 1999], [2000, 2999]]);
+  // exact multiple: one extra (empty) page, still complete
+  const two = Array.from({ length: 2000 }, (_, i) => ({ id: i }));
+  assert.equal((await readAllPages(async (f, t) => ({ data: two.slice(f, t + 1), error: null }))).length, 2000);
+  await assert.rejects(readAllPages(async () => ({ data: null, error: { message: 'boom' } })), /boom/);
 });
