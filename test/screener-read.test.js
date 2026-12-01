@@ -1,7 +1,7 @@
 // test/screener-read.test.js — pure helpers behind the screener page (lib/screener-read.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eventTitle, legLabels, tradeText, toRow, filterRows, sortRows, buildRows, parseParams, fmtAge } from '../lib/screener-read.mjs';
+import { eventTitle, legLabels, tradeText, toRow, filterRows, sortRows, buildRows, parseParams, fmtAge, fmtCents, fmtPct, fmtDays } from '../lib/screener-format.mjs';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const mk = (o = {}) => ({
@@ -18,20 +18,27 @@ const mk = (o = {}) => ({
 
 test('eventTitle: common word prefix; falls back to first question', () => {
   assert.equal(eventTitle(mk().legs), 'Will X happen by');
-  assert.equal(eventTitle([{ question: 'Alpha?' }, { question: 'Beta?' }]), 'Alpha?');
+  assert.equal(eventTitle([{ question: 'Alpha?' }, { question: 'Beta?' }]), 'Alpha? (+1 more)');
 });
 
 test('legLabels strip the shared prefix', () => {
   assert.deepEqual(legLabels(mk().legs), ['June 30?', 'March 31?']);
+  // short shared prefix (< 3 words): full questions, no stripping
+  const t = [{ question: 'Will Trump win the 2028 election?' }, { question: 'Will Vance win the 2028 election?' }];
+  assert.equal(eventTitle(t), 'Will Trump win the 2028 election? (+1 more)');
+  assert.deepEqual(legLabels(t), t.map((l) => l.question));
+  // prefix fully contains one question: full questions for ALL legs
+  const c = [{ question: 'Will X happen by' }, { question: 'Will X happen by June' }];
+  assert.deepEqual(legLabels(c), ['Will X happen by', 'Will X happen by June']);
 });
 
 test('tradeText per family', () => {
   assert.equal(tradeText(mk()), 'YES June 30? + NO March 31?');
   const th = mk({ family: 'threshold', legs: [
-    { side: 'YES', question: 'BTC above 100k' }, { side: 'NO', question: 'BTC above 90k' }] });
+    { side: 'YES', question: 'Will BTC be above 100k' }, { side: 'NO', question: 'Will BTC be above 90k' }] });
   assert.equal(tradeText(th), 'YES 100k + NO 90k');
   const ex = mk({ family: 'exclusive', legs: [
-    { side: 'NO', question: 'Winner is A' }, { side: 'NO', question: 'Winner is B' }, { side: 'NO', question: 'Winner is C' }] });
+    { side: 'NO', question: 'The winner is A' }, { side: 'NO', question: 'The winner is B' }, { side: 'NO', question: 'The winner is C' }] });
   assert.equal(tradeText(ex), 'NO A + NO B + NO C');
 });
 
@@ -80,4 +87,15 @@ test('parseParams: strict, ignores junk', () => {
   assert.deepEqual(parseParams({ family: 'deadline', min: '3', size: '100', days: '30', all: '1' }),
     { family: 'deadline', minNetCents: 3, minSizeUsd: 100, withinDays: 30, includeUntradable: true });
   assert.deepEqual(parseParams({ family: 'bogus', min: 'x' }), {});
+});
+
+test('whitespace-only params are ignored, not parsed as 0', () => {
+  assert.deepEqual(parseParams({ min: '  ', size: ' ', days: '\t' }), {});
+});
+
+test('small-value floors', () => {
+  assert.equal(fmtCents(0.0004), '<0.1¢'); assert.equal(fmtCents(0.08), '8.0¢');
+  assert.equal(fmtCents(0), '0.0¢'); assert.equal(fmtCents(-0.0004), '-0.0¢');
+  assert.equal(fmtPct(0.004), '<1%'); assert.equal(fmtPct(0.5), '50%'); assert.equal(fmtPct(0), '0%'); assert.equal(fmtPct(null), '—');
+  assert.equal(fmtDays(0.04), '<0.1'); assert.equal(fmtDays(0), '0.0'); assert.equal(fmtDays(3.25), '3.3'); assert.equal(fmtDays(30), '30');
 });

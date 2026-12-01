@@ -1,7 +1,8 @@
 // app/(app)/screener/page.tsx — edge screener. Server component: reads edges_current via the
 // server-only service-role module and renders into <main className="detail">. Filters are URL
 // search params applied by a plain GET form (no client JS).
-import { readScreener, parseParams } from '@/lib/screener-read.mjs';
+import { readScreener } from '@/lib/screener-read.mjs';
+import { parseParams } from '@/lib/screener-format.mjs';
 import { ScreenerTable, ScreenerFilters } from '@/components/screener/ScreenerTable';
 
 export const dynamic = 'force-dynamic';

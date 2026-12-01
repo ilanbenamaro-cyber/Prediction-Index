@@ -1,7 +1,7 @@
 // components/screener/ScreenerTable.tsx — LEDGER-style edge table (0 radius, mono numbers,
 // colour = meaning). Pure presentational server components; no client JS.
 import Link from 'next/link';
-import { fmtAge } from '@/lib/screener-read.mjs';
+import { fmtAge, fmtCents, fmtPct, fmtDays, fmtUsd } from '@/lib/screener-format.mjs';
 
 export interface ScreenerRow {
   id: string; family: string; event: string; trade: string;
@@ -10,10 +10,6 @@ export interface ScreenerRow {
   tradable: boolean; reason: string | null; href: string;
 }
 
-const cents = (v: number) => `${(v * 100).toFixed(1)}¢`;
-const pct = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(0)}%`);
-const usd = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-const days = (v: number | null) => (v == null ? '—' : v < 10 ? v.toFixed(1) : Math.round(v).toString());
 const fmtScan = (iso: string | null) => (iso ? new Date(iso).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : 'never');
 
 export function ScreenerFilters({ values }: { values: Record<string, string | undefined> }) {
@@ -71,10 +67,10 @@ export function ScreenerTable({ rows, scannedAt }: { rows: ScreenerRow[]; scanne
               <td className="mono">{r.family}</td>
               <td><Link href={r.href} className="scr-link">{r.event}</Link></td>
               <td className="mono">{r.trade}</td>
-              <td className={`r mono ${r.netPerShare > 0 ? 'is-up' : 'is-down'}`}>{cents(r.netPerShare)}</td>
-              <td className="r mono">{pct(r.annualized)}</td>
-              <td className="r mono">{usd(r.sizeUsd)}</td>
-              <td className="r mono">{days(r.daysToResolution)}</td>
+              <td className={`r mono ${r.netPerShare > 0 ? 'is-up' : 'is-down'}`}>{fmtCents(r.netPerShare)}</td>
+              <td className="r mono">{fmtPct(r.annualized)}</td>
+              <td className="r mono">{fmtUsd(r.sizeUsd)}</td>
+              <td className="r mono">{fmtDays(r.daysToResolution)}</td>
               <td className="r mono">{fmtAge(r.ageSec)}</td>
               <td className="mono">{r.tradable ? <span className="is-up">tradable</span> : <span className="conf-med">untradable: {r.reason ?? 'unknown'}</span>}</td>
             </tr>
