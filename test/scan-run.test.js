@@ -145,3 +145,13 @@ test('missingBooks counts requested tokens absent from the response', async () =
   assert.equal(r.missingBooks, 2);
   assert.ok(calls.logs.some((l) => /missingBooks.{1,3}2/.test(String(l[1]))));
 });
+
+test('budget exhausted by readUniverse -> aborted budget_exceeded before getBooks, nothing written', async () => {
+  const { deps, calls } = mk();
+  let t = 0;
+  const r = await runScan(deps, opts({ budgetMs: 100, clock: () => { const v = t; t += 150; return v; } }));
+  assert.equal(r.status, 'aborted');
+  assert.equal(r.reason, 'budget_exceeded');
+  assert.equal(calls.getBooks.length, 0);
+  assert.equal(calls.write.length, 0);
+});

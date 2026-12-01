@@ -74,7 +74,7 @@ test('writeUniverse: chunks first (batches <= 5), then pointer, then old chunks 
   assert.ok(c.log.filter((l) => l.t === 'scan_universe_chunks' && l.op === 'upsert').every((l) => l.n <= 5));
   assert.ok(many.chunks.length > 5);
   assert.deepEqual(c.T.scan_universe_chunks.filter((r) => r.version === enc.version).map((r) => r.idx), many.chunks.map((_, i) => i));
-  assert.equal(c.T.scan_universe_chunks.some((r) => r.version === 'old'), false);
+  assert.equal(c.T.scan_universe_chunks.some((r) => r.version === 'old'), false); // no pointer -> 'old' is an orphan
   const p = c.T.scan_universe[0];
   assert.equal(p.id, 1);
   assert.equal(p.version, enc.version);
@@ -182,4 +182,25 @@ test('readUniverse: sha mismatch throws and is not cached', async () => {
 test('readUniverse: no pointer row, or legacy row without version -> null', async () => {
   assert.equal(await readUniverse(fake()), null);
   assert.equal(await readUniverse(fake({ seed: { scan_universe: [{ id: 1, version: null, refreshed_at: 'x' }] } })), null);
+});
+
+test('writeUniverse keeps the immediately previous version; a third write drops the first', async () => {
+  const e1 = encodeUniverse(universe(1)), e2 = encodeUniverse(universe(2)), e3 = encodeUniverse(universe(3));
+  const c = fake();
+  const versions = () => [...new Set(c.T.scan_universe_chunks.map((r) => r.version))].sort();
+  await writeUniverse(e1, { events: 1 }, c);
+  await writeUniverse(e2, { events: 1 }, c);
+  assert.deepEqual(versions(), [e1.version, e2.version].sort());
+  await writeUniverse(e3, { events: 1 }, c);
+  assert.deepEqual(versions(), [e2.version, e3.version].sort());
+});
+
+test('readUniverse: legacy pointer without version -> null and a loud log line', async () => {
+  const warns = [];
+  const orig = console.warn;
+  console.warn = (...a) => { warns.push(a.join(' ')); };
+  try {
+    assert.equal(await readUniverse(fake({ seed: { scan_universe: [{ id: 1, version: null, refreshed_at: 'x' }] } })), null);
+  } finally { console.warn = orig; }
+  assert.ok(warns.some((w) => /pointer has no version/.test(w)));
 });
