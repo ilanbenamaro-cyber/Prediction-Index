@@ -11,14 +11,16 @@
 // on later runs (no new rows per run). edges_current gets a `verify-` row that is deleted; scan_universe is
 // only probed if empty (own marked row, deleted after); scan_universe_chunks gets a marked row, deleted after — a real id=1 row is never touched. Every cleanup
 // error is a FAIL.
-// --prod is STRICTLY READ-ONLY (owner instruction): no insert/update/upsert/delete/rpc on any table. Every
+// Read-only mode is ON when --prod is passed OR the resolved URL targets the prod project (host starts with
+// the prod ref, or equals PROD_SUPABASE_URL in .env.prod) — see isProdTarget(); the reason is printed.
+// Read-only mode is STRICTLY READ-ONLY (owner instruction): no insert/update/upsert/delete/rpc on any table. Every
 // write probe and cleanup prints "skipped on prod (read-only)". Only the limit-0 existence probes, the anon
-// select checks and read-backs run. STRUCTURAL guard: on --prod both clients are wrapped by readOnlyGuard(),
+// select checks and read-backs run. STRUCTURAL guard: in read-only mode both clients are wrapped by readOnlyGuard(),
 // which throws on any mutating call, so a future edit cannot add a prod write by accident.
 // 0019 (dev only): a service-role DELETE on edge_events and edge_anchors must be DENIED (42501). The probe
 // filters on an id no real edge can have, so it deletes nothing even where it is allowed. If it is allowed,
 // 0019 is not applied: "0019 not applied", exit 2 (unless a real failure makes it exit 1). It cannot be proved
-// without attempting a delete, so on --prod it is skipped and must be verified on dev.
+// without attempting a delete, so in read-only mode it is skipped and must be verified on dev.
 // anon key: select on each table passes only on empty data with no error, or Postgres 42501.
 // Exit (D19): 0 pass · 1 fail · 2 not run (env missing / migration not applied) + recipe.
 
@@ -28,6 +30,27 @@ import { pathToFileURL } from 'node:url';
 import { resolveTarget } from './operator-env.mjs';
 import { classifyProbe, classifyDeleteProbe } from '../lib/verify-edges-checks.mjs';
 
+
+/** Prod project ref (CONTEXT.md: prod ref). */
+export const PROD_REF = 'pcmdavmstcwxjpmpmhce';
+
+const normUrl = (u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase();
+function hostOf(u) {
+  try { return new URL(String(u)).hostname.toLowerCase(); } catch { return ''; }
+}
+
+/**
+ * Read-only decision (owner: "read-only on prod regardless"). ON when --prod is passed, OR the resolved URL's
+ * host starts with the prod ref, OR the URL equals PROD_SUPABASE_URL from .env.prod. Pure.
+ * @param {{argv?: string[], url?: string, prodUrl?: string | null}} a
+ * @returns {{readOnly: boolean, reason: string | null}}
+ */
+export function isProdTarget({ argv = [], url, prodUrl = null }) {
+  if (argv.includes('--prod')) return { readOnly: true, reason: '--prod flag' };
+  if (hostOf(url).startsWith(PROD_REF)) return { readOnly: true, reason: `URL host matches the prod ref ${PROD_REF}` };
+  if (prodUrl && url && normUrl(url) === normUrl(prodUrl)) return { readOnly: true, reason: 'URL equals PROD_SUPABASE_URL from .env.prod' };
+  return { readOnly: false, reason: null };
+}
 
 const MUTATING = new Set(['insert', 'update', 'upsert', 'delete']);
 
@@ -67,11 +90,20 @@ async function main() {
     const m = readFileSync('.env.prod', 'utf8').match(/^\s*(?:export\s+)?PROD_SUPABASE_ANON_KEY=(.*)$/m);
     anonKey = m ? m[1].trim().replace(/^['"]|['"]$/g, '') : undefined;
   }
+  // read-only whenever the TARGET is prod, not only when --prod is passed (a dev-mode shell can point at prod)
+  let prodUrl = null;
+  if (existsSync('.env.prod')) {
+    const m = readFileSync('.env.prod', 'utf8').match(/^\s*(?:export\s+)?PROD_SUPABASE_URL=(.*)$/m);
+    prodUrl = m ? m[1].trim().replace(/^['"]|['"]$/g, '') : null;
+  }
+  const target = isProdTarget({ argv: process.argv.slice(2), url, prodUrl });
+  const READ_ONLY = target.readOnly;
+  console.log(READ_ONLY ? `[edges-schema] read-only mode: ${target.reason}` : '[edges-schema] dev target: write probes enabled');
   if (!anonKey) notRun('anon key missing (NEXT_PUBLIC_SUPABASE_ANON_KEY for dev, PROD_SUPABASE_ANON_KEY in .env.prod for --prod)');
 
   // on --prod both clients are read-only by construction (readOnlyGuard throws on any mutating call)
-  const sr = readOnlyGuard(createClient(url, serviceKey, { auth: { persistSession: false } }), PROD);
-  const anon = readOnlyGuard(createClient(url, anonKey, { auth: { persistSession: false } }), PROD);
+  const sr = readOnlyGuard(createClient(url, serviceKey, { auth: { persistSession: false } }), READ_ONLY);
+  const anon = readOnlyGuard(createClient(url, anonKey, { auth: { persistSession: false } }), READ_ONLY);
   const skipProd = (what) => console.log(`  skip ${what}: skipped on prod (read-only)`);
   const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors', 'scan_universe_chunks'];
   const failures = [];
@@ -95,7 +127,7 @@ async function main() {
   }
   if (probeErrors.length) { console.error(`[edges-schema] FAIL: probe errors:\n  ${probeErrors.join('\n  ')}`); process.exit(1); }
 
-  if (PROD) {
+  if (READ_ONLY) {
     // read-only: no write probe, no cleanup on any table
     for (const what of ['edges_current insert/read-back/delete', 'edge_events LEAVE-ME insert + bad-kind insert probe',
       'edge_anchors LEAVE-ME insert', 'scan_universe insert/delete', 'scan_universe_chunks upsert/delete']) skipProd(what);
@@ -171,8 +203,8 @@ async function main() {
   // 0019: service-role DELETE must be denied on the append-only tables. The filter matches no real row.
   // Unprovable without attempting a delete, so DEV ONLY; prod must be verified on dev.
   let notApplied = false;
-  if (PROD) console.log('  skip 0019 delete-denied check: skipped on prod (read-only) — verify 0019 on dev (run without --prod)');
-  for (const t of PROD ? [] : ['edge_events', 'edge_anchors']) {
+  if (READ_ONLY) console.log('  skip 0019 delete-denied check: skipped on prod (read-only) — verify 0019 on dev (run without --prod)');
+  for (const t of READ_ONLY ? [] : ['edge_events', 'edge_anchors']) {
     const r = await sr.from(t).delete().eq('edge_id', 'verify-edges-schema-delete-probe-no-such-row');
     const kind = classifyDeleteProbe(r);
     if (kind === 'denied') check(true, `service-role delete on ${t} denied (42501)`);

@@ -28,10 +28,10 @@ test('schema gate: dev delete-denied probe, "0019 not applied" exit 2, prod skip
   assert.match(src, /classifyDeleteProbe/);
   assert.match(src, /0019 not applied/);
   assert.match(src, /skipped on prod \(read-only\)/);
-  assert.match(src, /for \(const t of PROD \? \[\] : \['edge_events', 'edge_anchors'\]\)/);
+  assert.match(src, /for \(const t of READ_ONLY \? \[\] : \['edge_events', 'edge_anchors'\]\)/);
   // both clients go through the structural guard
-  assert.match(src, /const sr = readOnlyGuard\(createClient\([^)]*\), PROD\)/);
-  assert.match(src, /const anon = readOnlyGuard\(createClient\([^)]*\), PROD\)/);
+  assert.match(src, /const sr = readOnlyGuard\(createClient\([^)]*\), READ_ONLY\)/);
+  assert.match(src, /const anon = readOnlyGuard\(createClient\([^)]*\), READ_ONLY\)/);
   // no unguarded client: every createClient( call is wrapped
   assert.equal((src.match(/createClient\(url/g) ?? []).length, (src.match(/readOnlyGuard\(createClient\(url/g) ?? []).length);
   assert.match(src, /0019_edges_append_only\.sql/);
@@ -56,4 +56,31 @@ test('readOnlyGuard: on prod every mutating call and rpc throws before reaching 
   assert.deepEqual(calls, []); // nothing reached the client
   g.from('edges_current').select('*').limit(0);
   assert.deepEqual(calls, [['edges_current', 'select'], ['edges_current', 'limit']]);
+});
+
+test('isProdTarget: read-only when --prod OR the URL targets the prod project', async () => {
+  const { isProdTarget, PROD_REF } = await import('../scripts/verify-edges-schema.mjs');
+  assert.equal(PROD_REF, 'pcmdavmstcwxjpmpmhce');
+  const dev = 'https://dxoyxjxcfbgygvjvrrfk.supabase.co';
+  const prod = 'https://pcmdavmstcwxjpmpmhce.supabase.co';
+  const flag = isProdTarget({ argv: ['--prod'], url: dev });
+  assert.equal(flag.readOnly, true); assert.match(flag.reason, /--prod/);
+  const ref = isProdTarget({ argv: [], url: `${prod}/` });
+  assert.equal(ref.readOnly, true); assert.match(ref.reason, /prod ref/);
+  assert.equal(isProdTarget({ argv: [], url: 'https://PCMDAVMSTCWXJPMPMHCE.supabase.co' }).readOnly, true);
+  const d = isProdTarget({ argv: [], url: dev, prodUrl: prod });
+  assert.equal(d.readOnly, false); assert.equal(d.reason, null);
+  const custom = isProdTarget({ argv: [], url: 'https://db.example.com/', prodUrl: 'https://db.example.com' });
+  assert.equal(custom.readOnly, true); assert.match(custom.reason, /PROD_SUPABASE_URL/);
+  // unparseable URL never silently downgrades a flagged run
+  assert.equal(isProdTarget({ argv: ['--prod'], url: 'not a url' }).readOnly, true);
+  assert.equal(isProdTarget({ argv: [], url: undefined }).readOnly, false);
+});
+
+test('schema gate: guard and skips key off isProdTarget().readOnly, not the --prod flag alone', () => {
+  const src = read('scripts/verify-edges-schema.mjs');
+  assert.match(src, /const sr = readOnlyGuard\(createClient\([^)]*\), READ_ONLY\)/);
+  assert.match(src, /const anon = readOnlyGuard\(createClient\([^)]*\), READ_ONLY\)/);
+  assert.match(src, /for \(const t of READ_ONLY \? \[\] : \['edge_events', 'edge_anchors'\]\)/);
+  assert.match(src, /read-only mode: \$\{target\.reason\}/);
 });
