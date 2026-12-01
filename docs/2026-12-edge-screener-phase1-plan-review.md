@@ -159,7 +159,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 ### Task 4: Ingest interface + poller (after the Task 0 gate)
 
 **Files:**
-- Create: `lib/ingest/index.d.ts`, `lib/ingest/poller.mjs`
+- Create: `lib/ingest/poller.d.mts`, `lib/ingest/fees.d.mts`, `lib/ingest/poller.mjs`
 - Test: `test/ingest-poller.test.js`
 
 **Interfaces:**
@@ -195,7 +195,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
   - `edge_events(seq bigserial pk, edge_id text not null, kind text check (kind in ('opened','resized','closed')), at timestamptz not null default now(), edge jsonb not null, books jsonb, books_sha256 text)`, append-only (no update/delete grant to `authenticated`).
   - `scan_universe(id int pk check (id = 1), structures jsonb not null, fees jsonb not null, events int not null, refreshed_at timestamptz not null)`: one row, replaced by each complete universe refresh. `structures` = `Structure[]`; `fees` = `{ [tokenId]: { feesEnabled, feeSchedule } }`.
   - `edge_anchors(edge_id text pk, opened_seq bigint not null references edge_events(seq), per_share_cost numeric not null, shares numeric not null)`: the phase-3 scoring anchor, insert-once (`on conflict do nothing`, then re-read to confirm, gotcha 8).
-  - RLS on for all three; `select` policy for `authenticated`; explicit `service_role` grants on tables + `edge_events_seq_seq` (gotcha 1).
+  - RLS on for all four tables with **no policies** (deny-all to anon/authenticated), mirroring `market_history` (0006) and `cron_runs` (0015): the only reader/writer is the service role, from server-only modules. Explicit `service_role` grants on every table + `edge_events_seq_seq` inside the migration (gotcha 1). The screener (Task 7) reads through a server-only service-role module behind the authenticated layout, the same pattern as `lib/market-scan.mjs`; edge data is not per-tenant, so no firewall filter is needed.
 - Produces:
   - `diffEdges(prev: Map<id,Edge>, next: Map<id,Edge>) → { opened: Edge[], resized: Edge[], closed: Edge[] }`, where resized = size change ≥ 25% or |Δ netPerShare| ≥ 0.005.
   - `writeUniverse({ structures, fees, events }) → Promise<void>`; `readUniverse() → Promise<{ structures, fees, refreshedAt } | null>`;
@@ -203,7 +203,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 
 - [ ] **Step 1: Write the failing diff tests**: new id → opened; gone id → closed; size 100 → 80 → not resized; 100 → 74 → resized; net 0.130 → 0.134 → not resized; → 0.136 → resized; an unchanged edge emits nothing.
 - [ ] **Step 2: Run** → FAIL. **Step 3:** implement `edges-diff.mjs`. **Step 4:** run → PASS.
-- [ ] **Step 5: Write the migration + down.** Confirm the target is dev (`dxoyxjxc…`) via `scripts/operator-env.mjs`, then apply it to dev. Verify-after-apply with a real service-role insert + read of each table, and an authenticated (non-owner) read that succeeds plus an authenticated insert that fails.
+- [ ] **Step 5: Write the migration + down, and `scripts/verify-edges-schema.mjs`.** Migrations in this repo are applied by the owner in the Supabase SQL editor (no CLI or DB URL here), so do NOT apply it. Write the verify script (D19 exit contract; prints the target ref via `scripts/operator-env.mjs`, dev by default, `--prod` opt-in): with the service-role client it inserts then reads back a row in each table (using a `verify-` prefixed id), deletes its own rows (except `edge_events`, which is append-only: use one clearly-marked row and leave it), and with the anon key asserts a `select` on each table returns no rows / is denied. Exit 2 with the recipe when the tables don't exist yet (migration not applied).
 - [ ] **Step 6: Implement `edges-store.mjs`.** `npm test` + `tsc` green.
 - [ ] **Step 7: Commit** `git commit -m "feat(edges): storage tables, event diff, store"`
 
@@ -238,7 +238,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 - Test: `test/screener-read.test.js`
 
 **Interfaces:**
-- Produces: `readScreener({ family?, minNetCents?, minSizeUsd?, withinDays?, includeUntradable? }) → Promise<{ rows: ScreenerRow[], scannedAt: string|null }>`, where `ScreenerRow` is the spec §3 columns: family, event title, trade text (e.g. "YES Jun + NO Mar"), netPerShare, annualized, size in USD (shares × perShareCost), daysToResolution, quote age, tradable, link `/edge/{id}`. It reads `edges_current` with the user's RLS client.
+- Produces: `readScreener({ family?, minNetCents?, minSizeUsd?, withinDays?, includeUntradable? }) → Promise<{ rows: ScreenerRow[], scannedAt: string|null }>`, where `ScreenerRow` is the spec §3 columns: family, event title, trade text (e.g. "YES Jun + NO Mar"), netPerShare, annualized, size in USD (shares × perShareCost), daysToResolution, quote age, tradable, link `/edge/{id}`. It reads `edges_current` through a server-only service-role module (deny-all RLS on edge tables; the page sits behind the authenticated `(app)` layout).
 - Defaults: sort by `netPerShare` desc; `includeUntradable` off; untradable rows (when on) are visibly marked and sorted after tradable ones. An empty table shows "No edges right now" plus the last scan time, never placeholder rows. Filters live in URL search params.
 - Style: LEDGER (D23): 0 radius, IBM Plex Mono for numbers, no blue on data.
 
