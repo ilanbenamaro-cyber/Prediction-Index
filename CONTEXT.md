@@ -10,31 +10,31 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 
 ## Resume here (updated 2026-12-01)
 
-- **Last done:** shipped the plausibility monitor. PR #16 was merged @ `07cae79` (operator UI merge, verified with
-  `gh`). It has 15 rules R1–R15 in `lib/plausibility.mjs`, the gate `scripts/verify-plausibility.mjs --prod`
-  (read-only, exit 0/1/2), and the survey `scripts/survey-plausibility.mjs`. The approved rules are in
-  `docs/2026-12-plausibility-monitor-rules-review.md`. Gates: 602/602 tests · tsc 0 · clean build. Prod gate: PASS
-  (1 AMBER, the LeBron stuck transition). Replaying the rules at 2026-09-13 06:00 UTC gives 8 REDs, so they would
-  have caught the September outage.
-- **Next step:** start the **rescope brainstorm** in a fresh session (the superpowers brainstorming skill). The owner
-  wants "a Bloomberg for prediction markets", a top-tier quant resource, not a dashboard. Proposed layers: depth
-  (per-market) → breadth (cross-market, track record) → access (feeds/API). The open question to ask first: **who
-  is the first real user of the new version, and what would make them say "I can't work without this"?** The
-  constraints raised: Polymarket is the only venue; only 7 markets are watched, with 2 snapshots a day; there are
-  38 resolved prod markets, enough to start a calibration track record; the trust layer is the moat.
-- **Blockers:** none technical. The plausibility gate has no alert channel yet (owner to choose: a daily email via
-  `email.js`, or a scheduled GitHub Action). This wrap-up branch `chore/wrap-up-2026-12-01` is unpushed; it needs
-  the owner's OK, then a PR.
+- **Last done:** rescoped to a trader-edge product and shipped **Edge Screener phase 1** (PR #18 merged @ `340a6a4`):
+  structural-contradiction scan (threshold / deadline / exclusive NO-basket) priced at executable asks with fees,
+  `/screener` + `/edge/[id]` (in-browser hash recompute), two-speed crons, migrations 0017–0019 applied to dev AND prod.
+  Prod verified 2026-12-01 21:09 UTC: `node scripts/verify-edges.mjs --prod` PASS (20 edges, 34 anchors). Gates: 794/794
+  tests · tsc 0 · clean build. Design: `docs/2026-12-edge-screener-design-active.md`; plan + spike in `docs/2026-12-edge-*`.
+- **Next step:** watch prod for 24h, then run `node scripts/verify-edges.mjs --prod` and the Vercel cron logs for
+  `/api/scan` duration/memory (local timings were 21–32 s vs a 50 s budget; never measured on Vercel). Then pick
+  phase 2 (calibration backfill, design §2 Edge 2) or the deadline allow-list that would let deadline edges be tradable.
+- **Blockers:** none technical. Owner decisions pending: (1) screener default sort (net/share puts dust first; dust is
+  now `below_min_order`); (2) alert channel for both gates (still none). Note: legacy Supabase anon keys retire early
+  2027 — `.env.prod` now uses the `sb_publishable_…` key.
 
 ## Stack & deploy
 
+- **Edge screener (2026-12):** `/api/universe` (`*/15`, walks gamma → `core/edges/structure.js` → gzip-chunked universe in
+  `scan_universe` + `scan_universe_chunks`) and `/api/scan` (`* * * * *`, books for structured tokens only → `core/edges/detect.js`
+  → `edges_current` + append-only `edge_events` + insert-once `edge_anchors`). Ingest is behind `lib/ingest/` (poller now, a
+  websocket worker later). Both routes return 503 on an aborted run.
 - **App:** Next.js (App Router) + TypeScript on **Vercel**. `vercel.json` crons hit `/api/snapshot` at
   `0 2 * * *` and `0 18 * * *` UTC (Pro plan). Polymarket gamma (metadata) and CLOB (prices) are the only data
   sources. There is no secondary-market data.
 - **DB/auth:** **Supabase**. Dev project ref `dxoyxjxcfbgygvjvrrfk`; prod ref `pcmdavmstcwxjpmpmhce`.
   `.env.local` points to dev. `.env.prod` (gitignored) is read only by operator scripts' `--prod` flag, and
-  `scripts/operator-env.mjs` prints the target ref and refuses mismatches. Migrations `supabase/migrations/0001…0016`
-  (+ `_down`) are applied to dev AND prod as of 2026-08-04.
+  `scripts/operator-env.mjs` prints the target ref and refuses mismatches. Migrations `supabase/migrations/0001…0019`
+  (+ `_down`) are applied to dev AND prod (0017–0019 on 2026-12-01, by hand in the SQL editor; no CLI here).
 - **CI:** `.github/workflows/ci.yml`, the `hermetic-tests` job (`node --test` + `tsc --noEmit`, zero env or
   secrets), is a REQUIRED check on `main`. Live `scripts/verify-*` gates stay operator-run.
 - **Legacy v1:** `update.yml` (GitHub Actions snapshot every 2h) + GitHub Pages `docs/api/v1/` serve the frozen
@@ -75,6 +75,10 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 | D24 | **Detail history reads use `readHistoryLean`.** `readHistory` keeps full records for the provenance re-hash. | Fetch only what's displayed. |
 | D25 | **Merges go through PRs with CI green, via `gh pr merge N --merge`.** The operator's GitHub UI clicks failed to land 3× (PR #16's landed, 2026-12-01); always verify with `gh pr view N --json state,mergeCommit`. | `main` is protected; phantom merges happened. |
 | D26 | **Plausibility monitor = a read-only gate, rules R1–R15 (approved 2026-12-01).** Pipeline + cron-clock rules (R1–R6) are prod-only (dev has no cron); ledger and jump rules look back 72h only; browse records are INFO-only, because serve-time recompute protects them; RED = exit 1. Thresholds come from one survey of 7 watched markets, so re-survey before tuning. | The September outage (2026-09-04→09-14) went unseen; a ledger nobody reads is not a monitor. |
+| D27 | **Edge Screener = trader-edge product (owner, 2026-12-01).** Retail first, desks later; edges = structural contradictions (guaranteed, phase 1) + calibration (statistical, phase 2) + signal record (phase 3). Screener on its own route; home page unchanged. | Owner rescope: "best data → profitable traders". |
+| D28 | **"Tradable" means locked-in at executable asks.** Every bought leg needs a real ask with depth (witness); fees from gamma `feeSchedule` (`rate·p·(1−p)`, unknown → untradable); reasons `fee_unknown` > `past_end_date` > `deadline_unverified` > `below_min_order` > `net_not_positive`; stale (>3 min) never tradable. Deadline family is detected but gated until a phase-2 allow-list. | One wrong "guaranteed" trade costs a trader real money. |
+| D29 | **Classifier is text-only and reject-first.** Threshold needs survival shape + explicit same-direction wording agreeing with the parser + one `$` token + identical endDate/template; touch, negation, cross, persistence/window words, spaced suffixes, mixed date granularity → null. Exclusive = `negRisk` only, NO side only. | A live scan showed 1,750 bogus edges from touch boards; 5 review rounds closed the wording holes. |
+| D30 | **Two-speed scan with compact chunked universe (owner, after spike).** Universe ≤45 min old or the scan refuses; universe stored gzip+chunks+pointer, cached in memory by version. Edge tables deny-all RLS, service-role only; `edge_events`/`edge_anchors` append-only by REVOKE (0019); anchor = earliest `opened` event; resize baseline = last logged state. | Full scan doesn't fit a minute (≈115 s); one 39 MB row write failed (520). |
 
 ## Hard rules
 
@@ -97,24 +101,24 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 
 1. A new table does NOT reliably grant `service_role` (prod 42501 on `cron_runs`). Put explicit grants (table + sequence) IN the migration, then verify-after-apply on dev AND prod with a real write/read.
 2. `REVOKE … FROM PUBLIC` strips `authenticated`'s implicit EXECUTE. Dev and prod default privileges differ, so dev passing proves nothing; test with a real non-owner session.
-3. CLOB fabricates: `/midpoint` returns 0.5 over an empty book; `/last-trade-price` returns `{"price":"0.5","side":""}` for bookless tokens. The side and the book are the tells, never the price.
+3. CLOB fabricates: `/midpoint` returns 0.5 over an empty book; `/last-trade-price` returns `{"price":"0.5","side":""}` for bookless tokens. The side and the book are the tells, never the price. `/books` asks arrive DESCENDING (best ask = last), as strings; 37% of books are empty; batch ≤500 tokens (1000 → 400).
 4. Gamma `outcomePrices` on an OPEN leg mirrors live prices. Gamma per-leg `endDate` can be stale or tied. A leg with no `clobTokenIds` must be dropped (guarded by `parseClobTokenIds`).
-5. Two `next dev` on one `.next` wedges every route. Recover: `pkill -f "next dev"; pkill -f next-server; rm -rf .next; npm run dev`.
-6. Caching masquerades as a logic bug: a stale `.next`, an http.server browser cache, a Vercel edge replay (`x-vercel-cache: HIT`). Suspect caches before code.
-7. A breaking `derived` reshape has THREE artifact surfaces: code/fixtures, committed `docs/api/v1/` files, and stored DB records, above all RESOLVED rows no cron recomputes. Re-seed or census them.
-8. `ignoreDuplicates` upserts are insert-or-nothing: a "re-seed" over an unchanging key silently no-ops. Re-read the row to confirm a write landed.
-9. A Postgres view's `select *` is frozen at create time: `CREATE OR REPLACE VIEW` + `notify pgrst, 'reload schema'` in the same migration. Views need `security_invoker = on`, and DROP+CREATE resets grants.
-10. Bearer-authed routes (`/api/snapshot`, `/api/backfill`) must be excluded from the session-auth middleware, or they redirect to /login with a 200.
-11. Synthesized records: never invent an enum value (no `tier:'RESOLVED'`). `Number(null) === 0`, so guard null before coercing. `raw_inputs` has a schema-wide `minItems:1`.
-12. Anything that protects the frozen record BY ID uses the event slug, not config id `spacex-ipo-market-cap`. Add a gate check that a pinned id exists.
-13. `verify-history` needs a running server and its positive path runs a REAL snapshot batch, so dev only. `verify-phase2-binary` fixtures are live gamma markets: check gamma before suspecting code. `verify-plausibility` exits 1 on dev by design (dev watched records are pre-1.12.0, no cron); judge it on `--prod`.
-14. `prices-history`: only `fidelity=1440` returns full depth. Align legs by UTC date, not raw `t`; send a User-Agent. History rows can't distinguish bucket from survival (`fineKind`).
-15. Playwright: `browser_close` drops the auth session; `fullPage` misses the detail pane (scroll it); screenshots can hit the 5s cap (use in-page html-to-image). Scope DOM queries to `[data-zone="detail-view"]`.
+5. Two `next dev` on one `.next` wedges every route (recover: `pkill -f "next dev"; pkill -f next-server; rm -rf .next; npm run dev`). Caching masquerades as a logic bug: stale `.next`, browser cache, Vercel edge replay (`x-vercel-cache: HIT`). Suspect caches before code.
+6. A breaking `derived` reshape has THREE artifact surfaces: code/fixtures, committed `docs/api/v1/` files, and stored DB records, above all RESOLVED rows no cron recomputes. Re-seed or census them.
+7. `ignoreDuplicates` upserts are insert-or-nothing: a "re-seed" over an unchanging key silently no-ops. Re-read the row to confirm a write landed.
+8. A Postgres view's `select *` is frozen at create time: `CREATE OR REPLACE VIEW` + `notify pgrst, 'reload schema'` in the same migration. Views need `security_invoker = on`, and DROP+CREATE resets grants.
+9. Bearer-authed routes (`/api/snapshot`, `/api/backfill`) must be excluded from the session-auth middleware, or they redirect to /login with a 200. Same for `/api/scan` + `/api/universe` (exact-path match).
+10. Synthesized records: never invent an enum value (no `tier:'RESOLVED'`). `Number(null) === 0`, so guard null before coercing. `raw_inputs` has a schema-wide `minItems:1`. Anything that protects the frozen record BY ID uses the event slug, not config id `spacex-ipo-market-cap`. Add a gate check that a pinned id exists.
+11. `verify-history` needs a running server and its positive path runs a REAL snapshot batch, so dev only. `verify-phase2-binary` fixtures are live gamma markets: check gamma before suspecting code. `verify-plausibility` exits 1 on dev by design (dev watched records are pre-1.12.0, no cron); judge it on `--prod`. `verify-edges(-schema)` are read-only on prod by structure (`isProdTarget`); judge edges on `--prod` after one complete scan.
+12. `prices-history`: only `fidelity=1440` returns full depth. Align legs by UTC date, not raw `t`; send a User-Agent. History rows can't distinguish bucket from survival (`fineKind`).
+13. Playwright: `browser_close` drops the auth session; `fullPage` misses the detail pane (scroll it); screenshots can hit the 5s cap (use in-page html-to-image). Scope DOM queries to `[data-zone="detail-view"]`.
+14. Classifier fixtures must use LIVE wording from every observed market family (touch "hit (LOW) $X", buckets, bare hit, negation), not just the target family: a green suite shipped 1,750 bogus edges until a live dry scan exposed them. Dry-scan dev before trusting any classifier change.
+15. PostgREST caps reads at 1,000 rows (page with a stable order + `count:'exact'` cross-check), and a multi-MB jsonb write returns a Cloudflare 520 — chunk big payloads. A `.mjs` module is typed only by a sibling `.d.mts`, not `.d.ts`.
 
 ## Verification commands
 
 ```bash
-npm test                      # node --test, hermetic: 573/573 incl. SpaceX parity 4/4
+npm test                      # node --test, hermetic: 794/794 incl. SpaceX parity 4/4
 npx tsc --noEmit              # 0 errors
 rm -rf .next && npx next build && npx next start -p <fresh-port>   # there is no "start" npm script
 npm run dev                   # predev guard blocks a 2nd server (DEV_GUARD=off bypasses)
@@ -124,11 +128,23 @@ node scripts/verify-phase2b-isolation.mjs   # THE RLS regression proof; red = P0
 node scripts/verify-invite-flows.mjs        # 45 checks; also verify-phase2b-auth / -watchlist, verify-2c*, verify-gc-browse
 BASE_URL=http://localhost:<port> node scripts/verify-history.mjs   # needs server + CRON_SECRET; DEV ONLY
 node scripts/verify-plausibility.mjs --prod   # monitor R1–R15, READ-ONLY; dev skips R1–R6 (no cron there)
+node scripts/verify-edges.mjs [--prod]         # edge screener: universe fresh+decodes, every edge re-hashed+replayed, anchors
+node scripts/verify-edges-schema.mjs [--prod]  # edge tables/RLS/0019 append-only; prod = strictly read-only
+# PROD_SUPABASE_ANON_KEY in .env.prod is the sb_publishable_… key
 ```
 
 The full gate table (runs-where, live-API dependency, "if red, check first") is in the archived primer.
 
 ## Known debt / open threads
+
+- ⚠ Edge screener phase-1 debt: deadline allow-list template (deadline edges are all `deadline_unverified`); spec §3
+  confidence column / category filter / market link not built (no slug or tags stored); fee formula not confirmed by a
+  real fill; `below_min_order` not replayable from hashed books (min_order_size unhashed); overlapping scans can
+  duplicate `opened` events (anchors stay first); empty screener with dead scans shows no stale banner; abbreviated
+  months not parsed; design doc not updated with the new reasons / `minOrderShares`; Vercel scan runtime/memory unmeasured.
+- ⚠ `lib/watchlist.d.ts` likely doesn't type `lib/watchlist.mjs` (needs `.d.mts`); pre-existing.
+- ⚠ The time-CDF EPIC below is now partly covered: deadline-nested boards are DETECTED by the screener (gated); the
+  serve-path shape for them is still unbuilt.
 
 - ⚠ Plausibility gate: no alert channel yet (REDs are seen only when someone runs it). The original July
   design report was lost; the 2026-12 survey rebuilt it (see `docs/2026-12-plausibility-monitor-rules-review.md`).
