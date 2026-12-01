@@ -12,6 +12,9 @@ const zeroFee = () => () => 0;
 const opts = { feeFnOf: zeroFee, now: NOW };
 
 const deadline = () => ({ family: 'deadline', eventId: 'e1', legs: [leg(1, 1, '2027-03-31T00:00:00Z'), leg(2, 2, '2027-06-30T00:00:00Z')] });
+// threshold above: YES on low (leg 1) + NO on high (leg 2)
+const threshold = () => ({ family: 'threshold', eventId: 'e2', direction: 'above', legs: [leg(1, 10), leg(2, 20)] });
+const thrBooks = (a = book(0.42), b = book(0.45)) => new Map([['y1', a], ['n2', b]]);
 
 test('deadline contradiction is found', () => {
   const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
@@ -21,8 +24,9 @@ test('deadline contradiction is found', () => {
   assert.deepEqual(e.legs.map((l) => [l.marketId, l.side]), [['m2', 'YES'], ['m1', 'NO']]);
   assert.equal(e.perShareCost, 0.87);
   assert.equal(e.netPerShare, 0.13);
-  assert.equal(e.tradable, true);
-  assert.equal(e.reason, null);
+  // deadline family is gated: detected, stored, shown — never tradable in phase 1
+  assert.equal(e.tradable, false);
+  assert.equal(e.reason, 'deadline_unverified');
   assert.equal(e.computedAt, NOW.toISOString());
   assert.ok(e.daysToResolution > 100 && e.annualized > 0);
 });
@@ -40,8 +44,7 @@ test('fee unknown -> tradable false, reason fee_unknown', () => {
 });
 
 test('fees above the gap -> tradable false, reason net_not_positive', () => {
-  const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
-  const [e] = detectEdges(deadline(), books, { feeFnOf: () => () => 0.1, now: NOW });
+  const [e] = detectEdges(threshold(), thrBooks(), { feeFnOf: () => () => 0.1, now: NOW });
   assert.equal(e.tradable, false);
   assert.equal(e.reason, 'net_not_positive');
 });
@@ -156,9 +159,9 @@ test('booksUsed[i] is the touched prefix of the book of legs[i].token', () => {
 });
 
 test('past_end_date: past -> untradable, future -> tradable, fee_unknown wins, schema accepts', () => {
-  const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  const books = thrBooks();
   const HOUR = 3600000;
-  const withEnd = (ms) => { const s = deadline(); s.legs[0].endDate = new Date(NOW.getTime() + ms).toISOString(); s.legs[1].endDate = s.legs[0].endDate; return s; };
+  const withEnd = (ms) => { const s = threshold(); s.legs[0].endDate = new Date(NOW.getTime() + ms).toISOString(); s.legs[1].endDate = s.legs[0].endDate; return s; };
   const [past] = detectEdges(withEnd(-HOUR), books, opts);
   assert.equal(past.tradable, false);
   assert.equal(past.reason, 'past_end_date');
@@ -168,6 +171,56 @@ test('past_end_date: past -> untradable, future -> tradable, fee_unknown wins, s
   assert.equal(fut.reason, null);
   const [fu] = detectEdges(withEnd(-HOUR), books, { feeFnOf: () => null, now: NOW });
   assert.equal(fu.reason, 'fee_unknown');
-  const nullEnd = deadline(); nullEnd.legs[0].endDate = null;
+  const nullEnd = threshold(); nullEnd.legs[0].endDate = null;
   assert.equal(detectEdges(nullEnd, books, opts)[0].tradable, true);
+});
+
+test('deadline family: always untradable deadline_unverified; precedence fee_unknown > past_end_date > deadline_unverified', () => {
+  const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  const [d] = detectEdges(deadline(), books, opts);
+  assert.equal(d.tradable, false);
+  assert.equal(d.reason, 'deadline_unverified');
+  assert.deepEqual(validateEdge(d), { ok: true });
+  assert.equal(detectEdges(deadline(), books, { feeFnOf: () => null, now: NOW })[0].reason, 'fee_unknown');
+  const past = deadline(); past.legs.forEach((l) => { l.endDate = '2026-11-01T00:00:00Z'; });
+  assert.equal(detectEdges(past, books, opts)[0].reason, 'past_end_date');
+  // deadline beats below_min_order and net_not_positive
+  const small = new Map([['n1', book(0.42, 1)], ['y2', { ...book(0.45, 1), min_order_size: '5' }]]);
+  assert.equal(detectEdges(deadline(), small, { feeFnOf: () => () => 0.1, now: NOW })[0].reason, 'deadline_unverified');
+  // the same books on a threshold board are tradable
+  const [t] = detectEdges(threshold(), thrBooks(), opts);
+  assert.equal(t.tradable, true);
+  assert.equal(t.reason, null);
+});
+
+test('minimum order size: 0.89 shares vs min 5 -> below_min_order; enough size -> tradable', () => {
+  const [lo] = detectEdges(threshold(), thrBooks(book(0.42, 0.89), { ...book(0.45, 100), min_order_size: '5' }), opts);
+  assert.equal(lo.shares, 0.89);
+  assert.equal(lo.minOrderShares, 5);
+  assert.equal(lo.tradable, false);
+  assert.equal(lo.reason, 'below_min_order');
+  assert.deepEqual(validateEdge(lo), { ok: true });
+  const [ok] = detectEdges(threshold(), thrBooks({ ...book(0.42, 100), min_order_size: 5 }, { ...book(0.45, 100), min_order_size: '1' }), opts);
+  assert.equal(ok.minOrderShares, 5);
+  assert.equal(ok.tradable, true);
+  assert.equal(ok.reason, null);
+  // missing / invalid min ignored; none valid -> null
+  const [none] = detectEdges(threshold(), thrBooks({ ...book(0.42, 0.5), min_order_size: 'abc' }, book(0.45, 100)), opts);
+  assert.equal(none.minOrderShares, null);
+  assert.equal(none.tradable, true);
+  assert.deepEqual(validateEdge(none), { ok: true });
+  // precedence: fee_unknown and past_end_date beat below_min_order; below_min_order beats net_not_positive
+  const small = thrBooks(book(0.42, 0.89), { ...book(0.45, 100), min_order_size: '5' });
+  assert.equal(detectEdges(threshold(), small, { feeFnOf: () => null, now: NOW })[0].reason, 'fee_unknown');
+  const past = threshold(); past.legs.forEach((l) => { l.endDate = '2026-11-01T00:00:00Z'; });
+  assert.equal(detectEdges(past, small, opts)[0].reason, 'past_end_date');
+  assert.equal(detectEdges(threshold(), small, { feeFnOf: () => () => 0.1, now: NOW })[0].reason, 'below_min_order');
+});
+
+test('minOrderShares is a required (nullable) schema field', () => {
+  const [e] = detectEdges(threshold(), thrBooks(), opts);
+  assert.ok('minOrderShares' in e);
+  const { minOrderShares, ...bad } = e;
+  assert.equal(validateEdge(bad).ok, false);
+  assert.equal(validateEdge({ ...e, reason: 'deadline_unverified', tradable: false }).ok, true);
 });

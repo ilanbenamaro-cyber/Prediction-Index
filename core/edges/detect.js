@@ -50,6 +50,24 @@ function candidates(structure, hasAsk) {
   return out;
 }
 
+/** Venue minimum order (shares) for a book: finite number >= 0, else null (missing/invalid → ignored). */
+function minOrderOf(book) {
+  const raw = book?.min_order_size;
+  if (raw === undefined || raw === null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** Untradable reason, in precedence order; null when tradable (or net simply positive). */
+function reasonOf({ feeUnknown, pastEnd, family, belowMin, netPositive }) {
+  if (feeUnknown) return 'fee_unknown';
+  if (pastEnd) return 'past_end_date';
+  // deadline wording ("be above $X by", "be CEO by") can be point-in-time: nesting is unverifiable from text
+  if (family === 'deadline') return 'deadline_unverified';
+  if (belowMin) return 'below_min_order';
+  return netPositive ? null : 'net_not_positive';
+}
+
 export function detectEdges(structure, books, { feeFnOf, now } = {}) {
   if (!structure || !Array.isArray(structure.legs)) return [];
   if (typeof feeFnOf !== 'function') throw new TypeError('detectEdges: feeFnOf is required');
@@ -83,7 +101,11 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
     const annualized = daysToResolution !== null && daysToResolution >= 1
       ? r6((netPerShare / walk.perShareCost) * 365 / daysToResolution) : null;
     const pastEnd = daysToResolution !== null && daysToResolution <= 0;
-    const tradable = walk.net > 0 && !feeUnknown && !pastEnd;
+    const mins = tokens.map((t) => minOrderOf(books.get(t))).filter((x) => x !== null);
+    const minOrderShares = mins.length ? Math.max(...mins) : null;
+    const belowMin = minOrderShares !== null && walk.shares < minOrderShares;
+    const reason = reasonOf({ feeUnknown, pastEnd, family: structure.family, belowMin, netPositive: walk.net > 0 });
+    const tradable = reason === null;
     edges.push({
       id: edgeId(structure.family, structure.eventId, legs),
       family: structure.family,
@@ -98,8 +120,9 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
       netPerShare,
       annualized,
       daysToResolution,
+      minOrderShares,
       tradable,
-      reason: feeUnknown ? 'fee_unknown' : pastEnd ? 'past_end_date' : walk.net > 0 ? null : 'net_not_positive',
+      reason,
       booksSha256: sha256(canonicalJson(walk.booksTouched)),
       booksUsed: walk.booksTouched,
       computedAt,

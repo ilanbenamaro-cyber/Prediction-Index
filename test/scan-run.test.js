@@ -5,11 +5,12 @@ import { runScan } from '../lib/scan-run.mjs';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const leg = (n, key, endDate, fee = 0) => ({ marketId: `m${n}`, question: `Q${n}`, key, yesToken: `y${n}`, noToken: `n${n}`, endDate, fee });
-const structure = { family: 'deadline', eventId: 'e1', legs: [leg(1, 1, '2027-03-31T00:00:00Z'), leg(2, 2, '2027-06-30T00:00:00Z')] };
+// threshold 'above' (deadline edges are never tradable): YES on leg 1 + NO on leg 2
+const structure = { family: 'threshold', direction: 'above', eventId: 'e1', legs: [leg(1, 1, '2027-03-31T00:00:00Z'), leg(2, 2, '2027-06-30T00:00:00Z')] };
 const fee0 = { feesEnabled: false };
 const feeSchedules = [fee0];
 const book = (p, size = 100) => ({ asks: [{ price: String(p), size: String(size) }] });
-const goodBooks = () => new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+const goodBooks = () => new Map([['y1', book(0.42)], ['n2', book(0.45)]]);
 const fresh = (ageMs = 60_000) => ({ structures: [structure], feeSchedules, refreshedAt: new Date(NOW - ageMs).toISOString() });
 
 function mk({ universe = fresh(), books = goodBooks, prev = new Map(), booksImpl, writeImpl, validate, detect } = {}) {
@@ -51,7 +52,7 @@ test('edge present in prev but gone now -> closed event carries logged edge', as
   await runScan(seed.deps, opts());
   const edge = [...seed.calls.write[0].next.values()][0];
   const prev = new Map([[edge.id, { edge, logged: edge }]]);
-  const { deps, calls } = mk({ prev, books: () => new Map([['n1', book(0.6)], ['y2', book(0.55)]]) });
+  const { deps, calls } = mk({ prev, books: () => new Map([['y1', book(0.6)], ['n2', book(0.55)]]) });
   const r = await runScan(deps, opts());
   assert.equal(r.status, 'complete');
   assert.equal(r.closed, 1);
@@ -105,7 +106,7 @@ test('invalid edge is dropped and logged loudly; valid ones still written', asyn
 test('fees come from leg.fee -> feeSchedules (fee null -> fee_unknown, untradable)', async () => {
   const a = mk();
   assert.equal((await runScan(a.deps, opts())).tradable, 1);
-  // leg 2 (its y2 token is used) has no fee info
+  // leg 2 (its n2 token is used) has no fee info
   const noFee = { ...structure, legs: [structure.legs[0], { ...structure.legs[1], fee: null }] };
   const b = mk({ universe: { ...fresh(), structures: [noFee] } });
   const r = await runScan(b.deps, opts());

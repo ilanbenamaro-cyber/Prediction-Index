@@ -3,7 +3,7 @@
   "title": "Edge",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "family", "eventId", "legs", "payout", "maxLevels", "shares", "perShareCost", "gross", "net", "netPerShare", "annualized", "daysToResolution", "tradable", "reason", "booksSha256", "booksUsed", "computedAt"],
+  "required": ["id", "family", "eventId", "legs", "payout", "maxLevels", "shares", "perShareCost", "gross", "net", "netPerShare", "annualized", "daysToResolution", "minOrderShares", "tradable", "reason", "booksSha256", "booksUsed", "computedAt"],
   "properties": {
     "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
     "family": { "enum": ["deadline", "threshold", "exclusive"] },
@@ -32,8 +32,9 @@
     "netPerShare": { "type": "number" },
     "annualized": { "type": ["number", "null"] },
     "daysToResolution": { "type": ["number", "null"] },
+    "minOrderShares": { "type": ["number", "null"], "minimum": 0 },
     "tradable": { "type": "boolean" },
-    "reason": { "enum": ["fee_unknown", "past_end_date", "net_not_positive", null] },
+    "reason": { "enum": ["fee_unknown", "past_end_date", "deadline_unverified", "below_min_order", "net_not_positive", null] },
     "booksSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "booksUsed": {
       "type": "array",

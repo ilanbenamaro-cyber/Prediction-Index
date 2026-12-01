@@ -16,13 +16,13 @@ function mkEdge(over = {}) {
   const books = [[{ price: 0.4, size: 100 }], [{ price: 0.5, size: 80 }]];
   const w = walkBasket(books, 1, [() => 0, () => 0]);
   return {
-    id: 'abcdef0123456789', family: 'deadline', eventId: 'e1',
+    id: 'abcdef0123456789', family: 'threshold', eventId: 'e1',
     legs: [
       { marketId: 'm1', token: 't1', side: 'YES', question: 'q1' },
       { marketId: 'm2', token: 't2', side: 'NO', question: 'q2' },
     ],
     payout: 1, maxLevels: w.maxLevels, shares: w.shares, perShareCost: w.perShareCost,
-    gross: w.gross, net: w.net, netPerShare: w.net / w.shares, annualized: 1, daysToResolution: 10,
+    gross: w.gross, net: w.net, netPerShare: w.net / w.shares, annualized: 1, daysToResolution: 10, minOrderShares: null,
     tradable: true, reason: null, booksSha256: sha(canonicalJson(w.booksTouched)),
     booksUsed: w.booksTouched, computedAt: min(1), ...over,
   };
