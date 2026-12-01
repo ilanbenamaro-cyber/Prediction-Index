@@ -1,0 +1,82 @@
+// test/edge-detail-format.test.js — pure helpers behind the edge detail page (lib/edge-format.mjs).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mathsLine, fmtUsd2, fmtShares, levelRows, fmtUtc, historyRows, RESOLUTION_RISK_NOTE, legTitle, tamperCanonical } from '../lib/edge-format.mjs';
+
+const edge = (o = {}) => ({
+  id: 'a'.repeat(16), family: 'deadline', eventId: 'e1',
+  legs: [
+    { marketId: 'm1', token: 't1', side: 'YES', question: 'Will X happen by June 30?' },
+    { marketId: 'm2', token: 't2', side: 'NO', question: 'Will X happen by March 31?' },
+  ],
+  payout: 1, maxLevels: 2, shares: 100, perShareCost: 0.9, gross: 10, net: 8, netPerShare: 0.08,
+  annualized: 0.5, daysToResolution: 30, tradable: true, reason: null,
+  booksSha256: 'b'.repeat(64), booksUsed: [[{ price: 0.5, size: 60 }, { price: 0.52, size: 40 }], [{ price: 0.4, size: 100 }]],
+  computedAt: '2026-12-01T11:59:30Z', ...o,
+});
+
+test('mathsLine: payout − cost − fees = net, per share and total', () => {
+  const m = mathsLine(edge());
+  assert.deepEqual(m.perShare, { payout: 1, cost: 0.9, fees: 0.02, net: 0.08 });
+  assert.deepEqual(m.total, { payout: 100, cost: 90, fees: 2, net: 8 });
+  assert.equal(m.text.perShare, '$1.0000 − $0.9000 − $0.0200 = $0.0800');
+  assert.equal(m.text.total, '$100.00 − $90.00 − $2.00 = $8.00');
+});
+
+test('mathsLine: exclusive payout n-1; float dust in fees clamps to 0; negative net shown with sign', () => {
+  const m = mathsLine(edge({ payout: 2, perShareCost: 1.5, netPerShare: 0.5, net: 50 }));
+  assert.equal(m.perShare.fees, 0);
+  const n = mathsLine(edge({ netPerShare: -0.01, net: -1, perShareCost: 0.98 }));
+  assert.equal(n.perShare.fees, 0.03);
+  assert.match(n.text.perShare, /= −\$0\.0100$/);
+});
+
+test('fmtUsd2 / fmtShares', () => {
+  assert.equal(fmtUsd2(1234.5), '$1,234.50');
+  assert.equal(fmtUsd2(-3), '−$3.00');
+  assert.equal(fmtShares(100), '100');
+  assert.equal(fmtShares(12.3456), '12.35');
+});
+
+test('levelRows: cumulative shares and cost per level', () => {
+  const r = levelRows([{ price: 0.5, size: 60 }, { price: 0.52, size: 40 }]);
+  assert.deepEqual(r, [
+    { price: 0.5, size: 60, cumSize: 60, cost: 30, cumCost: 30 },
+    { price: 0.52, size: 40, cumSize: 100, cost: 20.8, cumCost: 50.8 },
+  ]);
+});
+
+test('legTitle: side + question', () => {
+  assert.equal(legTitle(edge().legs[1]), 'NO · Will X happen by March 31?');
+});
+
+test('fmtUtc: ISO → UTC stamp; bad input → dash', () => {
+  assert.equal(fmtUtc('2026-12-01T11:59:30.123Z'), '2026-12-01 11:59:30 UTC');
+  assert.equal(fmtUtc('nope'), '—');
+  assert.equal(fmtUtc(null), '—');
+});
+
+test('historyRows: newest first, with net/sh and size from the event edge', () => {
+  const rows = historyRows([
+    { seq: 1, kind: 'opened', at: '2026-12-01T10:00:00Z', edge: edge() },
+    { seq: 2, kind: 'closed', at: '2026-12-01T11:00:00Z', edge: edge({ netPerShare: 0.05, shares: 50 }) },
+  ]);
+  assert.deepEqual(rows.map((r) => r.seq), [2, 1]);
+  assert.equal(rows[0].kind, 'closed');
+  assert.equal(rows[0].netPerShare, 0.05);
+  assert.equal(rows[0].sizeUsd, 45);
+  assert.equal(rows[1].at, '2026-12-01 10:00:00 UTC');
+});
+
+test('resolution-risk note names UMA disputes, ambiguous wording, same-rules guard', () => {
+  assert.match(RESOLUTION_RISK_NOTE, /UMA/);
+  assert.match(RESOLUTION_RISK_NOTE, /ambiguous/i);
+  assert.match(RESOLUTION_RISK_NOTE, /same-rules/i);
+});
+
+test('tamperCanonical changes exactly the first size digit', () => {
+  const c = '[[{"price":0.5,"size":60},{"price":0.52,"size":40}]]';
+  const t = tamperCanonical(c);
+  assert.notEqual(t, c);
+  assert.equal(t, '[[{"price":0.5,"size":70},{"price":0.52,"size":40}]]');
+});
