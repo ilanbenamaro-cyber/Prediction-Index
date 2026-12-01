@@ -23,7 +23,12 @@ export function normalizeAsks(book) {
 export function walkBasket(ladders, payout, feeOfs, maxLevels = 10) {
   if (!Array.isArray(ladders) || ladders.length === 0) return null;
   if (ladders.some((l) => !Array.isArray(l) || l.length === 0)) return null;
+  if (!Array.isArray(feeOfs) || feeOfs.length !== ladders.length) {
+    throw new TypeError('walkBasket: feeOfs.length must equal ladders.length');
+  }
   const n = ladders.length;
+  const EPS = 1e-9;
+  const touched = new Array(n).fill(0);
   const idx = new Array(n).fill(0);
   const rem = ladders.map((l) => l[0].size);
   const used = ladders.map(() => []);
@@ -34,8 +39,8 @@ export function walkBasket(ladders, payout, feeOfs, maxLevels = 10) {
     const sum = prices.reduce((s, p) => s + p, 0);
     const fee = prices.reduce((s, p, i) => s + feeOfs[i](p), 0);
     if (step === 0) {
-      if (!(payout - sum > 0)) return null;
-    } else if (!(payout - sum - fee > 0)) break;
+      if (!(payout - sum > EPS)) return null;
+    } else if (!(payout - sum - fee > EPS)) break;
 
     const q = Math.min(...rem);
     shares += q;
@@ -44,6 +49,7 @@ export function walkBasket(ladders, payout, feeOfs, maxLevels = 10) {
     let exhausted = false;
     for (let i = 0; i < n; i++) {
       used[i].push({ price: prices[i], size: q });
+      touched[i] = Math.max(touched[i], idx[i] + 1);
       rem[i] -= q;
       if (rem[i] <= 1e-12) {
         idx[i] += 1;
@@ -63,5 +69,7 @@ export function walkBasket(ladders, payout, feeOfs, maxLevels = 10) {
     net: r6(gross - fees),
     perShareCost: r6(cost / shares),
     levelsUsed: used,
+    booksTouched: ladders.map((l, i) => l.slice(0, touched[i]).map((x) => ({ price: x.price, size: x.size }))),
+    maxLevels,
   };
 }

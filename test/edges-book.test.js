@@ -61,3 +61,53 @@ test('maxLevels caps steps', () => {
   const w = walkBasket([a, [{ price: 0.5, size: 100 }]], 1, [zero, zero], 2);
   assert.equal(w.shares, 2);
 });
+
+const multi = () => [
+  [{ price: 0.4, size: 100 }, { price: 0.45, size: 50 }],
+  [{ price: 0.5, size: 30 }, { price: 0.52, size: 100 }],
+];
+
+test('multi-step walk across partially consumed level: levelsUsed trace and booksTouched exact', () => {
+  const w = walkBasket(multi(), 1, [zero, zero]);
+  assert.equal(w.shares, 130);
+  assert.deepEqual(w.levelsUsed, [
+    [{ price: 0.4, size: 30 }, { price: 0.4, size: 70 }, { price: 0.45, size: 30 }],
+    [{ price: 0.5, size: 30 }, { price: 0.52, size: 70 }, { price: 0.52, size: 30 }],
+  ]);
+  assert.deepEqual(w.booksTouched, multi());
+});
+
+test('booksTouched keeps full book sizes and only the consumed prefix', () => {
+  const w = walkBasket([[{ price: 0.4, size: 100 }, { price: 0.45, size: 50 }, { price: 0.9, size: 5 }], [{ price: 0.55, size: 80 }]], 1, [zero, zero]);
+  assert.equal(w.shares, 80);
+  assert.deepEqual(w.booksTouched, [[{ price: 0.4, size: 100 }], [{ price: 0.55, size: 80 }]]);
+});
+
+test('replay on booksTouched reproduces the walk', () => {
+  const f = () => 0.001;
+  const cases = [
+    [multi(), 1, [zero, zero]],
+    [multi(), 1, [f, f]],
+    [[[{ price: 0.4, size: 100 }, { price: 0.45, size: 50 }], [{ price: 0.55, size: 80 }]], 1, [zero, zero]],
+  ];
+  for (const [l, p, fe] of cases) {
+    const w = walkBasket(l, p, fe);
+    assert.ok(w);
+    assert.deepEqual(walkBasket(w.booksTouched, p, fe, w.maxLevels), w);
+  }
+});
+
+test('maxLevels recorded in walk', () => {
+  assert.equal(walkBasket(multi(), 1, [zero, zero]).maxLevels, 10);
+  assert.equal(walkBasket(multi(), 1, [zero, zero], 2).maxLevels, 2);
+});
+
+test('0.45 + 0.55 at payout 1 is not taken', () => {
+  assert.equal(walkBasket([[{ price: 0.45, size: 5 }], [{ price: 0.55, size: 5 }]], 1, [zero, zero]), null);
+  const w = walkBasket([[{ price: 0.4, size: 5 }, { price: 0.45, size: 5 }], [{ price: 0.55, size: 10 }]], 1, [zero, zero]);
+  assert.equal(w.shares, 5);
+});
+
+test('feeOfs length mismatch throws TypeError', () => {
+  assert.throws(() => walkBasket(multi(), 1, [zero]), TypeError);
+});
