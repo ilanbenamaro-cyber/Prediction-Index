@@ -5,9 +5,12 @@
 //   node scripts/verify-edges-schema.mjs --prod    # prod (.env.prod: PROD_SUPABASE_URL, PROD_SUPABASE_SERVICE_ROLE_KEY,
 //                                                  #   PROD_PUBLIC_APP_URL + PROD_SUPABASE_ANON_KEY)
 //
-// service role: insert + read back one row per table (ids prefixed `verify-`), delete own rows —
-// except edge_events (append-only): leaves ONE row, edge_id 'verify-edges-schema-LEAVE-ME'.
-// anon key: a select on each table must return no rows or be denied.
+// service role: insert + read back a row in each table. edge_events and edge_anchors are append-only /
+// insert-once, so ONE fixed marked row each ('verify-edges-schema-LEAVE-ME') is inserted once and re-used
+// on later runs (no new rows per run). edges_current gets a `verify-` row that is deleted; scan_universe is
+// only probed if empty (own marked row, deleted after) — a real id=1 row is never touched. Every cleanup
+// error is a FAIL.
+// anon key: select on each table passes only on empty data with no error, or Postgres 42501.
 // Exit (D19): 0 pass · 1 fail · 2 not run (env missing / migration not applied) + recipe.
 
 import { createClient } from '@supabase/supabase-js';
@@ -34,59 +37,71 @@ const failures = [];
 const check = (ok, msg) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failures.push(msg); };
 const missing = (e) => e && (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message));
 
-// existence probe first -> exit 2 if migration not applied
+const MARK = 'verify-edges-schema-LEAVE-ME';
+// existence probe first: relation missing -> exit 2; any other error (e.g. 42501) is a real failure -> exit 1
 for (const t of TABLES) {
   const { error } = await sr.from(t).select('*', { head: true, count: 'exact' });
   if (missing(error)) notRun(`table public.${t} not found (migration 0017 not applied)`);
-  if (error) notRun(`${t}: ${error.message}`);
+  if (error) { console.error(`[edges-schema] FAIL: probe ${t}: ${error.code ?? ''} ${error.message}`); process.exit(1); }
 }
 
 const now = new Date().toISOString();
 const ID = `verify-${Date.now()}`;
 const edge = { id: ID, shares: 1, netPerShare: 0.01 };
+const cleanup = async (label, p) => { const r = await p; check(!r.error, `cleanup ${label}${r.error ? ': ' + r.error.message : ''}`); };
 try {
   // edges_current
-  let r = await sr.from('edges_current').insert({ id: ID, edge, first_seen_at: now, updated_at: now });
+  let r = await sr.from('edges_current').insert({ id: ID, edge, logged_edge: edge, first_seen_at: now, updated_at: now });
   check(!r.error, `edges_current insert ${r.error?.message ?? ''}`);
-  r = await sr.from('edges_current').select('id,edge').eq('id', ID).maybeSingle();
-  check(r.data?.edge?.id === ID, 'edges_current read-back');
+  r = await sr.from('edges_current').select('id,edge,logged_edge').eq('id', ID).maybeSingle();
+  check(r.data?.edge?.id === ID && r.data?.logged_edge?.id === ID, 'edges_current read-back');
 
-  // edge_events (append-only: leave the marked row)
-  r = await sr.from('edge_events').insert({ edge_id: 'verify-edges-schema-LEAVE-ME', kind: 'opened', edge, books: [], books_sha256: 'verify' }).select('seq').single();
-  check(!r.error && r.data?.seq != null, `edge_events insert ${r.error?.message ?? ''}`);
-  const seq = r.data?.seq;
-  r = await sr.from('edge_events').select('seq,kind').eq('seq', seq).maybeSingle();
-  check(r.data?.kind === 'opened', 'edge_events read-back');
-  r = await sr.from('edge_events').insert({ edge_id: ID, kind: 'bogus', edge });
+  // edge_events: the single marked row, insert-once
+  let ev = await sr.from('edge_events').select('seq,kind').eq('edge_id', MARK).order('seq').limit(1).maybeSingle();
+  if (ev.error) check(false, `edge_events read marked row: ${ev.error.message}`);
+  if (!ev.data) {
+    const ins = await sr.from('edge_events').insert({ edge_id: MARK, kind: 'opened', edge, books: [], books_sha256: 'verify' });
+    check(!ins.error, `edge_events insert ${ins.error?.message ?? ''}`);
+    ev = await sr.from('edge_events').select('seq,kind').eq('edge_id', MARK).order('seq').limit(1).maybeSingle();
+  }
+  check(ev.data?.kind === 'opened', 'edge_events read-back (marked row)');
+  const seq = ev.data?.seq;
+  r = await sr.from('edge_events').insert({ edge_id: MARK, kind: 'bogus', edge });
   check(!!r.error, 'edge_events rejects kind outside opened/resized/closed');
 
-  // edge_anchors (FK to the event just inserted)
+  // edge_anchors: the single marked row, insert-once
   if (seq != null) {
-    r = await sr.from('edge_anchors').insert({ edge_id: ID, opened_seq: seq, per_share_cost: 0.9, shares: 1 });
-    check(!r.error, `edge_anchors insert ${r.error?.message ?? ''}`);
-    r = await sr.from('edge_anchors').select('edge_id,opened_seq').eq('edge_id', ID).maybeSingle();
-    check(r.data?.edge_id === ID, 'edge_anchors read-back');
+    let an = await sr.from('edge_anchors').select('edge_id,opened_seq').eq('edge_id', MARK).maybeSingle();
+    if (an.error) check(false, `edge_anchors read marked row: ${an.error.message}`);
+    if (!an.data) {
+      const ins = await sr.from('edge_anchors').insert({ edge_id: MARK, opened_seq: seq, per_share_cost: 0.9, shares: 1 });
+      check(!ins.error, `edge_anchors insert ${ins.error?.message ?? ''}`);
+      an = await sr.from('edge_anchors').select('edge_id,opened_seq').eq('edge_id', MARK).maybeSingle();
+    }
+    check(an.data?.edge_id === MARK, 'edge_anchors read-back (marked row)');
   }
 
-  // scan_universe (single row id=1: only touch it if empty, so we never clobber a real refresh)
+  // scan_universe: only when empty
   const cur = await sr.from('scan_universe').select('id').eq('id', 1).maybeSingle();
-  if (cur.data) console.log('  skip scan_universe write (row exists; not clobbering a real refresh)');
+  if (cur.error) check(false, `scan_universe probe: ${cur.error.message}`);
+  else if (cur.data) console.log('  skip scan_universe write test: a real id=1 row exists (not touching it)');
   else {
-    r = await sr.from('scan_universe').insert({ id: 1, structures: [], fees: {}, events: 0, refreshed_at: now });
-    check(!r.error, `scan_universe insert ${r.error?.message ?? ''}`);
-    r = await sr.from('scan_universe').select('id,events').eq('id', 1).maybeSingle();
+    const ins = await sr.from('scan_universe').insert({ id: 1, structures: [{ verify: MARK }], fees: {}, events: 0, refreshed_at: now });
+    check(!ins.error, `scan_universe insert ${ins.error?.message ?? ''}`);
+    r = await sr.from('scan_universe').select('id,structures').eq('id', 1).maybeSingle();
     check(r.data?.id === 1, 'scan_universe read-back');
-    await sr.from('scan_universe').delete().eq('id', 1);
+    // delete only our own marked row
+    if (r.data?.structures?.[0]?.verify === MARK) await cleanup('scan_universe', sr.from('scan_universe').delete().eq('id', 1));
   }
 } finally {
-  await sr.from('edge_anchors').delete().eq('edge_id', ID);
-  await sr.from('edges_current').delete().eq('id', ID);
+  await cleanup('edges_current', sr.from('edges_current').delete().eq('id', ID));
 }
 
-// anon: no rows / denied
+// anon: PASS only on empty data with no error, or Postgres 42501 (permission denied)
 for (const t of TABLES) {
   const { data, error } = await anon.from(t).select('*').limit(1);
-  check(!!error || (data ?? []).length === 0, `anon select on ${t} returns nothing (${error ? 'denied' : 'empty'})`);
+  const ok = error ? error.code === '42501' : (data ?? []).length === 0;
+  check(ok, `anon select on ${t}: ${error ? `error ${error.code ?? '?'} ${error.message}` : `${(data ?? []).length} rows`}`);
 }
 
 console.log(failures.length ? `\nFAIL: ${failures.length} check(s) failed` : '\nPASS');

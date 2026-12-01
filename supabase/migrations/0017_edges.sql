@@ -9,7 +9,8 @@
 
 create table if not exists public.edges_current (
   id            text primary key,
-  edge          jsonb not null,
+  edge          jsonb not null,   -- latest scan (display)
+  logged_edge   jsonb not null,   -- edge as of the last opened/resized event: the resize baseline
   first_seen_at timestamptz not null,
   updated_at    timestamptz not null
 );
