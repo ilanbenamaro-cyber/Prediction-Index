@@ -1,4 +1,4 @@
-// lib/ingest/index.d.ts — the ingest contract. lib/ingest/poller.mjs implements it; a future
+// lib/ingest/poller.d.mts — types for poller.mjs, the ingest contract; a future
 // streaming worker must meet the same shape.
 export interface FeeSchedule {
   rate: number;
@@ -46,4 +46,3 @@ export interface Ingest {
   feeFnOf(tokenId: string): FeeFn | null;
 }
 export function createPoller(opts?: { fetchImpl?: typeof fetch; userAgent?: string }): Ingest;
-export function feeFnFromSchedule(fees: FeeInfo | null | undefined): FeeFn | null;

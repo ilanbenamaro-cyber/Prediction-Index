@@ -147,3 +147,9 @@ test('feeFnFromSchedule', () => {
   assert.equal(feeFnFromSchedule({ feesEnabled: false, feeSchedule: { rate: 0.05, exponent: 2, takerOnly: true } })(0.5), 0);
   assert.equal(feeFnFromSchedule({}), null);
 });
+
+test('listUniverse rejects when gamma repeats a next_cursor, naming endpoint and cursor', async () => {
+  const f = fakeFetch(() => res({ events: [], next_cursor: 'LOOP' }));
+  await assert.rejects(createPoller({ fetchImpl: f }).listUniverse(), (e) => /events\/keyset/.test(e.message) && e.message.includes('LOOP'));
+  assert.equal(f.calls.length, 2);
+});
