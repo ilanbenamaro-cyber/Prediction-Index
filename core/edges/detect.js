@@ -78,8 +78,8 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
 
     const legs = picks.map((p, i) => ({ marketId: p.leg.marketId, token: tokens[i], side: p.side, question: p.leg.question }));
     const netPerShare = r6(walk.net / walk.shares);
-    const ends = picks.map((p) => Date.parse(p.leg.endDate)).filter(Number.isFinite);
-    const daysToResolution = ends.length ? r6((Math.max(...ends) - nowMs) / DAY_MS) : null;
+    const ends = picks.map((p) => (p.leg.endDate ? Date.parse(p.leg.endDate) : NaN));
+    const daysToResolution = ends.every(Number.isFinite) ? r6((Math.max(...ends) - nowMs) / DAY_MS) : null;
     const annualized = daysToResolution !== null && daysToResolution >= 1
       ? r6((netPerShare / walk.perShareCost) * 365 / daysToResolution) : null;
     const tradable = walk.net > 0 && !feeUnknown;
@@ -89,6 +89,7 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
       eventId: structure.eventId,
       legs,
       payout,
+      maxLevels: walk.maxLevels,
       shares: walk.shares,
       perShareCost: walk.perShareCost,
       gross: walk.gross,

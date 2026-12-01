@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { detectEdges, canonicalJson, edgeId } from '../core/edges/detect.js';
+import { normalizeAsks, walkBasket } from '../core/edges/book.js';
+import { createHash } from 'node:crypto';
 import { validateEdge } from '../core/edges/validate.js';
 
 const NOW = new Date('2026-12-01T00:00:00Z');
@@ -107,4 +109,48 @@ test('every returned edge passes validateEdge; missing booksSha256 fails', () =>
   const r = validateEdge(bad);
   assert.equal(r.ok, false);
   assert.ok(r.errors.length > 0);
+});
+
+test('any leg with missing/unparseable endDate -> daysToResolution and annualized null', () => {
+  const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  for (const bad of [null, undefined, 'not-a-date']) {
+    const s = deadline();
+    s.legs[0].endDate = bad;
+    const [e] = detectEdges(s, books, opts);
+    assert.equal(e.daysToResolution, null);
+    assert.equal(e.annualized, null);
+    assert.deepEqual(validateEdge(e), { ok: true });
+  }
+});
+
+test('replay of booksUsed reproduces the edge and the hash (deadline + exclusive)', () => {
+  const fee = (t) => (p) => 0.01 * p * (1 - p) + (t.length % 2) * 0;
+  const o = { feeFnOf: fee, now: NOW };
+  const ex = { family: 'exclusive', eventId: 'e3', legs: [1, 2, 3].map((n) => leg(n, n)) };
+  const cases = [
+    [deadline(), new Map([['n1', book(0.42)], ['y2', book(0.45)]])],
+    [ex, new Map([1, 2, 3].map((n) => [`n${n}`, book(0.6)]))],
+  ];
+  for (const [s, books] of cases) {
+    const [e] = detectEdges(s, books, o);
+    assert.ok(e);
+    const w = walkBasket(e.booksUsed, e.payout, e.legs.map((l) => fee(l.token)), e.maxLevels);
+    for (const k of ['shares', 'perShareCost', 'gross', 'net']) assert.equal(w[k], e[k], k);
+    assert.equal(createHash('sha256').update(canonicalJson(e.booksUsed)).digest('hex'), e.booksSha256);
+  }
+});
+
+test('booksUsed[i] is the touched prefix of the book of legs[i].token', () => {
+  const books = new Map([
+    ['n1', { asks: [{ price: '0.40', size: '50' }, { price: '0.43', size: '100' }, { price: '0.90', size: '100' }] }],
+    ['y2', { asks: [{ price: '0.45', size: '80' }, { price: '0.46', size: '100' }, { price: '0.70', size: '10' }] }],
+  ]);
+  const [e] = detectEdges(deadline(), books, opts);
+  // walk consumes into the second level on both legs
+  assert.ok(e.shares > 80);
+  assert.ok(e.booksUsed.every((b) => b.length >= 2));
+  e.legs.forEach((l, i) => {
+    const full = normalizeAsks(books.get(l.token));
+    assert.deepEqual(e.booksUsed[i], full.slice(0, e.booksUsed[i].length));
+  });
 });

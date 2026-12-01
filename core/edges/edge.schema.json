@@ -3,7 +3,7 @@
   "title": "Edge",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "family", "eventId", "legs", "payout", "shares", "perShareCost", "gross", "net", "netPerShare", "annualized", "daysToResolution", "tradable", "reason", "booksSha256", "booksUsed", "computedAt"],
+  "required": ["id", "family", "eventId", "legs", "payout", "maxLevels", "shares", "perShareCost", "gross", "net", "netPerShare", "annualized", "daysToResolution", "tradable", "reason", "booksSha256", "booksUsed", "computedAt"],
   "properties": {
     "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
     "family": { "enum": ["deadline", "threshold", "exclusive"] },
@@ -24,6 +24,7 @@
       }
     },
     "payout": { "type": "number", "minimum": 1 },
+    "maxLevels": { "type": "integer", "minimum": 1 },
     "shares": { "type": "number", "exclusiveMinimum": 0 },
     "perShareCost": { "type": "number", "exclusiveMinimum": 0 },
     "gross": { "type": "number", "exclusiveMinimum": 0 },
