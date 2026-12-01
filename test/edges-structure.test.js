@@ -108,6 +108,38 @@ test('negRisk board of (HIGH) touch levels → null; negRisk "between" buckets s
   assert.equal(classifyEventStructure(buckets).family, 'exclusive');
 });
 
+const thrBoard = (qs, ends) => ev(qs.map((q, i) => mk(q, { description: 'Level rules.', ...(ends ? { endDate: ends[i] } : {}) })));
+
+test('negation → not threshold / not deadline', () => {
+  assert.equal(classifyEventStructure(thrBoard(['Will BTC NOT close above $100,000 on Dec 31?', 'Will BTC NOT close above $110,000 on Dec 31?'])), null);
+  assert.equal(classifyEventStructure(thrBoard(['Will BTC fail to stay above $100,000 on Dec 31?', 'Will BTC fail to stay above $110,000 on Dec 31?'])), null);
+  assert.equal(classifyEventStructure(thrBoard(['Will X not happen by March 31, 2026?', 'Will X not happen by June 30, 2026?'])), null);
+});
+
+test('threshold legs with different endDate / missing endDate → null', () => {
+  const qs = ['Will BTC close above $100,000 on Dec 31?', 'Will BTC close above $110,000 on Jan 31?'];
+  assert.equal(classifyEventStructure(thrBoard(qs, ['2026-12-31T00:00:00Z', '2027-01-31T00:00:00Z'])), null);
+  assert.equal(classifyEventStructure(thrBoard(qs, ['2026-12-31T00:00:00Z', undefined])), null);
+  assert.ok(classifyEventStructure(thrBoard(qs, ['2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'])));
+});
+
+test('different question templates → null (threshold and deadline)', () => {
+  for (const qs of [
+    ['Will BTC close above $100,000 on Dec 31?', 'Will ETH close above $5,000 on Dec 31?'],
+    ['Will NVDA market cap close above $5T on Dec 31?', 'Will NVDA share price close above $200 on Dec 31?'],
+    ['Will BTC close above $100,000 on Dec 31?', 'Will BTC average above $110,000 on Dec 31?'],
+    ['Will X happen by March 31, 2026?', 'Will Y happen by June 30, 2026?'],
+  ]) assert.equal(classifyEventStructure(thrBoard(qs)), null, qs[0]);
+});
+
+test('positive direction: "or less" → below, "or more" → above', () => {
+  const lo = classifyEventStructure(thrBoard(['Will BTC close at $100,000 or less on Dec 31?', 'Will BTC close at $110,000 or less on Dec 31?']));
+  assert.equal(lo.family, 'threshold');
+  assert.equal(lo.direction, 'below');
+  const hi = classifyEventStructure(thrBoard(['Will BTC close at $100,000 or more on Dec 31?', 'Will BTC close at $110,000 or more on Dec 31?']));
+  assert.equal(hi.direction, 'above');
+});
+
 const named = (extra = {}) => ev([
   mk('Will Alice win?', { volume: '1000', outcomePrices: '["0.3","0.7"]' }),
   mk('Will Bob win?', { volume: '1000', outcomePrices: '["0.4","0.6"]' }),

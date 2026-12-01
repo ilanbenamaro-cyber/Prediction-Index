@@ -63,7 +63,16 @@ function isYesNo(m, tokens) {
   return Array.isArray(o) && o.length === 2 && String(o[0]).toLowerCase() === 'yes' && String(o[1]).toLowerCase() === 'no';
 }
 
+const NEGATION_RE = /\b(not|never|fail|fails|failed|won't|doesn't|isn't|aren't|wasn't|without)\b|n't\b/i;
+const hasNegation = (rows) => rows.some((r) => NEGATION_RE.test(String(r.m.question ?? '')));
+/** One contract template: questions identical once dates/money/percents are masked. */
+const sameTemplate = (rows) => {
+  const t0 = maskText(rows[0].m.question);
+  return rows.every((r) => maskText(r.m.question) === t0);
+};
+
 function tryDeadline(rows) {
+  if (hasNegation(rows) || !sameTemplate(rows)) return null;
   const parsed = rows.map((r) => parseByDeadline(r.m.question));
   if (parsed.some((p) => !p || p.yearless)) return null;
   const keys = parsed.map((p) => p.key);
@@ -91,6 +100,10 @@ function wordedDirection(q) {
 
 function tryThreshold(rows) {
   const qs = rows.map((r) => String(r.m.question ?? ''));
+  if (hasNegation(rows) || !sameTemplate(rows)) return null;
+  // all legs must settle at the same instant (a Dec-31 and a Jan-31 leg do not nest)
+  const ends = rows.map((r) => Date.parse(r.m.endDate));
+  if (ends.some((t) => !Number.isFinite(t)) || ends.some((t) => t !== ends[0])) return null;
   // Touch boards (P(touch), not P(>X)) are out of phase 1: a dip-to ladder runs the OPPOSITE way.
   if (qs.some((q) => TOUCH_WORD_RE.test(q))) return null;
   if (ladderShapeFromMarkets(rows.map((r) => r.m)) !== 'survival') return null;
@@ -119,6 +132,9 @@ export function classifyEventStructure(event) {
   if (!picked && event.negRisk === true) {
     const real = rows.filter((r) => !isPlaceholderLabel(r.m));
     if (real.length < 2) return null;
+    // Known coverage cost (safe by design): negRisk boards where every leg carries "$<digit>" and
+    // fewer than 2 legs say "between" (dash/"to" ranges, $-valued outcomes, tails-only) classify
+    // as 'survival' and are dropped here.
     // defence in depth: touch / survival-shaped boards are never an exclusive partition
     const shape = ladderShapeFromMarkets(real.map((r) => r.m));
     if (shape === 'directional_touch' || shape === 'survival') return null;
