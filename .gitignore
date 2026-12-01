@@ -17,3 +17,6 @@ verify-*.png
 *-console-current.txt
 ns-console.txt
 .env.prod
+
+# local-only screenshots (moved from root 2026-12-01; were ignored as /*.png)
+docs/screenshots/
