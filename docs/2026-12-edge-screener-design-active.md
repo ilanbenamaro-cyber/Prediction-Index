@@ -1,4 +1,4 @@
-# Edge Screener — design (draft, 2026-12-01)
+# Edge Screener — design (2026-12-01)
 
 Status: **approved by owner 2026-12-01.** Nothing here is built yet.
 
