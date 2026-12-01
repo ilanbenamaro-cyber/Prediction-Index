@@ -89,7 +89,9 @@ days out resolved YES 97% of the time (n = 412)."
 
 ## 3. What the user sees
 
-**Screener (home page, phase 1).** A live table of current edges, ranked by net edge after costs.
+**Screener (its own page, phase 1; owner's choice).** It lives on its own route next to the watchlist.
+The current home page (watchlist rail + detail view) stays as it is, so invited users keep what they
+know and the existing 2c gates stay valid. A live table of current edges, ranked by net edge after costs.
 Columns: market/event, family, legs and side to buy, cost, net edge, annualized, size available,
 days to resolution, age of the quote, confidence. Filters: family, minimum edge, minimum size,
 category, resolves within N days. Edges that are real but not tradable (net ≤ 0 after costs) can be
