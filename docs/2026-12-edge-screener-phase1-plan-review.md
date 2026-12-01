@@ -133,7 +133,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 - Rules:
   - deadline: for every pair i < j, buy YES on leg j + NO on leg i, payout 1.
   - threshold `above`: for every pair low < high, buy YES on low + NO on high; `below`: YES on high + NO on low. Payout 1.
-  - exclusive: buy NO on every leg, payout n − 1.
+  - exclusive: buy NO on every leg **that has a NO-side ask witness** (legs with no asks are left out, never estimated); with k such legs (k ≥ 2, else no edge) the payout is k − 1. A NO-basket over any subset of legs pays ≥ k − 1 under at-most-one, and adding a leg adds 1 to the payout for less than 1 in cost, so using every witnessed leg is optimal. Test: `exclusive basket skips a leg with empty NO asks and uses payout k − 1`.
   - `tradable = net > 0 && every fee known`; `reason` ∈ `'fee_unknown' | 'net_not_positive' | null`.
   - `daysToResolution` = days from `now` to the latest leg `endDate`, else null; `annualized = netPerShare / perShareCost × 365 / daysToResolution` when days ≥ 1, else null.
   - `booksSha256` = sha256 of the canonical JSON of `booksUsed` (the walked levels per leg, legs in edge order).
