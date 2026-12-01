@@ -23,11 +23,37 @@ test('0019 down restores 0017 grants and never re-grants update/delete/truncate'
   assert.doesNotMatch(down, /grant[^;]*(update|delete|truncate)/);
 });
 
-test('schema gate: delete-denied probe, "0019 not applied" exit 2, prod skips LEAVE-ME inserts, recipe names 0019', () => {
+test('schema gate: dev delete-denied probe, "0019 not applied" exit 2, prod skips every write, recipe names 0019', () => {
   const src = read('scripts/verify-edges-schema.mjs');
   assert.match(src, /classifyDeleteProbe/);
   assert.match(src, /0019 not applied/);
-  assert.match(src, /if \(PROD\) \{[\s\S]*skip edge_events \/ edge_anchors LEAVE-ME inserts[\s\S]*\} else \{[\s\S]*MARK[\s\S]*\}/);
+  assert.match(src, /skipped on prod \(read-only\)/);
+  assert.match(src, /for \(const t of PROD \? \[\] : \['edge_events', 'edge_anchors'\]\)/);
+  // both clients go through the structural guard
+  assert.match(src, /const sr = readOnlyGuard\(createClient\([^)]*\), PROD\)/);
+  assert.match(src, /const anon = readOnlyGuard\(createClient\([^)]*\), PROD\)/);
+  // no unguarded client: every createClient( call is wrapped
+  assert.equal((src.match(/createClient\(url/g) ?? []).length, (src.match(/readOnlyGuard\(createClient\(url/g) ?? []).length);
   assert.match(src, /0019_edges_append_only\.sql/);
   assert.match(read('scripts/verify-edges.mjs'), /0019_edges_append_only\.sql/);
+});
+
+test('readOnlyGuard: on prod every mutating call and rpc throws before reaching the client; select passes', async () => {
+  const { readOnlyGuard } = await import('../scripts/verify-edges-schema.mjs');
+  const calls = [];
+  const builder = (t) => {
+    const b = {};
+    for (const m of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'limit']) b[m] = (...a) => { calls.push([t, m]); return b; };
+    return b;
+  };
+  const client = { from: (t) => builder(t), rpc: () => { calls.push(['rpc']); } };
+  assert.equal(readOnlyGuard(client, false), client); // dev: untouched
+  const g = readOnlyGuard(client, true);
+  for (const m of ['insert', 'update', 'upsert', 'delete']) {
+    assert.throws(() => g.from('edge_events')[m]({}), /read-only/, m);
+  }
+  assert.throws(() => g.rpc('anything'), /read-only/);
+  assert.deepEqual(calls, []); // nothing reached the client
+  g.from('edges_current').select('*').limit(0);
+  assert.deepEqual(calls, [['edges_current', 'select'], ['edges_current', 'limit']]);
 });
