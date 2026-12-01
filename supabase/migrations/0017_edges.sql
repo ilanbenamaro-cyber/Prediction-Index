@@ -54,3 +54,5 @@ grant select, insert                 on public.edge_events   to service_role;  -
 grant select, insert, update, delete on public.scan_universe to service_role;
 grant select, insert                 on public.edge_anchors  to service_role;  -- insert-once
 grant usage, select on sequence public.edge_events_seq_seq to service_role;
+
+notify pgrst, 'reload schema';

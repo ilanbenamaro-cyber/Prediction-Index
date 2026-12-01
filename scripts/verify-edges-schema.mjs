@@ -38,12 +38,20 @@ const check = (ok, msg) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${msg}`); if
 const missing = (e) => e && (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message));
 
 const MARK = 'verify-edges-schema-LEAVE-ME';
-// existence probe first: relation missing -> exit 2; any other error (e.g. 42501) is a real failure -> exit 1
+// existence probe FIRST, over all four tables (non-head select: a HEAD 404 carries no error body/code).
+// Any missing table -> exit 2 with the list + recipe, before any other check. Other probe errors -> exit 1.
+const absent = [], probeErrors = [];
 for (const t of TABLES) {
-  const { error } = await sr.from(t).select('*', { head: true, count: 'exact' });
-  if (missing(error)) notRun(`table public.${t} not found (migration 0017 not applied)`);
-  if (error) { console.error(`[edges-schema] FAIL: probe ${t}: ${error.code ?? ''} ${error.message}`); process.exit(1); }
+  const { error, status } = await sr.from(t).select('*').limit(0);
+  if (missing(error) || (error && status === 404)) absent.push(t);
+  else if (error) probeErrors.push(`${t}: ${error.code ?? ''} ${error.message}`);
 }
+if (absent.length) {
+  console.error(`[edges-schema] NOT RUN: missing table(s): ${absent.map((t) => `public.${t}`).join(', ')}\n`
+    + "  recipe: apply supabase/migrations/0017_edges.sql in the Supabase SQL editor for this project, then `notify pgrst, 'reload schema';`");
+  process.exit(2);
+}
+if (probeErrors.length) { console.error(`[edges-schema] FAIL: probe errors:\n  ${probeErrors.join('\n  ')}`); process.exit(1); }
 
 const now = new Date().toISOString();
 const ID = `verify-${Date.now()}`;
@@ -67,7 +75,7 @@ try {
   check(ev.data?.kind === 'opened', 'edge_events read-back (marked row)');
   const seq = ev.data?.seq;
   r = await sr.from('edge_events').insert({ edge_id: MARK, kind: 'bogus', edge });
-  check(!!r.error, 'edge_events rejects kind outside opened/resized/closed');
+  check(r.error?.code === '23514', `edge_events rejects bad kind with check-violation 23514 (got ${r.error ? r.error.code ?? r.error.message : 'success'})`);
 
   // edge_anchors: the single marked row, insert-once
   if (seq != null) {
