@@ -20,6 +20,7 @@
 - Edge events: `opened`, `closed`, and `resized` only when size moves ≥ 25% or net edge moves ≥ 0.5¢. `opened`/`closed` store the raw walked book levels + their sha256.
 - Scoring anchor (phase 3) = the first `opened` event's price and size; store it, never overwrite it.
 - Scan scope = active events with ≥ 2 markets. Single-market events are out by design.
+- **Two-speed scan (owner's choice, 2026-12-01, after the spike):** a universe cron (`/api/universe`, every 15 min) walks gamma, classifies structures and stores them; the edge cron (`/api/scan`, every minute) fetches books only for tokens on stored structures. The edge cron refuses to run on a universe older than 45 min.
 - The screener lives on its own route; the home page (`/`, watchlist + detail) is unchanged.
 - Untouched: `core/snapshot.js`, `core/categorical.js` `assessExclusivity` (D13 branch order), the SpaceX parity fixture (D2), `/api/snapshot`'s cron schedule.
 - Every task ends green on `npm test` + `npx tsc --noEmit`. UI tasks add a Playwright check with 0 console errors.
@@ -167,6 +168,8 @@ This task produces measurements, not product code. **Gate:** the owner reads the
   - `getBooks(tokenIds: string[]) → Promise<Map<string, {asks}>>`: missing tokens are absent from the map (never filled with defaults).
   - `feeFnOf(tokenId) → ((price:number)=>number) | null` (the formula from the spike; null when unknown), available after `listUniverse`/`getBooks` have loaded that token's market.
   - `createPoller({ fetchImpl = fetch, userAgent }) → { listUniverse, getBooks, feeFnOf }`.
+  - `lib/ingest/fees.mjs`: `feeFnFromSchedule({ feesEnabled, feeSchedule }) → ((price:number)=>number) | null` (the rule below). `feeFnOf` uses it, and so does the edge cron on fee data read back from storage.
+  - `listUniverse` keeps only the fields `classifyEventStructure` needs plus `feesEnabled`/`feeSchedule` per market, discarding each page after trimming (a full walk decodes ~1.27 GB of JSON; never hold whole pages).
 - Endpoint details from Task 0 (measured 2026-12-01, see `docs/2026-12-edge-spike-findings-review.md`):
   - **Gamma paging:** `GET https://gamma-api.polymarket.com/events/keyset?closed=false&active=true&limit=100&after_cursor=<next_cursor>` → `{ events, next_cursor }`; stop when `next_cursor` is absent (do not stop on a short page). `limit` is capped at 100. Send `Accept-Encoding: gzip` (required above `limit=50`; Node `fetch` does it). Do not use the deprecated `/events?offset=`. Keep a leg only when `active && !closed && acceptingOrders !== false` and `parseClobTokenIds` yields tokens.
   - **Books:** `POST https://clob.polymarket.com/books`, JSON body `[{"token_id":"…"}, …]`, **batch size 500** (1,000 returns 400 `Payload exceeds the limit`; sizes between were not probed). Run up to 4 requests in flight. Each book's `asks` is sorted **descending** by price, so the best ask is the last element; a book may have empty `asks`, and a requested token may be missing from the response (leave it absent from the map).
@@ -174,7 +177,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 
 - [ ] **Step 1: Write the failing tests** with an injected `fetchImpl` that records URLs and returns fixtures: paging follows `next_cursor` and stops only when it is absent (a short page with a cursor keeps going); single-market events are filtered out; tokens are batched at the spike's batch size; a 429 or 5xx response rejects loudly (no partial map is returned as complete); a token absent from the response is absent from the map; the User-Agent header is sent.
 - [ ] **Step 2: Run** → FAIL.
-- [ ] **Step 3: Implement** `poller.mjs`; `index.d.ts` declares the three function types for TS callers.
+- [ ] **Step 3: Implement** `poller.mjs` and `fees.mjs`; `index.d.ts` declares the function types for TS callers. Add a `fees.mjs` test: exponent 1 → `0.05·p·(1−p)`; exponent 2 → null; `feesEnabled:false` → 0 at any price.
 - [ ] **Step 4: Run** → PASS; `npm test` + `tsc` green.
 - [ ] **Step 5: Commit** `git commit -m "feat(ingest): poller behind the ingest interface"`
 
@@ -190,10 +193,12 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 - Tables:
   - `edges_current(id text pk, edge jsonb not null, first_seen_at timestamptz not null, updated_at timestamptz not null)`.
   - `edge_events(seq bigserial pk, edge_id text not null, kind text check (kind in ('opened','resized','closed')), at timestamptz not null default now(), edge jsonb not null, books jsonb, books_sha256 text)`, append-only (no update/delete grant to `authenticated`).
+  - `scan_universe(id int pk check (id = 1), structures jsonb not null, fees jsonb not null, events int not null, refreshed_at timestamptz not null)`: one row, replaced by each complete universe refresh. `structures` = `Structure[]`; `fees` = `{ [tokenId]: { feesEnabled, feeSchedule } }`.
   - `edge_anchors(edge_id text pk, opened_seq bigint not null references edge_events(seq), per_share_cost numeric not null, shares numeric not null)`: the phase-3 scoring anchor, insert-once (`on conflict do nothing`, then re-read to confirm, gotcha 8).
   - RLS on for all three; `select` policy for `authenticated`; explicit `service_role` grants on tables + `edge_events_seq_seq` (gotcha 1).
 - Produces:
   - `diffEdges(prev: Map<id,Edge>, next: Map<id,Edge>) → { opened: Edge[], resized: Edge[], closed: Edge[] }`, where resized = size change ≥ 25% or |Δ netPerShare| ≥ 0.005.
+  - `writeUniverse({ structures, fees, events }) → Promise<void>`; `readUniverse() → Promise<{ structures, fees, refreshedAt } | null>`;
   - `readCurrent() → Promise<Map<id,Edge>>`; `writeScan({ next, diff }) → Promise<void>`: inserts events (opened/closed with `books` + `books_sha256`), inserts anchors for opened, then replaces `edges_current` with `next`. Service-role client, server-only (same pattern as `lib/cache.mjs`).
 
 - [ ] **Step 1: Write the failing diff tests**: new id → opened; gone id → closed; size 100 → 80 → not resized; 100 → 74 → resized; net 0.130 → 0.134 → not resized; → 0.136 → resized; an unchanged edge emits nothing.
@@ -204,21 +209,23 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 
 ---
 
-### Task 6: Scan runner + `/api/scan` cron
+### Task 6: Universe refresh + scan runner + both crons
 
 **Files:**
-- Create: `lib/scan-run.mjs`, `app/api/scan/route.ts`
-- Modify: `middleware.ts` (add `/api/scan` to `isNonSessionApi`, gotcha 10), `vercel.json` (add `{ "path": "/api/scan", "schedule": "* * * * *" }`, or the cadence the owner chose at the Task 0 gate)
-- Test: `test/scan-run.test.js`
+- Create: `lib/scan-run.mjs`, `lib/universe-run.mjs`, `app/api/scan/route.ts`, `app/api/universe/route.ts`
+- Modify: `middleware.ts` (add `/api/scan` and `/api/universe` to `isNonSessionApi`, gotcha 10), `vercel.json` (add `{ "path": "/api/universe", "schedule": "*/15 * * * *" }` and `{ "path": "/api/scan", "schedule": "* * * * *" }`)
+- Test: `test/scan-run.test.js`, `test/universe-run.test.js`
 
 **Interfaces:**
-- Produces: `runScan(deps, { budgetMs, now }) → Promise<ScanSummary>`, where `deps = { ingest: {listUniverse,getBooks,feeFnOf}, store: {readCurrent,writeScan}, log }` and `ScanSummary = { status: 'complete'|'aborted', events, structures, edges, tradable, opened, resized, closed, ms, reason? }`.
-- Behavior: classify every event → collect tokens for structured events only → `getBooks` → `detectEdges` → `validateEdge` (an invalid edge is logged loudly and dropped) → if every step finished within `budgetMs` and no fetch failed: `diffEdges` + `writeScan`; otherwise return `status:'aborted'` and **write nothing** (Review Focus 1).
-- The route copies `/api/snapshot`'s timing-safe `CRON_SECRET` bearer check (fail closed), `runtime='nodejs'`, `dynamic='force-dynamic'`, `maxDuration` from the Task 0 findings, and `budgetMs = (maxDuration − 5) × 1000`.
+- Produces:
+  - `runUniverseRefresh(deps, { budgetMs }) → Promise<{ status: 'complete'|'aborted', events, structures, ms, reason? }>`, `deps = { ingest: {listUniverse}, store: {writeUniverse}, log }`: `listUniverse` → `classifyEventStructure` each → `writeUniverse` only when the walk completed within budget; otherwise aborted and nothing written.
+  - `runScan(deps, { budgetMs, now, maxUniverseAgeMs = 45 * 60_000 }) → Promise<ScanSummary>`, where `deps = { ingest: {getBooks}, store: {readUniverse,readCurrent,writeScan}, log }` and `ScanSummary = { status: 'complete'|'aborted', structures, tokens, edges, tradable, opened, resized, closed, ms, reason? }`.
+- Scan behavior: `readUniverse` (null or older than `maxUniverseAgeMs` → aborted, reason `universe_stale`, nothing written) → collect every leg token (YES and NO) from the stored structures → `getBooks` → `detectEdges` with `feeFnOf = token => feeFnFromSchedule(fees[token])` → `validateEdge` (an invalid edge is logged loudly and dropped) → if every step finished within `budgetMs` and no fetch failed: `diffEdges` + `writeScan`; otherwise `status:'aborted'` and **write nothing** (Review Focus 1). Log `tokens` and `ms` every run; this is the live check that the 1-minute scan fits.
+- Both routes copy `/api/snapshot`'s timing-safe `CRON_SECRET` bearer check (fail closed), `runtime='nodejs'`, `dynamic='force-dynamic'`. `/api/universe`: `maxDuration = 300`, `budgetMs = 280_000`. `/api/scan`: `maxDuration = 60`, `budgetMs = 50_000` (it must finish before the next tick).
 
-- [ ] **Step 1: Write the failing tests** with fake deps: a complete scan writes once with the right diff; a `getBooks` rejection → aborted, `writeScan` not called; a budget overrun → aborted, nothing written; an invalid edge is dropped and logged; events with no structure fetch no books.
+- [ ] **Step 1: Write the failing tests** with fake deps. Universe: a complete walk writes once with only structured events; a `listUniverse` rejection or budget overrun → aborted, `writeUniverse` not called. Scan: a complete scan writes once with the right diff; a missing universe or one older than 45 min → aborted `universe_stale`; a `getBooks` rejection → aborted, `writeScan` not called; a budget overrun → aborted, nothing written; an invalid edge is dropped and logged; fees come from the stored `fees` map.
 - [ ] **Step 2: Run** → FAIL. **Step 3:** implement. **Step 4:** run → PASS; `npm test` + `tsc` green.
-- [ ] **Step 5: Local live check (dev):** `rm -rf .next && npx next build && npx next start -p <fresh port>`; `curl -H "Authorization: Bearer $CRON_SECRET" localhost:<port>/api/scan` → `status:'complete'`; the same call without the header → 401; a dev `edges_current` row count matches `summary.edges`.
+- [ ] **Step 5: Local live check (dev):** `rm -rf .next && npx next build && npx next start -p <fresh port>`; `curl -H "Authorization: Bearer $CRON_SECRET" localhost:<port>/api/universe` → `status:'complete'` (record `ms` and `structures`), then the same for `/api/scan` → `status:'complete'` with `ms` < 50,000 (record `tokens` and `ms`; if it doesn't fit, STOP and report to the owner); the same call without the header → 401; a dev `edges_current` row count matches `summary.edges`.
 - [ ] **Step 6: Commit** `git commit -m "feat(edges): scan runner + /api/scan cron"`
 
 ---
@@ -263,7 +270,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 
 **Interfaces:** exit 0 = pass / 1 = real failure / 2 = not run by design + recipe (D19). Read-only. `--prod` via `scripts/operator-env.mjs`.
 
-**Checks:** at least one scan completed in the last 5 minutes (or the chosen cadence × 5); for every `edges_current` row, `validateEdge` passes and re-hashing `booksUsed` equals `booksSha256`; every `opened` event has an anchor; no `edges_current` row has `tradable:true` with a non-positive net or an unknown fee.
+**Checks:** the stored universe is under 45 minutes old; `edges_current` was written in the last 5 minutes; for every `edges_current` row, `validateEdge` passes and re-hashing `booksUsed` equals `booksSha256`; every `opened` event has an anchor; no `edges_current` row has `tradable:true` with a non-positive net or an unknown fee.
 
 - [ ] **Step 1:** implement; run on dev → exit 0 (after Task 6's live check has populated data).
 - [ ] **Step 2: Owner gate:** show the dev output; the owner OKs the prod migration. Dry-run → show → owner names the action → apply `0017` to prod, then verify-after-apply as in Task 5.
