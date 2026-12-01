@@ -34,7 +34,7 @@ test('complete walk writes once, only structured events, with fees for every tok
   const w = calls.write[0];
   assert.equal(w.structures.length, 2);
   assert.equal(w.events, 3);
-  assert.deepEqual(Object.keys(w.fees).sort(), ['ye1an'.replace('ye1an', 'ye1a'), 'ne1a', 'ye1b', 'ne1b', 'ye2a', 'ne2a', 'ye2b', 'ne2b'].sort());
+  assert.deepEqual(Object.keys(w.fees).sort(), ['ye1a', 'ne1a', 'ye1b', 'ne1b', 'ye2a', 'ne2a', 'ye2b', 'ne2b'].sort());
   assert.deepEqual(w.fees.ye1a, { feesEnabled: true, feeSchedule: { rate: 0.04, exponent: 1, takerOnly: true } });
 });
 
@@ -68,4 +68,12 @@ test('empty structured set is refused (never overwrite universe with nothing)', 
   assert.equal(r.status, 'aborted');
   assert.equal(r.reason, 'no_structures');
   assert.equal(calls.write.length, 0);
+});
+
+test('numeric clob token ids still get fees (string comparison)', async () => {
+  const ev = { id: 'num', negRisk: true, markets: [mkt('p', { clobTokenIds: [111, 222] }), mkt('q', { clobTokenIds: [333, 444] })] };
+  const { deps: d, calls } = deps({ events: [ev] });
+  const r = await runUniverseRefresh(d, { budgetMs: 10_000 });
+  assert.equal(r.status, 'complete');
+  assert.deepEqual(Object.keys(calls.write[0].fees).sort(), ['111', '222', '333', '444']);
 });

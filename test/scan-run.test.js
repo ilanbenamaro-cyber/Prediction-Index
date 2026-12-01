@@ -47,10 +47,9 @@ test('complete scan writes once with the right diff and logs tokens + ms', async
 });
 
 test('edge present in prev but gone now -> closed event carries logged edge', async () => {
-  const { deps: d0 } = mk();
-  const first = await runScan(d0, opts());
-  assert.equal(first.opened, 1);
-  const edge = [...(await (async () => { const m = mk(); await runScan(m.deps, opts()); return m.calls.write[0].next; })()).values()][0];
+  const seed = mk();
+  await runScan(seed.deps, opts());
+  const edge = [...seed.calls.write[0].next.values()][0];
   const prev = new Map([[edge.id, { edge, logged: edge }]]);
   const { deps, calls } = mk({ prev, books: () => new Map([['n1', book(0.6)], ['y2', book(0.55)]]) });
   const r = await runScan(deps, opts());
@@ -68,12 +67,12 @@ test('missing universe -> aborted universe_stale, nothing written', async () => 
   assert.equal(calls.getBooks.length, 0);
 });
 
-test('universe older than 45 min -> aborted universe_stale; exactly at limit is fine', async () => {
+test('universe older than 45 min -> universe_stale; exactly 45 min is still fresh (strict >)', async () => {
   const stale = mk({ universe: fresh(46 * 60_000) });
   const r = await runScan(stale.deps, opts());
   assert.equal(r.reason, 'universe_stale');
   assert.equal(stale.calls.write.length, 0);
-  const ok = mk({ universe: fresh(44 * 60_000) });
+  const ok = mk({ universe: fresh(45 * 60_000) });
   assert.equal((await runScan(ok.deps, opts())).status, 'complete');
 });
 
@@ -119,4 +118,19 @@ test('writeScan failure -> aborted with reason (not thrown)', async () => {
   const r = await runScan(deps, opts());
   assert.equal(r.status, 'aborted');
   assert.match(r.reason, /db down/);
+});
+
+test('refreshedAt in the future -> universe_stale, nothing written', async () => {
+  const { deps, calls } = mk({ universe: fresh(-60_000) });
+  const r = await runScan(deps, opts());
+  assert.equal(r.status, 'aborted');
+  assert.equal(r.reason, 'universe_stale');
+  assert.equal(calls.write.length, 0);
+});
+
+test('missingBooks counts requested tokens absent from the response', async () => {
+  const { deps, calls } = mk(); // goodBooks returns only n1 + y2 of 4 requested
+  const r = await runScan(deps, opts());
+  assert.equal(r.missingBooks, 2);
+  assert.ok(calls.logs.some((l) => /missingBooks.{1,3}2/.test(String(l[1]))));
 });
