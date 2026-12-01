@@ -33,7 +33,7 @@
     "annualized": { "type": ["number", "null"] },
     "daysToResolution": { "type": ["number", "null"] },
     "tradable": { "type": "boolean" },
-    "reason": { "enum": ["fee_unknown", "net_not_positive", null] },
+    "reason": { "enum": ["fee_unknown", "past_end_date", "net_not_positive", null] },
     "booksSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "booksUsed": {
       "type": "array",

@@ -154,3 +154,20 @@ test('booksUsed[i] is the touched prefix of the book of legs[i].token', () => {
     assert.deepEqual(e.booksUsed[i], full.slice(0, e.booksUsed[i].length));
   });
 });
+
+test('past_end_date: past -> untradable, future -> tradable, fee_unknown wins, schema accepts', () => {
+  const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  const HOUR = 3600000;
+  const withEnd = (ms) => { const s = deadline(); s.legs[0].endDate = new Date(NOW.getTime() + ms).toISOString(); s.legs[1].endDate = s.legs[0].endDate; return s; };
+  const [past] = detectEdges(withEnd(-HOUR), books, opts);
+  assert.equal(past.tradable, false);
+  assert.equal(past.reason, 'past_end_date');
+  assert.deepEqual(validateEdge(past), { ok: true });
+  const [fut] = detectEdges(withEnd(HOUR), books, opts);
+  assert.equal(fut.tradable, true);
+  assert.equal(fut.reason, null);
+  const [fu] = detectEdges(withEnd(-HOUR), books, { feeFnOf: () => null, now: NOW });
+  assert.equal(fu.reason, 'fee_unknown');
+  const nullEnd = deadline(); nullEnd.legs[0].endDate = null;
+  assert.equal(detectEdges(nullEnd, books, opts)[0].tradable, true);
+});

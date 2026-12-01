@@ -82,7 +82,8 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
     const daysToResolution = ends.every(Number.isFinite) ? r6((Math.max(...ends) - nowMs) / DAY_MS) : null;
     const annualized = daysToResolution !== null && daysToResolution >= 1
       ? r6((netPerShare / walk.perShareCost) * 365 / daysToResolution) : null;
-    const tradable = walk.net > 0 && !feeUnknown;
+    const pastEnd = daysToResolution !== null && daysToResolution <= 0;
+    const tradable = walk.net > 0 && !feeUnknown && !pastEnd;
     edges.push({
       id: edgeId(structure.family, structure.eventId, legs),
       family: structure.family,
@@ -98,7 +99,7 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
       annualized,
       daysToResolution,
       tradable,
-      reason: feeUnknown ? 'fee_unknown' : walk.net > 0 ? null : 'net_not_positive',
+      reason: feeUnknown ? 'fee_unknown' : pastEnd ? 'past_end_date' : walk.net > 0 ? null : 'net_not_positive',
       booksSha256: sha256(canonicalJson(walk.booksTouched)),
       booksUsed: walk.booksTouched,
       computedAt,
