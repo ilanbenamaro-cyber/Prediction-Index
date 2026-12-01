@@ -57,7 +57,9 @@ export async function middleware(request: NextRequest) {
   //   /api/backfill = the per-market history backfill, same CRON_SECRET bearer gate.
   const isNonSessionApi = pathname.startsWith('/api/market')
     || pathname.startsWith('/api/snapshot')
-    || pathname.startsWith('/api/backfill');
+    || pathname.startsWith('/api/backfill')
+    || pathname.startsWith('/api/scan')
+    || pathname.startsWith('/api/universe');
 
   if (!user && !isAuthRoute && !isNonSessionApi) {
     const loginUrl = request.nextUrl.clone();
