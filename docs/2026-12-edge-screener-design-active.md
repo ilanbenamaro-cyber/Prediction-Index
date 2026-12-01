@@ -1,6 +1,6 @@
 # Edge Screener — design (draft, 2026-12-01)
 
-Status: **draft, awaiting owner approval.** Nothing here is built.
+Status: **approved by owner 2026-12-01.** Nothing here is built yet.
 
 ## 1. Intent
 
