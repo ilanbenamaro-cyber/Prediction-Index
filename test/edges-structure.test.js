@@ -127,11 +127,42 @@ test('leg without clobTokenIds is dropped', () => {
 
 test('placeholder legs are excluded from an exclusive structure', () => {
   const e = named();
-  e.markets.push(mk('Will Person AC win?', { groupItemTitle: 'Person AC', volume: '0', outcomePrices: '["0.5","0.5"]' }));
+  e.markets.push(mk('Will Person AC win?', { groupItemTitle: 'Person AC' }));
+  e.markets.push(mk('Will Candidate C win?', { groupItemTitle: 'Candidate C' }));
   const s = classifyEventStructure(e);
   assert.equal(s.family, 'exclusive');
   assert.equal(s.legs.length, 3);
-  assert.ok(!s.legs.some((l) => /Person AC/.test(l.question)));
+  assert.ok(!s.legs.some((l) => /Person AC|Candidate C/.test(l.question)));
+});
+
+test('"Other", "Person of the Year" and a priced-0.5 zero-volume real name are NOT placeholders', () => {
+  const e = ev([
+    mk('Will Other win?', { groupItemTitle: 'Other' }),
+    mk('Will Person of the Year win?', { groupItemTitle: 'Person of the Year' }),
+    mk('Will Gavin Newsom win?', { groupItemTitle: 'Gavin Newsom', volume: '0', outcomePrices: '["0.5","0.5"]' }),
+  ], { negRisk: true });
+  assert.equal(classifyEventStructure(e).legs.length, 3);
+});
+
+test('exclusive event with all but one leg placeholder → null', () => {
+  const e = ev([
+    mk('Will Alice win?', { groupItemTitle: 'Alice' }),
+    mk('Will Person AA win?', { groupItemTitle: 'Person AA' }),
+    mk('Will Person AB win?', { groupItemTitle: 'Person AB' }),
+  ], { negRisk: true });
+  assert.equal(classifyEventStructure(e), null);
+});
+
+test('YES/NO token guard drops 3-token, [No,Yes] and non-Yes/No legs', () => {
+  const base = () => deadlineEvent();
+  let e = base(); e.markets[0].clobTokenIds = JSON.stringify(['a', 'b', 'c']);
+  assert.equal(classifyEventStructure(e).legs.length, 2);
+  e = base(); e.markets[0].outcomes = '["No","Yes"]';
+  assert.equal(classifyEventStructure(e).legs.length, 2);
+  e = base(); e.markets[0].outcomes = '["Lakers","Celtics"]';
+  assert.equal(classifyEventStructure(e).legs.length, 2);
+  e = base(); e.markets[0].outcomes = ['yes', 'NO'];
+  assert.equal(classifyEventStructure(e).legs.length, 3);
 });
 
 test('negRisk event with some closed legs → exclusive over open named legs only', () => {

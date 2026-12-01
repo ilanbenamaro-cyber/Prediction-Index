@@ -5,7 +5,7 @@
 // (assessExclusivity only calls a board nested when its prices are already monotone, so
 // contradicting boards fall through it; this classifier is the price-independent verdict.)
 
-import { parseByDeadline, isPlaceholderLeg } from '../categorical.js';
+import { parseByDeadline } from '../categorical.js';
 import { parseBucketLeg } from '../bucket.js';
 import { parseClobTokenIds } from '../fetch.js';
 
@@ -51,12 +51,16 @@ function toLeg(m, key, tokens) {
   };
 }
 
-function firstPrice(m) {
-  try {
-    const p = typeof m.outcomePrices === 'string' ? JSON.parse(m.outcomePrices) : m.outcomePrices;
-    const v = Array.isArray(p) ? Number(p[0]) : NaN;
-    return Number.isFinite(v) ? v : null;
-  } catch { return null; }
+// Text-only placeholder rule (spike-measured on live data: "Person AC" etc.).
+const PLACEHOLDER_LABEL = /^(person|candidate|option|team|player|company|outcome|party|choice|name)\s+[a-z0-9]{1,3}$/i;
+const isPlaceholderLabel = (m) => PLACEHOLDER_LABEL.test(String(m.groupItemTitle ?? m.question ?? '').trim());
+
+/** True only for exactly two tokens AND outcomes exactly [Yes, No] (case-insensitive). */
+function isYesNo(m, tokens) {
+  if (!tokens || tokens.length !== 2) return false;
+  let o = m.outcomes;
+  try { if (typeof o === 'string') o = JSON.parse(o); } catch { return false; }
+  return Array.isArray(o) && o.length === 2 && String(o[0]).toLowerCase() === 'yes' && String(o[1]).toLowerCase() === 'no';
 }
 
 function tryDeadline(rows) {
@@ -85,20 +89,18 @@ function tryThreshold(rows) {
 }
 
 /** event → Structure | null. Text-only: prices are never consulted for the structural verdict
- *  (the only price-adjacent input is the placeholder filter on exclusive boards). */
+ *  (placeholder detection is label-text only). */
 export function classifyEventStructure(event) {
   const all = Array.isArray(event?.markets) ? event.markets : [];
   const rows = all
     .filter((m) => m && m.active !== false && m.closed !== true && m.acceptingOrders !== false)
     .map((m) => ({ m, tokens: parseClobTokenIds(m) }))
-    .filter((r) => r.tokens && r.tokens.length >= 2);
+    .filter((r) => isYesNo(r.m, r.tokens));
   if (rows.length < 2) return null;
 
   let picked = tryDeadline(rows) ?? tryThreshold(rows);
   if (!picked && event.negRisk === true) {
-    const real = rows.filter((r) => !isPlaceholderLeg({
-      label: r.m.groupItemTitle ?? r.m.question, volume: Number(r.m.volume ?? 0), prob: firstPrice(r.m),
-    }));
+    const real = rows.filter((r) => !isPlaceholderLabel(r.m));
     if (real.length < 2) return null;
     picked = { family: 'exclusive', rows: real.map((r, i) => ({ ...r, key: i })) };
   }
