@@ -188,7 +188,7 @@ test('walkResolvedMarkets: window mode passes closed=true and both bounds, follo
   assert.deepEqual(seen.map((e) => e.id), ['1', '2']);
   assert.deepEqual(seen[0].tags, ['Politics']);
   assert.equal(seen[0].markets[0].description, undefined);
-  assert.deepEqual(r, { events: 2, markets: 2, pages: 2 });
+  assert.deepEqual(r, { events: 2, markets: 2, pages: 2, shrunkPages: 0 });
 });
 
 test('walkResolvedMarkets: closedSince mode orders newest-closed first and stops at the watermark', async () => {
@@ -239,4 +239,19 @@ test('walkResolvedMarkets retries a transient gamma 500 once and continues', asy
   await createPoller({ fetchImpl: f, retryDelayMs: 0 }).walkResolvedMarkets({ source: 'closedEvents', endDateMin: '2025-01-01T00:00:00Z', onEvent: (e) => seen.push(e.id) });
   assert.deepEqual(seen, ['1']);
   assert.equal(f.calls.length, 2);
+});
+
+test('walkResolvedMarkets shrinks a page that 500s at limit=100 and continues; a 1-event 500 fails loud', async () => {
+  const f = fakeFetch((url) => {
+    if (!url.includes('after_cursor')) return res({ events: [closedEv('1', '2025-01-01T00:00:00Z', [cm('m1')])], next_cursor: 'BAD' });
+    if (url.includes('after_cursor=BAD') && url.includes('limit=100')) return res({}, 500);
+    if (url.includes('after_cursor=BAD')) return res({ events: [closedEv('2', '2025-01-02T00:00:00Z', [cm('m2')])] });
+    return res({ events: [] });
+  });
+  const seen = [];
+  const r = await createPoller({ fetchImpl: f, retryDelayMs: 0 }).walkResolvedMarkets({ source: 'closedEvents', endDateMin: '2025-01-01T00:00:00Z', onEvent: (e) => seen.push(e.id) });
+  assert.deepEqual(seen, ['1', '2']);
+  assert.equal(r.shrunkPages, 1);
+  const g = fakeFetch((url) => (url.includes('after_cursor') ? res({}, 500) : res({ events: [], next_cursor: 'X' })));
+  await assert.rejects(createPoller({ fetchImpl: g, retryDelayMs: 0 }).walkResolvedMarkets({ source: 'closedEvents', onEvent: () => {} }), /HTTP 500/);
 });

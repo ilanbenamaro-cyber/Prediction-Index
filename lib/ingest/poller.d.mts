@@ -73,7 +73,7 @@ export interface Ingest {
     endDateMax?: string;
     closedSince?: string;
     onEvent: (ev: ClosedEvent) => void | Promise<void>;
-  }): Promise<{ events: number; markets: number; pages: number }>;
+  }): Promise<{ events: number; markets: number; pages: number; shrunkPages: number }>;
   getPriceHistory(tokenId: string): Promise<{ t: number; p: number }[]>;
   getMarketContext(marketId: string): Promise<{ market: any; eventId: string | null; tags: string[] } | null>;
 }
