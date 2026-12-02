@@ -21,11 +21,34 @@ export interface UniverseMarket extends FeeInfo {
   endDate?: string;
   clobTokenIds: string[];
   outcomes?: string | string[];
+  volumeNum?: number;
+  bestAsk?: number;
+  bestBid?: number;
 }
 export interface UniverseEvent {
   id: string;
   negRisk?: boolean;
+  /** event tag labels (calibration category) */
+  tags: string[];
+  /** >= 1 open market; single-market events carry only the calibration fields */
   markets: UniverseMarket[];
+}
+export interface ClosedMarket {
+  id: string;
+  question?: string;
+  outcomes?: string | string[];
+  outcomePrices?: string | string[];
+  closedTime?: string;
+  endDate?: string;
+  volumeNum?: number;
+  clobTokenIds?: string | string[];
+  closed?: boolean;
+}
+export interface ClosedEvent {
+  id: string;
+  closedTime: string | null;
+  tags: string[];
+  markets: ClosedMarket[];
 }
 export interface AskLevel {
   price: string | number;
@@ -44,5 +67,14 @@ export interface Ingest {
   /** Tokens absent from the response are absent from the map. */
   getBooks(tokenIds: string[]): Promise<Map<string, RawBook>>;
   feeFnOf(tokenId: string): FeeFn | null;
+  walkResolvedMarkets(opts: {
+    source: 'closedEvents' | 'openEvents';
+    endDateMin?: string;
+    endDateMax?: string;
+    closedSince?: string;
+    onEvent: (ev: ClosedEvent) => void | Promise<void>;
+  }): Promise<{ events: number; markets: number; pages: number }>;
+  getPriceHistory(tokenId: string): Promise<{ t: number; p: number }[]>;
+  getMarketContext(marketId: string): Promise<{ market: any; eventId: string | null; tags: string[] } | null>;
 }
 export function createPoller(opts?: { fetchImpl?: typeof fetch; userAgent?: string }): Ingest;
