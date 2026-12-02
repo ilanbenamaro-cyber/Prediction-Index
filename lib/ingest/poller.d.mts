@@ -77,4 +77,4 @@ export interface Ingest {
   getPriceHistory(tokenId: string): Promise<{ t: number; p: number }[]>;
   getMarketContext(marketId: string): Promise<{ market: any; eventId: string | null; tags: string[] } | null>;
 }
-export function createPoller(opts?: { fetchImpl?: typeof fetch; userAgent?: string }): Ingest;
+export function createPoller(opts?: { fetchImpl?: typeof fetch; userAgent?: string; retryDelayMs?: number }): Ingest;

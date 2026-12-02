@@ -213,7 +213,12 @@ test('getPriceHistory builds the exact URL and throws on 500 / missing history',
   const f = fakeFetch(() => res({ history: [{ t: 1, p: 0.5 }] }));
   assert.deepEqual(await createPoller({ fetchImpl: f }).getPriceHistory('123'), [{ t: 1, p: 0.5 }]);
   assert.equal(f.calls[0].url, 'https://clob.polymarket.com/prices-history?market=123&fidelity=1440&interval=max');
-  await assert.rejects(createPoller({ fetchImpl: fakeFetch(() => res({}, 500)) }).getPriceHistory('1'), /prices-history/);
+  const f500 = fakeFetch(() => res({}, 500));
+  await assert.rejects(createPoller({ fetchImpl: f500, retryDelayMs: 0 }).getPriceHistory('1'), /prices-history/);
+  assert.equal(f500.calls.length, 3); // bounded retry on 5xx, then fail loud
+  const f404 = fakeFetch(() => res({}, 404));
+  await assert.rejects(createPoller({ fetchImpl: f404, retryDelayMs: 0 }).getPriceHistory('1'), /404/);
+  assert.equal(f404.calls.length, 1); // 4xx is not retried
   await assert.rejects(createPoller({ fetchImpl: fakeFetch(() => res({})) }).getPriceHistory('1'), /no history array/);
 });
 
@@ -225,4 +230,13 @@ test('getMarketContext: list-form market then event tags; null when unknown', as
   assert.match(f.calls[0].url, /\/markets\?id=9$/);
   assert.match(f.calls[1].url, /\/events\/77$/);
   assert.equal(await createPoller({ fetchImpl: fakeFetch(() => res([])) }).getMarketContext('x'), null);
+});
+
+test('walkResolvedMarkets retries a transient gamma 500 once and continues', async () => {
+  let n = 0;
+  const f = fakeFetch(() => (++n === 1 ? res({}, 500) : res({ events: [closedEv('1', '2025-01-01T00:00:00Z', [cm('m1')])] })));
+  const seen = [];
+  await createPoller({ fetchImpl: f, retryDelayMs: 0 }).walkResolvedMarkets({ source: 'closedEvents', endDateMin: '2025-01-01T00:00:00Z', onEvent: (e) => seen.push(e.id) });
+  assert.deepEqual(seen, ['1']);
+  assert.equal(f.calls.length, 2);
 });
