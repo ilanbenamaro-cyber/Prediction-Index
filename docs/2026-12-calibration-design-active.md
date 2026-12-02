@@ -194,7 +194,7 @@ list right now, and links to the bin's method note.
 ## 7. Verification (gates)
 
 - Hermetic tests: sampler (look-ahead cut, missing day, early close, non-1/0 outcome excluded), category
-  mapping (every observed `feeType`), Wilson interval, out-of-sample gate truth table, signal maths
+  mapping (every observed tag label), Wilson interval, out-of-sample gate truth table, signal maths
   (fees, band-by-implied-price, witness, min order), bins version determinism.
 - `scripts/verify-calibration.mjs [--prod]` (read-only on prod by structure, like `verify-edges`): bins
   recompute from samples to the same version; every current signal replays from its stored books and bin stats;
@@ -233,7 +233,7 @@ list right now, and links to the bin's method note.
 ## 10. Left to the builder (my calls, owner may override)
 
 Table and column names; the anchor-day offsets inside each horizon (2/7/30); the prefilter margin; the
-`resized` thresholds (reuse 25% / 0.5¢); the `feeType` → category table (every observed value listed in config);
+`resized` thresholds (reuse 25% / 0.5¢); the tag → category table (every observed label listed in config);
 the method-note copy; LEDGER visual detail (D23); test fixture design. **Not** left to the builder: the split
 date, the minimum n, the volume floors (history and open market), the start date, the 24 h cut-off, the signal
 rule. Changing any of those needs owner
@@ -245,6 +245,6 @@ approval.
   market count. Strict bins and the out-of-sample gate are the mitigation. Phase 3 is the real test.
 - **Regime change:** fee changes (2025–26) and the sports boom may make pre-2025 behaviour stale. The
   out-of-sample gate catches a bin whose bias vanished.
-- **Category drift:** new `feeType` values appear (e.g. `sports_fees_nfl_cfb_oct26`). Unmapped ones go to
+- **Category drift:** new tag labels appear. Unmapped ones go to
   `other` and are logged, never guessed.
 - **Not legal advice:** same as the phase-1 design §7. Review before any public or paid launch.
