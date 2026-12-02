@@ -45,7 +45,7 @@ export function openHorizon(candidate, nowMs, cfg = CONFIG) {
 export function walkSide({ ladder, side, band, bin, feeFn, maxLevels = CONFIG.maxLevels, cfg = CONFIG }) {
   const bound = side === 'YES' ? bin.lo : 1 - bin.hi;
   const rate = side === 'YES' ? bin.rate : 1 - bin.rate;
-  const implied = (p) => (side === 'YES' ? p : 1 - p);
+  const implied = (p) => (side === 'YES' ? p : r6(1 - p)); // r6: 1 − 0.8 is 0.19999… in floats (wrong band)
   const levels = [];
   let shares = 0, cost = 0, fees = 0;
   for (const lv of ladder.slice(0, maxLevels)) {

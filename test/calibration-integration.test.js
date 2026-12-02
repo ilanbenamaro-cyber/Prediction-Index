@@ -67,7 +67,7 @@ function uDeps({ readLatestBins } = {}) {
 
 test('universe: candidates + every live bin stored as cal; phase-1 structures unchanged', async () => {
   const { deps, calls } = uDeps({ readLatestBins: async () => binsRec });
-  const r = await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW });
+  const r = await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW, calReserveMs: 0 });
   assert.equal(r.status, 'complete'); assert.equal(r.calibration, 'complete'); assert.equal(r.calCandidates, 1);
   const dec = decodeUniverse(calls.write[0]);
   assert.equal(dec.structures.length, 1);
@@ -79,15 +79,15 @@ test('universe: candidates + every live bin stored as cal; phase-1 structures un
 
 test('universe: no bins -> no cal, still complete; bins read throwing -> aborted calibration, universe written', async () => {
   let { deps, calls } = uDeps({ readLatestBins: async () => null });
-  let r = await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW });
+  let r = await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW, calReserveMs: 0 });
   assert.equal(r.status, 'complete'); assert.equal(r.calibration, 'no_bins');
   assert.equal(decodeUniverse(calls.write[0]).cal, undefined);
   ({ deps, calls } = uDeps({ readLatestBins: async () => { throw new Error('relation "calibration_bins" does not exist'); } }));
-  r = await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW });
+  r = await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW, calReserveMs: 0 });
   assert.equal(r.status, 'complete'); assert.equal(r.calibration, 'aborted'); assert.match(r.calReason, /does not exist/);
   assert.equal(calls.write.length, 1);
   ({ deps } = uDeps());
-  assert.equal((await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW })).calibration, 'off');
+  assert.equal((await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW, calReserveMs: 0 })).calibration, 'off');
 });
 
 test('codec: without cal the version equals the phase-1 encoding; cal round-trips', () => {
@@ -163,4 +163,14 @@ test('diffCalibration: bin gone -> closed bin_not_live; bins version change -> r
   assert.deepEqual(diff.resized.map((x) => x.id), ['a']);
   assert.equal(closeReasons.get('b'), 'no_longer_qualifies');
   assert.equal(closeReasons.get('c'), 'bin_not_live');
+});
+
+test('universe: a hanging bins read times out (calibration aborted) and the universe is still written; low budget skips it', async () => {
+  let { deps, calls } = uDeps({ readLatestBins: () => new Promise(() => {}) });
+  let r = await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW, calTimeoutMs: 20, calReserveMs: 0 });
+  assert.equal(r.status, 'complete'); assert.equal(r.calibration, 'aborted'); assert.match(r.calReason, /timed out/);
+  assert.equal(calls.write.length, 1);
+  ({ deps, calls } = uDeps({ readLatestBins: async () => binsRec }));
+  r = await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW, calReserveMs: 20_000 });
+  assert.equal(r.calibration, 'skipped_budget'); assert.equal(calls.write.length, 1);
 });

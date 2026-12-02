@@ -110,3 +110,29 @@ test('calibration refresh cron path is exempt from session auth (exact match)', 
   assert.equal(isNonSessionApiPath('/api/calibration-refresh'), true);
   assert.equal(isNonSessionApiPath('/api/calibration-refreshx'), false);
 });
+
+test('history errors keep the old watermark (an errored market must be walked again)', async () => {
+  const { deps, calls, opts } = mk({ events: [ev('e', [mkt('a'), mkt('b')])], historyImpl: async (t) => { if (t === 'ya') throw new Error('429'); return hist(); } });
+  const r = await runCalibrationRefresh(deps, { ...opts, watermark: '2026-11-01T00:00:00.000Z' });
+  assert.equal(r.status, 'complete');
+  assert.equal(calls.bins[0].watermark, '2026-11-01T00:00:00.000Z');
+});
+
+test('budget is enforced while walking: already-processed markets cannot run the walk past the budget', async () => {
+  let t = T0;
+  const events = Array.from({ length: 10 }, (_, i) => ev(`e${i}`, [mkt(`m${i}`)]));
+  const { deps, calls, opts } = mk({ events, processed: events.map((_, i) => `m${i}`), clock: () => (t += 20_000) });
+  let walked = 0;
+  const inner = deps.ingest.walkResolvedMarkets;
+  deps.ingest.walkResolvedMarkets = async (a) => inner({ ...a, onEvent: async (e) => { walked++; await a.onEvent(e); } });
+  const r = await runCalibrationRefresh(deps, opts);
+  assert.equal(r.status, 'partial');
+  assert.ok(walked < 10);
+  assert.equal(calls.bins.length, 1);
+});
+
+test('a sub-range run (advanceWatermark false) never moves the watermark', async () => {
+  const { deps, calls, opts } = mk();
+  await runCalibrationRefresh(deps, { ...opts, advanceWatermark: false, watermark: null });
+  assert.equal(calls.bins[0].watermark, null);
+});

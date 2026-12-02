@@ -68,7 +68,7 @@ function windows() {
   const [ey, em] = end.split('-').map(Number);
   while (y < ey || (y === ey && m <= em)) {
     const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
-    out.push({ source: 'closedEvents', endDateMin: `${y}-${pad(m)}-01T00:00:00Z`, endDateMax: new Date(Date.UTC(ny, nm - 1, 1) - 1000).toISOString().replace('.000', ''), label: `${y}-${pad(m)}` });
+    out.push({ source: 'closedEvents', endDateMin: `${y}-${pad(m)}-01T00:00:00Z`, endDateMax: `${ny}-${pad(nm)}-01T00:00:00Z`, label: `${y}-${pad(m)}` });
     y = ny; m = nm;
   }
   if (!to) {
@@ -148,8 +148,8 @@ async function main() {
     console.log(`[calibration-backfill] applying ${samples.length} samples / ${ledger.length} ledger rows from ${FROM_FILE}`);
     for (let i = 0; i < samples.length; i += 5000) await s.upsertSamples(samples.slice(i, i + 5000));
     for (let i = 0; i < ledger.length; i += 5000) await s.recordMarkets(ledger.slice(i, i + 5000));
-    const watermark = meta.status === 'complete' ? meta.startedAt : null;
-    if (!watermark) console.warn('[calibration-backfill] the dry run did not complete: no watermark written (the daily refresh will refuse until one exists)');
+    const watermark = meta.status === 'complete' && !meta.from && !meta.to && !(meta.historyErrors > 0) ? meta.startedAt : null;
+    if (!watermark) console.warn('[calibration-backfill] no watermark written: the dry run was partial, a sub-range, or had history errors (the daily refresh refuses until a full clean backfill exists)');
     await rebuildAndWrite(c, watermark);
     return 0;
   }
@@ -182,7 +182,7 @@ async function main() {
   const summary = await runCalibrationRefresh(
     { ingest, store: c ? bind(c) : {}, log: console.log },
     {
-      walks, budgetMs: Infinity, concurrency: CONC, dryRun: !APPLY, sink,
+      walks, budgetMs: Infinity, concurrency: CONC, dryRun: !APPLY, sink, advanceWatermark: !from && !to,
       onProgress: (s) => {
         if (Date.now() - last < 15_000) return;
         last = Date.now();
@@ -190,7 +190,7 @@ async function main() {
       },
     },
   );
-  if (!APPLY) writeFileSync(`${dryFile}.meta.json`, JSON.stringify({ startedAt, status: summary.status, from, to }, null, 2));
+  if (!APPLY) writeFileSync(`${dryFile}.meta.json`, JSON.stringify({ startedAt, status: summary.status, from, to, historyErrors: summary.historyErrors }, null, 2));
   const { bins, ...rest } = summary;
   console.log('\n[calibration-backfill] summary', JSON.stringify(rest, null, 2));
   if (bins) printBins(bins);

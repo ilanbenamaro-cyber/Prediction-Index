@@ -86,3 +86,14 @@ test('band comes from the book, not the candidate quote', () => {
   const [s] = run({ y1: book([[0.9, 100]]) }, cand({ gammaAsk: 0.88 }));
   assert.equal(s.band, 10);
 });
+
+test('NO ask 0.80 is rated in band 3 (float 1 − 0.8 rounding), and a deeper level never crosses bands', () => {
+  const bin = { n: 500, k: 50, rate: 0.1, lo: 0.08, hi: 0.15, meanPrice: 0.25, direction: 'under' };
+  const c = cand({ category: 'politics' });
+  const o = opts({ liveBins: { 'politics|3|H2': bin, 'politics|2|H2': bin }, feeFnOf: () => () => 0 });
+  const [s] = run({ n1: book([[0.8, 10]]) }, c, o);
+  assert.equal(s.band, 3); assert.equal(s.shares, 10);
+  // best NO ask .79 (implied .21, band 3), then .80 (implied .20 — band 3 only with rounding), then .81 (band 2: stop)
+  const [t] = run({ n1: book([[0.79, 10], [0.8, 10], [0.81, 10]]) }, c, o);
+  assert.equal(t.band, 3); assert.equal(t.shares, 20);
+});
