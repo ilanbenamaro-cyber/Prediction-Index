@@ -1,0 +1,62 @@
+// core/calibration/candidates.js — which open markets get their books fetched for a calibration check. Pure.
+// Gamma's bestAsk/bestBid only CHOOSE books; they never appear in a signal (signals come from real books in the
+// minute scan, core/calibration/signal.js). Eligibility mirrors the signal's (C5, C6, Yes/No, known fee, live bin).
+import { bandOf } from './stats.js';
+import { binKey } from './bins.js';
+import { openHorizon } from './signal.js';
+import { categoryOfTags } from './category.js';
+import CONFIG from './config.json' with { type: 'json' };
+
+const quote = (v) => {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 1 ? n : null;
+};
+
+function tokensOf(m) {
+  const t = Array.isArray(m?.clobTokenIds) ? m.clobTokenIds : null;
+  return t && t.length === 2 && t[0] != null && t[1] != null ? [String(t[0]), String(t[1])] : null;
+}
+
+/**
+ * @param {object[]} events UniverseEvent[] (lib/ingest/poller.mjs listUniverse)
+ * @param {Record<string, {rate:number, lo:number, hi:number}>} liveBins
+ * @param {{now:number, feeFnOfMarket:(m:object)=>Function|null, feeIndexOf:(m:object)=>number|null}} opts
+ * @returns {{candidates: object[], dropped: number, considered: number}}
+ */
+export function findCandidates(events, liveBins, { now, feeFnOfMarket, feeIndexOf }, cfg = CONFIG) {
+  const scored = [];
+  let considered = 0;
+  for (const ev of events ?? []) {
+    const { category } = categoryOfTags(ev.tags, cfg);
+    for (const m of ev.markets ?? []) {
+      const tokens = tokensOf(m);
+      if (!tokens) continue;
+      const cand = {
+        marketId: String(m.id), eventId: ev.id == null ? null : String(ev.id), question: m.question ?? null,
+        endDate: m.endDate ?? null, category, volume: Number(m.volumeNum), outcomes: m.outcomes,
+        yesToken: tokens[0], noToken: tokens[1], fee: feeIndexOf(m),
+      };
+      const horizon = openHorizon(cand, now, cfg);
+      if (!horizon) continue;
+      const feeFn = feeFnOfMarket(m);
+      if (typeof feeFn !== 'function' || cand.fee == null) continue; // unknown fee -> never a signal
+      considered++;
+      let best = -Infinity;
+      const ask = quote(m.bestAsk);
+      if (ask !== null) {
+        const bin = liveBins[binKey(category, bandOf(ask, cfg), horizon)];
+        if (bin) best = Math.max(best, bin.lo - ask - feeFn(ask));
+      }
+      const bid = quote(m.bestBid);
+      if (bid !== null) {
+        const noAsk = 1 - bid; // the NO ask implied by the YES bid
+        const bin = liveBins[binKey(category, bandOf(bid, cfg), horizon)];
+        if (bin) best = Math.max(best, (1 - bin.hi) - noAsk - feeFn(noAsk));
+      }
+      if (best > -cfg.prefilterMargin) scored.push({ cand, best });
+    }
+  }
+  scored.sort((a, b) => b.best - a.best || (a.cand.marketId < b.cand.marketId ? -1 : 1));
+  const kept = scored.slice(0, cfg.maxCandidates).map((s) => s.cand);
+  return { candidates: kept, dropped: scored.length - kept.length, considered };
+}

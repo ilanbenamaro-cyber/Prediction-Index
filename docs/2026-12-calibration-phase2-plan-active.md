@@ -554,3 +554,11 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
 ## Run log
 
 (filled during execution: Task 1 Vercel numbers, Task 7 local walk timing/memory, Task 9 dry-run counts, gate results)
+
+- **Task 1 (2026-12-02):** not yet measured — needs the owner to read `/api/universe` + `/api/scan` duration/memory from
+  the Vercel dashboard (no Vercel CLI here). Gates Task 11 prod rollout.
+- **Task 7 step 5 (2026-12-02, local, home machine, read-only):** `listUniverse()` old vs new poller, 5 runs.
+  Structures identical every run (4,725; same signature hash `56932e864a8e`). Events 8,318 → 16,820 (8,502 single-market,
+  slim). Kept JSON 340 → 350 MB (+3%). Walk 11.6–14.0 s both (one old run 64.7 s = network). Peak RSS is GC noise over the
+  ~1.3 GB raw walk: old 848 / 1,675 MB, new 1,379 / 1,223 / 1,204 MB — no consistent increase, under the 50% stop line.
+  Vercel memory still unmeasured (Task 1).
