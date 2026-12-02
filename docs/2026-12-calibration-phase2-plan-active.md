@@ -571,4 +571,4 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
 - **Finding for the owner:** named-outcome binaries (e.g. `["India","Lanka"]`, tennis/UFC matchups) are **32%** of
   ≥ $10k markets in that window (825 of 2,569 in the first ~2,400 events), not the 1–2% the design §4.1 assumed from
   a small sample. Excluding them (my call) drops most head-to-head sports. Needs an owner decision before the full
-  backfill.
+  backfill. **Decided 2026-12-02 (owner): keep excluded for now** (design C7).

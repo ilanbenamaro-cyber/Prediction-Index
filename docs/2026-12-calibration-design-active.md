@@ -38,6 +38,7 @@ can't be cherry-picked. That is the reason for the strict choices below.
 | C4 | The playback of bins, minimum n, history scope and storage (§4, §5) was accepted as stated ("nothing missing"). |
 | C5 | **No signal with < 24 h to `endDate`.** History is sampled ≥ 2 days before end (pre-game for sports); a market hours from its end is often trading on live information. |
 | C6 | **Open markets need `volumeNum` ≥ $10,000** (same floor as the history) to carry a signal. Thin markets are unlike the bins. |
+| C7 | **Named-outcome binaries stay excluded for now (owner, 2026-12-02)**, knowing they are ~32% of ≥ $10k markets (Oct-2025 sample), not the 1–2% §4.1 assumed. Revisit after the first live bins. |
 
 ## 4. Method
 
