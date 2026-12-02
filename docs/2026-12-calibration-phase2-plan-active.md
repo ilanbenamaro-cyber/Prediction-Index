@@ -562,3 +562,13 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   slim). Kept JSON 340 → 350 MB (+3%). Walk 11.6–14.0 s both (one old run 64.7 s = network). Peak RSS is GC noise over the
   ~1.3 GB raw walk: old 848 / 1,675 MB, new 1,379 / 1,223 / 1,204 MB — no consistent increase, under the 50% stop line.
   Vercel memory still unmeasured (Task 1).
+- **Task 9 step 6 — Oct-2025 dry run (2026-12-02, local, read-only, no DB):** complete after two fixes it exposed
+  (gamma closed-events page 154 answers 500 at limit=100 every time but 200 at limit=20 → shrink-page fallback;
+  bounded retry on 5xx/429). Window: 15,382 events / 28,407 markets; 5,193 eligible; ~6,480 samples (≈1.25 per
+  market: most short-lived markets close before the H2/H3 anchors); history errors 0. Bins: 216 collecting (expected:
+  one month is all test-half). Exclusions (resumed part): not_yes_no 17,657, low_volume 5,511, no_anchor_price 63,
+  no_end_date 34, not_clean_outcome 12. Unmapped tags: Weather/Recurring/city tags (→ other, by design).
+- **Finding for the owner:** named-outcome binaries (e.g. `["India","Lanka"]`, tennis/UFC matchups) are **32%** of
+  ≥ $10k markets in that window (825 of 2,569 in the first ~2,400 events), not the 1–2% the design §4.1 assumed from
+  a small sample. Excluding them (my call) drops most head-to-head sports. Needs an owner decision before the full
+  backfill.
