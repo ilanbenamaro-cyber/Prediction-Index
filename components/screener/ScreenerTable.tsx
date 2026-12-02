@@ -44,7 +44,7 @@ export function ScreenerFilters({ values }: { values: Record<string, string | un
       </label>
       <button type="submit" className="mono">Apply</button>
       <Link href="/screener" className="faint mono">Reset</Link>
-      <Styles />
+      <ScreenerStyles />
     </form>
   );
 }
@@ -93,8 +93,18 @@ export function ScreenerTable({ rows, scannedAt }: { rows: ScreenerRow[]; scanne
   );
 }
 
-/** Rendered once by the filters form (always present on the page). */
-function Styles() {
+/** Contradictions | Calibration tabs (phase 2). */
+export function ScreenerTabs({ active }: { active: 'edges' | 'calibration' }) {
+  return (
+    <nav className="scr-tabs mono" aria-label="Screener">
+      <Link href="/screener" className={active === 'edges' ? 'scr-tab is-active' : 'scr-tab'} aria-current={active === 'edges' ? 'page' : undefined}>Contradictions</Link>
+      <Link href="/screener/calibration" className={active === 'calibration' ? 'scr-tab is-active' : 'scr-tab'} aria-current={active === 'calibration' ? 'page' : undefined}>Calibration</Link>
+    </nav>
+  );
+}
+
+/** Rendered once by each screener page's filters form (always present on the page). */
+export function ScreenerStyles() {
   return (
     <style>{`
       .scr { padding: var(--sp-4); }
@@ -120,6 +130,12 @@ function Styles() {
       .scr-banner { border:1px solid var(--accent-amber); padding:var(--sp-2) var(--sp-3); margin-bottom:var(--sp-3); color:var(--text-muted); }
       .scr-state { padding:var(--sp-8) var(--sp-4); border:1px solid var(--border); }
       .scr-detail { margin-top:var(--sp-2); font-size:var(--fs-tiny); }
+      .scr-tabs { display:flex; gap:var(--sp-4); margin:0 0 var(--sp-3); border-bottom:1px solid var(--border); }
+      .scr-tab { color:var(--text-muted); padding:var(--sp-1) 0; border-bottom:2px solid transparent; }
+      .scr-tab.is-active { color:var(--text); border-bottom-color:var(--text); }
+      .scr-label { border:1px solid var(--border-strong); padding:var(--sp-2) var(--sp-3); margin-bottom:var(--sp-3); }
+      .scr-note { margin-top:var(--sp-6); max-width:72ch; font-size:var(--fs-tiny); line-height:1.6; }
+      .scr-note li { margin-bottom:var(--sp-1); }
     `}</style>
   );
 }
