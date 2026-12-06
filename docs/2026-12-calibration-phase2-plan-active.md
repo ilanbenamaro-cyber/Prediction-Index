@@ -555,8 +555,12 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
 
 (filled during execution: Task 1 Vercel numbers, Task 7 local walk timing/memory, Task 9 dry-run counts, gate results)
 
-- **Task 1 (2026-12-02):** not yet measured — needs the owner to read `/api/universe` + `/api/scan` duration/memory from
-  the Vercel dashboard (no Vercel CLI here). Gates Task 11 prod rollout.
+- **Task 1 (measured 2026-12-06, Vercel Observability, production, last 12 h, phase-1 code):**
+  `/api/universe` 48 invocations, duration avg/P75/P95 59 s / 59 s / 59 s (budget 280 s), memory avg 1.11 GB of
+  2.05 GB (54%; peak not shown), CPU throttle P75 26.9%, 0% errors/timeouts. `/api/scan` 721 invocations, duration
+  avg/P75/P95 15 s / 15 s / 16 s (budget 50 s), memory avg 825 MB of 2.05 GB, CPU throttle P75 13.4%, 0% errors.
+  Decision rule (universe P95 > 200 s, scan P95 > 35 s, memory > 80%): **all pass**. Headroom for calibration in the
+  scan ≈ 34 s. Memory figure is an average: re-check the peak after the calibration deploy (Task 11 step 6).
 - **Task 7 step 5 (2026-12-02, local, home machine, read-only):** `listUniverse()` old vs new poller, 5 runs.
   Structures identical every run (4,725; same signature hash `56932e864a8e`). Events 8,318 → 16,820 (8,502 single-market,
   slim). Kept JSON 340 → 350 MB (+3%). Walk 11.6–14.0 s both (one old run 64.7 s = network). Peak RSS is GC noise over the
