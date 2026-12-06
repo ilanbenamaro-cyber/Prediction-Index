@@ -572,3 +572,13 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   ≥ $10k markets in that window (825 of 2,569 in the first ~2,400 events), not the 1–2% the design §4.1 assumed from
   a small sample. Excluding them (my call) drops most head-to-head sports. Needs an owner decision before the full
   backfill. **Decided 2026-12-02 (owner): keep excluded for now** (design C7).
+- **Dev rollout (2026-12-06):** owner applied 0020 to dev. Verified with the service role: 6 tables readable, RPC ok,
+  sample write/read ok, delete on `calibration_events` denied (42501). ⚠ The delete probe used a REAL inserted row
+  (`signal_id='__probe__'`, kind opened, seq 1) which append-only keeps forever: owner to remove it in the SQL editor
+  (`delete from public.calibration_events where signal_id = '__probe__';`). Future probes must target a row that does
+  not exist. Oct-2025 dry run applied (`--apply --from-file`): 6,480 samples / 5,193 ledger rows; bins
+  `eab97b0a9d287b6f` from the SQL RPC == the dry run's JS version (aggregates agree exactly); no watermark (sub-range).
+  Local `next start` against dev with `CALIBRATION_SCAN=on`: `/api/universe` complete 67.0 s (16,888 events, 4,355
+  structures, calibration complete, 0 candidates — no live bins); `/api/scan` 200 in 21.3 s (15 edges, 12 opened /
+  1 resized / 19 closed, calibration complete). `verify-edges` (dev) **PASS** (15 edges, 37 anchors) — live proof the
+  shared log writer changed nothing for edges. `verify-calibration` (dev): every check passes except the probe row.
