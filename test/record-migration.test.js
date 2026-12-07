@@ -15,7 +15,9 @@ test('0021 creates signal_scores with the contract columns and checks', () => {
   assert.match(up, /status text not null check \(status in \('scored', ?'void', ?'excluded'\)\)/);
   assert.match(up, /legs jsonb not null/);
   assert.match(up, /resolution_sha256 text not null/);
-  assert.match(up, /supersedes bigint references public\.signal_scores\(id\)/);
+  assert.match(up, /supersedes bigint,/);
+  assert.match(up, /constraint signal_scores_key_ident unique \(id, kind, signal_id, basis\)/);
+  assert.match(up, /foreign key \(supersedes, kind, signal_id, basis\) references public\.signal_scores \(id, kind, signal_id, basis\)/);
   for (const c of ['shares', 'cost', 'fees', 'paid', 'pnl', 'ret']) assert.match(up, new RegExp(`${c} numeric[,)]`), c);
   assert.match(up, /scored_at timestamptz not null default now\(\)/);
 });
@@ -30,6 +32,8 @@ test('0021 deny-all RLS, revokes mutation from every API role, grants only selec
   const up = sql('supabase/migrations/0021_signal_scores.sql');
   assert.match(up, /alter table public\.signal_scores enable row level security;/);
   assert.doesNotMatch(up, /create policy/);
+  assert.match(up, /revoke all on public\.signal_scores from anon, authenticated;/);
+  assert.match(up, /revoke all on sequence public\.signal_scores_id_seq from anon, authenticated;/);
   assert.match(up, /revoke update, delete, truncate on public\.signal_scores from public, anon, authenticated, service_role;/);
   assert.match(up, /grant select, insert on public\.signal_scores to service_role;/);
   assert.match(up, /grant usage, select on sequence public\.signal_scores_id_seq to service_role;/);

@@ -26,7 +26,11 @@ create table public.signal_scores (
   promised_met      boolean,
   won               boolean,
   scored_at         timestamptz not null default now(),
-  supersedes        bigint references public.signal_scores(id)
+  supersedes        bigint,
+  constraint signal_scores_key_ident unique (id, kind, signal_id, basis),
+  -- a correction must share its parent's identity (null supersedes skips the check, MATCH SIMPLE)
+  constraint signal_scores_supersedes_same_key foreign key (supersedes, kind, signal_id, basis)
+    references public.signal_scores (id, kind, signal_id, basis)
 );
 
 create unique index signal_scores_one_original on public.signal_scores (kind, signal_id, basis) where supersedes is null;
@@ -36,6 +40,8 @@ create unique index signal_scores_one_correction on public.signal_scores (supers
 alter table public.signal_scores enable row level security;
 
 -- New tables do not reliably grant service_role; be explicit, and strip every mutating privilege.
+revoke all on public.signal_scores from anon, authenticated;
+revoke all on sequence public.signal_scores_id_seq from anon, authenticated;
 revoke update, delete, truncate on public.signal_scores from public, anon, authenticated, service_role;
 grant select, insert on public.signal_scores to service_role;
 grant usage, select on sequence public.signal_scores_id_seq to service_role;
