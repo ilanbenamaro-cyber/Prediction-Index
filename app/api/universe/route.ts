@@ -10,6 +10,7 @@ import { createPoller } from '@/lib/ingest/poller.mjs';
 import { httpStatusForRun } from '@/lib/cron-route-status.mjs';
 import { runUniverseRefresh } from '@/lib/universe-run.mjs';
 import { writeUniverse } from '@/lib/edges-store.mjs';
+import { readLatestBins } from '@/lib/calibration-store.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,8 +34,10 @@ export async function GET(req: Request): Promise<Response> {
   }
   try {
     const ingest = createPoller();
+    // CALIBRATION_SCAN=on is the kill switch for phase 2 (prod ships dark; turn off without a deploy)
+    const store = process.env.CALIBRATION_SCAN === 'on' ? { writeUniverse, readLatestBins } : { writeUniverse };
     const summary = await runUniverseRefresh(
-      { ingest, store: { writeUniverse }, log: console.log },
+      { ingest, store, log: console.log },
       { budgetMs: BUDGET_MS },
     );
     // fail loud: an aborted run is 503 (body = the summary), so the cron dashboard shows red

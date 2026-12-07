@@ -36,7 +36,7 @@ test('listUniverse follows next_cursor, stops only when absent (short page with 
   assert.match(f.calls[0].url, /limit=100/);
 });
 
-test('listUniverse filters single-open-leg events, closed/non-accepting legs; trims fields; parses tokens', async () => {
+test('listUniverse keeps single-open-leg events slim (calibration), drops closed/non-accepting legs; trims fields; parses tokens', async () => {
   const f = fakeFetch(() => res({ events: [
     ev('single', [mk('a', ['t1'])]),
     ev('oneclosed', [mk('a', ['t1']), mk('b', ['t2'], { closed: true })]),
@@ -44,10 +44,20 @@ test('listUniverse filters single-open-leg events, closed/non-accepting legs; tr
     ev('notokens', [mk('a', ['t1']), { ...mk('b', []), clobTokenIds: undefined }]),
     ev('ok', [mk('a', ['t1', 't2'], { feesEnabled: true, feeSchedule: { rate: 0.05, exponent: 1, takerOnly: true } }), mk('b', ['t3', 't4']), mk('c', ['t5'], { closed: true })]),
   ] }));
-  const out = await createPoller({ fetchImpl: f }).listUniverse();
+  const all = await createPoller({ fetchImpl: f }).listUniverse();
+  // phase 2 (calibration): events with ONE open leg are now kept, slim (no description/resolution text)
+  assert.deepEqual(all.map((x) => x.id), ['single', 'oneclosed', 'notaccepting', 'notokens', 'ok']);
+  for (const x of all.slice(0, 4)) {
+    assert.equal(x.markets.length, 1);
+    assert.equal(x.markets[0].description, undefined);
+    assert.equal(x.markets[0].resolutionSource, undefined);
+    assert.equal(x.markets[0].question, 'qa');
+  }
+  const out = all.filter((x) => x.markets.length >= 2);
   assert.equal(out.length, 1);
   const e = out[0];
   assert.equal(e.id, 'ok');
+  assert.equal(e.markets[0].description, 'd'); // multi-leg events keep every field phase 1 reads
   assert.equal(e.negRisk, true);
   assert.equal(e.title, undefined);
   assert.equal(e.markets.length, 2);
@@ -152,4 +162,96 @@ test('listUniverse rejects when gamma repeats a next_cursor, naming endpoint and
   const f = fakeFetch(() => res({ events: [], next_cursor: 'LOOP' }));
   await assert.rejects(createPoller({ fetchImpl: f }).listUniverse(), (e) => /events\/keyset/.test(e.message) && e.message.includes('LOOP'));
   assert.equal(f.calls.length, 2);
+});
+
+test('listUniverse carries event tag labels and calibration quote fields', async () => {
+  const f = fakeFetch(() => res({ events: [{ ...ev('t', [mk('a', ['t1', 't2'], { volumeNum: 12345, bestAsk: 0.42, bestBid: 0.4 })]), tags: [{ label: 'Sports', slug: 'sports' }, { label: 'NBA' }] }] }));
+  const [e] = await createPoller({ fetchImpl: f }).listUniverse();
+  assert.deepEqual(e.tags, ['Sports', 'NBA']);
+  assert.equal(e.markets[0].volumeNum, 12345);
+  assert.equal(e.markets[0].bestAsk, 0.42);
+  assert.equal(e.markets[0].bestBid, 0.4);
+});
+
+const closedEv = (id, closedTime, markets) => ({ id, closedTime, tags: [{ label: 'Politics' }], markets });
+const cm = (id, extra = {}) => ({ id, question: `q${id}`, outcomes: '["Yes", "No"]', outcomePrices: '["1", "0"]', closedTime: '2025-01-01 00:00:00+00', endDate: '2025-01-01T00:00:00Z', volumeNum: 20000, clobTokenIds: '["a","b"]', closed: true, description: 'long', ...extra });
+
+test('walkResolvedMarkets: window mode passes closed=true and both bounds, follows the cursor', async () => {
+  const f = fakeFetch((url) => (url.includes('after_cursor')
+    ? res({ events: [closedEv('2', '2025-01-02T00:00:00Z', [cm('m2')])] })
+    : res({ events: [closedEv('1', '2025-01-01T00:00:00Z', [cm('m1')])], next_cursor: 'C1' })));
+  const seen = [];
+  const r = await createPoller({ fetchImpl: f }).walkResolvedMarkets({ source: 'closedEvents', endDateMin: '2025-01-01T00:00:00Z', endDateMax: '2025-02-01T00:00:00Z', onEvent: (e) => seen.push(e) });
+  assert.match(f.calls[0].url, /closed=true/);
+  assert.match(f.calls[0].url, /end_date_min=2025-01-01/);
+  assert.match(f.calls[0].url, /end_date_max=2025-02-01/);
+  assert.deepEqual(seen.map((e) => e.id), ['1', '2']);
+  assert.deepEqual(seen[0].tags, ['Politics']);
+  assert.equal(seen[0].markets[0].description, undefined);
+  assert.deepEqual(r, { events: 2, markets: 2, pages: 2, shrunkPages: 0 });
+});
+
+test('walkResolvedMarkets: closedSince mode orders newest-closed first and stops at the watermark', async () => {
+  const f = fakeFetch(() => res({ events: [closedEv('new', '2026-11-30T00:00:00Z', [cm('m1')]), closedEv('old', '2026-11-01T00:00:00Z', [cm('m2')])], next_cursor: 'C' }));
+  const seen = [];
+  await createPoller({ fetchImpl: f }).walkResolvedMarkets({ source: 'closedEvents', closedSince: '2026-11-15T00:00:00Z', onEvent: (e) => seen.push(e.id) });
+  assert.match(f.calls[0].url, /order=closedTime/);
+  assert.match(f.calls[0].url, /ascending=false/);
+  assert.deepEqual(seen, ['new']);
+  assert.equal(f.calls.length, 1);
+});
+
+test('walkResolvedMarkets: openEvents mode yields only already-closed legs', async () => {
+  const f = fakeFetch(() => res({ events: [{ id: 'o', tags: [], markets: [cm('done'), cm('live', { closed: false })] }, { id: 'none', tags: [], markets: [cm('x', { closed: false })] }] }));
+  const seen = [];
+  await createPoller({ fetchImpl: f }).walkResolvedMarkets({ source: 'openEvents', onEvent: (e) => seen.push(e) });
+  assert.match(f.calls[0].url, /closed=false/);
+  assert.deepEqual(seen.map((e) => e.markets.map((m) => m.id)), [['done']]);
+});
+
+test('getPriceHistory builds the exact URL and throws on 500 / missing history', async () => {
+  const f = fakeFetch(() => res({ history: [{ t: 1, p: 0.5 }] }));
+  assert.deepEqual(await createPoller({ fetchImpl: f }).getPriceHistory('123'), [{ t: 1, p: 0.5 }]);
+  assert.equal(f.calls[0].url, 'https://clob.polymarket.com/prices-history?market=123&fidelity=1440&interval=max');
+  const f500 = fakeFetch(() => res({}, 500));
+  await assert.rejects(createPoller({ fetchImpl: f500, retryDelayMs: 0 }).getPriceHistory('1'), /prices-history/);
+  assert.equal(f500.calls.length, 3); // bounded retry on 5xx, then fail loud
+  const f404 = fakeFetch(() => res({}, 404));
+  await assert.rejects(createPoller({ fetchImpl: f404, retryDelayMs: 0 }).getPriceHistory('1'), /404/);
+  assert.equal(f404.calls.length, 1); // 4xx is not retried
+  await assert.rejects(createPoller({ fetchImpl: fakeFetch(() => res({})) }).getPriceHistory('1'), /no history array/);
+});
+
+test('getMarketContext: list-form market then event tags; null when unknown', async () => {
+  const f = fakeFetch((url) => (url.includes('/markets?') ? res([{ id: '9', events: [{ id: '77' }] }]) : res({ id: '77', tags: [{ label: 'Crypto' }] })));
+  const r = await createPoller({ fetchImpl: f }).getMarketContext('9');
+  assert.equal(r.eventId, '77');
+  assert.deepEqual(r.tags, ['Crypto']);
+  assert.match(f.calls[0].url, /\/markets\?id=9$/);
+  assert.match(f.calls[1].url, /\/events\/77$/);
+  assert.equal(await createPoller({ fetchImpl: fakeFetch(() => res([])) }).getMarketContext('x'), null);
+});
+
+test('walkResolvedMarkets retries a transient gamma 500 once and continues', async () => {
+  let n = 0;
+  const f = fakeFetch(() => (++n === 1 ? res({}, 500) : res({ events: [closedEv('1', '2025-01-01T00:00:00Z', [cm('m1')])] })));
+  const seen = [];
+  await createPoller({ fetchImpl: f, retryDelayMs: 0 }).walkResolvedMarkets({ source: 'closedEvents', endDateMin: '2025-01-01T00:00:00Z', onEvent: (e) => seen.push(e.id) });
+  assert.deepEqual(seen, ['1']);
+  assert.equal(f.calls.length, 2);
+});
+
+test('walkResolvedMarkets shrinks a page that 500s at limit=100 and continues; a 1-event 500 fails loud', async () => {
+  const f = fakeFetch((url) => {
+    if (!url.includes('after_cursor')) return res({ events: [closedEv('1', '2025-01-01T00:00:00Z', [cm('m1')])], next_cursor: 'BAD' });
+    if (url.includes('after_cursor=BAD') && url.includes('limit=100')) return res({}, 500);
+    if (url.includes('after_cursor=BAD')) return res({ events: [closedEv('2', '2025-01-02T00:00:00Z', [cm('m2')])] });
+    return res({ events: [] });
+  });
+  const seen = [];
+  const r = await createPoller({ fetchImpl: f, retryDelayMs: 0 }).walkResolvedMarkets({ source: 'closedEvents', endDateMin: '2025-01-01T00:00:00Z', onEvent: (e) => seen.push(e.id) });
+  assert.deepEqual(seen, ['1', '2']);
+  assert.equal(r.shrunkPages, 1);
+  const g = fakeFetch((url) => (url.includes('after_cursor') ? res({}, 500) : res({ events: [], next_cursor: 'X' })));
+  await assert.rejects(createPoller({ fetchImpl: g, retryDelayMs: 0 }).walkResolvedMarkets({ source: 'closedEvents', onEvent: () => {} }), /HTTP 500/);
 });

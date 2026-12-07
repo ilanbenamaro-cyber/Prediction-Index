@@ -3,7 +3,7 @@
 // search params applied by a plain GET form (no client JS).
 import { readScreener } from '@/lib/screener-read.mjs';
 import { parseParams } from '@/lib/screener-format.mjs';
-import { ScreenerTable, ScreenerFilters, StaleBanner } from '@/components/screener/ScreenerTable';
+import { ScreenerTable, ScreenerFilters, StaleBanner, ScreenerTabs } from '@/components/screener/ScreenerTable';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +26,7 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
   return (
     <section className="scr">
       <h1 className="scr-h label">Edge screener</h1>
+      <ScreenerTabs active="edges" />
       <ScreenerFilters values={sp} />
       {error || !result ? (
         <div className="scr-state" role="alert">

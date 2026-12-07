@@ -10,6 +10,7 @@ import { createPoller } from '@/lib/ingest/poller.mjs';
 import { httpStatusForRun } from '@/lib/cron-route-status.mjs';
 import { runScan } from '@/lib/scan-run.mjs';
 import { readUniverse, readCurrent, writeScan } from '@/lib/edges-store.mjs';
+import { readCalCurrent, writeCalScan } from '@/lib/calibration-store.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,12 +34,18 @@ export async function GET(req: Request): Promise<Response> {
   }
   try {
     const ingest = createPoller();
+    // CALIBRATION_SCAN=on is the kill switch for phase 2 (prod ships dark; turn off without a deploy)
+    const store = process.env.CALIBRATION_SCAN === 'on'
+      ? { readUniverse, readCurrent, writeScan, readCalCurrent, writeCalScan }
+      : { readUniverse, readCurrent, writeScan };
     const summary = await runScan(
-      { ingest, store: { readUniverse, readCurrent, writeScan }, log: console.log },
+      { ingest, store, log: console.log },
       { budgetMs: BUDGET_MS, now: Date.now() },
     );
-    // fail loud: an aborted run is 503 (body = the summary), so the cron dashboard shows red
-    return Response.json(summary, { status: httpStatusForRun(summary), headers: NO_STORE });
+    // fail loud: an aborted run is 503 (body = the summary), so the cron dashboard shows red; an aborted
+    // calibration step is 503 too even though edges were written (D20)
+    const status = (summary as { calibration?: string }).calibration === 'aborted' ? 503 : httpStatusForRun(summary);
+    return Response.json(summary, { status, headers: NO_STORE });
   } catch (e) {
     console.error('[scan] failed', (e as Error).message);
     return Response.json({ error: `scan failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });

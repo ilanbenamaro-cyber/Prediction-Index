@@ -1,0 +1,26 @@
+{
+  "_note": "Calibration methodology constants (design docs/2026-12-calibration-design-active.md). startDate, splitDate, minN, historyMinVolume, openMinVolume, minHoursToEnd and the signal rule are OWNER-ONLY knobs: changing one needs owner approval and a core/methodology.json bump (D22). Tag lists: case-insensitive exact label match; categories are listed in precedence order; unmatched -> other.",
+  "startDate": "2023-01-01T00:00:00Z",
+  "splitDate": "2025-07-01T00:00:00Z",
+  "minN": 200,
+  "historyMinVolume": 10000,
+  "openMinVolume": 10000,
+  "minHoursToEnd": 24,
+  "z": 1.96,
+  "horizons": [
+    { "id": "H1", "minDays": 0, "maxDays": 3, "anchorDays": 2 },
+    { "id": "H2", "minDays": 4, "maxDays": 14, "anchorDays": 7 },
+    { "id": "H3", "minDays": 15, "maxDays": 60, "anchorDays": 30 }
+  ],
+  "bands": [0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1],
+  "categories": [
+    { "id": "sports", "tags": ["Sports", "Games", "Soccer", "MLB", "NBA", "NHL", "NFL", "CFB", "EPL", "baseball", "Basketball", "Hockey", "Tennis", "Golf", "Cricket", "International Cricket", "IPL", "KBO", "UFC", "Boxing", "Formula 1", "f1", "WNBA", "NWSL", "MLS", "Esports", "CS2", "Chess", "Olympics", "Premier League", "Champions League", "Champions League Final", "Women's Champions League", "UCL", "Europa League", "La Liga", "La Liga 2", "Serie A", "Bundesliga", "Ligue 1", "League One", "League Two", "National League", "Japan J2 League", "Argentina Primera División", "UEFA Nations League", "Concacaf Nations League", "Fifa Friendly", "Euro 2024", "NBA Playoffs", "NHL Playoffs", "World Cup"] },
+    { "id": "crypto", "tags": ["Crypto", "Crypto Prices", "cryptocurrency", "Bitcoin", "Ethereum", "Solana", "XRP", "Ripple", "Dogecoin", "Memecoins", "$TRUMP"] },
+    { "id": "finance_econ", "tags": ["Finance", "Finance Updown", "Pyth Finance", "Economy", "Economic Policy", "Macro Indicators", "Fed Rates", "Business", "Stocks", "Equities", "Oil", "Trade War", "GME", "GameStop", "MicroStrategy"] },
+    { "id": "politics", "tags": ["Politics", "U.S. Politics", "US Politics", "american politics", "Elections", "Global Elections", "World Elections", "Main Election", "Primaries", "Presidential Debate", "Debate", "International Election Props", "Quebec Elections", "deprec USA Election", "depec us elections", "Trump", "donald trump", "Trump Presidency", "DJT", "POTUS", "Biden", "Joe Biden", "Congress", "Courts", "court cases", "Executive Actions", "Approval", "Geopolitics", "global politics", "world affairs", "Foreign Policy", "Middle East", "Israel", "Gaza", "hamas", "Iran", "Yemen", "Strait of Hormuz", "Ukraine", "Russia", "India-Pakistan"] },
+    { "id": "culture_tech", "tags": ["Culture", "Pop Culture", "Movies", "Music", "Awards", "Celebrities", "Eurovision", "anime", "gaming", "twitch", "internet culture", "Mentions", "Tweet Markets", "Twitter", "X", "Elon Musk", "andrew tate", "Tech", "technology", "Big Tech", "AI", "OpenAI", "NVIDIA", "Science"] }
+  ],
+  "prefilterMargin": 0.01,
+  "maxCandidates": 2000,
+  "maxLevels": 10
+}

@@ -204,3 +204,13 @@ test('readUniverse: legacy pointer without version -> null and a loud log line',
   } finally { console.warn = orig; }
   assert.ok(warns.some((w) => /pointer has no version/.test(w)));
 });
+
+test('readUniverse: carries calibration `cal` on a cold read and on a cache hit (phase 2)', async () => {
+  const cal = { binsVersion: 'bv', liveBins: { 'sports|10|H2': { rate: 0.95 } }, candidates: [{ marketId: 'm1' }] };
+  const { c } = await seeded({ ...universe(1), cal });
+  const cold = await readUniverse(c);
+  assert.deepEqual(cold.cal, cal);
+  const warm = await readUniverse(c);
+  assert.equal(warm.cacheHit, true);
+  assert.deepEqual(warm.cal, cal);
+});
