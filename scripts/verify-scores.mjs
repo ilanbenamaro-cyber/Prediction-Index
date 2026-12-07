@@ -7,9 +7,9 @@
 // fail; gamma changed since scoring = "resolution changed — correction needed"); every row's stored hash is the hash
 // of its stored legs; excluded rows are not replayed for status but any numbers must equal the fresh score, and a
 // pre-resolution exclusion carries the empty-legs hash; the scored event really is the earliest qualifying one (anchor
-// seq for basis anchor); no duplicate live rows; no candidate with all legs settled left unscored > 2 h after its
-// newest leg closed; awaiting (closed > 7 days, not settled) listed AMBER, never a failure; count:'exact' on
-// signal_scores equals the paged total. No writes anywhere: the client is wrapped by readOnlyGuard (always on), and
+// seq for basis anchor); no duplicate live rows; no candidate with all legs settled left unscored > 24 h after its
+// newest leg closed (ruling R7); awaiting (closed > 7 days, not settled) listed AMBER, never a failure; count:'exact' on
+// signal_scores, the opened/resized events and the anchors (edge + calibration) equals the paged totals. No writes anywhere: the client is wrapped by readOnlyGuard (always on), and
 // gamma is only read (public GET).
 // Final line: "PASS (N scored, V void, X excluded, O open, A awaiting)" or "FAIL (...)".
 // Exit (D19): 0 all passed · 1 real failure · 2 not run by design (env / tables missing) + recipe.
@@ -23,6 +23,7 @@ import { readSignalLogs, chainTails, liveSummary, scoreKey } from '../lib/record
 import { createPoller } from '../lib/ingest/poller.mjs';
 import {
   checkScoreRow, checkQualifying, checkUnscored, awaitingList, checkDuplicates, liveCounts, legMarketIds, summaryLine,
+  evaluateCandidates, checkLogCounts,
 } from '../lib/verify-scores-checks.mjs';
 
 const TABLES = ['signal_scores', 'edge_events', 'edge_anchors'];
@@ -71,6 +72,29 @@ try {
 
   const logs = await readSignalLogs(sr);
   const logOf = new Map(logs.map((lg) => [`${lg.kind}|${lg.signalId}`, lg]));
+
+  // count:'exact' cross-check of the log reads (a truncated page read must not drop signals and PASS).
+  // Events: compare to the events readSignalLogs returned. Anchors: readSignalLogs keeps only anchors of signals
+  // with events, so they get their own paged read here (same readAllPages, so a truncation shows as a mismatch).
+  const LOGS = [
+    { kind: 'edge', events: 'edge_events', anchors: 'edge_anchors', idCol: 'edge_id', optional: false },
+    { kind: 'calibration', events: 'calibration_events', anchors: 'calibration_anchors', idCol: 'signal_id', optional: true },
+  ];
+  const countRows = [];
+  for (const L of LOGS) {
+    const ev = await sr.from(L.events).select('seq', { count: 'exact', head: true }).in('kind', ['opened', 'resized']);
+    const evMissing = L.optional && !!ev.error && classifyProbe({ error: ev.error }) === 'missing';
+    if (ev.error && !evMissing) failures.push(`${L.events} exact count: ${ev.error.message}`);
+    else countRows.push({ table: `${L.events} (opened/resized)`, exact: ev.count, missing: evMissing,
+      paged: logs.filter((lg) => lg.kind === L.kind).reduce((n, lg) => n + lg.events.length, 0) });
+
+    const an = await sr.from(L.anchors).select(L.idCol, { count: 'exact', head: true });
+    const anMissing = L.optional && !!an.error && classifyProbe({ error: an.error }) === 'missing';
+    if (an.error && !anMissing) { failures.push(`${L.anchors} exact count: ${an.error.message}`); continue; }
+    const anRows = anMissing ? [] : await readAllPages((from, to) => sr.from(L.anchors).select(L.idCol).order(L.idCol, { ascending: true }).range(from, to));
+    countRows.push({ table: L.anchors, exact: an.count, missing: anMissing, paged: anRows.length });
+  }
+  absorb(checkLogCounts(countRows));
   const payloadOf = (row) => logOf.get(`${row.kind}|${row.signal_id}`)?.events.find((e) => e.seq === Number(row.event_seq))?.payload ?? null;
 
   // gamma: every leg of every live row's scored event + every candidate's legs (one batched read)
@@ -90,11 +114,12 @@ try {
   }
   notes.push(`${rows.length} score row(s) checked (${tails.size} live, ${rows.length - tails.size} superseded): hash, qualifying event, replay`);
 
-  const u = checkUnscored(logs, live, markets, nowMs, scoredAtMax);
+  const evaluated = evaluateCandidates(logs, live, markets, nowMs);
+  const u = checkUnscored(evaluated, markets, nowMs, scoredAtMax);
   absorb(u);
   totals.open = u.open;
   totals.awaiting = u.awaiting;
-  amber.push(...awaitingList(logs, live, markets, nowMs));
+  amber.push(...awaitingList(evaluated, markets));
 } catch (e) {
   failures.push(`read error: ${e?.message ?? e}`);
 }

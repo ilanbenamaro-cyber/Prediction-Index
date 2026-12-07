@@ -6,7 +6,7 @@ import { canonicalJson } from '../core/edges/detect.js';
 import { scoreSignal } from '../core/record/score.js';
 import { toRow } from '../lib/record-store.mjs';
 import {
-  checkScoreRow, checkQualifying, checkUnscored, awaitingList, summaryLine, checkDuplicates, liveCounts,
+  checkScoreRow, checkQualifying, checkUnscored, awaitingList, summaryLine, checkDuplicates, liveCounts, evaluateCandidates, checkLogCounts,
   EMPTY_LEGS_SHA256, UNSCORED_MAX_MS,
 } from '../lib/verify-scores-checks.mjs';
 
@@ -154,32 +154,35 @@ test('anchor row: event_seq must equal the anchor seq, and no qualifying event m
 // ---------------------------------------------------------------- checkUnscored / awaitingList
 
 const log = (signalId, events, anchorSeq = null, kind = 'edge') => ({ kind, signalId, events, anchorSeq });
+const unscored = (logs, live, mk, nowMs, at) => checkUnscored(evaluateCandidates(logs, live, mk, nowMs), mk, nowMs, at);
+const awaiting = (logs, live, mk) => awaitingList(evaluateCandidates(logs, live, mk, NOW), mk);
 
-test('all legs final, no live row, newest closedTime > 2 h ago -> failure', () => {
-  const mk = markets(final('m1', '["1","0"]', NOW - 5 * HOUR), final('m2', '["1","0"]', NOW - 3 * HOUR));
-  const r = checkUnscored([log('a', [ev(3, edgePayload())], 3)], new Map(), mk, NOW, '2026-12-07T11:00:00Z');
+test('all legs final, no live row, newest closedTime 25 h ago -> failure', () => {
+  const mk = markets(final('m1', '["1","0"]', NOW - 30 * HOUR), final('m2', '["1","0"]', NOW - 25 * HOUR));
+  const r = unscored([log('a', [ev(3, edgePayload())], 3)], new Map(), mk, NOW, '2026-12-07T11:00:00Z');
   assert.equal(r.failures.length, 1);
   assert.match(r.failures[0], /edge\|a\|qualified/);
   assert.match(r.failures[0], /unscored/);
 });
 
-test('all legs final but newest closed < 2 h ago -> not a failure', () => {
-  const mk = markets(final('m1', '["1","0"]', NOW - 5 * HOUR), final('m2', '["1","0"]', NOW - UNSCORED_MAX_MS + 60_000));
-  const r = checkUnscored([log('a', [ev(3, edgePayload())], 3)], new Map(), mk, NOW, null);
+test('all legs final but newest closed 23 h ago -> not a failure (threshold 24 h)', () => {
+  assert.equal(UNSCORED_MAX_MS, 24 * HOUR);
+  const mk = markets(final('m1', '["1","0"]', NOW - 30 * HOUR), final('m2', '["1","0"]', NOW - 23 * HOUR));
+  const r = unscored([log('a', [ev(3, edgePayload())], 3)], new Map(), mk, NOW, null);
   assert.deepEqual(r.failures, []);
 });
 
 test('live row present -> not unscored; open legs -> not unscored, counted open', () => {
   const live = new Map([['edge|a|qualified', { id: 1, status: 'scored', pnl: 1, reason: null, legCount: 2 }]]);
-  assert.deepEqual(checkUnscored([log('a', [ev(3, edgePayload())], 3)], live, bothFinal(), NOW, null).failures, []);
-  const r = checkUnscored([log('b', [ev(3, edgePayload())], 3)], new Map(), markets(final('m1', '["1","0"]')), NOW, null);
+  assert.deepEqual(unscored([log('a', [ev(3, edgePayload())], 3)], live, bothFinal(), NOW, null).failures, []);
+  const r = unscored([log('b', [ev(3, edgePayload())], 3)], new Map(), markets(final('m1', '["1","0"]')), NOW, null);
   assert.deepEqual(r.failures, []);
   assert.equal(r.open, 1);
 });
 
-test('pending exclusion with all legs final > 2 h -> failure (would-be P&L never written)', () => {
+test('pending exclusion with all legs final > 24 h -> failure (would-be P&L never written)', () => {
   const live = new Map([['edge|a|qualified', { id: 1, status: 'excluded', pnl: null, reason: 'x', legCount: 0 }]]);
-  const r = checkUnscored([log('a', [ev(3, edgePayload())], 3)], live, bothFinal(), NOW, null);
+  const r = unscored([log('a', [ev(3, edgePayload())], 3)], live, bothFinal(), NOW, null);
   assert.equal(r.failures.length, 1);
   assert.match(r.failures[0], /excluded/);
 });
@@ -187,18 +190,18 @@ test('pending exclusion with all legs final > 2 h -> failure (would-be P&L never
 test('awaiting (closed > 7 days, not settled) -> INFO lines, never failures', () => {
   const mk = markets(proposed('m1', NOW - 8 * DAY), final('m2', '["1","0"]'));
   const logs = [log('a', [ev(3, edgePayload())], 3)];
-  const r = checkUnscored(logs, new Map(), mk, NOW, null);
+  const r = unscored(logs, new Map(), mk, NOW, null);
   assert.deepEqual(r.failures, []);
   assert.equal(r.awaiting, 1);
-  const lines = awaitingList(logs, new Map(), mk, NOW);
+  const lines = awaiting(logs, new Map(), mk);
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^AMBER/);
   assert.match(lines[0], /edge\|a\|qualified/);
-  assert.deepEqual(awaitingList(logs, new Map(), markets(proposed('m1', NOW - 2 * DAY)), NOW), []);
+  assert.deepEqual(awaiting(logs, new Map(), markets(proposed('m1', NOW - 2 * DAY))), []);
 });
 
 test('anchor seq with no event -> failure', () => {
-  const r = checkUnscored([log('a', [ev(3, edgePayload({ tradable: false }))], 9)], new Map(), bothFinal(), NOW, null);
+  const r = unscored([log('a', [ev(3, edgePayload({ tradable: false }))], 9)], new Map(), bothFinal(), NOW, null);
   assert.match(r.failures.join('\n'), /anchor seq 9 has no event/);
 });
 
@@ -235,4 +238,23 @@ test('scripts/verify-scores.mjs: guarded client, no mutating calls, D19 recipe n
   assert.match(src, /0021_signal_scores\.sql/);
   assert.match(src, /process\.exit\(2\)/);
   assert.match(src, /count: 'exact'/);
+});
+
+test('candidate leg without marketId -> failure, not open forever', () => {
+  const p = edgePayload({ legs: [{ marketId: 'm1', token: 'y1', side: 'YES' }, { token: 'n2', side: 'NO' }] });
+  const r = unscored([log('a', [ev(3, p)], 3)], new Map(), bothFinal(), NOW, null);
+  assert.equal(r.failures.length, 1);
+  assert.match(r.failures[0], /malformed payload: 1 leg marketId\(s\) for 2 leg\(s\)/);
+  assert.equal(r.open, 0);
+});
+
+test('checkLogCounts: exact vs paged per table; missing optional table counts as 0', () => {
+  assert.deepEqual(checkLogCounts([
+    { table: 'edge_events', exact: 3, paged: 3 }, { table: 'calibration_events', exact: null, paged: 0, missing: true },
+  ]).failures, []);
+  const f = checkLogCounts([{ table: 'edge_anchors', exact: 1500, paged: 1000 }]).failures;
+  assert.equal(f.length, 1);
+  assert.match(f[0], /edge_anchors: exact count 1500 != paged total 1000/);
+  assert.match(checkLogCounts([{ table: 'calibration_anchors', exact: null, paged: 0, missing: true }, { table: 'calibration_events', exact: 0, paged: 2, missing: true }]).failures.join('\n'), /calibration_events/);
+  assert.match(checkLogCounts([{ table: 'edge_events', exact: null, paged: 0 }]).failures[0], /exact count unavailable/);
 });
