@@ -11,6 +11,7 @@ export interface FeeInfo {
 }
 export interface UniverseMarket extends FeeInfo {
   id: string;
+  slug?: string;
   question?: string;
   groupItemTitle?: string;
   description?: string;
@@ -28,6 +29,8 @@ export interface UniverseMarket extends FeeInfo {
 export interface UniverseEvent {
   id: string;
   negRisk?: boolean;
+  slug?: string;
+  title?: string;
   /** event tag labels (calibration category) */
   tags: string[];
   /** >= 1 open market; single-market events carry only the calibration fields */

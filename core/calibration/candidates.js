@@ -35,6 +35,9 @@ export function findCandidates(events, liveBins, { now, feeFnOfMarket, feeIndexO
         marketId: String(m.id), eventId: ev.id == null ? null : String(ev.id), question: m.question ?? null,
         endDate: m.endDate ?? null, category, volume: Number(m.volumeNum), outcomes: m.outcomes,
         yesToken: tokens[0], noToken: tokens[1], fee: feeIndexOf(m),
+        ...(m.slug ? { slug: String(m.slug) } : {}), // display only (Polymarket link)
+        ...(ev.slug ? { eventSlug: String(ev.slug) } : {}),
+        ...(ev.title ? { eventTitle: String(ev.title) } : {}),
       };
       const horizon = openHorizon(cand, now, cfg);
       if (!horizon) continue;

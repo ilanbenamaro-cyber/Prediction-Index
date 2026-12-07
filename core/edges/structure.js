@@ -48,6 +48,7 @@ function toLeg(m, key, tokens) {
     marketId: m.id, question: m.question, key,
     yesToken: String(tokens[0]), noToken: String(tokens[1]),
     endDate: m.endDate ?? null,
+    ...(m.slug ? { slug: String(m.slug) } : {}), // display only (Polymarket link), omitted when absent
   };
 }
 
@@ -192,5 +193,7 @@ export function classifyEventStructure(event) {
     .sort((a, b) => a.key - b.key);
   const out = { family: picked.family, eventId: event.id, legs };
   if (picked.direction) out.direction = picked.direction;
+  if (event.slug) out.eventSlug = String(event.slug); // display only, omitted when absent
+  if (event.title) out.eventTitle = String(event.title);
   return out;
 }
