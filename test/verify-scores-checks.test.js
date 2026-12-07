@@ -6,7 +6,7 @@ import { canonicalJson } from '../core/edges/detect.js';
 import { scoreSignal } from '../core/record/score.js';
 import { toRow } from '../lib/record-store.mjs';
 import {
-  checkScoreRow, checkQualifying, checkUnscored, awaitingList, summaryLine, checkDuplicates, liveCounts, evaluateCandidates, checkLogCounts,
+  checkScoreRow, checkQualifying, checkUnscored, awaitingList, summaryLine, checkDuplicates, liveCounts, evaluateCandidates, checkLogCounts, checkCountAtLeast,
   EMPTY_LEGS_SHA256, UNSCORED_MAX_MS,
 } from '../lib/verify-scores-checks.mjs';
 
@@ -248,13 +248,19 @@ test('candidate leg without marketId -> failure, not open forever', () => {
   assert.equal(r.open, 0);
 });
 
-test('checkLogCounts: exact vs paged per table; missing optional table counts as 0', () => {
+test('checkLogCounts: paged >= exact (count taken first, tables only grow); missing optional table = 0', () => {
   assert.deepEqual(checkLogCounts([
-    { table: 'edge_events', exact: 3, paged: 3 }, { table: 'calibration_events', exact: null, paged: 0, missing: true },
+    { table: 'edge_events', exact: 3, paged: 3 }, { table: 'edge_events', exact: 3, paged: 4 },
+    { table: 'calibration_events', exact: null, paged: 0, missing: true },
   ]).failures, []);
   const f = checkLogCounts([{ table: 'edge_anchors', exact: 1500, paged: 1000 }]).failures;
   assert.equal(f.length, 1);
-  assert.match(f[0], /edge_anchors: exact count 1500 != paged total 1000/);
-  assert.match(checkLogCounts([{ table: 'calibration_anchors', exact: null, paged: 0, missing: true }, { table: 'calibration_events', exact: 0, paged: 2, missing: true }]).failures.join('\n'), /calibration_events/);
+  assert.match(f[0], /edge_anchors: paged total 1000 < exact count 1500/);
   assert.match(checkLogCounts([{ table: 'edge_events', exact: null, paged: 0 }]).failures[0], /exact count unavailable/);
+});
+
+test('signal_scores count: exact 3 / paged 4 passes (scorer inserted mid-run); 1500 / 1000 fails', () => {
+  assert.deepEqual(checkCountAtLeast('signal_scores', 3, 4).failures, []);
+  assert.deepEqual(checkLogCounts([{ table: 'signal_scores', exact: '3', paged: 3 }]).failures, []);
+  assert.match(checkCountAtLeast('signal_scores', 1500, 1000).failures[0], /signal_scores: paged total 1000 < exact count 1500/);
 });
