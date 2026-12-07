@@ -623,3 +623,11 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   `verify-calibration --prod` **PASS**: 2 live of 216 bins, 432 aggregate rows match 191,975 samples, 171,638 ledger
   rows, 0 signals (flag off). Guard PR #24 merged (`9779979`) and deployed; `verify-edges --prod` PASS (20 edges,
   999 anchors). Next: `CALIBRATION_SCAN=on` for Production (owner OK), then both gates + `/api/universe` memory peak.
+- **Flag on in prod (2026-12-07, owner OK):** `CALIBRATION_SCAN=on` (Config type, Production only) added in Vercel,
+  production redeployed (~07:47 UTC, owner entered the 2FA code). First universe with the flag: 08:00 UTC.
+  Gates at 08:03 UTC: `verify-calibration --prod` **PASS** (universe `cal`: 0 candidates on bins `a7a12d1a`, 0
+  signals — expected with the direction guard and today's 2 live bins); `verify-edges --prod` **PASS** (22 edges,
+  1,003 anchors). Vercel Observability, production, last 15 min: `/api/universe` 1 run, 50 s, memory 985 MB of
+  2.05 GB (P95 = avg, single run; 48%), 0 errors; `/api/scan` 15 runs, P95 13 s, memory 778 MB, 0 errors/timeouts.
+  Rollback rule (scan P95 > 45 s or any edge-scan abort): **not triggered**. Flag stays on. Re-read universe memory
+  over a full day once calibration has candidates (only one sample so far).
