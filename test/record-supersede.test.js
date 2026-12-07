@@ -84,3 +84,60 @@ test('parseSupersedeArgs', () => {
   assert.throws(() => parseSupersedeArgs(['--correct', 'edge:a', '--bogus']), /unknown argument/);
   assert.throws(() => parseSupersedeArgs(['--exclude', '--reason', 'r']), /needs a value/);
 });
+
+// ---- F1: --exclude is per signal (both bases) ----
+import { planExclusion } from '../lib/record-supersede.mjs';
+
+const pay = (o = {}) => ({ tradable: true, net: 5, shares: 10, perShareCost: 0.9, gross: 5.1, payout: 1,
+  legs: [{ marketId: '1', token: 't', side: 'YES' }], ...o });
+const sigLog = (events, anchorSeq) => ({ kind: 'edge', signalId: 'e1', events, anchorSeq });
+const tailsOf = (...rows) => new Map(rows.map((r) => [`${r.kind}|${r.signal_id}|${r.basis}`, r]));
+const qualifiedLog = () => sigLog([{ seq: 3, kind: 'opened', payload: pay({ tradable: false }) }, { seq: 7, kind: 'resized', payload: pay() }], 3);
+
+test('planExclusion: both bases live -> two superseding excluded rows', () => {
+  const tails = tailsOf(live({ id: '20', basis: 'anchor', event_seq: '3' }), live({ id: '41', basis: 'qualified', event_seq: '7' }));
+  const { items, skipped } = planExclusion({ lg: qualifiedLog(), tails, reason: 'wash' });
+  assert.deepEqual(skipped, []);
+  const rows = items.map(toRow);
+  assert.deepEqual(rows.map((r) => [r.basis, r.event_seq, r.supersedes, r.status, r.reason]).sort(),
+    [['anchor', 3, 20, 'excluded', 'wash'], ['qualified', 7, 41, 'excluded', 'wash']]);
+});
+
+test('planExclusion: only the anchor row live but a qualifying event exists -> anchor superseded + qualified pre-resolution row', () => {
+  const tails = tailsOf(live({ id: '20', basis: 'anchor', event_seq: '3' }));
+  const rows = planExclusion({ lg: qualifiedLog(), tails, reason: 'wash' }).items.map(toRow);
+  const q = rows.find((r) => r.basis === 'qualified');
+  const a = rows.find((r) => r.basis === 'anchor');
+  assert.equal(a.supersedes, 20);
+  assert.deepEqual([q.event_seq, q.supersedes, q.status, q.reason], [7, null, 'excluded', 'wash']);
+  assert.deepEqual(q.legs, []);
+  assert.equal(q.resolution_sha256, EMPTY_LEGS_SHA256);
+  assert.equal(q.pnl, null);
+});
+
+test('planExclusion: never qualified -> anchor only (pre-resolution when no live row)', () => {
+  const lg = sigLog([{ seq: 3, kind: 'opened', payload: pay({ tradable: false }) }], 3);
+  const rows = planExclusion({ lg, tails: new Map(), reason: 'x' }).items.map(toRow);
+  assert.deepEqual(rows.map((r) => [r.basis, r.event_seq, r.supersedes]), [['anchor', 3, null]]);
+});
+
+test('planExclusion: qualified, no rows at all -> qualified pre-resolution only', () => {
+  const lg = sigLog([{ seq: 7, kind: 'opened', payload: pay() }], 7);
+  const rows = planExclusion({ lg, tails: new Map(), reason: 'x' }).items.map(toRow);
+  assert.deepEqual(rows.map((r) => [r.basis, r.event_seq]), [['qualified', 7]]);
+});
+
+test('planExclusion: an already-excluded basis is skipped and reported; all excluded -> refused', () => {
+  const tails = tailsOf(live({ id: '20', basis: 'anchor', event_seq: '3', status: 'excluded', reason: 'old' }), live({ id: '41', basis: 'qualified', event_seq: '7' }));
+  const { items, skipped } = planExclusion({ lg: qualifiedLog(), tails, reason: 'wash' });
+  assert.deepEqual(items.map((i) => i.basis), ['qualified']);
+  assert.match(skipped[0], /anchor.*#20.*already excluded/);
+  const all = tailsOf(live({ id: '20', basis: 'anchor', event_seq: '3', status: 'excluded', reason: 'old' }),
+    live({ id: '41', basis: 'qualified', event_seq: '7', status: 'excluded', reason: 'old' }));
+  assert.throws(() => planExclusion({ lg: qualifiedLog(), tails: all, reason: 'wash' }), /^Error: buildSupersede: .*already excluded/);
+});
+
+test('planExclusion: no qualifying event and no anchor event -> refused', () => {
+  assert.throws(() => planExclusion({ lg: sigLog([{ seq: 3, kind: 'opened', payload: pay({ tradable: false }) }], null), tails: new Map(), reason: 'x' }),
+    /buildSupersede: .*no qualifying event and no anchor event/);
+});
