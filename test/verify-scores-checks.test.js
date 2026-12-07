@@ -1,0 +1,238 @@
+// test/verify-scores-checks.test.js — pure checks behind scripts/verify-scores.mjs. No network, no env.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { canonicalJson } from '../core/edges/detect.js';
+import { scoreSignal } from '../core/record/score.js';
+import { toRow } from '../lib/record-store.mjs';
+import {
+  checkScoreRow, checkQualifying, checkUnscored, awaitingList, summaryLine, checkDuplicates, liveCounts,
+  EMPTY_LEGS_SHA256, UNSCORED_MAX_MS,
+} from '../lib/verify-scores-checks.mjs';
+
+const NOW = Date.parse('2026-12-07T12:00:00Z');
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const gammaTime = (ms) => new Date(ms).toISOString().replace('T', ' ').replace(/\.\d+Z$/, '+00');
+
+const edgePayload = (extra = {}) => ({ id: 'e', tradable: true, net: 5, shares: 10, perShareCost: 0.9, gross: 5.1, payout: 1,
+  legs: [{ marketId: 'm1', token: 'y1', side: 'YES' }, { marketId: 'm2', token: 'n2', side: 'NO' }], ...extra });
+const calPayload = (extra = {}) => ({ kind: 'calibration', tradable: true, evPerShare: 0.2, shares: 50, perShareCost: 0.4,
+  perShareFee: 0.01, marketId: 'm3', token: 't3', side: 'YES', ...extra });
+const final = (id, prices, closedMs = NOW - 3 * DAY) => ({ id, closed: true, umaResolutionStatus: 'resolved',
+  outcomes: '["Yes","No"]', outcomePrices: prices, closedTime: gammaTime(closedMs) });
+const proposed = (id, closedMs) => ({ id, closed: true, umaResolutionStatus: 'proposed', outcomes: '["Yes","No"]',
+  outcomePrices: '["1","0"]', closedTime: gammaTime(closedMs) });
+const markets = (...ms) => new Map(ms.map((m) => [m.id, m]));
+const bothFinal = () => markets(final('m1', '["1","0"]'), final('m2', '["1","0"]'));
+
+// a stored row the way PostgREST returns it: numeric money as strings, id as number
+function stored(kind, payload, mk, over = {}) {
+  const r = toRow({ kind, signalId: 'a', basis: 'qualified', eventSeq: 3, result: scoreSignal(kind, payload, mk) });
+  const str = (v) => (v == null ? v : String(v));
+  return { id: 1, ...r, shares: str(r.shares), cost: str(r.cost), fees: str(r.fees), paid: str(r.paid), pnl: str(r.pnl),
+    ret: str(r.ret), scored_at: '2026-12-05T00:00:00Z', ...over };
+}
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+
+// ---------------------------------------------------------------- checkScoreRow
+
+test('scored edge row replays clean (numeric strings within tolerance)', () => {
+  const row = stored('edge', edgePayload(), bothFinal());
+  assert.equal(row.status, 'scored');
+  assert.deepEqual(checkScoreRow(row, edgePayload(), bothFinal()).failures, []);
+});
+
+test('scored calibration row replays clean; 1e-7 drift tolerated', () => {
+  const mk = markets(final('m3', '["0","1"]'));
+  const row = stored('calibration', calPayload(), mk);
+  row.pnl = String(Number(row.pnl) + 1e-7);
+  assert.deepEqual(checkScoreRow(row, calPayload(), mk).failures, []);
+});
+
+test('numeric mismatch -> failure naming the column', () => {
+  const row = stored('edge', edgePayload(), bothFinal(), { pnl: '123.45' });
+  const f = checkScoreRow(row, edgePayload(), bothFinal()).failures;
+  assert.equal(f.length, 1);
+  assert.match(f[0], /pnl/);
+  assert.doesNotMatch(f[0], /resolution changed/);
+});
+
+test('boolean mismatch (promised_met) -> failure', () => {
+  const row = stored('edge', edgePayload(), bothFinal(), { promised_met: false });
+  assert.match(checkScoreRow(row, edgePayload(), bothFinal()).failures.join('\n'), /promised_met/);
+});
+
+test('status mismatch -> failure', () => {
+  const row = stored('edge', edgePayload(), bothFinal(), { status: 'void' });
+  assert.match(checkScoreRow(row, edgePayload(), bothFinal()).failures.join('\n'), /status void != replay scored/);
+});
+
+test('stored hash not the hash of the stored legs -> failure', () => {
+  const row = stored('edge', edgePayload(), bothFinal(), { resolution_sha256: 'f'.repeat(64) });
+  assert.match(checkScoreRow(row, edgePayload(), bothFinal()).failures.join('\n'), /resolution_sha256/);
+});
+
+test('gamma changed since scoring -> "resolution changed — correction needed"', () => {
+  const row = stored('edge', edgePayload(), bothFinal());
+  const now = markets(final('m1', '["0","1"]'), final('m2', '["1","0"]'));
+  const f = checkScoreRow(row, edgePayload(), now).failures;
+  assert.equal(f.length, 1);
+  assert.match(f[0], /resolution changed — correction needed/);
+});
+
+test('scored row whose leg is no longer final -> resolution changed', () => {
+  const row = stored('edge', edgePayload(), bothFinal());
+  const now = markets(final('m1', '["1","0"]')); // m2 absent from gamma closed => open
+  assert.match(checkScoreRow(row, edgePayload(), now).failures.join('\n'), /resolution changed — correction needed/);
+});
+
+test('void row replays clean; void with money -> failure', () => {
+  const mk = markets(final('m1', '["0.5","0.5"]'), final('m2', '["1","0"]'));
+  const row = stored('edge', edgePayload(), mk);
+  assert.equal(row.status, 'void');
+  assert.deepEqual(checkScoreRow(row, edgePayload(), mk).failures, []);
+  assert.match(checkScoreRow({ ...row, pnl: '1' }, edgePayload(), mk).failures.join('\n'), /pnl/);
+});
+
+test('missing payload -> failure, no throw', () => {
+  const row = stored('edge', edgePayload(), bothFinal());
+  assert.match(checkScoreRow(row, null, bothFinal()).failures.join('\n'), /no opened\/resized event/);
+});
+
+test('superseded row: only self-consistency (hash of stored legs), no gamma replay', () => {
+  const row = stored('edge', edgePayload(), bothFinal());
+  const now = markets(final('m1', '["0","1"]'), final('m2', '["1","0"]'));
+  assert.deepEqual(checkScoreRow(row, edgePayload(), now, { superseded: true }).failures, []);
+  const bad = { ...row, resolution_sha256: 'f'.repeat(64) };
+  assert.match(checkScoreRow(bad, edgePayload(), now, { superseded: true }).failures.join('\n'), /resolution_sha256/);
+});
+
+// excluded rows: not replayed for status; numbers must be honest
+test('pre-resolution exclusion: legs [] + empty-legs hash + null money passes even with open legs', () => {
+  assert.equal(EMPTY_LEGS_SHA256, sha(canonicalJson([])));
+  const row = { id: 5, kind: 'edge', signal_id: 'a', basis: 'qualified', event_seq: 3, status: 'excluded', reason: 'operator: stale book',
+    legs: [], resolution_sha256: EMPTY_LEGS_SHA256, shares: null, cost: null, fees: null, paid: null, pnl: null, ret: null,
+    promised_met: null, won: null, supersedes: null };
+  assert.deepEqual(checkScoreRow(row, edgePayload(), new Map()).failures, []);
+  assert.match(checkScoreRow({ ...row, resolution_sha256: 'a'.repeat(64) }, edgePayload(), new Map()).failures.join('\n'), /empty-legs hash/);
+  assert.match(checkScoreRow({ ...row, pnl: '3' }, edgePayload(), new Map()).failures.join('\n'), /pnl/);
+  assert.match(checkScoreRow({ ...row, reason: null }, edgePayload(), new Map()).failures.join('\n'), /reason/);
+});
+
+test('excluded row with would-be P&L: numbers must equal the fresh score', () => {
+  const row = stored('edge', edgePayload(), bothFinal(), { status: 'excluded', reason: 'operator: x', supersedes: 4 });
+  assert.deepEqual(checkScoreRow(row, edgePayload(), bothFinal()).failures, []);
+  assert.match(checkScoreRow({ ...row, pnl: '999' }, edgePayload(), bothFinal()).failures.join('\n'), /pnl/);
+});
+
+// ---------------------------------------------------------------- checkQualifying
+
+const ev = (seq, payload, kind = 'opened') => ({ seq, kind, payload });
+test('qualified row on the earliest counted event passes; wrong event_seq fails', () => {
+  const events = [ev(1, edgePayload({ tradable: false })), ev(4, edgePayload(), 'resized'), ev(7, edgePayload(), 'resized')];
+  const row = { kind: 'edge', signal_id: 'a', basis: 'qualified', event_seq: 4 };
+  assert.deepEqual(checkQualifying(row, events).failures, []);
+  assert.match(checkQualifying({ ...row, event_seq: 7 }, events).failures.join('\n'), /event_seq 7 != qualifying seq 4/);
+});
+
+test('qualifying: unsorted input is sorted first; no qualifying event -> failure', () => {
+  const events = [ev(9, edgePayload(), 'resized'), ev(2, edgePayload())];
+  assert.deepEqual(checkQualifying({ kind: 'edge', signal_id: 'a', basis: 'qualified', event_seq: 2 }, events).failures, []);
+  const dust = [ev(2, edgePayload({ net: 0.5 }))];
+  assert.match(checkQualifying({ kind: 'edge', signal_id: 'a', basis: 'qualified', event_seq: 2 }, dust).failures.join('\n'), /no qualifying event/);
+});
+
+test('anchor row: event_seq must equal the anchor seq, and no qualifying event may exist', () => {
+  const events = [ev(2, edgePayload({ tradable: false }))];
+  const row = { kind: 'edge', signal_id: 'a', basis: 'anchor', event_seq: 2 };
+  assert.deepEqual(checkQualifying(row, events, 2).failures, []);
+  assert.match(checkQualifying({ ...row, event_seq: 3 }, events, 2).failures.join('\n'), /anchor seq 2/);
+  assert.match(checkQualifying(row, [ev(2, edgePayload())], 2).failures.join('\n'), /qualifying event exists/);
+});
+
+// ---------------------------------------------------------------- checkUnscored / awaitingList
+
+const log = (signalId, events, anchorSeq = null, kind = 'edge') => ({ kind, signalId, events, anchorSeq });
+
+test('all legs final, no live row, newest closedTime > 2 h ago -> failure', () => {
+  const mk = markets(final('m1', '["1","0"]', NOW - 5 * HOUR), final('m2', '["1","0"]', NOW - 3 * HOUR));
+  const r = checkUnscored([log('a', [ev(3, edgePayload())], 3)], new Map(), mk, NOW, '2026-12-07T11:00:00Z');
+  assert.equal(r.failures.length, 1);
+  assert.match(r.failures[0], /edge\|a\|qualified/);
+  assert.match(r.failures[0], /unscored/);
+});
+
+test('all legs final but newest closed < 2 h ago -> not a failure', () => {
+  const mk = markets(final('m1', '["1","0"]', NOW - 5 * HOUR), final('m2', '["1","0"]', NOW - UNSCORED_MAX_MS + 60_000));
+  const r = checkUnscored([log('a', [ev(3, edgePayload())], 3)], new Map(), mk, NOW, null);
+  assert.deepEqual(r.failures, []);
+});
+
+test('live row present -> not unscored; open legs -> not unscored, counted open', () => {
+  const live = new Map([['edge|a|qualified', { id: 1, status: 'scored', pnl: 1, reason: null, legCount: 2 }]]);
+  assert.deepEqual(checkUnscored([log('a', [ev(3, edgePayload())], 3)], live, bothFinal(), NOW, null).failures, []);
+  const r = checkUnscored([log('b', [ev(3, edgePayload())], 3)], new Map(), markets(final('m1', '["1","0"]')), NOW, null);
+  assert.deepEqual(r.failures, []);
+  assert.equal(r.open, 1);
+});
+
+test('pending exclusion with all legs final > 2 h -> failure (would-be P&L never written)', () => {
+  const live = new Map([['edge|a|qualified', { id: 1, status: 'excluded', pnl: null, reason: 'x', legCount: 0 }]]);
+  const r = checkUnscored([log('a', [ev(3, edgePayload())], 3)], live, bothFinal(), NOW, null);
+  assert.equal(r.failures.length, 1);
+  assert.match(r.failures[0], /excluded/);
+});
+
+test('awaiting (closed > 7 days, not settled) -> INFO lines, never failures', () => {
+  const mk = markets(proposed('m1', NOW - 8 * DAY), final('m2', '["1","0"]'));
+  const logs = [log('a', [ev(3, edgePayload())], 3)];
+  const r = checkUnscored(logs, new Map(), mk, NOW, null);
+  assert.deepEqual(r.failures, []);
+  assert.equal(r.awaiting, 1);
+  const lines = awaitingList(logs, new Map(), mk, NOW);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^AMBER/);
+  assert.match(lines[0], /edge\|a\|qualified/);
+  assert.deepEqual(awaitingList(logs, new Map(), markets(proposed('m1', NOW - 2 * DAY)), NOW), []);
+});
+
+test('anchor seq with no event -> failure', () => {
+  const r = checkUnscored([log('a', [ev(3, edgePayload({ tradable: false }))], 9)], new Map(), bothFinal(), NOW, null);
+  assert.match(r.failures.join('\n'), /anchor seq 9 has no event/);
+});
+
+// ---------------------------------------------------------------- duplicates, counts, summary
+
+test('checkDuplicates: two live rows for one key -> failure', () => {
+  assert.deepEqual(checkDuplicates([]).failures, []);
+  assert.match(checkDuplicates([{ key: 'edge|a|qualified', ids: [1, 2] }]).failures[0], /edge\|a\|qualified.*1, 2/);
+});
+
+test('liveCounts: excluded rows are skipped by the replay but counted', () => {
+  const tails = new Map([
+    ['edge|a|qualified', { status: 'scored' }], ['edge|b|qualified', { status: 'void' }],
+    ['edge|c|qualified', { status: 'excluded' }], ['edge|d|anchor', { status: 'scored' }],
+  ]);
+  assert.deepEqual(liveCounts(tails), { scored: 2, void: 1, excluded: 1 });
+});
+
+test('summaryLine: PASS / FAIL with counts', () => {
+  const c = { scored: 3, void: 1, excluded: 2, open: 4, awaiting: 1 };
+  assert.equal(summaryLine({ failures: [], ...c }), 'PASS (3 scored, 1 void, 2 excluded, 4 open, 1 awaiting)');
+  assert.equal(summaryLine({ failures: ['x', 'y'], ...c }), 'FAIL (2 check(s) failed; 3 scored, 1 void, 2 excluded, 4 open, 1 awaiting)');
+});
+
+// ---------------------------------------------------------------- script is read-only by construction
+
+test('scripts/verify-scores.mjs: guarded client, no mutating calls, D19 recipe names 0021', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../scripts/verify-scores.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const sr = readOnlyGuard\(createClient\([^)]*\), true\)/);
+  assert.equal((src.match(/createClient\(/g) ?? []).length, 1);
+  assert.doesNotMatch(src, /\.(insert|update|upsert|delete|rpc)\(/);
+  assert.doesNotMatch(src, /insertScores/);
+  assert.match(src, /0021_signal_scores\.sql/);
+  assert.match(src, /process\.exit\(2\)/);
+  assert.match(src, /count: 'exact'/);
+});
