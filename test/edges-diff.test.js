@@ -59,3 +59,30 @@ test('calibration signal crossing $1 via evPerShare*shares is resized', () => {
   const run = (a, b) => diffEdges(new Map([['c', { edge: a, logged: a }]]), new Map([['c', b]])).resized.length;
   assert.equal(run(mk(0.0099), mk(0.0101)), 1);
 });
+
+// F3 / controller ruling R10: only a move INTO counted (vs the logged baseline) forces an event
+const ed = (tradable, net, extra = {}) => ({ id: 'a', shares: 100, netPerShare: 0.01, tradable, net, ...extra });
+const runR = (logged, next) => diffEdges(new Map([['a', { edge: logged, logged }]]), new Map([['a', next]])).resized.length;
+test('R10: into counted via tradable flip (value >= $1) -> resized', () => {
+  assert.equal(runR(ed(false, 5), ed(true, 5)), 1);
+});
+test('R10: into counted via $1 crossing -> resized', () => {
+  assert.equal(runR(ed(true, 0.5), ed(true, 1.5)), 1);
+});
+test('R10: counted -> uncounted with small moves is NOT resized', () => {
+  assert.equal(runR(ed(true, 5), ed(false, 5)), 0); // tradable flip out
+  assert.equal(runR(ed(true, 1.2), ed(true, 0.9)), 0); // $1 crossing down
+});
+test('R10: untradable -> tradable but value < $1 with small moves is NOT resized', () => {
+  assert.equal(runR(ed(false, 0.5), ed(true, 0.5)), 0);
+});
+test('R10: flicker after a logged counted baseline emits no further events', () => {
+  const logged = ed(true, 5);
+  const prev = new Map([['a', { edge: logged, logged }]]);
+  for (const n of [ed(false, 5), ed(true, 5), ed(false, 5), ed(true, 0.9), ed(true, 5)]) {
+    assert.equal(diffEdges(prev, new Map([['a', n]])).resized.length, 0);
+  }
+});
+test('R10: old thresholds still apply on the way out of counted', () => {
+  assert.equal(runR(ed(true, 5), ed(false, 5, { shares: 70 })), 1);
+});
