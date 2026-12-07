@@ -106,6 +106,48 @@ export function deadlineDateForm(question) {
   return null;
 }
 
+// ── Deadline allow-list (design docs/2026-12-deadline-allowlist-design-review.md, owner-approved 2026-12-07) ──
+// A deadline pair nests only if the RULES define a growing window. Text-only, reject-first: anything not
+// recognised here is unverified. Fixtures: test/fixtures/deadline-rules-live.json (live wording).
+const YES_IF_RE = /resolve to\s*["“”'‘’]?yes["“”'‘’]?\s+if\b/i;
+// sentence ends at . ! ? + whitespace + capital/quote — but not after an initial ("U.S.") or a common abbreviation
+const SENTENCE_SPLIT = /(?<!\b[A-Z])(?<!\b(?:Inc|Corp|Ltd|Co|Jr|Sr|St|Mr|Mrs|Ms|Dr|vs|No))(?<=[.!?])\s+(?=[A-Z"“'‘(])/;
+const DATE_WORDS = String.raw`(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}(?:st|nd|rd|th)?,? \d{4}`;
+const TZ_ON = String.raw`(?:11:59 ?(?:pm|p\.m\.)(?: [a-z()]+){0,4} on )`;
+const W_START = String.raw`(?:market creation|(?:the )?creation of (?:this|the) market|this market(?:'|’)s creation|${DATE_WORDS})`;
+const W_END = String.raw`(?:${TZ_ON}?the (?:specified|listed|stated) date|${TZ_ON}?the date specified in the (?:title|question)|${DATE_WORDS})`;
+const WINDOW_RULE_RE = new RegExp(String.raw`\b(?:between ${W_START},? and ${W_END}|from ${W_START},? (?:until|to|through) ${W_END})`, 'i');
+const RULES_REJECT_RE = /\b(?:as of|remains?|still|continu\w*|at the time of|closing (?:price|value))\b/i;
+const ON_DATE_RE = /\bon the (?:specified|listed|stated) date\b/i;
+const TZ_ON_DATE_RE = new RegExp(String.raw`${TZ_ON}the (?:specified|listed|stated) date`, 'gi');
+
+/** The single sentence of the rules containing `resolve to "Yes" if`, else null (none, or ambiguous: 2+). */
+export function primaryYesSentence(description) {
+  const hits = [];
+  for (const para of String(description ?? '').split(/\n\s*\n/)) {
+    for (const s of para.replace(/\s+/g, ' ').trim().split(SENTENCE_SPLIT)) if (YES_IF_RE.test(s)) hits.push({ s, para });
+  }
+  return hits.length === 1 ? hits[0].s : null;
+}
+
+/** True only when the primary sentence defines an explicit growing window and its paragraph carries no
+ *  point-in-time / persistence marker. */
+export function deadlineRulesWindow(description) {
+  const s = primaryYesSentence(description);
+  if (!s) return false;
+  const para = String(description).split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).find((p) => p.includes(s)) ?? s;
+  if (RULES_REJECT_RE.test(para)) return false;
+  if (ON_DATE_RE.test(para.replace(TZ_ON_DATE_RE, ''))) return false;
+  return WINDOW_RULE_RE.test(s);
+}
+
+/** Creation interval of one leg: [min, max] of gamma createdAt / startDate in ms; null if either is unusable. */
+export function legCreatedRange(m) {
+  const a = Date.parse(m?.createdAt), b = Date.parse(m?.startDate);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return { lo: Math.min(a, b), hi: Math.max(a, b) };
+}
+
 // NOTE: parseByDeadline does not parse abbreviated months ("Mar", "Jun"): such boards are simply
 // not classified as deadline (coverage gap, safe).
 function tryDeadline(rows) {
@@ -119,7 +161,9 @@ function tryDeadline(rows) {
   if (forms.some((f) => f == null || f !== forms[0])) return null;
   const keys = parsed.map((p) => p.key);
   if (!distinct(keys)) return null;
-  return { family: 'deadline', rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };
+  const rulesWindow = rows.every((r) => deadlineRulesWindow(r.m.description))
+    && !rows.some((r) => ABOVE_RE.test(String(r.m.question ?? '')) || BELOW_RE.test(String(r.m.question ?? '')));
+  return { family: 'deadline', rulesWindow, rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };
 }
 
 function singleBound(q) {
@@ -189,10 +233,16 @@ export function classifyEventStructure(event) {
   if (!sameRules(picked.rows.map((r) => r.m), picked.family)) return null;
 
   const legs = picked.rows
-    .map((r) => toLeg(r.m, r.key, r.tokens))
+    .map((r) => {
+      const leg = toLeg(r.m, r.key, r.tokens);
+      if (picked.family !== 'deadline') return leg;
+      const c = legCreatedRange(r.m);
+      return { ...leg, createdLo: c ? c.lo : null, createdHi: c ? c.hi : null };
+    })
     .sort((a, b) => a.key - b.key);
   const out = { family: picked.family, eventId: event.id, legs };
   if (picked.direction) out.direction = picked.direction;
+  if (picked.family === 'deadline') out.rulesWindow = picked.rulesWindow === true;
   if (event.slug) out.eventSlug = String(event.slug); // display only, omitted when absent
   if (event.title) out.eventTitle = String(event.title);
   return out;
