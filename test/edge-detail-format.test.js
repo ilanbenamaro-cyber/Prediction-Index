@@ -89,6 +89,32 @@ test('historyRows: newest first, with net/sh and size from the event edge', () =
   assert.equal(rows[1].at, '2026-12-01 10:00:00 UTC');
 });
 
+test('historySpells: minute flicker collapses into spells; long gaps split; still-open spell has no end', async () => {
+  const { historySpells } = await import('../lib/edge-format.mjs');
+  const at = (hm) => `2026-12-04T${hm}:00Z`;
+  let seq = 0;
+  const ev = (kind, hm, o = {}) => ({ seq: ++seq, kind, at: at(hm), edge: edge(o) });
+  const spells = historySpells([
+    ev('opened', '03:00', { netPerShare: 0.003, shares: 10 }), ev('closed', '03:01'),
+    ev('opened', '03:03', { netPerShare: 0.005 }), ev('resized', '03:05', { shares: 200 }), ev('closed', '03:06'), // 2 min gap: merges
+    ev('opened', '05:27'), ev('resized', '05:30'), ev('closed', '05:40'),                                         // 141 min gap: new spell
+    ev('opened', '23:11'),                                                                                         // still open
+  ]);
+  assert.equal(spells.length, 3);
+  assert.equal(spells[0].open, true); assert.equal(spells[0].to, null); assert.equal(spells[0].from, '2026-12-04 23:11:00 UTC');
+  assert.deepEqual([spells[1].from, spells[1].to, spells[1].minutes, spells[1].resizes, spells[1].reopens], ['2026-12-04 05:27:00 UTC', '2026-12-04 05:40:00 UTC', 13, 1, 0]);
+  const s = spells[2];
+  assert.deepEqual([s.from, s.to, s.reopens, s.resizes, s.events], ['2026-12-04 03:00:00 UTC', '2026-12-04 03:06:00 UTC', 1, 1, 5]);
+  assert.equal(s.netMin, 0.003); assert.equal(s.netMax, 0.08); // fixture default netPerShare 0.08
+  assert.equal(s.sizeMin, 9); assert.equal(s.sizeMax, 180);
+  // a window that starts mid-spell (no opened in view) is flagged, never invented
+  const t = historySpells([{ seq: 7, kind: 'resized', at: at('10:00'), edge: edge() }, { seq: 8, kind: 'closed', at: at('10:05'), edge: edge() }]);
+  assert.equal(t.length, 1); assert.equal(t[0].truncated, true);
+  assert.deepEqual(historySpells([]), []);
+  const { fmtMinutes } = await import('../lib/edge-format.mjs');
+  assert.equal(fmtMinutes(13), '13 min'); assert.equal(fmtMinutes(310), '5h 10m'); assert.equal(fmtMinutes(7250), '5d 0h'); assert.equal(fmtMinutes(null), '—');
+});
+
 test('resolution-risk note names UMA disputes, ambiguous wording, same-rules guard', () => {
   assert.match(RESOLUTION_RISK_NOTE, /UMA/);
   assert.match(RESOLUTION_RISK_NOTE, /ambiguous/i);
