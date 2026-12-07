@@ -147,14 +147,67 @@ test('maxSignals: 1 with 2 candidates -> remaining 1, complete', async () => {
   assert.equal(calls.insert[0].length, 1);
 });
 
-test('over budget after reads -> complete, nothing fetched or written, all remaining', async () => {
+test('over budget before any slice -> aborted budget_no_progress, nothing fetched or written', async () => {
   let n = 0;
   const { deps, calls, opts } = mk({ logs: [log('a', [ev(3, edgePayload())], 3)], clock: () => (n++ === 0 ? 0 : 60_000) });
   const r = await runScore(deps, opts());
-  assert.equal(r.status, 'complete');
+  assert.equal(r.status, 'aborted');
+  assert.equal(r.reason, 'budget_no_progress');
   assert.equal(r.remaining, 1);
   assert.equal(calls.closed.length, 0);
   assert.equal(calls.insert.length, 0);
+});
+
+test('slices of 200: each slice fetches+inserts; over budget after one slice -> complete with progress kept', async () => {
+  const logs = Array.from({ length: 450 }, (_, i) => log(`s${i}`, [ev(i + 1, edgePayload())], i + 1));
+  let t = 0;
+  // clock: t0 = 0; budget checks read the clock; after the first slice's insert, jump past the budget
+  const { deps, calls, opts } = mk({ logs, clock: () => t });
+  const ins = deps.store.insertScores;
+  deps.store.insertScores = async (rows) => { await ins(rows); t = 60_000; };
+  const r = await runScore(deps, opts());
+  assert.equal(r.status, 'complete');
+  assert.equal(calls.closed.length, 1);
+  assert.equal(calls.insert.length, 1);
+  assert.equal(calls.insert[0].length, 200);
+  assert.equal(r.scored, 200);
+  assert.equal(r.remaining, 250);
+});
+
+test('slices of 200 within budget: 450 candidates -> 3 fetches, 3 inserts, all scored', async () => {
+  const logs = Array.from({ length: 450 }, (_, i) => log(`s${i}`, [ev(i + 1, edgePayload())], i + 1));
+  const { deps, calls, opts } = mk({ logs });
+  const r = await runScore(deps, opts());
+  assert.equal(r.status, 'complete');
+  assert.deepEqual(calls.insert.map((x) => x.length), [200, 200, 50]);
+  assert.equal(calls.closed.length, 3);
+  assert.equal(r.scored, 450);
+  assert.equal(r.remaining, 0);
+});
+
+test('rotation: permanently-open first candidate does not starve the rest across hourly runs', async () => {
+  const openEdge = edgePayload({ legs: [{ marketId: 'never', token: 't', side: 'YES' }] });
+  const logs = [log('stuck', [ev(1, openEdge)], 1), log('b', [ev(2, edgePayload())], 2), log('c', [ev(3, edgePayload())], 3)];
+  const live = new Map();
+  // the candidate set shrinks as rows land (modulus changes), so allow a few hours; without rotation never
+  const seen = [];
+  for (let h = 0; h < 6; h++) {
+    const { deps, calls, opts } = mk({ logs, live });
+    const r = await runScore(deps, opts({ maxSignals: 1, now: NOW + h * 3_600_000 }));
+    seen.push(r.remaining);
+    for (const row of calls.insert.flat()) live.set(`edge|${row.signalId}|${row.basis}`, { id: 1, status: 'scored', pnl: 1, reason: null, legCount: 2 });
+  }
+  assert.ok(live.has('edge|c|qualified'), `third candidate scored within 6 hourly runs (remaining per run: ${seen})`);
+  assert.ok(live.has('edge|b|qualified'));
+});
+
+test('null leg marketId -> counted as error, not open', async () => {
+  const bad = edgePayload({ legs: [{ marketId: null, token: 't', side: 'YES' }, { marketId: 'm2', token: 'n2', side: 'NO' }] });
+  const { deps, calls, opts } = mk({ logs: [log('bad', [ev(2, bad)], 2)] });
+  const r = await runScore(deps, opts());
+  assert.equal(r.errors, 1);
+  assert.equal(r.open, 0);
+  assert.equal(calls.closed.length, 0);
 });
 
 test('R3: live pre-resolution exclusion -> superseding excluded row carrying the score', async () => {
@@ -192,5 +245,5 @@ test('a malformed payload is counted in errors, others still scored', async () =
   assert.equal(r.status, 'complete');
   assert.equal(r.errors, 1);
   assert.equal(r.scored, 1);
-  assert.equal(calls.insert[0].length, 1);
+  assert.equal(calls.insert[0].length, 1); // valid rows still written when errors > 0
 });

@@ -14,6 +14,7 @@ function fake(seed = {}, { onInsert = {}, missing = [], maxRows = 1000 } = {}) {
       insert(rows) { q.op = 'insert'; q.rows = rows; return b; },
       select() { return b; },
       eq(c, v) { q.filters.push((r) => r[c] === v); return b; },
+      in(c, v) { q.filters.push((r) => v.includes(r[c])); return b; },
       order(c, o) { q.ord = [c, o?.ascending !== false]; return b; },
       range(a, z) { q.rng = [a, z]; return b; },
       then(res, rej) { return Promise.resolve(run()).then(res, rej); },
@@ -74,6 +75,7 @@ test('readSignalLogs: groups by id, events sorted by seq, anchors attached, payl
       { seq: 9, edge_id: 'a', kind: 'resized', edge: { x: 3 } },
       { seq: 2, edge_id: 'a', kind: 'opened', edge: { x: 1 } },
       { seq: 4, edge_id: 'b', kind: 'opened', edge: { x: 2 } },
+      { seq: 10, edge_id: 'a', kind: 'closed', edge: { x: 4 } },
     ],
     edge_anchors: [{ edge_id: 'a', opened_seq: 2 }],
     calibration_events: [{ seq: 3, signal_id: 's', kind: 'opened', signal: { y: 1 } }],
@@ -130,12 +132,14 @@ test('insertScores: empty input is a no-op', async () => {
 });
 
 test('insertScores: 23505 with an existing live row for the key -> no throw (another run won), others still written', async () => {
-  const c = fake({ signal_scores: [liveRow(1, 'a')] }, { onInsert: { signal_scores: (rows, T) => (
+  const c = fake({ signal_scores: [liveRow(1, 'a'), liveRow(2, 'b')] }, { onInsert: { signal_scores: (rows, T) => (
     rows.some((r) => r.supersedes == null && T.signal_scores.some((x) => x.supersedes == null && x.kind === r.kind && x.signal_id === r.signal_id && x.basis === r.basis))
       ? { code: '23505', message: 'duplicate key value violates unique constraint "signal_scores_one_original"' } : null) } });
-  await insertScores([item('a'), item('b')], c);
-  assert.equal(c.T.signal_scores.length, 2);
-  assert.ok(c.T.signal_scores.some((r) => r.signal_id === 'b'));
+  await insertScores([item('a'), item('b'), item('c')], c);
+  assert.equal(c.T.signal_scores.length, 3);
+  assert.ok(c.T.signal_scores.some((r) => r.signal_id === 'c'));
+  // two conflicting rows -> ONE live re-read for both, plus the final confirm
+  assert.equal(c.log.filter((l) => l.t === 'signal_scores' && l.op === 'select').length, 2);
 });
 
 test('insertScores: 23505 without a live row for the key -> throws', async () => {

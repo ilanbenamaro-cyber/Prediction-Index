@@ -2,12 +2,13 @@
 // have resolved, insert-once into signal_scores.
 //
 // THIN SHELL over lib/score-run.mjs (pure, injected deps, unit-tested). Auth mirrors /api/scan:
-// timing-safe CRON_SECRET Bearer, FAIL CLOSED when the env var is unset. An aborted run (gamma or DB error)
-// answers 503 with the summary as the body; 200 only for a complete run (a capped run with remaining > 0 is complete).
+// timing-safe CRON_SECRET Bearer, FAIL CLOSED when the env var is unset. 503 (body = summary) for an aborted run
+// (gamma/DB error, or over budget with no slice done) OR a complete run with errors > 0 (valid rows still written);
+// 200 only for a complete, error-free run (a capped run with remaining > 0 is complete).
 
 import { timingSafeEqual } from 'node:crypto';
 import { createPoller } from '@/lib/ingest/poller.mjs';
-import { httpStatusForRun } from '@/lib/cron-route-status.mjs';
+import { httpStatusForScore } from '@/lib/cron-route-status.mjs';
 import { runScore } from '@/lib/score-run.mjs';
 import { readSignalLogs, readLiveScores, insertScores } from '@/lib/record-store.mjs';
 
@@ -36,7 +37,7 @@ export async function GET(req: Request): Promise<Response> {
       { ingest: createPoller(), store: { readSignalLogs, readLiveScores, insertScores }, log: console.log },
       { budgetMs: BUDGET_MS, now: Date.now() },
     );
-    return Response.json(summary, { status: httpStatusForRun(summary), headers: NO_STORE });
+    return Response.json(summary, { status: httpStatusForScore(summary), headers: NO_STORE });
   } catch (e) {
     console.error('[score] failed', (e as Error).message);
     return Response.json({ error: `score failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });
