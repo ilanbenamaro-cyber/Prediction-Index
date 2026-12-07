@@ -32,7 +32,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
   return (
     <section className="scr" data-zone="calibration-market">
       <ScreenerStyles />
-      <div className="faint mono"><Link href="/screener/calibration" className="scr-link">← Calibration</Link></div>
+      <div className="faint mono"><Link href="/?type=statistical" className="scr-link">← Opportunities</Link></div>
       <h1 className="scr-h">{d.market.question ?? d.market.id}</h1>
       {polymarketUrl(d.eventSlug, d.market.slug) ? (
         <div className="mono scr-detail"><a className="scr-link" href={polymarketUrl(d.eventSlug, d.market.slug)!} target="_blank" rel="noopener noreferrer" data-field="polymarket">Open on Polymarket ↗</a></div>
@@ -78,7 +78,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
           ))}
         </tbody></table>
       )}
-      <div className="faint mono scr-detail"><Link href="/screener/calibration#method" className="scr-link">How calibration works</Link></div>
+      <div className="faint mono scr-detail"><Link href="/how-it-works" className="scr-link">How calibration works</Link></div>
     </section>
   );
 }

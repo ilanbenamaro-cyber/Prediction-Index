@@ -1,0 +1,29 @@
+// app/(app)/watchlist/page.tsx — the watchlist (the pre-D31 home): rail of watched markets + the selected market's
+// detail. Reads ?m=<market_id> server-side and runs the authoritative probed serve for that market (2c.3); the
+// fetch is suspended (keyed by m) so a skeleton streams while the resolution probe runs.
+import { Suspense } from 'react';
+import { createClient } from '@/lib/supabase/server';
+import { WatchlistRail } from '@/components/zones/WatchlistRail';
+import { DetailData, DetailEmpty, DetailSkeleton } from '@/components/zones/MarketDetailView';
+
+export const dynamic = 'force-dynamic';
+
+export default async function WatchlistPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+  const { m } = await searchParams;
+  const supabase = await createClient();
+  // The user's orgs (RLS-scoped) drive the rail's Personal/Org toggle.
+  const { data: orgRows } = await supabase.from('organizations').select('id, name');
+  const orgs = (orgRows ?? []).map((o) => ({ id: o.id as string, name: (o.name as string) ?? 'Org' }));
+  return (
+    <div className="wl-split">
+      <WatchlistRail orgs={orgs} />
+      <section className="detail" data-zone="detail">
+        {m ? (
+          <Suspense key={m} fallback={<DetailSkeleton />}>
+            <DetailData id={m} />
+          </Suspense>
+        ) : <DetailEmpty />}
+      </section>
+    </div>
+  );
+}

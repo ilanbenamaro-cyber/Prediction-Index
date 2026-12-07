@@ -124,7 +124,7 @@ export function ScreenerStyles() {
       .scr-filters .scr-chk { flex-direction:row; align-items:center; }
       .scr-filters select, .scr-filters input:not([type=checkbox]), .scr-filters button {
         background:var(--bg-card); color:var(--text); border:1px solid var(--border-strong);
-        border-radius:0; padding:var(--sp-1) var(--sp-2); font-size:var(--fs-body); }
+        border-radius:var(--radius-sm); padding:var(--sp-1) var(--sp-2); font-size:var(--fs-body); }
       .scr-filters input:not([type=checkbox]) { width:88px; }
       .scr-filters button { cursor:pointer; }
       .scr-table { width:100%; border-collapse:collapse; font-size:var(--fs-body); }

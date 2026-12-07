@@ -3,8 +3,14 @@
 import Link from 'next/link';
 import { fmtCents, fmtPct, fmtDays, polymarketUrl } from '@/lib/screener-format.mjs';
 import {
-  mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
+  mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, historySpells, fmtMinutes, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
 } from '@/lib/edge-format.mjs';
+
+/** "0.2¢" or "0.2–0.3¢"-style range; "—" when unknown. */
+function range(lo: number | null, hi: number | null, fmt: (v: number) => string) {
+  if (lo == null || hi == null) return '—';
+  return lo === hi ? fmt(lo) : `${fmt(lo)} – ${fmt(hi)}`;
+}
 import { EdgeBooksVerify } from './EdgeBooksVerify';
 
 interface Level { price: number; size: number }
@@ -28,9 +34,10 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
   const live = st.tone === 'up'; // green only for a current, fresh, tradable edge
   const netCls = (v: number) => (m.feesUnknown ? '' : v > 0 ? (live ? 'is-up' : '') : 'is-down');
   const hist = historyRows(events);
+  const spells = historySpells(events);
   return (
     <section className="ed">
-      <div className="ed-nav"><Link href="/screener" className="mono">← Edge screener</Link></div>
+      <div className="ed-nav"><Link href="/" className="mono">← Opportunities</Link></div>
       {edge.eventTitle ? <h1 className="ed-title" data-field="event-title">{edge.eventTitle}</h1> : null}
       <div className="ed-h label">Edge {edge.id} · {edge.family}</div>
       {polymarketUrl(edge.eventSlug) ? (
@@ -109,6 +116,23 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
       {hist.length > 0 && (
         <>
           <h2 className="ed-s label">History</h2>
+          <table className="ed-table" data-field="history-spells">
+            <thead><tr><th>Open</th><th>Until</th><th className="r">Net/sh</th><th className="r">Size</th><th>Changes</th></tr></thead>
+            <tbody>
+              {spells.map((s, i) => (
+                <tr key={i}>
+                  <td className="mono">{s.truncated ? '… ' : ''}{s.from}</td>
+                  <td className="mono">{s.open ? <span className="is-up">still open</span> : <>{s.to} <span className="faint">({fmtMinutes(s.minutes)})</span></>}</td>
+                  <td className="r mono">{range(s.netMin, s.netMax, fmtCents)}{s.feesUnknown && <span className="conf-med"> fees unknown</span>}</td>
+                  <td className="r mono">{range(s.sizeMin, s.sizeMax, fmtUsd2)}</td>
+                  <td className="mono faint">{[s.reopens ? `reopened ${s.reopens}×` : null, s.resizes ? `${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="faint mono ed-note">Openings less than 10 minutes apart are one spell. {events.length >= 200 ? 'Only the latest 200 events are shown. ' : ''}Every logged event is kept below.</div>
+          <details className="ed-raw">
+            <summary className="mono faint">Raw event log ({hist.length})</summary>
           <table className="ed-table" data-field="history">
             <thead><tr><th>When</th><th>Event</th><th className="r">Net/sh</th><th className="r">Size</th></tr></thead>
             <tbody>
@@ -122,6 +146,7 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
               ))}
             </tbody>
           </table>
+          </details>
         </>
       )}
       <Styles />
@@ -133,6 +158,9 @@ function Styles() {
   return (
     <style>{`
       .ed { padding: var(--sp-4); max-width: 960px; }
+      .ed-note { margin-top: var(--sp-2); font-size: var(--fs-tiny); }
+      .ed-raw { margin-top: var(--sp-3); }
+      .ed-raw summary { cursor: pointer; }
       .ed-nav { margin-bottom: var(--sp-3); }
       .ed-nav a { color: var(--text-muted); }
       .ed-h { margin: 0 0 var(--sp-2); }
@@ -154,11 +182,6 @@ function Styles() {
       .ed-books { display:flex; flex-direction:column; gap:var(--sp-4); }
       .ed-book-h { margin-bottom:var(--sp-1); }
       .ed-note { font-size:var(--fs-tiny); margin-bottom:var(--sp-2); }
-      .ed-verify { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-3); }
-      .ed-btn { background:transparent; color:var(--text-muted); border:1px solid var(--border-strong);
-        border-radius:0; padding:var(--sp-1) var(--sp-2); cursor:pointer; font-size:var(--fs-body); }
-      .ed-canon { flex-basis:100%; }
-      .ed-canon-str { display:block; word-break:break-all; margin-top:var(--sp-2); color:var(--text-muted); font-size:var(--fs-tiny); }
       .ed-risk { border:1px solid var(--accent-amber); padding:var(--sp-3); }
     `}</style>
   );

@@ -152,7 +152,7 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
     function onOpen() {
       const list = filteredRef.current;
       const i = focusRef.current;
-      if (i >= 0 && list[i]) router.push(`/?m=${encodeURIComponent(list[i].market_id)}`, { scroll: false });
+      if (i >= 0 && list[i]) router.push(`/watchlist?m=${encodeURIComponent(list[i].market_id)}`, { scroll: false });
     }
     function onEscape() { setF(-1); }
     window.addEventListener(KBD.nav, onNav);
@@ -248,7 +248,7 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
         return (
           <li key={r.market_id} className="wl-li">
             <Link
-              href={`/?m=${encodeURIComponent(r.market_id)}`}
+              href={`/watchlist?m=${encodeURIComponent(r.market_id)}`}
               scroll={false}
               className={`wl-row${isSel ? ' wl-selected' : ''}${isFocus ? ' wl-focused' : ''}${stale ? ' is-stale-row' : ''}`}
               style={{ ['--sig-rel' as string]: bar.rel, ['--sig-liq' as string]: bar.liq }}

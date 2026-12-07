@@ -1,0 +1,45 @@
+// app/(app)/how-it-works/page.tsx — what the two kinds of opportunity are, how calibration is built, and how to verify
+// any number on the site. Static; the calibration constants are read from the same config the code uses.
+import Link from 'next/link';
+import CONFIG from '@/core/calibration/config.json';
+import { LABEL } from '@/lib/calibration-format.mjs';
+
+export default function HowItWorksPage() {
+  const split = String(CONFIG.splitDate).slice(0, 10);
+  const start = String(CONFIG.startDate).slice(0, 10);
+  return (
+    <div className="page-inner how">
+      <h1 className="page-title">How it works</h1>
+      <p className="muted how-lead">Prediction Index scans every multi-outcome Polymarket event every minute and shows two kinds of opportunity. Every number on the site is computed from stored order books and can be re-checked in your browser.</p>
+
+      <section className="how-card">
+        <h2><span className="opp-badge is-g">Guaranteed</span> Contradictions between related markets</h2>
+        <p>Some markets in the same event must agree with each other: &ldquo;by June&rdquo; can&apos;t be less likely than &ldquo;by March&rdquo;; &ldquo;above $115k&rdquo; can&apos;t be more likely than &ldquo;above $110k&rdquo;; and at most one candidate can win an election. When their prices break that logic, buying the right combination of legs pays at least $1 per share whatever happens.</p>
+        <ul>
+          <li>Priced at the <b>best asks</b> in the real order books (never midpoints), after Polymarket&apos;s taker fee.</li>
+          <li><b>Size</b> walks the books only while the trade still makes money. Edges share legs, so sizes don&apos;t add up across rows.</li>
+          <li><b>Steady / flickering</b> says how often the edge reopened in the last 24 hours: a flickering edge may be gone by the time you trade.</li>
+          <li>Resolution risk: the payout is only guaranteed if every leg resolves as its wording implies. Read each market&apos;s rules.</li>
+        </ul>
+      </section>
+
+      <section className="how-card">
+        <h2><span className="opp-badge is-s">Statistical</span> Calibration: how similar markets resolved</h2>
+        <p>{LABEL[0].toUpperCase() + LABEL.slice(1)}. We sample every resolved Polymarket Yes/No market since {start} that traded at least ${CONFIG.historyMinVolume.toLocaleString('en-US')} and resolved cleanly, at the price {CONFIG.horizons.map((h) => h.anchorDays).join(', ')} days before its end date (only if it was still open then, so no hindsight).</p>
+        <ul>
+          <li>Markets are grouped into bins by category (from event tags) × price band × time to end.</li>
+          <li>A bin needs {CONFIG.minN} markets before and {CONFIG.minN} after {split}, and only goes <b>live</b> if both halves show the same bias. Otherwise it shows &ldquo;collecting&rdquo; or &ldquo;unconfirmed&rdquo; and no rate.</li>
+          <li>A signal appears only when even the pessimistic end of the bin&apos;s 95% interval beats the ask plus the fee, at least {CONFIG.minHoursToEnd} hours before the end, on a market that has traded ${CONFIG.openMinVolume.toLocaleString('en-US')}.</li>
+          <li>The value shown is the <b>expected</b> profit at the bin&apos;s observed rate. Past calibration does not guarantee future resolution.</li>
+        </ul>
+      </section>
+
+      <section className="how-card">
+        <h2>Verify anything</h2>
+        <p>Every opportunity stores the exact order-book levels it was priced on and their SHA-256 hash. Open any opportunity&apos;s Details and press <b>verify</b>: your browser re-hashes the books and compares. Market pages carry the same check for their data. Each opportunity is recorded the first time it appears, so the track record can&apos;t be cherry-picked.</p>
+      </section>
+
+      <p className="muted"><Link href="/">← Back to opportunities</Link></p>
+    </div>
+  );
+}

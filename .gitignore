@@ -23,3 +23,6 @@ docs/screenshots/
 
 # calibration backfill dry runs (local, resumable)
 .calibration-dry/
+
+# brainstorm mockups (visual companion)
+.superpowers/
