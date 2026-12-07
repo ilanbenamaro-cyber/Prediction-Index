@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { fmtUsd2 } from '@/lib/edge-format.mjs';
 import type { Card, BinRow, TableRow } from '@/lib/record-format.mjs';
+import { binInterval } from '@/lib/record-format.mjs';
 
 const money = (v: number) => (v > 0 && v < 0.01 ? '<$0.01' : fmtUsd2(v));
 const signedUsd = (v: number) => (v > 0 ? `+${money(v)}` : money(v));
@@ -68,8 +69,7 @@ export function BinsHeld({ bins }: { bins: BinRow[] }) {
       {bins.length === 0 ? <div className="rec-note">Collecting: no counted calibration signal has resolved yet.</div> : (
         <div className="rec-bins">
           {bins.map((b) => {
-            const lo = b.predicted.lo ?? b.predicted.rate ?? 0;
-            const hi = b.predicted.hi ?? b.predicted.rate ?? 0;
+            const iv = binInterval(b.predicted); // null => no interval bar (never drawn from a fallback)
             return (
               <div key={`${b.binsVersion}|${b.binKey}`} className="rec-bin">
                 <div className="rec-bin-line num">
@@ -77,7 +77,7 @@ export function BinsHeld({ bins }: { bins: BinRow[] }) {
                   <span>predicted {pct0(b.predicted.rate)} ({pct0(b.predicted.lo)}–{pct0(b.predicted.hi)}) · observed {b.observed.k}/{b.observed.n} = {pct0(b.observed.rate)}</span>
                 </div>
                 <div className="rec-calbar" aria-hidden="true">
-                  <i style={{ left: `${lo * 100}%`, width: `${Math.max(0.5, (hi - lo) * 100)}%` }} />
+                  {iv && <i style={{ left: `${iv.lo * 100}%`, width: `${Math.max(0.5, (iv.hi - iv.lo) * 100)}%` }} />}
                   <b style={{ left: `${b.observed.rate * 100}%` }} />
                 </div>
               </div>
@@ -124,8 +124,8 @@ export function RecordTable({ rows, hypothetical = false }: { rows: TableRow[]; 
                 <td className={`r num ${muted ? '' : tone(r.pnl)}`}>{r.pnl == null ? '—' : signedUsd(r.pnl)}</td>
                 <td className={`r num ${muted ? '' : tone(r.ret)}`}>{r.ret == null ? '—' : signedPct(r.ret)}</td>
                 <td className="num">
-                  {r.sha && r.href ? <Link href={r.href} title={`resolution sha256 ${r.sha}`}>verify {r.shaShort}</Link>
-                    : r.sha ? <span title={`resolution sha256 ${r.sha}`}>{r.shaShort}</span> : '—'}
+                  {r.sha && r.href ? <Link href={r.href} title={r.verifyTitle ?? undefined}>verify {r.shaShort}</Link>
+                    : r.sha ? <span title={r.verifyTitle ?? undefined}>{r.shaShort}</span> : '—'}
                 </td>
               </tr>
             );

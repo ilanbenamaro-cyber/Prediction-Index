@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildTrackRecord, rowLabel, pageSlice, RECORD_FLIP_LOG_FROM, RECORD_PAGE_SIZE,
+  buildTrackRecord, rowLabel, pageSlice, RECORD_PAGE_SIZE, NOT_COUNTED_NOTE, RECORD_SUB_LEAD, TABLE_MISSING_NOTE, binInterval,
 } from '../lib/record-format.mjs';
+import * as recordFormat from '../lib/record-format.mjs';
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
 const hex = (c) => c.repeat(16);
@@ -56,9 +57,59 @@ function fixture() {
   return { scores, logs, nowMs: NOW };
 }
 
-test('RECORD_FLIP_LOG_FROM is a string constant', () => {
-  assert.equal(typeof RECORD_FLIP_LOG_FROM, 'string');
-  assert.ok(RECORD_FLIP_LOG_FROM.length > 0);
+test('F2: not-counted note has no date dependency and no TBD; RECORD_FLIP_LOG_FROM is gone', () => {
+  assert.equal(NOT_COUNTED_NOTE,
+    'Signals whose tradable flip or $1 crossing happened before this logging change went live left no event and are listed here.');
+  assert.doesNotMatch(NOT_COUNTED_NOTE, /TBD/);
+  assert.equal('RECORD_FLIP_LOG_FROM' in recordFormat, false);
+});
+
+test('F2: the page source renders no TBD and no RECORD_FLIP_LOG_FROM', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../app/(app)/track-record/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /TBD|RECORD_FLIP_LOG_FROM/);
+  assert.match(src, /NOT_COUNTED_NOTE/);
+  assert.match(src, /RECORD_SUB_LEAD/);
+});
+
+test('M6: sub-line lead copy', () => {
+  assert.equal(RECORD_SUB_LEAD, 'Every signal we published as tradable (≥ $1), scored at its first qualifying quote.');
+});
+
+test('M4: binInterval is null when lo or hi is unknown (no fabricated bar)', () => {
+  assert.deepEqual(binInterval({ rate: 0.19, lo: 0.16, hi: 0.22 }), { lo: 0.16, hi: 0.22 });
+  assert.equal(binInterval({ rate: 0.19, lo: null, hi: 0.22 }), null);
+  assert.equal(binInterval({ rate: 0.19, lo: 0.16, hi: null }), null);
+  assert.equal(binInterval({ rate: null, lo: null, hi: null }), null);
+});
+
+test('M7: each row carries the qualifying event booksSha256 and a verify title with both hashes', () => {
+  const f = fixture();
+  f.logs[0] = log('edge', 'a', [ev(1, edgePayload('a', { booksSha256: 'cd'.repeat(32) }))]);
+  const a = buildTrackRecord(f).scored.find((r) => r.signalId === hex('a'));
+  assert.equal(a.booksSha256, 'cd'.repeat(32));
+  assert.equal(a.verifyTitle, `resolution sha256 ${'ab'.repeat(32)} · qualifying quote books sha256 ${'cd'.repeat(32)}`);
+  const b = buildTrackRecord(fixture()).scored.find((r) => r.signalId === hex('b'));
+  assert.equal(b.booksSha256, null);
+  assert.equal(b.verifyTitle, `resolution sha256 ${'ab'.repeat(32)} · qualifying quote books sha256 not logged`);
+});
+
+test('M8: a missing signal_scores table is flagged, not shown as Collecting', () => {
+  assert.equal(TABLE_MISSING_NOTE, 'Record table not set up yet (migration 0021).');
+  assert.equal(buildTrackRecord({ scores: [], logs: [], tableMissing: true }).tableMissing, true);
+  assert.equal(buildTrackRecord({ scores: [], logs: [] }).tableMissing, false);
+});
+
+test('F1: anchor row of a signal that later qualified is history (not in not-counted), qualified row is listed', () => {
+  nextId = 100;
+  const logs = [log('edge', 'q', [ev(1, edgePayload('q', { tradable: false })), ev(2, edgePayload('q'), 'resized')], 1)];
+  const scores = [row('edge', 'q', { basis: 'anchor', status: 'excluded', reason: 'wash' }),
+    row('edge', 'q', { event_seq: 2, status: 'excluded', reason: 'wash' })];
+  const v = buildTrackRecord({ scores, logs });
+  assert.deepEqual(v.notCounted, []);
+  assert.deepEqual(v.scored.map((r) => [r.basis, r.status]), [['qualified', 'excluded']]);
+  assert.equal(v.guaranteed.scored, 0);
+  assert.equal(v.guaranteed.excluded, 1);
 });
 
 test('cards from a mixed fixture: scored, promised met, open, void, excluded, kept apart', () => {
@@ -90,7 +141,7 @@ test('median return ignores void, excluded, superseded and anchor rows', () => {
 test('no field outside per-row entries is a dollar amount summed across rows (O4)', () => {
   const v = buildTrackRecord(fixture());
   assert.deepEqual(Object.keys(v).sort(),
-    ['binsHeld', 'guaranteed', 'lastScoredAt', 'notCounted', 'notCountedLogged', 'scored', 'statistical']);
+    ['binsHeld', 'guaranteed', 'lastScoredAt', 'notCounted', 'notCountedLogged', 'scored', 'statistical', 'tableMissing']);
   const cardKeys = ['awaiting', 'byFamily', 'excluded', 'excludedReasons', 'medianReturn', 'open', 'promisedMetOrWon', 'scored', 'void'];
   assert.deepEqual(Object.keys(v.guaranteed).sort(), cardKeys);
   assert.deepEqual(Object.keys(v.statistical).sort(), cardKeys);

@@ -2,7 +2,9 @@
 // only (no gamma): summary cards first (guaranteed and statistical kept apart, never a dollar total, O4), then "did the
 // bins hold", the scored table (newest first, paged with ?p=) and the collapsed "not counted" list (paged with ?np=).
 import { readTrackRecord } from '@/lib/record-read.mjs';
-import { buildTrackRecord, pageSlice, RECORD_FLIP_LOG_FROM } from '@/lib/record-format.mjs';
+import {
+  buildTrackRecord, pageSlice, RECORD_SUB_LEAD, NOT_COUNTED_NOTE, TABLE_MISSING_NOTE,
+} from '@/lib/record-format.mjs';
 import { fmtUtc } from '@/lib/edge-format.mjs';
 import { RecordCard, BinsHeld, RecordTable, Pager } from '@/components/record/TrackRecord';
 
@@ -31,7 +33,15 @@ export default async function TrackRecordPage({ searchParams }: { searchParams: 
     );
   }
 
-  const v = buildTrackRecord({ scores: data.scores, logs: data.logs, nowMs });
+  const v = buildTrackRecord({ scores: data.scores, logs: data.logs, nowMs, tableMissing: data.scoresTableMissing });
+  if (v.tableMissing) {
+    return (
+      <div className="page-inner">
+        <h1 className="page-title">Track record</h1>
+        <div className="opp-state" data-field="record-table-missing"><div className="muted">{TABLE_MISSING_NOTE}</div></div>
+      </div>
+    );
+  }
   const scored = pageSlice(v.scored, one(raw.p));
   const npRaw = one(raw.np);
   const notCounted = pageSlice(v.notCounted, npRaw);
@@ -47,7 +57,7 @@ export default async function TrackRecordPage({ searchParams }: { searchParams: 
     <div className="page-inner">
       <h1 className="page-title">Track record</h1>
       <div className="muted rec-sub" data-field="record-sub">
-        Every edge we published as tradable (≥ $1), scored at its first qualifying quote. Scored hourly · last {v.lastScoredAt ? fmtUtc(v.lastScoredAt) : '—'}
+        {RECORD_SUB_LEAD} Scored hourly · last {v.lastScoredAt ? fmtUtc(v.lastScoredAt) : '—'}
       </div>
 
       <div className="rec-cards">
@@ -68,9 +78,7 @@ export default async function TrackRecordPage({ searchParams }: { searchParams: 
           <summary>
             Not counted: {v.notCountedLogged} logged signals that weren&apos;t tradable ≥ $1 when published (hypothetical scores)
           </summary>
-          <div className="rec-note">
-            Signals whose tradable flip happened before {RECORD_FLIP_LOG_FROM} left no event and are listed here.
-          </div>
+          <div className="rec-note">{NOT_COUNTED_NOTE}</div>
           {notCounted.rows.length ? <RecordTable rows={notCounted.rows} hypothetical />
             : <div className="opp-empty muted">Collecting: no uncounted signal has resolved yet.</div>}
           <Pager page={notCounted.page} pages={notCounted.pages} href={(np) => href(scored.page, np)} />

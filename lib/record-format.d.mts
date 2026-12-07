@@ -8,8 +8,11 @@ export interface SignalLog {
   anchorSeq: number | null;
 }
 
-export declare const RECORD_FLIP_LOG_FROM: string;
 export declare const RECORD_PAGE_SIZE: number;
+export declare const RECORD_SUB_LEAD: string;
+export declare const NOT_COUNTED_NOTE: string;
+export declare const TABLE_MISSING_NOTE: string;
+export declare function binInterval(predicted: { lo: number | null; hi: number | null } | null | undefined): { lo: number; hi: number } | null;
 
 export interface Card {
   scored: number;
@@ -54,6 +57,10 @@ export interface TableRow {
   won: boolean | null;
   sha: string | null;
   shaShort: string | null;
+  /** booksSha256 of the scored (qualifying / anchor) event, null when not logged */
+  booksSha256: string | null;
+  /** title of the verify cell: the resolution hash and the qualifying quote's books hash */
+  verifyTitle: string | null;
 }
 
 export interface TrackRecord {
@@ -64,9 +71,11 @@ export interface TrackRecord {
   notCounted: TableRow[];
   notCountedLogged: number;
   lastScoredAt: string | null;
+  /** signal_scores table missing (migration 0021 not applied) */
+  tableMissing: boolean;
 }
 
 export declare function rowLabel(kind: string, payload: unknown, signalId?: string): string;
 export declare function median(xs: number[]): number | null;
-export declare function buildTrackRecord(input: { scores: unknown[]; logs: SignalLog[]; nowMs?: number }): TrackRecord;
+export declare function buildTrackRecord(input: { scores: unknown[]; logs: SignalLog[]; nowMs?: number; tableMissing?: boolean }): TrackRecord;
 export declare function pageSlice<T>(rows: T[], page: unknown, size?: number): { rows: T[]; page: number; pages: number };
