@@ -11,20 +11,16 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 
 ## Resume here (updated 2026-12-07)
 
-- **Last done:** calibration (phase 2) shipped **dark** (PR #20, `132bb77`; migration 0020 on dev + prod, verified),
-  and the **UI overhaul (D31)** is live on prod (PR #21 links + dust, PR #22 `173b630` Opportunities home + new look).
-  Prod checked 2026-12-07 03:50 UTC: new home renders, `node scripts/verify-edges.mjs --prod` PASS (15 edges, 982
-  anchors). A full-history calibration **dry run** was still running (read-only, no DB): `.calibration-dry/full.jsonl`
-  (+ `.meta.json` when it ends), 1.56M markets walked / 112k eligible / 0 errors at 99 min.
-- **Next step:** finish the calibration rollout. (1) Check `.calibration-dry/full.jsonl.meta.json` says
-  `"status": "complete"` and `historyErrors` 0 (if the process died, re-run `node scripts/calibration-backfill.mjs
-  --dry-file .calibration-dry/full.jsonl`: it resumes). (2) `node scripts/calibration-backfill.mjs --apply --from-file
-  .calibration-dry/full.jsonl` on dev, then the same with `--prod` (owner said "complete everything" on 2026-12-06).
-  (3) `node scripts/calibration-candidates-dry.mjs --prod` and bring the count of signals opposite their bin's
-  direction to the owner (open question 1). (4) Set `CALIBRATION_SCAN=on` for Production in Vercel, redeploy, then
-  `node scripts/verify-calibration.mjs --prod`, `verify-edges --prod`, and the Vercel memory **peak** of `/api/universe`.
-- **Blockers:** none technical. Owner decisions pending: calibration direction guard (after step 3); confirm the
-  resolved-legs-of-open-events walk; alert channel for the gates (still none).
+- **Last done:** calibration (phase 2) is **live in prod**. Full-history backfill applied to dev + prod (bins
+  `a7a12d1a`: 2 live of 216, 191,975 samples, watermark set); direction guard (D33) merged (PR #24 `9779979`);
+  `CALIBRATION_SCAN=on` for Production, redeployed ~07:47 UTC. 08:03 UTC: `verify-calibration --prod` PASS (0
+  signals, as expected), `verify-edges --prod` PASS (22 edges); universe 50 s / 985 MB, scan P95 13 s. Run log PR #25.
+- **Next step:** after ≥ 24 h with the flag on, re-read Vercel Observability (last 24 h) for `/api/universe` memory
+  P95/peak and `/api/scan` P95 (rollback: scan P95 > 45 s or any edge-scan abort → flag off), and confirm the
+  03:30 UTC `/api/calibration-refresh` ran 200 (it needs the watermark the prod apply wrote); then re-run
+  `node scripts/verify-calibration.mjs --prod`.
+- **Blockers:** none technical. Owner decisions pending: confirm the resolved-legs-of-open-events walk (plan open
+  question 2); alert channel for the gates (still none).
 
 ## Stack & deploy
 
@@ -32,7 +28,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   `scan_universe` + `scan_universe_chunks`) and `/api/scan` (`* * * * *`, books for structured tokens only → `core/edges/detect.js`
   → `edges_current` + append-only `edge_events` + insert-once `edge_anchors`). Ingest is behind `lib/ingest/` (poller now, a
   websocket worker later). Both routes return 503 on an aborted run.
-- **Calibration (2026-12, dark until `CALIBRATION_SCAN=on`):** history → `calibration_samples` + ledger
+- **Calibration (2026-12, on in prod since 2026-12-07 via `CALIBRATION_SCAN=on`; direction guard D33):** history → `calibration_samples` + ledger
   `calibration_markets` → SQL RPC `calibration_aggregates()` → versioned `calibration_bins`. Operator backfill
   `scripts/calibration-backfill.mjs` (dry by default, resumable); daily `/api/calibration-refresh` (`30 3 * * *`,
   503 `no_watermark` until a full backfill wrote one). With the flag on, `/api/universe` stores candidates + live bins
@@ -97,6 +93,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 | D29 | **Classifier is text-only and reject-first.** Threshold needs survival shape + explicit same-direction wording agreeing with the parser + one `$` token + identical endDate/template; touch, negation, cross, persistence/window words, spaced suffixes, mixed date granularity → null. Exclusive = `negRisk` only, NO side only. | A live scan showed 1,750 bogus edges from touch boards; 5 review rounds closed the wording holes. |
 | D31 | **UI = D31 look and flow (owner, 2026-12-07, from mockups):** Opportunities is home; nav Opportunities · Markets · Watchlist · How it works (bottom bar on phones); Inter (self-hosted) + IBM Plex Mono, rounded cards; green = guaranteed, amber = statistical, red = negative/stale. Headline = best SINGLE tradable guaranteed edge ≥ $1 (never a total); guaranteed and statistical never mixed or summed; rows < $1 hidden by default, sorted by net $; a stale/untradable item never gets a green Trade button. | Owner disliked look/feel/flow; legs are shared so totals mislead; trust rules must survive a redesign. |
 | D32 | **Calibration = strict and dark-launched (owner, 2026-12-01/06; design C1–C7):** Yes/No only (named outcomes excluded for now though 32% of ≥ $10k markets), resolved ≥ 2023-01-01, volume ≥ $10k; horizons by days to `endDate` with no look-ahead; min n 200 per half, live only if the bias repeats after the 2025-07-01 split; signal only if the Wilson bound beats ask + fee, ≥ 24 h to end, ≥ $10k traded. Owner knobs live in `core/calibration/config.json` and are hashed into the bins version; `methodology.json` deliberately NOT bumped (it stamps every market record). | Statistical edges must not look guaranteed; ~216 bins at 95% throw ~12 false biases by chance. |
+| D33 | **Calibration direction guard (owner, 2026-12-07; design C8):** YES only in an `over` bin, NO only in an `under` bin, no direction → neither; enforced in `detectCalibration`, the `findCandidates` prefilter and `verify-calibration`'s `checkSignal`. | The full-history candidate pass had 2 of 2 signals opposite their bin (asks above the bin's bound inside a wide band, not the bin's bias). |
 | D30 | **Two-speed scan with compact chunked universe (owner, after spike).** Universe ≤45 min old or the scan refuses; universe stored gzip+chunks+pointer, cached in memory by version. Edge tables deny-all RLS, service-role only; `edge_events`/`edge_anchors` append-only by REVOKE (0019); anchor = earliest `opened` event; resize baseline = last logged state. | Full scan doesn't fit a minute (≈115 s); one 39 MB row write failed (520). |
 
 ## Hard rules
@@ -126,9 +123,9 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 6. A breaking `derived` reshape has THREE surfaces (code/fixtures, committed `docs/api/v1/`, stored DB records, above all RESOLVED rows no cron recomputes). Synthesized records never invent an enum value; `Number(null) === 0`; protect the frozen record by its event slug.
 7. Postgres/PostgREST write traps: `ignoreDuplicates` upserts silently no-op (re-read to confirm); a view's `select *` is frozen at create time (`CREATE OR REPLACE VIEW` + `notify pgrst`), views need `security_invoker = on`.
 8. Bearer-authed routes must be exempt from the session middleware (`lib/cron-route-status.mjs`, exact match) or they redirect to /login with a 200: snapshot, backfill, scan, universe, calibration-refresh.
-9. Gates: `verify-history` runs a REAL snapshot (dev only); `verify-plausibility` exits 1 on dev by design; `verify-edges(-schema)` and `verify-calibration` are read-only on prod. Dev has no cron, so dev pages go stale within minutes: run `/api/universe` then `/api/scan` on a local `next start` with `CRON_SECRET` first.
+9. Gates: `verify-history` runs a REAL snapshot (dev only); `verify-plausibility` exits 1 on dev by design; `verify-edges(-schema)` and `verify-calibration` are read-only on prod. Dev has no cron, so dev pages go stale within minutes: run `/api/universe` then `/api/scan` on a local `next start` with `CRON_SECRET` first. The session's permission classifier can block `--prod --apply` even with a standing OK → ask the owner to allow it, don't work around it.
 10. `prices-history`: only `fidelity=1440` returns full depth; one point per UTC date at ~00:00 (open tokens also carry a trailing "now" point: take the EARLIEST point of the date); align by UTC date; send a User-Agent.
-11. UI checks: use the built-in browser on a local `next start` (fresh port; the localhost login cookie survives port changes; the owner signs in themselves). Never sign in with a password yourself. Emulate 1440×900 and 375×812, reset to desktop after.
+11. UI checks: use the built-in browser on a local `next start` (fresh port; the localhost login cookie survives port changes; the owner signs in themselves). Never sign in with a password yourself. Emulate 1440×900 and 375×812, reset to desktop after. Vercel env-var redeploys ask for the owner's 2FA code → hand the dialog to them.
 12. Classifier fixtures must use LIVE wording from every observed market family (touch, buckets, negation…): a green suite shipped 1,750 bogus edges until a live dry scan exposed them. Dry-scan before trusting any classifier change.
 13. PostgREST caps reads at 1,000 rows (page with a stable order + `count:'exact'` cross-check), and a multi-MB jsonb write returns a Cloudflare 520: chunk big payloads. A `.mjs` module is typed only by a sibling `.d.mts`.
 14. `next/font/google` + Inter can fail on Vercel only (Google sometimes serves extension-less `/l/font?kit=` URLs → "Cannot read properties of null (reading '1')") → Inter is self-hosted (`@fontsource-variable/inter`); check the Vercel preview, not just a local build.
@@ -137,7 +134,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 ## Verification commands
 
 ```bash
-npm test                      # node --test, hermetic: 885/885 incl. SpaceX parity 4/4
+npm test                      # node --test, hermetic: 887/887 incl. SpaceX parity 4/4
 npx tsc --noEmit              # 0 errors
 rm -rf .next && npx next build && npx next start -p <fresh-port>   # there is no "start" npm script
 npm run dev                   # predev guard blocks a 2nd server (DEV_GUARD=off bypasses)
@@ -159,11 +156,9 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
 
 ## Known debt / open threads
 
-- ⚠ Calibration rollout unfinished (see Resume here): no bins on prod yet, `CALIBRATION_SCAN` off. Unverified there:
-  the full backfill, the dry candidate pass, Vercel memory PEAK with calibration on (only averages measured). Open:
-  direction guard (signals on the side opposite their bin's measured bias), the resolved-legs-of-open-events walk,
-  named outcomes (C7). Low: `writeBins` "latest" uses the writer's clock; JS vs SQL rounding at an exact .5 in the 7th
-  decimal could differ.
+- ⚠ Calibration: Vercel memory measured on ONE universe run with 0 candidates (985 MB) — re-check over a day once
+  candidates exist; only 2 live bins, so signals are rare. Open: resolved-legs-of-open-events walk, named outcomes
+  (C7). Low: `writeBins` "latest" uses the writer's clock; JS vs SQL rounding at an exact .5 in the 7th decimal.
 - ⚠ Edge screener phase-1 debt: deadline allow-list (deadline edges are all `deadline_unverified`); fee formula not
   confirmed by a real fill; `below_min_order` not replayable from hashed books (min_order_size unhashed); overlapping
   scans can duplicate `opened` events; abbreviated months not parsed; edges recorded before 2026-12-06 have no slugs
@@ -173,7 +168,6 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
 - ⚠ `lib/watchlist.d.ts` likely doesn't type `lib/watchlist.mjs` (needs `.d.mts`); pre-existing.
 - ⚠ The time-CDF EPIC below is now partly covered: deadline-nested boards are DETECTED by the screener (gated); the
   serve-path shape for them is still unbuilt.
-
 - ⚠ Plausibility gate: no alert channel yet (REDs are seen only when someone runs it); rules in
   `docs/2026-12-plausibility-monitor-rules-review.md`.
 - ⚠ `nba-lebron-james-next-team` (prod, browse): `markets` = resolved but latest snapshot is OPEN (R7 AMBER).
@@ -181,7 +175,6 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
 - ⚠ Backfill `prices-history` swings: daily |Δ| up to 0.94 (cron max 0.34), e.g. the Senate board flipping
   0.5 ↔ 1.0 in May 2026. Investigate before pre-watch history feeds narration.
 - ⚠ Prod `cron_runs` #72 (2026-09-08 18:00) is a stale `status='started'` orphan from the September outage (history only).
-
 - ⚠ The time-CDF / competing-vs-cumulative EPIC is unbuilt. Deadline-nested ("hit $X by date₁…ₙ") and
   threshold-nested boards have no honest shape; `[shape-tripwire]` warns are the instrument. This is the
   biggest product opportunity found.
