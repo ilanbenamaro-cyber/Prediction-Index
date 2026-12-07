@@ -3,12 +3,13 @@
 // render, labelled with their time, never written); no ask -> "no executable ask", never a number.
 import Link from 'next/link';
 import { BAND_LABELS, HORIZON_LABELS, LABEL, panelModel } from '@/lib/calibration-format.mjs';
-import { fmtCents } from '@/lib/screener-format.mjs';
+import { fmtCents, polymarketUrl } from '@/lib/screener-format.mjs';
 import { ScreenerStyles } from '@/components/screener/ScreenerTable';
 
 type Side = { side: 'YES' | 'NO'; ask: number | null; band: number | null; binKey: string | null; bin: any };
 export interface CalMarketData {
-  market: { id: string; question: string | null; endDate: string | null; closed: boolean; volume: number };
+  market: { id: string; question: string | null; endDate: string | null; closed: boolean; volume: number; slug: string | null };
+  eventSlug: string | null; eventTitle: string | null;
   category: string; yesNo: boolean; daysToEnd: number | null; horizon: string | null;
   sides: Side[]; booksAt: string | null; booksError: string | null;
   binsMeta: { version: string; marketCount: number; splitDate: string | null } | null;
@@ -33,12 +34,15 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
       <ScreenerStyles />
       <div className="faint mono"><Link href="/screener/calibration" className="scr-link">← Calibration</Link></div>
       <h1 className="scr-h">{d.market.question ?? d.market.id}</h1>
+      {polymarketUrl(d.eventSlug, d.market.slug) ? (
+        <div className="mono scr-detail"><a className="scr-link" href={polymarketUrl(d.eventSlug, d.market.slug)!} target="_blank" rel="noopener noreferrer" data-field="polymarket">Open on Polymarket ↗</a></div>
+      ) : null}
       <div className="scr-label mono" data-field="calibration-label">CALIBRATION · {LABEL} · {d.category}
         {d.horizon ? ` · ${HORIZON_LABELS[d.horizon as keyof typeof HORIZON_LABELS]}` : ''}
         {d.binsMeta ? ` · bins v${d.binsMeta.version}` : ' · no bins yet'}</div>
       {why ? <div className="scr-state mono">{why}</div> : (
         <table className="scr-table" data-field="calibration-panel">
-          <thead><tr><th>Side</th><th className="r">Ask now</th><th>Band</th><th>Bin status</th><th className="r">n</th><th className="r">Resolved</th><th>Ask vs bin</th></tr></thead>
+          <thead><tr><th>Side</th><th className="r">Ask now</th><th title="Bins are by the YES price; a NO ask of p sits in the band of 1 − p">YES-price band</th><th>Bin status</th><th className="r">n</th><th className="r">Resolved</th><th>Ask vs bin</th></tr></thead>
           <tbody>
             {d.sides.map((s) => {
               const pm = panelModel({ bin: s.bin, side: s.side, ask: s.ask }) as ReturnType<typeof panelModel> & { position?: string | null };

@@ -586,3 +586,11 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   structures, calibration complete, 0 candidates — no live bins); `/api/scan` 200 in 21.3 s (15 edges, 12 opened /
   1 resized / 19 closed, calibration complete). `verify-edges` (dev) **PASS** (15 edges, 37 anchors) — live proof the
   shared log writer changed nothing for edges. `verify-calibration` (dev): every check passes except the probe row.
+- **Prod rollout so far (2026-12-07):** probe row removed on dev (1 row). 0020 applied to prod via the SQL editor (typed
+  text verified byte-identical to the comment-stripped file, sha256 `f2c3efb0…`), verified read-only: 6 tables, RLS on,
+  0 policies, no anon/authenticated access, service_role full on 4 tables and select+insert only on events/anchors,
+  RPC executable by service_role only. PR #20 merged (`132bb77`), CI green, deployed dark; `verify-edges --prod` PASS
+  after deploy (15 edges, 970 anchors).
+- **UI check on prod (2026-12-07, owner's session, 1440×900, built-in browser):** `/screener/calibration` renders the
+  tabs, label, filters, "Collecting history" empty state and method note; `/calibration/665374` renders live asks
+  (display-only), bands, "no bin"; an unknown id → 404; 0 console errors on every page.

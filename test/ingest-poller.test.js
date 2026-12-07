@@ -59,7 +59,7 @@ test('listUniverse keeps single-open-leg events slim (calibration), drops closed
   assert.equal(e.id, 'ok');
   assert.equal(e.markets[0].description, 'd'); // multi-leg events keep every field phase 1 reads
   assert.equal(e.negRisk, true);
-  assert.equal(e.title, undefined);
+  assert.equal(e.title, 'drop me'); // kept since 2026-12 for screener links/titles (display only)
   assert.equal(e.markets.length, 2);
   assert.deepEqual(e.markets[0].clobTokenIds, ['t1', 't2']);
   assert.equal(e.markets[0].junk, undefined);
@@ -254,4 +254,12 @@ test('walkResolvedMarkets shrinks a page that 500s at limit=100 and continues; a
   assert.equal(r.shrunkPages, 1);
   const g = fakeFetch((url) => (url.includes('after_cursor') ? res({}, 500) : res({ events: [], next_cursor: 'X' })));
   await assert.rejects(createPoller({ fetchImpl: g, retryDelayMs: 0 }).walkResolvedMarkets({ source: 'closedEvents', onEvent: () => {} }), /HTTP 500/);
+});
+
+test('listUniverse carries event + market slugs (display-only Polymarket links)', async () => {
+  const f = fakeFetch(() => res({ events: [{ ...ev('s', [mk('a', ['t1', 't2'], { slug: 'mkt-a' }), mk('b', ['t3', 't4'])]), slug: 'evt-s' }] }));
+  const [e] = await createPoller({ fetchImpl: f }).listUniverse();
+  assert.equal(e.slug, 'evt-s');
+  assert.equal(e.markets[0].slug, 'mkt-a');
+  assert.equal(e.markets[1].slug, undefined);
 });

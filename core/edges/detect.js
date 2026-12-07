@@ -94,7 +94,10 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
     const walk = walkBasket(ls, payout, feeOfs);
     if (!walk || !(walk.gross > 0)) continue;
 
-    const legs = picks.map((p, i) => ({ marketId: p.leg.marketId, token: tokens[i], side: p.side, question: p.leg.question }));
+    const legs = picks.map((p, i) => ({
+      marketId: p.leg.marketId, token: tokens[i], side: p.side, question: p.leg.question,
+      ...(p.leg.slug ? { slug: p.leg.slug } : {}), // display only; not part of id or books hash
+    }));
     const netPerShare = r6(walk.net / walk.shares);
     const ends = picks.map((p) => (p.leg.endDate ? Date.parse(p.leg.endDate) : NaN));
     const daysToResolution = ends.every(Number.isFinite) ? r6((Math.max(...ends) - nowMs) / DAY_MS) : null;
@@ -110,6 +113,8 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
       id: edgeId(structure.family, structure.eventId, legs),
       family: structure.family,
       eventId: structure.eventId,
+      ...(structure.eventSlug ? { eventSlug: structure.eventSlug } : {}),
+      ...(structure.eventTitle ? { eventTitle: structure.eventTitle } : {}),
       legs,
       payout,
       maxLevels: walk.maxLevels,

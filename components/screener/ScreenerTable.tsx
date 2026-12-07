@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { fmtAge, fmtCents, fmtPct, fmtDays, fmtUsd, rowStatus, SIZE_NOTE } from '@/lib/screener-format.mjs';
 
+const fmtUsd2 = (v: number) => (v > 0 && v < 0.01 ? '<$0.01' : `${v < 0 ? '−' : ''}$${Math.abs(v).toFixed(2)}`);
+
 export interface ScreenerRow {
-  id: string; family: string; event: string; trade: string;
+  id: string; family: string; event: string; trade: string; polymarketUrl: string | null; netUsd: number;
   netPerShare: number; annualized: number | null; sizeUsd: number;
   daysToResolution: number | null; ageSec: number | null;
   stale: boolean; tradable: boolean; reason: string | null; href: string;
@@ -42,6 +44,9 @@ export function ScreenerFilters({ values }: { values: Record<string, string | un
       <label className="label scr-chk">
         <input type="checkbox" name="all" value="1" defaultChecked={values.all === '1'} /> Show untradable
       </label>
+      <label className="label scr-chk" title="Rows that make less than $1 in total are hidden by default">
+        <input type="checkbox" name="small" value="1" defaultChecked={values.small === '1'} /> Show under $1
+      </label>
       <button type="submit" className="mono">Apply</button>
       <Link href="/screener" className="faint mono">Reset</Link>
       <ScreenerStyles />
@@ -53,7 +58,8 @@ export function ScreenerTable({ rows, scannedAt }: { rows: ScreenerRow[]; scanne
   if (rows.length === 0) {
     return (
       <div className="scr-state">
-        <div className="mono">No edges right now</div>
+        <div className="mono">No edges worth trading right now</div>
+        <div className="faint mono scr-detail">Edges under $1 total are hidden — tick &ldquo;Show under $1&rdquo; to see them.</div>
         <div className="faint mono scr-detail">Last scan: {fmtScan(scannedAt)}</div>
       </div>
     );
@@ -64,7 +70,7 @@ export function ScreenerTable({ rows, scannedAt }: { rows: ScreenerRow[]; scanne
         <thead>
           <tr>
             <th>Family</th><th>Event</th><th>Trade</th>
-            <th className="r">Net/sh</th><th className="r">Ann.</th><th className="r">Size</th>
+            <th className="r">Net $</th><th className="r">Net/sh</th><th className="r">Ann.</th><th className="r">Size</th>
             <th className="r">Days</th><th className="r">Quote age</th><th>Status</th>
           </tr>
         </thead>
@@ -74,8 +80,12 @@ export function ScreenerTable({ rows, scannedAt }: { rows: ScreenerRow[]; scanne
             return (
             <tr key={r.id} className={r.tradable ? '' : 'scr-untradable'}>
               <td className="mono">{r.family}</td>
-              <td><Link href={r.href} className="scr-link">{r.event}</Link></td>
+              <td className="scr-event">
+                <Link href={r.href} className="scr-link">{r.event}</Link>
+                {r.polymarketUrl ? <> <a href={r.polymarketUrl} target="_blank" rel="noopener noreferrer" className="faint mono scr-pm" title="Open on Polymarket" data-field="polymarket">↗</a></> : null}
+              </td>
               <td className="mono">{r.trade}</td>
+              <td className={`r mono ${r.netUsd > 0 ? (r.tradable ? 'is-up' : '') : 'is-down'}`} data-field="net-usd">{fmtUsd2(r.netUsd)}</td>
               <td className={`r mono ${r.netPerShare > 0 ? (r.tradable ? 'is-up' : '') : 'is-down'}`}>{fmtCents(r.netPerShare)}</td>
               <td className="r mono">{fmtPct(r.annualized)}</td>
               <td className="r mono">{fmtUsd(r.sizeUsd)}</td>
@@ -125,6 +135,9 @@ export function ScreenerStyles() {
       .scr-table .r { text-align:right; }
       .scr-link { color:var(--text); }
       .scr-link:hover { text-decoration:underline; }
+      .scr-pm { text-decoration:none; }
+      .scr-event { min-width:16rem; }
+      .scr-pm:hover { color:var(--text); }
       .scr-untradable td { color:var(--text-faint); }
       .scr-untradable .scr-link { color:var(--text-faint); }
       .scr-banner { border:1px solid var(--accent-amber); padding:var(--sp-2) var(--sp-3); margin-bottom:var(--sp-3); color:var(--text-muted); }

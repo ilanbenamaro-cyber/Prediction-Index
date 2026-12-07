@@ -113,6 +113,9 @@ export function detectCalibration(candidate, books, { liveBins, binsVersion, fee
       marketId: String(candidate.marketId),
       eventId: candidate.eventId == null ? null : String(candidate.eventId),
       question: candidate.question ?? null,
+      ...(candidate.slug ? { slug: candidate.slug } : {}), // display only
+      ...(candidate.eventSlug ? { eventSlug: candidate.eventSlug } : {}),
+      ...(candidate.eventTitle ? { eventTitle: candidate.eventTitle } : {}),
       side,
       token: assetId,
       category: candidate.category,
