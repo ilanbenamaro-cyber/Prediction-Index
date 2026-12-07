@@ -111,3 +111,56 @@ test('classifier: threshold structures carry no deadline fields', () => {
   assert.equal('rulesWindow' in s, false);
   assert.ok(s.legs.every((l) => !('createdLo' in l) && !('createdHi' in l)));
 });
+
+// ── final-review repros (synthetic strings from the whole-branch review; each was a false allow) ──
+const RS = (cond) => `This market will resolve to "Yes" if ${cond} Otherwise, this market will resolve to "No".`;
+const FALSE_ALLOWS = {
+  negatedNo: RS('no US bank fails between market creation and the listed date, 11:59 PM ET.'),
+  doesNot: RS('Iran does not strike Israel between market creation and the specified date, 11:59 PM ET.'),
+  notBroken: RS('the ceasefire is not broken between market creation and the specified date.'),
+  holds: RS('the ceasefire holds between market creation and the specified date.'),
+  everyDay: RS('Bitcoin trades below $50,000 every day between market creation and the specified date.'),
+  average: RS('the average daily transit count between market creation and the specified date is at least 60.'),
+  net: RS('the net change in BTC price between market creation and the specified date is positive.'),
+  most: RS('Candidate A receives the most votes cast between market creation and the specified date.'),
+  last: RS('the last reported reading between market creation and the specified date is above 50.'),
+  onWrittenDate: RS('Putin is President of Russia on December 31, 2026, regardless of any changes between market creation and the specified date.'),
+  atTimeOnDate: 'This market will resolve to "Yes" if X is CEO at 11:59 PM ET on December 31, 2026; any interim departure between market creation and the specified date is irrelevant.',
+  writtenStart: RS('X happens between January 1, 2027 and March 31, 2027, 11:59 PM ET.'),
+  conditionsBelow: RS('any of the conditions listed below are met between market creation and the specified date, 11:59 PM ET.'),
+};
+for (const [name, d] of Object.entries(FALSE_ALLOWS)) {
+  test(`review repro is NOT verified: ${name}`, () => assert.equal(deadlineRulesWindow(d), false));
+}
+
+test('review repro: "full rules" pointer to external text -> not verified', () => {
+  assert.equal(deadlineRulesWindow(RS('X happens between market creation and the specified date.') + '\n\nThe full rules can be found here: https://example.org/rules.pdf'), false);
+});
+
+test('the "No" of the Otherwise sentence is not a negation (live windows still verify)', () => {
+  assert.equal(deadlineRulesWindow(LIVE.window.diplomat.description), true);
+});
+
+test('review repro: tranche boards (different written starts per leg) are not verified', () => {
+  const e = { id: 'e3', negRisk: false, markets: [
+    mk('Will X happen by March 31, 2027?', RS('X happens between January 1, 2027 and March 31, 2027, 11:59 PM ET.')),
+    mk('Will X happen by June 30, 2027?', RS('X happens between April 1, 2027 and June 30, 2027, 11:59 PM ET.')),
+  ] };
+  const s = classifyEventStructure(e);
+  assert.equal(s?.rulesWindow ?? false, false);
+});
+
+test('review repro: a written END date that differs from the leg\'s own question date -> rulesWindow false', () => {
+  const e = { id: 'e4', negRisk: false, markets: [
+    mk('Will X happen by March 31, 2027?', RS('X happens between market creation and June 30, 2027, 11:59 PM ET.')),
+    mk('Will X happen by June 30, 2027?', RS('X happens between market creation and March 31, 2027, 11:59 PM ET.')),
+  ] };
+  const s = classifyEventStructure(e);
+  assert.equal(s?.rulesWindow ?? false, false);
+  // matching written ENDs still verify (live Hegseth / Pope form)
+  const ok = { id: 'e5', negRisk: false, markets: [
+    mk('Will X happen by March 31, 2027?', RS('X happens between market creation and March 31, 2027, 11:59 PM ET.')),
+    mk('Will X happen by June 30, 2027?', RS('X happens between market creation and June 30, 2027, 11:59 PM ET.')),
+  ] };
+  assert.equal(classifyEventStructure(ok).rulesWindow, true);
+});

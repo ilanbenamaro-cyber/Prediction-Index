@@ -229,8 +229,12 @@ test('creation order: later-deadline leg created 5 min after the early one -> ve
   assert.equal(detectEdges(allowed({ late: [T0 + 10 * MIN, T0 + 10 * MIN] }), dlBooks(), opts)[0].deadlineVerified, true);
 });
 
-test('creation order: later-deadline leg created a day EARLIER -> verified', () => {
-  assert.equal(detectEdges(allowed({ late: [T0 - 1440 * MIN, T0 - 1440 * MIN] }), dlBooks(), opts)[0].deadlineVerified, true);
+// final review: rules can anchor on the state "at market creation" (live Lebanon emergency board), so legs must be
+// created in ONE batch — a later-deadline leg created earlier is not a safe superset either.
+test('creation order is symmetric: legs created a day apart in EITHER order -> unverified; 9 min early -> verified', () => {
+  assert.equal(detectEdges(allowed({ late: [T0 - 1440 * MIN, T0 - 1440 * MIN] }), dlBooks(), opts)[0].deadlineVerified, false);
+  assert.equal(detectEdges(allowed({ late: [T0 - 9 * MIN, T0 - 9 * MIN] }), dlBooks(), opts)[0].deadlineVerified, true);
+  assert.equal(detectEdges(allowed({ late: [T0 - 11 * MIN, T0] }), dlBooks(), opts)[0].deadlineVerified, false);
 });
 
 test('unverified: rulesWindow false, missing creation range, or an old structure without allow-list fields', () => {

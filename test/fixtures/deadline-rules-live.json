@@ -41,15 +41,6 @@
    ],
    "description": "This market will resolve to “Yes“ if the US House of Representatives, by simple majority vote, approves or passes one or more articles of impeachment of United States Secretary of War Pete Hegseth, between market creation and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nIf the named individual permanently vacates the specified office prior to the satisfaction of the criteria for a \"Yes\" resolution, this market will immediately resolve to \"No\".\n\nThe primary resolution source for this market will be information from the federal government of the United States; however, a consensus of credible reporting may also be used."
   },
-  "trumpImpeached": {
-   "question": "Will Trump be impeached by December 31, 2026?",
-   "questions": [
-    "Will Trump be impeached by December 31, 2026?",
-    "Will Trump be impeached by June 30, 2027?",
-    "Will Trump be impeached by December 31, 2027?"
-   ],
-   "description": "This market will resolve to “Yes“ if the US House of Representatives by simple majority vote to approve or pass one or more articles of impeachment of President Donald Trump, between July 24, 2025, and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nThe primary resolution source for this market will be information from the federal government of the United States, however a consensus of credible reporting will be used."
-  },
   "putinZelenskyy": {
    "question": "Will Putin meet with Zelenskyy by March 31, 2027?",
    "questions": [
@@ -157,6 +148,41 @@
     "Will the Doge-1 Lunar Mission launch by December 31, 2027?"
    ],
    "description": "If the Doge-1 12U Lunar Cube satellite successfully launches from its launch pad by December 31, 2026, 11:59 PM ET, this market will resolve to “Yes”. Otherwise, this market will resolve to “No.”\n\nThe outcome of any launch will be corroborated by examining official video provided by SpaceX (https://www.youtube.com/c/SpaceX), as well as secondary video feeds and/or written reports if necessary.\n\nAny subsequent anomaly (e.g., an explosion) after the launch will have no bearing on the outcome. Any name change of the satellite with another vehicle will have no bearing on the outcome of the market."
+  },
+  "peaceCombo": {
+   "question": "Russia x Ukraine Peace Combo by June 30, 2027?",
+   "questions": [
+    "Russia x Ukraine Peace Combo by June 30, 2027?",
+    "Russia x Ukraine Peace Combo by December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if any of the conditions listed below are met between market creation and the specified date, 11:59 PM ET.\n\n- Ukraine signs peace deal with Russia\n- Russia x Ukraine ceasefire agreement\n- Russia x Ukraine ceasefire\n- European country agrees to give Ukraine security guarantee\n- U.S. agrees to give Ukraine security guarantee\n- Ukraine joins NATO\n- Ukraine peace referendum passed\n\nOtherwise, this market will resolve to “No”.\n\nThe full rules for this market can be found here:\nhttps://polymarket-upload.s3.us-east-2.amazonaws.com/market_products/NEH/Russia+x+Ukraine+Peace+Combo.pdf"
+  },
+  "riyadh": {
+   "question": "Will Riyadh airport be closed by December 15, 2026?",
+   "questions": [
+    "Will Riyadh airport be closed by December 15, 2026?",
+    "Will Riyadh airport be closed by December 31, 2026?",
+    "Will Riyadh airport be closed by January 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if no flight departs from Riyadh's King Khalid International Airport (RUH) for a period of at least 24 consecutive hours, where that period begins between market creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nDepartures will be evaluated as displayed by FlightAware on its King Khalid Int'l Airport (Riyadh) RUH airport page (https://www.flightaware.com/live/airport/OERK) and the corresponding departures page (https://www.flightaware.com/live/airport/OERK/departures). Only confirmed departures, displayed with an actual departure time, qualify; scheduled departures do not qualify. Announcements, NOTAMs, airline cancellations, or reports that the airport is closed, suspended, or restricted will not qualify on their own if FlightAware displays departures.\n\nA qualifying period may begin as late as the specified date, 11:59 PM ET, and end after it. If a period without departures has begun but has not reached 24 consecutive hours by the specified date, 11:59 PM ET, this market will remain open until either a flight departs RUH or 24 consecutive hours have elapsed. A qualifying closure counts regardless of its cause.\n\nThe resolution source for this market will be information from FlightAware (https://www.flightaware.com/live/airport/OERK)."
+  },
+  "amelia": {
+   "question": "Amelia Earhart’s plane found by December 31, 2026?",
+   "questions": [
+    "Amelia Earhart’s plane found by December 31, 2026?",
+    "Amelia Earhart’s plane found by December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if it is publicly confirmed that the “Taraia Object,” or any other object, is wreckage or a component of the Lockheed Electra 10E that disappeared with Amelia Earhart and Fred Noonan on July 2, 1937, between market creation and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nFor the purposes of resolving this market, \"confirmed\" means an official public announcement by the research team, institution, or government body involved in the investigation or its authorized representative, definitively confirming the identity of the object as wreckage or a component of that specific aircraft, based on physical inspection, imaging, or recovered material evidence. The evidence must support identification as Earhart’s specific aircraft; resemblance to an aircraft or identification as a Lockheed Electra alone is insufficient. Independent corroboration is not required.\n\nConfirmation of an individual component qualifies; locating or recovering the complete aircraft is not required. Resolution turns on the date of the public confirmation, regardless of when the object was located or inspected.\n\nSimply locating or investigating an object, or preliminary statements that it is merely \"consistent with\" or \"could be\" Earhart's plane, will not qualify as \"confirmed\".\n\nThe primary resolution sources will be official announcements by the research team, institution, or government body involved in the investigation; however, a consensus of credible reporting may also be used to establish that a qualifying confirmation was publicly issued. Reporting that merely repeats tentative or speculative claims will not qualify."
+  },
+  "trumpImpeached": {
+   "question": "Will Trump be impeached by December 31, 2026?",
+   "questions": [
+    "Will Trump be impeached by December 31, 2026?",
+    "Will Trump be impeached by June 30, 2027?",
+    "Will Trump be impeached by December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes“ if the US House of Representatives by simple majority vote to approve or pass one or more articles of impeachment of President Donald Trump, between July 24, 2025, and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nThe primary resolution source for this market will be information from the federal government of the United States, however a consensus of credible reporting will be used."
   }
- }
+ },
+ "_note": "noWindow.riyadh and noWindow.amelia are cumulative but rejected by the reviewer-driven reject-first markers (negation \"no flight\", a written \"on <date>\"): accepted coverage cost. noWindow.trumpImpeached (written start \"July 24, 2025\") is rejected because written starts are no longer accepted (tranche risk)."
 }

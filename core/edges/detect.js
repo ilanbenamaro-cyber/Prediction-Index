@@ -31,12 +31,15 @@ function tokenOf(leg, side) {
 export const DEADLINE_CREATION_TOLERANCE_MS = 10 * 60_000;
 
 /** A deadline pair (YES on the later-deadline leg, NO on the earlier one) nests only if the board's rules define a
- *  growing window AND the YES leg's window cannot start after the NO leg's (creation order, conservative bounds). */
+ *  growing window AND both legs were created in one batch (all createdAt/startDate within the tolerance). */
 export function deadlinePairVerified(structure, yesLeg, noLeg) {
   if (structure?.rulesWindow !== true) return false;
   const v = [yesLeg?.createdLo, yesLeg?.createdHi, noLeg?.createdLo, noLeg?.createdHi];
   if (!v.every((x) => typeof x === 'number' && Number.isFinite(x))) return false;
-  return yesLeg.createdHi <= noLeg.createdLo + DEADLINE_CREATION_TOLERANCE_MS;
+  // symmetric: both legs' creation intervals fit in one tolerance span (rules can anchor on the state "at market
+  // creation", so a later-deadline leg created EARLIER is not a safe superset either — final review 2026-12-07)
+  const span = Math.max(yesLeg.createdHi, noLeg.createdHi) - Math.min(yesLeg.createdLo, noLeg.createdLo);
+  return span <= DEADLINE_CREATION_TOLERANCE_MS;
 }
 
 /** Candidate baskets: arrays of { leg, side } plus the payout. */

@@ -33,6 +33,12 @@ the early leg YES also makes the late leg YES**. This design says when the text 
 The rule is **text-only and reject-first**, like D29. A deadline pair (YES on leg j, NO on leg i, where j's
 deadline is later) is **verified** only if every check below passes:
 
+> **Revised after the final review (2026-12-07):** written start dates are no longer accepted (tranche risk); the
+> primary paragraph is also rejected on negated / universal / aggregate / last-value words, on "on <date>" outside
+> the matched window END, and on "full rules" / "conditions listed below"; a written END must equal the leg's own
+> deadline; and creation order is **symmetric** (both legs within 10 min of each other), because rules can anchor
+> on the state "at market creation" (live Lebanon board). Reject markers apply to the primary sentence's paragraph.
+
 1. **Rules window (per board, all legs).** Each leg's `description` has exactly one *primary sentence*, a sentence
    containing `resolve to "Yes" if` (straight or curly quotes, optional "immediately"). That sentence must contain
    an explicit window:
@@ -67,8 +73,9 @@ today. A verified pair falls through to `below_min_order` / `net_not_positive` l
   `deadlineVerified: boolean`, which is added to `edge.schema.json` as optional and present on deadline edges only.
   The edge id and books hash don't change.
 - `lib/verify-edges-checks.mjs`: `expectedReason` / `expTradable` read `deadlineVerified`. When the event's structure
-  is in the decoded universe, the gate also **recomputes** the verdict from the stored text and creation times and
-  fails if they disagree. A deadline edge with no `deadlineVerified` is treated as unverified, so rows written
+  is in the decoded universe, the gate also re-runs the pair check on the stored `rulesWindow` flag and creation
+  times and fails if they disagree (the universe holds no rules text, so the wording verdict itself is proven by
+  the tests and the live dry scan, not by the gate). A deadline edge with no `deadlineVerified` is treated as unverified, so rows written
   before this change still pass.
 - The UI shows nothing new. Verified deadline edges appear like any other guaranteed edge.
 
