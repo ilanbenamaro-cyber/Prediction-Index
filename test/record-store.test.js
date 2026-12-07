@@ -8,11 +8,22 @@ function fake(seed = {}, { onInsert = {}, missing = [], maxRows = 1000 } = {}) {
   const T = { edge_events: [], edge_anchors: [], calibration_events: [], calibration_anchors: [], signal_scores: [], ...seed };
   const log = [];
   let nextId = Math.max(0, ...T.signal_scores.map((r) => r.id));
+  // JSON path selects (`alias:col->field`) are projected like PostgREST `->` (jsonb value, null when absent)
+  const project = (cols, r) => {
+    const o = {};
+    for (const raw of cols.split(',').map((x) => x.trim()).filter(Boolean)) {
+      const m = /^(?:([\w]+):)?([\w]+)(?:->([\w]+))?$/.exec(raw);
+      if (!m) throw new Error(`fake: bad select item ${raw}`);
+      const [, alias, col, field] = m;
+      o[alias ?? field ?? col] = field ? (r[col]?.[field] ?? null) : r[col];
+    }
+    return o;
+  };
   const from = (t) => {
-    const q = { op: 'select', rows: null, filters: [], ord: null, rng: null };
+    const q = { op: 'select', rows: null, filters: [], ord: null, rng: null, cols: '*' };
     const b = {
       insert(rows) { q.op = 'insert'; q.rows = rows; return b; },
-      select() { return b; },
+      select(cols = '*') { q.cols = cols; return b; },
       eq(c, v) { q.filters.push((r) => r[c] === v); return b; },
       in(c, v) { q.filters.push((r) => v.includes(r[c])); return b; },
       order(c, o) { q.ord = [c, o?.ascending !== false]; return b; },
@@ -20,7 +31,7 @@ function fake(seed = {}, { onInsert = {}, missing = [], maxRows = 1000 } = {}) {
       then(res, rej) { return Promise.resolve(run()).then(res, rej); },
     };
     function run() {
-      log.push({ t, op: q.op, n: q.rows?.length });
+      log.push({ t, op: q.op, n: q.rows?.length, cols: q.cols });
       if (missing.includes(t)) return { data: null, error: { code: 'PGRST205', message: `Could not find the table 'public.${t}'` } };
       if (q.op === 'insert') {
         const err = onInsert[t]?.(q.rows, T);
@@ -31,7 +42,9 @@ function fake(seed = {}, { onInsert = {}, missing = [], maxRows = 1000 } = {}) {
       let d = T[t].filter((r) => q.filters.every((f) => f(r)));
       if (q.ord) { const [c, asc] = q.ord; d = [...d].sort((x, y) => (x[c] < y[c] ? -1 : x[c] > y[c] ? 1 : 0) * (asc ? 1 : -1)); }
       if (q.rng) d = d.slice(q.rng[0], q.rng[1] + 1);
-      return { data: d.slice(0, maxRows), error: null };
+      d = d.slice(0, maxRows);
+      if (q.cols.includes('->')) d = d.map((r) => project(q.cols, r));
+      return { data: d, error: null };
     }
     return b;
   };
@@ -72,22 +85,22 @@ test('toRow: exclusion supersede keeps status/reason and carries money', () => {
 test('readSignalLogs: groups by id, events sorted by seq, anchors attached, payload column mapped', async () => {
   const c = fake({
     edge_events: [
-      { seq: 9, edge_id: 'a', kind: 'resized', edge: { x: 3 } },
-      { seq: 2, edge_id: 'a', kind: 'opened', edge: { x: 1 } },
-      { seq: 4, edge_id: 'b', kind: 'opened', edge: { x: 2 } },
-      { seq: 10, edge_id: 'a', kind: 'closed', edge: { x: 4 } },
+      { seq: 9, edge_id: 'a', kind: 'resized', edge: { net: 3 } },
+      { seq: 2, edge_id: 'a', kind: 'opened', edge: { net: 1 } },
+      { seq: 4, edge_id: 'b', kind: 'opened', edge: { net: 2 } },
+      { seq: 10, edge_id: 'a', kind: 'closed', edge: { net: 4 } },
     ],
     edge_anchors: [{ edge_id: 'a', opened_seq: 2 }],
-    calibration_events: [{ seq: 3, signal_id: 's', kind: 'opened', signal: { y: 1 } }],
+    calibration_events: [{ seq: 3, signal_id: 's', kind: 'opened', signal: { shares: 1 } }],
     calibration_anchors: [{ signal_id: 's', opened_seq: 3 }],
   });
   const logs = await readSignalLogs(c);
   const by = new Map(logs.map((l) => [`${l.kind}|${l.signalId}`, l]));
   assert.equal(logs.length, 3);
-  assert.deepEqual(by.get('edge|a').events, [{ seq: 2, kind: 'opened', payload: { x: 1 } }, { seq: 9, kind: 'resized', payload: { x: 3 } }]);
+  assert.deepEqual(by.get('edge|a').events, [{ seq: 2, kind: 'opened', payload: { net: 1 } }, { seq: 9, kind: 'resized', payload: { net: 3 } }]);
   assert.equal(by.get('edge|a').anchorSeq, 2);
   assert.equal(by.get('edge|b').anchorSeq, null);
-  assert.deepEqual(by.get('calibration|s'), { kind: 'calibration', signalId: 's', events: [{ seq: 3, kind: 'opened', payload: { y: 1 } }], anchorSeq: 3 });
+  assert.deepEqual(by.get('calibration|s'), { kind: 'calibration', signalId: 's', events: [{ seq: 3, kind: 'opened', payload: { shares: 1 } }], anchorSeq: 3 });
 });
 
 test('readSignalLogs: pages past the 1,000-row cap', async () => {
@@ -170,4 +183,68 @@ test('insertScores: superseding row confirmed when the key tail is no longer the
   await insertScores([item('a', scored, { status: 'excluded', reason: 'r', supersedes: 1 })], c);
   assert.equal(c.T.signal_scores.length, 2);
   assert.equal(c.T.signal_scores[1].supersedes, 1);
+});
+
+// ---- F4: readSignalLogs selects only the payload fields the record needs (never booksUsed) ----
+import { EDGE_PAYLOAD_FIELDS, CAL_PAYLOAD_FIELDS } from '../lib/record-store.mjs';
+import { scoreSignal } from '../core/record/score.js';
+import { isDue } from '../lib/score-run.mjs';
+import { rowLabel } from '../lib/record-format.mjs';
+
+const fullEdge = {
+  id: 'a', family: 'partition', eventId: 'ev1', eventSlug: 'ev-1', eventTitle: 'Who wins?',
+  legs: [{ marketId: 'm1', token: 'y1', side: 'YES', question: 'A?' }, { marketId: 'm2', token: 'n2', side: 'NO', question: 'B?' }],
+  payout: 1, maxLevels: 2, shares: 10, perShareCost: 0.9, gross: 5.1, net: 5, netPerShare: 0.5, annualized: null,
+  daysToResolution: 3.5, minOrderShares: null, tradable: true, reason: null, booksSha256: 'b'.repeat(64),
+  booksUsed: [[{ price: 0.4, size: 100 }]], computedAt: '2026-12-01T00:00:00.000Z',
+};
+const fullCal = {
+  id: 's', kind: 'calibration', marketId: 'm1', eventId: null, question: 'Q?', slug: 'q', side: 'YES', token: 'y1',
+  category: 'sports', band: 'b', horizon: 'h', binKey: 'k', binsVersion: 'v1',
+  bin: { n: 10, k: 3, rate: 0.3, lo: 0.1, hi: 0.5, meanPrice: 0.2, direction: null }, ask: 0.2, impliedYes: 0.2,
+  shares: 10, perShareCost: 0.2, perShareFee: 0.01, evPerShare: 0.15, netPerShare: 0.15, edgeAtBound: 0.01, daysToEnd: 2,
+  endDate: '2026-12-03T00:00:00.000Z', minOrderShares: null, tradable: true, reason: null, feeInfo: null,
+  booksSha256: 'c'.repeat(64), booksUsed: [[{ price: 0.2, size: 50 }]], computedAt: '2026-12-01T00:00:00.000Z',
+};
+const markets = new Map([
+  ['m1', { id: 'm1', closed: true, umaResolutionStatus: 'resolved', outcomes: '["Yes","No"]', outcomePrices: '["1","0"]', closedTime: '2026-12-02 00:00:00+00' }],
+  ['m2', { id: 'm2', closed: true, umaResolutionStatus: 'resolved', outcomes: '["Yes","No"]', outcomePrices: '["1","0"]', closedTime: '2026-12-02 00:00:00+00' }],
+]);
+
+test('F4: event selects use JSON path aliases, never booksUsed / books / the whole payload column', async () => {
+  const c = fake({ edge_events: [{ seq: 1, edge_id: 'a', kind: 'opened', edge: fullEdge }],
+    calibration_events: [{ seq: 2, signal_id: 's', kind: 'opened', signal: fullCal }] });
+  await readSignalLogs(c);
+  const sel = c.log.filter((l) => l.t === 'edge_events' || l.t === 'calibration_events').map((l) => l.cols);
+  assert.equal(sel.length, 2);
+  for (const cols of sel) {
+    assert.doesNotMatch(cols, /booksUsed|books\b/);
+    const items = cols.split(',').map((x) => x.trim());
+    assert.ok(!items.includes('edge') && !items.includes('signal') && !items.includes('*'), cols);
+    assert.ok(items.every((x) => /^(seq|edge_id|signal_id|kind|p_\w+:(edge|signal)->\w+)$/.test(x)), cols);
+  }
+  assert.ok(!EDGE_PAYLOAD_FIELDS.includes('booksUsed') && !CAL_PAYLOAD_FIELDS.includes('booksUsed'));
+});
+
+test('F4: rebuilt payload round-trips through scoreSignal, isDue and rowLabel; booksUsed is gone', async () => {
+  const c = fake({ edge_events: [{ seq: 1, edge_id: 'a', kind: 'opened', edge: fullEdge }],
+    calibration_events: [{ seq: 2, signal_id: 's', kind: 'opened', signal: fullCal }] });
+  const logs = await readSignalLogs(c);
+  const pe = logs.find((l) => l.kind === 'edge').events[0].payload;
+  const pc = logs.find((l) => l.kind === 'calibration').events[0].payload;
+  assert.equal(pe.booksUsed, undefined);
+  assert.equal(pc.booksUsed, undefined);
+  assert.deepEqual(scoreSignal('edge', pe, markets), scoreSignal('edge', fullEdge, markets));
+  assert.deepEqual(scoreSignal('calibration', pc, markets), scoreSignal('calibration', fullCal, markets));
+  const now = Date.parse('2026-12-02T12:00:00Z');
+  assert.equal(isDue('edge', pe, now), isDue('edge', fullEdge, now));
+  assert.equal(isDue('calibration', pc, now), isDue('calibration', fullCal, now));
+  assert.equal(rowLabel('edge', pe), rowLabel('edge', fullEdge));
+  assert.equal(rowLabel('calibration', pc), rowLabel('calibration', fullCal));
+  assert.deepEqual(pc.bin, fullCal.bin);
+  assert.equal(pc.kind, 'calibration');
+  assert.equal(pe.booksSha256, fullEdge.booksSha256);
+  // every rebuilt field equals the original (absent / null fields are omitted)
+  for (const [k, v] of Object.entries(pe)) assert.deepEqual(v, fullEdge[k], k);
+  for (const [k, v] of Object.entries(pc)) assert.deepEqual(v, fullCal[k], k);
 });
