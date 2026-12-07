@@ -541,6 +541,7 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
    direction. Options if that count is material: (a) allow YES only in `over` bins and NO only in `under` bins;
    (b) also cap the edge at the bin's measured bias (`rate − meanPrice`); (c) leave as is. Recommendation: (a), decided
    after seeing the count.
+   **Decided 2026-12-07 (owner): (a)** after the count came back 2 of 2 (design C8).
 2. **Resolved legs of still-open events.** Design §4.1 names closed events as the source. Most open events hold already
    resolved legs (64 of 100 probed), including the design's own Netherlands example; they would be missing until the
    event closes. The plan includes them through a second walk, counted separately (`fromOpenEvents`). Say no and the
@@ -612,3 +613,8 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   side opposite their bin's direction** (NO in an `over` bin): the bin says longshot YES resolves *more* often than
   priced, yet the rule buys NO because these asks sit above the bin's upper bound within band 0. Open question 1 is
   therefore material; with guard (a) the current signal count is 0.
+- **Direction guard (a) built (2026-12-07, owner's decision):** `sideAgreesWithBin` in `core/calibration/signal.js`,
+  applied in `detectCalibration`, the `findCandidates` prefilter (no books fetched for a side that can't signal) and
+  `checkSignal` in the verify gate. Tests 887/887 pass, tsc clean. Re-run of the dry candidate pass with the guard:
+  2,973 considered, **0 candidates, 0 book tokens, 0 signals**, 0 opposite. With today's 2 live bins calibration would
+  show nothing until a market prices on the measured side of a live bin.

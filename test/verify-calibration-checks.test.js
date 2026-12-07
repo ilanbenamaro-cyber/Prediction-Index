@@ -61,6 +61,8 @@ test('signal replays from its own books + bin + feeInfo', () => {
   assert.ok(checkSignal(s, { binsOfVersion: binsOf('unconfirmed') }).failures.some((f) => /not live/.test(f)));
   assert.ok(checkSignal({ ...s, feeInfo: null }, { binsOfVersion: binsOf() }).failures.some((f) => /known fee/.test(f)));
   assert.ok(checkSignal({ ...s, tradable: false }, { binsOfVersion: binsOf() }).failures.length > 0);
+  // direction guard (a): a side opposite the stored bin's direction fails the gate
+  assert.ok(checkSignal({ ...s, side: s.side === 'YES' ? 'NO' : 'YES' }, { binsOfVersion: binsOf() }).failures.some((f) => /direction/.test(f)));
 });
 
 test('anchors: earliest opened seq with a bins_version', () => {

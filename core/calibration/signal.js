@@ -6,6 +6,9 @@
 // the live bin of the side's implied YES price at the BOOK's best ask (never the gamma quote that chose the
 // candidate). Size walk: ask levels ascending while the bound condition holds AND the level stays in the
 // same band (a bin's rate is never applied to a price outside its band); fees summed per level.
+// Direction guard (owner decision 2026-12-07, plan open question 1 (a)): a side is rated only when it agrees with
+// the bin's measured bias — YES only in an 'over' bin (YES resolves more often than priced), NO only in an 'under'
+// bin. Without it a wide band rates where an ask sits inside the band, not the bin's bias.
 import { createHash } from 'node:crypto';
 import { normalizeAsks } from '../edges/book.js';
 import { canonicalJson } from '../edges/detect.js';
@@ -17,6 +20,8 @@ import CONFIG from './config.json' with { type: 'json' };
 const DAY_MS = 86_400_000;
 const EPS = 1e-9;
 const r6 = (x) => Math.round(x * 1e6) / 1e6;
+/** Owner decision (a): the only side a bin's measured bias supports. null (no direction) -> neither. */
+export const sideAgreesWithBin = (side, bin) => (side === 'YES' ? bin?.direction === 'over' : bin?.direction === 'under');
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 
 export const signalId = (marketId, side) => sha256(`calibration|${marketId}|${side}`).slice(0, 16);
@@ -102,6 +107,7 @@ export function detectCalibration(candidate, books, { liveBins, binsVersion, fee
     const key = binKey(candidate.category, band, horizon);
     const bin = liveBins[key];
     if (!bin) continue;
+    if (!sideAgreesWithBin(side, bin)) continue; // direction guard (a)
     const w = walkSide({ ladder, side, band, bin, feeFn, cfg });
     if (!w) continue;
     const minOrderShares = minOrderOf(book);

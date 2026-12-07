@@ -1,9 +1,10 @@
 // core/calibration/candidates.js — which open markets get their books fetched for a calibration check. Pure.
 // Gamma's bestAsk/bestBid only CHOOSE books; they never appear in a signal (signals come from real books in the
-// minute scan, core/calibration/signal.js). Eligibility mirrors the signal's (C5, C6, Yes/No, known fee, live bin).
+// minute scan, core/calibration/signal.js). Eligibility mirrors the signal's (C5, C6, Yes/No, known fee, live bin,
+// direction guard).
 import { bandOf } from './stats.js';
 import { binKey } from './bins.js';
-import { openHorizon } from './signal.js';
+import { openHorizon, sideAgreesWithBin } from './signal.js';
 import { categoryOfTags } from './category.js';
 import CONFIG from './config.json' with { type: 'json' };
 
@@ -48,13 +49,13 @@ export function findCandidates(events, liveBins, { now, feeFnOfMarket, feeIndexO
       const ask = quote(m.bestAsk);
       if (ask !== null) {
         const bin = liveBins[binKey(category, bandOf(ask, cfg), horizon)];
-        if (bin) best = Math.max(best, bin.lo - ask - feeFn(ask));
+        if (bin && sideAgreesWithBin('YES', bin)) best = Math.max(best, bin.lo - ask - feeFn(ask));
       }
       const bid = quote(m.bestBid);
       if (bid !== null) {
         const noAsk = 1 - bid; // the NO ask implied by the YES bid
         const bin = liveBins[binKey(category, bandOf(bid, cfg), horizon)];
-        if (bin) best = Math.max(best, (1 - bin.hi) - noAsk - feeFn(noAsk));
+        if (bin && sideAgreesWithBin('NO', bin)) best = Math.max(best, (1 - bin.hi) - noAsk - feeFn(noAsk));
       }
       if (best > -cfg.prefilterMargin) scored.push({ cand, best });
     }
