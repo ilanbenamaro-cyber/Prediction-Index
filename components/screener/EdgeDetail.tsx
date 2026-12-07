@@ -37,7 +37,7 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
   const spells = historySpells(events);
   return (
     <section className="ed">
-      <div className="ed-nav"><Link href="/screener" className="mono">← Edge screener</Link></div>
+      <div className="ed-nav"><Link href="/" className="mono">← Opportunities</Link></div>
       {edge.eventTitle ? <h1 className="ed-title" data-field="event-title">{edge.eventTitle}</h1> : null}
       <div className="ed-h label">Edge {edge.id} · {edge.family}</div>
       {polymarketUrl(edge.eventSlug) ? (
@@ -182,11 +182,6 @@ function Styles() {
       .ed-books { display:flex; flex-direction:column; gap:var(--sp-4); }
       .ed-book-h { margin-bottom:var(--sp-1); }
       .ed-note { font-size:var(--fs-tiny); margin-bottom:var(--sp-2); }
-      .ed-verify { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-3); }
-      .ed-btn { background:transparent; color:var(--text-muted); border:1px solid var(--border-strong);
-        border-radius:0; padding:var(--sp-1) var(--sp-2); cursor:pointer; font-size:var(--fs-body); }
-      .ed-canon { flex-basis:100%; }
-      .ed-canon-str { display:block; word-break:break-all; margin-top:var(--sp-2); color:var(--text-muted); font-size:var(--fs-tiny); }
       .ed-risk { border:1px solid var(--accent-amber); padding:var(--sp-3); }
     `}</style>
   );

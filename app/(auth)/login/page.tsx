@@ -35,7 +35,7 @@ export default function LoginPage() {
         <div className="login-brand">
           <span className="num">PREDICTION INDEX</span>
         </div>
-        <div className="login-sub label">Verified prediction-market signal · invite-only</div>
+        <div className="login-sub label">Polymarket edges you can verify · invite-only</div>
 
         <label className="login-field">
           <span className="label">Email</span>

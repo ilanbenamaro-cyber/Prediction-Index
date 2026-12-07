@@ -1,14 +1,13 @@
-// app/layout.tsx — root layout. Loads the two-font system (Archivo for titles/prose,
-// IBM Plex Mono for all numerics/labels/chrome — the terminal's dominant voice) and
-// exposes them as the CSS variables the design system (globals.css) consumes.
-import type { Metadata } from 'next';
-import { Archivo, IBM_Plex_Mono } from 'next/font/google';
+// app/layout.tsx — root layout. Loads the two-font system of the D31 look: Inter for text and UI,
+// IBM Plex Mono for numbers (tabular) — exposed as the CSS variables app/globals.css consumes.
+import type { Metadata, Viewport } from 'next';
+import { Inter, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 
-const archivo = Archivo({
+const inter = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-archivo',
+  variable: '--font-inter',
   display: 'swap',
 });
 const plexMono = IBM_Plex_Mono({
@@ -20,12 +19,14 @@ const plexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: 'Prediction Index',
-  description: 'Institutional prediction-market signal — verified Prediction Index data.',
+  description: 'Polymarket edges you can verify: guaranteed contradictions and statistical calibration signals.',
 };
+
+export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${plexMono.variable}`}>
+    <html lang="en" className={`${inter.variable} ${plexMono.variable}`}>
       <body>{children}</body>
     </html>
   );

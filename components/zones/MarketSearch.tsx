@@ -3,7 +3,7 @@
 // Keyboard-first: ⌘/Ctrl-K focuses, ↑/↓ move, Enter opens the result, Esc dismisses,
 // click-outside closes. Debounced fetch to the /api/search proxy (no direct gamma call).
 //
-// Selecting a result NAVIGATES to ?m=<slug> (compute-then-serve on the detail page) — it does
+// Selecting a result NAVIGATES to /markets?m=<slug> (compute-then-serve on the detail page) — it does
 // NOT add the market to any watchlist. Landing on the detail page only computes + serves the
 // verified record (DetailData → serveMarket, which populates the catalog); adding is a separate,
 // explicit action on the detail page (see AddToWatchlist). Browsing never mutates the watchlist.
@@ -96,7 +96,7 @@ export function MarketSearch() {
   /** Open a result: navigate to its detail (compute-then-serve). Does NOT add to any watchlist. */
   function open_(r: SearchResult) {
     closeSearch();
-    router.push(`/?m=${encodeURIComponent(r.slug)}`);
+    router.push(`/markets?m=${encodeURIComponent(r.slug)}`);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {

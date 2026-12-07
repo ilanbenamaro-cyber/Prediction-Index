@@ -51,7 +51,9 @@ function category(tags: GammaTag[] | undefined): string | null {
 }
 
 export async function GET(req: Request): Promise<Response> {
-  const q = (new URL(req.url).searchParams.get('q') ?? '').trim();
+  const params = new URL(req.url).searchParams;
+  const q = (params.get('q') ?? '').trim();
+  const includeClosed = params.get('closed') === '1'; // finished markets are hidden unless asked for (D31)
   if (q.length < MIN_Q) return json({ results: [] });
 
   let events: GammaEvent[] = [];
@@ -79,7 +81,7 @@ export async function GET(req: Request): Promise<Response> {
       type: classify(e.markets),
       category: category(e.tags),
     }))
-    .filter((r) => r.slug && r.title)
+    .filter((r) => r.slug && r.title && (includeClosed || !r.closed))
     .slice(0, LIMIT);
 
   return json({ results });

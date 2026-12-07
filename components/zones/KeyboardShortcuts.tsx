@@ -10,7 +10,7 @@
 // modifier combos (so ⌘K reaches MarketSearch), and only act on Enter when nothing
 // interactive is focused (so a focused button/link keeps its native Enter).
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { KBD, emit } from './kbd';
 
 const SHORTCUTS: Array<[string, string]> = [
@@ -37,6 +37,7 @@ function isInteractive(t: EventTarget | null): boolean {
 
 export function KeyboardShortcuts() {
   const router = useRouter();
+  const pathname = usePathname() ?? '/';
   const [legend, setLegend] = useState(false);
 
   useEffect(() => {
@@ -50,7 +51,8 @@ export function KeyboardShortcuts() {
         if (legend) { setLegend(false); return; }
         const overlay = document.querySelector('[data-field="search-overlay"]');
         emit(KBD.escape); // close the search overlay + clear rail focus
-        if (!overlay) router.push('/'); // nothing open → deselect the current market
+        // nothing open → deselect the current market (stay on the same page; drop ?m= / ?open=)
+        if (!overlay && (pathname === '/watchlist' || pathname === '/markets' || pathname === '/')) router.push(pathname);
         return;
       }
       // Leave modifier combos (⌘K …) and typing to their own handlers.
@@ -69,7 +71,7 @@ export function KeyboardShortcuts() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [legend, router]);
+  }, [legend, router, pathname]);
 
   if (!legend) return null;
   return (
