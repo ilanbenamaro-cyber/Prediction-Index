@@ -5,7 +5,7 @@ import { canonicalJson } from '../core/edges/detect.js';
 import { walkBasket } from '../core/edges/book.js';
 import {
   checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn,
-  classifyProbe, classifyDeleteProbe, checkCount, summaryLine, expectedReason,
+  classifyProbe, classifyDeleteProbe, checkCount, summaryLine, expectedReason, buildStructureIndex,
 } from '../lib/verify-edges-checks.mjs';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
@@ -203,4 +203,59 @@ test('a real detected fee-bearing edge (multi-level) passes every check; deadlin
   assert.equal(t.tradable, true);
   assert.equal(d.reason, 'deadline_unverified');
   for (const e of [t, d]) assert.deepEqual(checkEdge(e, { tokenFeeFn, rowId: e.id, logged: e }).failures, []);
+});
+
+// ── deadline allow-list: the gate trusts deadlineVerified only if the stored universe agrees ──
+const T0 = Date.parse('2026-11-24T02:14:00Z');
+const dlStructure = (over = {}) => ({
+  family: 'deadline', eventId: 'e1', rulesWindow: true,
+  legs: [
+    { marketId: 'm2', key: 1, yesToken: 'y2', noToken: 't2', createdLo: T0, createdHi: T0 }, // earlier deadline (NO)
+    { marketId: 'm1', key: 2, yesToken: 't1', noToken: 'n1', createdLo: T0, createdHi: T0 }, // later deadline (YES)
+  ], ...over,
+});
+const dlEdge = (over = {}) => mkEdge({ family: 'deadline', deadlineVerified: true, ...over });
+
+test('expectedReason: verified deadline -> null / below_min_order; unverified or legacy (no flag) -> deadline_unverified', () => {
+  const base = { family: 'deadline', daysToResolution: 10, net: 0.1, shares: 10, minOrderShares: null, reason: null };
+  assert.equal(expectedReason({ ...base, deadlineVerified: true }), null);
+  assert.equal(expectedReason({ ...base, deadlineVerified: true, minOrderShares: 20 }), 'below_min_order');
+  assert.equal(expectedReason({ ...base, deadlineVerified: false }), 'deadline_unverified');
+  assert.equal(expectedReason(base), 'deadline_unverified');
+});
+
+test('legacy deadline edge (no deadlineVerified) stored untradable passes checkEdge', () => {
+  assert.deepEqual(good(mkEdge({ family: 'deadline', tradable: false, reason: 'deadline_unverified' })).failures, []);
+});
+
+test('verified tradable deadline edge passes with a structure that recomputes the same verdict', () => {
+  const structureOf = buildStructureIndex({ structures: [dlStructure()] });
+  assert.deepEqual(checkEdge(dlEdge(), { tokenFeeFn: feeZero, structureOf }).failures, []);
+  // structure not in this universe version: nothing to recompute, no failure
+  assert.deepEqual(checkEdge(dlEdge(), { tokenFeeFn: feeZero, structureOf: new Map() }).failures, []);
+});
+
+test('universe recompute disagrees (rulesWindow false) -> exactly one failure naming the recompute', () => {
+  const structureOf = buildStructureIndex({ structures: [dlStructure({ rulesWindow: false })] });
+  const f = checkEdge(dlEdge(), { tokenFeeFn: feeZero, structureOf }).failures;
+  assert.equal(f.length, 1);
+  assert.match(f[0], /deadlineVerified true but universe recompute says false/);
+});
+
+test('forged deadlineVerified on an old universe structure (no rulesWindow, no creation ranges) fails', () => {
+  const old = dlStructure(); delete old.rulesWindow; old.legs.forEach((l) => { delete l.createdLo; delete l.createdHi; });
+  const f = checkEdge(dlEdge(), { tokenFeeFn: feeZero, structureOf: buildStructureIndex({ structures: [old] }) }).failures;
+  assert.equal(f.length, 1);
+  assert.match(f[0], /universe recompute says false/);
+});
+
+test('late leg created 11 min after the early leg in the universe -> recompute false -> failure', () => {
+  const s = dlStructure(); s.legs[1].createdLo = s.legs[1].createdHi = T0 + 11 * 60_000;
+  const f = checkEdge(dlEdge(), { tokenFeeFn: feeZero, structureOf: buildStructureIndex({ structures: [s] }) }).failures;
+  assert.equal(f.length, 1);
+});
+
+test('legacy deadline edge (no deadlineVerified key) is not recomputed even if the new universe would verify it', () => {
+  const legacy = mkEdge({ family: 'deadline', tradable: false, reason: 'deadline_unverified' });
+  assert.deepEqual(checkEdge(legacy, { tokenFeeFn: feeZero, structureOf: buildStructureIndex({ structures: [dlStructure()] }) }).failures, []);
 });

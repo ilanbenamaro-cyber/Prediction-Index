@@ -16,7 +16,7 @@ import { createClient } from '@supabase/supabase-js';
 import { resolveTarget } from './operator-env.mjs';
 import { decodeUniverse } from '../lib/universe-codec.mjs';
 import {
-  checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, classifyProbe, checkCount, summaryLine,
+  checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine,
 } from '../lib/verify-edges-checks.mjs';
 
 const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors', 'scan_universe_chunks'];
@@ -82,10 +82,11 @@ try {
   absorb(checkEdgesFresh({ rows, nowMs }));
 
   const tokenFeeFn = u.decoded ? buildTokenFeeFn(u.decoded) : new Map();
+  const structureOf = u.decoded ? buildStructureIndex(u.decoded) : null;
   if (!u.decoded && rows.length) notes.push('universe unreadable: fee replay skipped for all edges');
   let skipped = 0;
   for (const r of rows) {
-    const c = checkEdge(r.edge, { tokenFeeFn, logged: r.logged_edge, rowId: r.id });
+    const c = checkEdge(r.edge, { tokenFeeFn, logged: r.logged_edge, rowId: r.id, structureOf });
     failures.push(...c.failures);
     if (c.replaySkipped) skipped++;
   }
