@@ -291,4 +291,5 @@ All numbers `r6` (copy the one-liner from `core/edges/detect.js:7`).
 - **2026-12-07, prod sizing (read-only, guarded client):** 1,093 candidates (1,068 edge/anchor, 21 edge/qualified,
   4 calibration), 557 due, 0 errors; ~180 new edge signals/day; 5,763 leg lookups = 119 gamma calls in 6 slices, 17.0 s;
   `readSignalLogs` 6.2 s for 9.5k events. R13 is far off; the growing log read is the real limit (known debt).
-- **Pending:** owner applies 0021 on prod before the merge → grants check → merge → `verify-scores --prod`.
+- **2026-12-07, prod migration:** owner said "Apply on prod"; 0021 (sha256 d64793ad…) run in the prod SQL editor →
+  "Success". Grants: select ok (0 rows), update/delete 42501, anon select 42501. Pending: merge → `verify-scores --prod`.

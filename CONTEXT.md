@@ -15,8 +15,8 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   `signal_scores` (0021), gate `verify-scores`, page `/track-record`. Design `docs/2026-12-signal-record-design-active.md`,
   plan + run log `docs/2026-12-signal-record-plan-active.md`. 0021 applied on dev (grants verified); dev run + both gates PASS;
   read-only prod sizing: 1,093 candidates, ~180 new/day, one full run ≈ 23 s of the 50 s budget.
-- **Next step:** owner applies `0021_signal_scores.sql` on **prod** BEFORE the merge (else the hourly cron 503s) → verify
-  grants (select ok; update/delete/anon 42501) → `gh pr merge N --merge` → after the next hourly run, `verify-scores --prod`.
+- **Next step:** 0021 is on prod (grants verified 2026-12-07). Owner OK → `gh pr merge 30 --merge` → after the deploy's
+  next hourly run, `node scripts/verify-scores.mjs --prod` (expect a large first batch: ~2,000 of 5,763 legs closed).
   Still due from earlier: 233 of 411 deadline boards gated (needs a new design); calibration 24 h re-read (Vercel P95s,
   03:30 refresh 200, `verify-calibration --prod`).
 - **Blockers:** none technical. Owner decisions pending: alert channel for the gates; named outcomes (C7).
@@ -49,7 +49,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 - **DB/auth:** **Supabase**. Dev project ref `dxoyxjxcfbgygvjvrrfk`; prod ref `pcmdavmstcwxjpmpmhce`.
   `.env.local` points to dev. `.env.prod` (gitignored) is read only by operator scripts' `--prod` flag, and
   `scripts/operator-env.mjs` prints the target ref and refuses mismatches. Migrations `supabase/migrations/0001…0021`
-  (+ `_down`) are applied to dev AND prod by hand in the SQL editor (0021: dev 2026-12-07, prod pending; no Supabase CLI here).
+  (+ `_down`) are applied to dev AND prod by hand in the SQL editor (0021 on dev + prod 2026-12-07; no Supabase CLI here).
 - **CI:** `.github/workflows/ci.yml`, the `hermetic-tests` job (`node --test` + `tsc --noEmit`, zero env or
   secrets), is a REQUIRED check on `main`. Live `scripts/verify-*` gates stay operator-run.
 - **Legacy v1:** `update.yml` (GitHub Actions snapshot every 2h) + GitHub Pages `docs/api/v1/` serve the frozen
