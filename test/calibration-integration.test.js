@@ -52,6 +52,15 @@ test('findCandidates: margin boundary, missing bestBid skips only NO, tag preced
   assert.equal(findCandidates([evt('e', [mkt('n', { bestAsk: 0.5, bestBid: undefined })])], LIVE, opts).candidates.length, 0);
 });
 
+test('findCandidates: direction guard — YES scored only in over bins, NO only in under bins', () => {
+  const flip = (d10, d11) => ({ 'sports|10|H2': { ...LIVE['sports|10|H2'], direction: d10 }, 'sports|11|H2': { ...LIVE['sports|11|H2'], direction: d11 } });
+  const ids = (live) => findCandidates([evt('e', [mkt('ok'), mkt('noonly', { bestAsk: 0.5, bestBid: 0.97 })])], live, opts).candidates.map((c) => c.marketId).sort();
+  assert.deepEqual(ids(LIVE), ['noonly', 'ok']);
+  assert.deepEqual(ids(flip('under', 'under')), ['noonly']); // YES in an under bin: not scored
+  assert.deepEqual(ids(flip('over', 'over')), ['ok']); // NO in an over bin: not scored
+  assert.deepEqual(ids(flip(null, null)), []);
+});
+
 // ── universe ──
 const structEvent = { id: 'board', negRisk: true, tags: [], markets: [
   { id: 'a', question: 'Will A win?', description: 'd', resolutionSource: 's', active: true, closed: false, acceptingOrders: true, endDate: END, outcomes: '["Yes","No"]', clobTokenIds: ['ya', 'na'], feesEnabled: false },

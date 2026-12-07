@@ -541,6 +541,7 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
    direction. Options if that count is material: (a) allow YES only in `over` bins and NO only in `under` bins;
    (b) also cap the edge at the bin's measured bias (`rate − meanPrice`); (c) leave as is. Recommendation: (a), decided
    after seeing the count.
+   **Decided 2026-12-07 (owner): (a)** after the count came back 2 of 2 (design C8).
 2. **Resolved legs of still-open events.** Design §4.1 names closed events as the source. Most open events hold already
    resolved legs (64 of 100 probed), including the design's own Netherlands example; they would be missing until the
    event closes. The plan includes them through a second walk, counted separately (`fromOpenEvents`). Say no and the
@@ -594,3 +595,26 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
 - **UI check on prod (2026-12-07, owner's session, 1440×900, built-in browser):** `/screener/calibration` renders the
   tabs, label, filters, "Collecting history" empty state and method note; `/calibration/665374` renders live asks
   (display-only), bands, "no bin"; an unknown id → 404; 0 console errors on every page.
+- **Full-history dry run (2026-12-07, local, read-only, no DB):** started 02:16:36 UTC, `status: complete`,
+  history errors 0 (`.calibration-dry/full.jsonl`, 852 batches). 171,638 markets in the ledger, 114,324 with samples;
+  exclusions no_anchor_price 52,950, no_history 4,364 (earlier filters — not Yes/No, low volume — never reach the
+  ledger). Ledger by category: sports 60,697 · crypto 32,455 · other 30,861 · politics 27,602 · culture_tech 10,430 ·
+  finance_econ 9,593. 191,975 samples: H1 101,907 · H2 66,702 · H3 23,366 (test 169,142 / train 22,833).
+  Bins `a7a12d1aa3198346`: **2 live** — `sports|0|H1` n=4,336 rate .028 [.023, .033] vs mean price .019 **over**;
+  `crypto|0|H2` n=1,785 rate .003 [.001, .007] vs .011 **under**. Unconfirmed: sports 9, politics 8, finance_econ 2,
+  culture_tech 2, crypto 1, other 0. Everything else collecting.
+- **Dev apply (2026-12-07):** `--apply --from-file .calibration-dry/full.jsonl` in 79 s: 191,975 samples / 114,324
+  markets, bins `a7a12d1aa3198346` from the SQL RPC == the dry run's JS version, watermark `2026-12-07T02:16:36.583Z`.
+- **Prod apply: NOT RUN** — the session's permission classifier blocked the prod write; waits for the owner to run it
+  or allow it (`node scripts/calibration-backfill.mjs --prod --apply --from-file .calibration-dry/full.jsonl`).
+- **Dry candidate pass (2026-12-07, live gamma + CLOB, bins from the dry file — same version as prod will get, no DB):**
+  16,638 events, 2,973 considered, 4 candidates, 8 book tokens fetched in 170 ms (walk 18 s, already part of the
+  universe run). 2 signals, both tradable, both sports|0|H1 NO at ask .96, EV 1.0¢/share. **Both (2 of 2) sit on the
+  side opposite their bin's direction** (NO in an `over` bin): the bin says longshot YES resolves *more* often than
+  priced, yet the rule buys NO because these asks sit above the bin's upper bound within band 0. Open question 1 is
+  therefore material; with guard (a) the current signal count is 0.
+- **Direction guard (a) built (2026-12-07, owner's decision):** `sideAgreesWithBin` in `core/calibration/signal.js`,
+  applied in `detectCalibration`, the `findCandidates` prefilter (no books fetched for a side that can't signal) and
+  `checkSignal` in the verify gate. Tests 887/887 pass, tsc clean. Re-run of the dry candidate pass with the guard:
+  2,973 considered, **0 candidates, 0 book tokens, 0 signals**, 0 opposite. With today's 2 live bins calibration would
+  show nothing until a market prices on the measured side of a live bin.

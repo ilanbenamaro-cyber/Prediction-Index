@@ -97,3 +97,18 @@ test('NO ask 0.80 is rated in band 3 (float 1 − 0.8 rounding), and a deeper le
   const [t] = run({ n1: book([[0.79, 10], [0.8, 10], [0.81, 10]]) }, c, o);
   assert.equal(t.band, 3); assert.equal(t.shares, 20);
 });
+
+test('direction guard (owner decision 2026-12-07, open question 1 (a)): YES only in over bins, NO only in under bins', () => {
+  // YES at .90 passes the bound test in band 10 (lo .93) but the bin is flipped to 'under' -> no YES signal
+  const flipped = { ...liveBins, 'sports|10|H2': { ...liveBins['sports|10|H2'], direction: 'under' } };
+  assert.equal(run({ y1: book([[0.9, 100]]) }, cand(), opts({ liveBins: flipped })).length, 0);
+  // NO at .03 (implied .97, band 11) passes the bound test but the bin is flipped to 'over' -> no NO signal
+  const flippedNo = { ...liveBins, 'sports|11|H2': { ...liveBins['sports|11|H2'], direction: 'over' } };
+  assert.equal(run({ y1: book([[0.5, 100]]), n1: book([[0.03, 100]]) }, cand(), opts({ liveBins: flippedNo })).length, 0);
+  // a live bin with no direction never signals either side
+  const none = { 'sports|10|H2': { ...liveBins['sports|10|H2'], direction: null } };
+  assert.equal(run({ y1: book([[0.9, 100]]) }, cand(), opts({ liveBins: none })).length, 0);
+  // agreeing sides still signal (the existing fixtures: YES in over band 10, NO in under band 11)
+  assert.equal(run({ y1: book([[0.9, 100]]) })[0].side, 'YES');
+  assert.equal(run({ y1: book([[0.5, 100]]), n1: book([[0.03, 100]]) })[0].side, 'NO');
+});

@@ -43,7 +43,7 @@ test('structure: event slug/title carried, verdict unchanged', () => {
 
 test('calibration candidates carry slugs for links', () => {
   const NOW = Date.parse('2026-12-01T12:00:00Z');
-  const live = { 'sports|10|H2': { rate: 0.95, lo: 0.93, hi: 0.966 } };
+  const live = { 'sports|10|H2': { rate: 0.95, lo: 0.93, hi: 0.966, direction: 'over' } };
   const m = { id: 'm1', slug: 'lakers-win', question: 'Lakers win?', endDate: new Date(NOW + 7 * 86_400_000).toISOString(), outcomes: '["Yes", "No"]', volumeNum: 50_000, clobTokenIds: ['y', 'n'], bestAsk: 0.9 };
   const r = findCandidates([{ id: 'e', slug: 'nba-lal-bos', title: 'Lakers vs Celtics', tags: ['NBA'], markets: [m] }], live, { now: NOW, feeFnOfMarket: () => () => 0, feeIndexOf: () => 0 });
   assert.equal(r.candidates[0].slug, 'lakers-win');

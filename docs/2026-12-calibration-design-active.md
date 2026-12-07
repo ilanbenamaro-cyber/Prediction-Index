@@ -39,6 +39,7 @@ can't be cherry-picked. That is the reason for the strict choices below.
 | C5 | **No signal with < 24 h to `endDate`.** History is sampled ≥ 2 days before end (pre-game for sports); a market hours from its end is often trading on live information. |
 | C6 | **Open markets need `volumeNum` ≥ $10,000** (same floor as the history) to carry a signal. Thin markets are unlike the bins. |
 | C7 | **Named-outcome binaries stay excluded for now (owner, 2026-12-02)**, knowing they are ~32% of ≥ $10k markets (Oct-2025 sample), not the 1–2% §4.1 assumed. Revisit after the first live bins. |
+| C8 | **Direction guard (owner, 2026-12-07; plan open question 1 (a)).** A side is rated only when it agrees with its bin's measured bias: YES only in an `over` bin, NO only in an `under` bin (no direction → neither). Reason: the full-history candidate pass found 2 of 2 signals opposite their bin (NO bought in the `over` bin sports\|0\|H1 because the asks sat above the bin's upper bound inside the band). Enforced in the signal rule, the prefilter, and the `verify-calibration` gate. |
 
 ## 4. Method
 
@@ -104,6 +105,7 @@ no signal):
 
 - **Buy YES** if `lo − askYES − f(askYES) > 0`. EV/share shown = `r − askYES − f(askYES)`.
 - **Buy NO** if `(1 − hi) − askNO − f(askNO) > 0`. EV/share = `(1 − r) − askNO − f(askNO)`.
+- **Direction guard (C8):** YES only when the bin's `direction` is `over`, NO only when it is `under`.
 - **Eligibility (C5, C6):** Yes/No outcomes, ≥ 24 h to `endDate`, `volumeNum` ≥ $10,000. The prefilter
   applies these before choosing which books to fetch.
 - The band used is the band of the **side's implied YES price** (YES: askYES; NO: 1 − askNO), so a wide spread
