@@ -335,3 +335,14 @@ test('signal_scores count: exact 3 / paged 4 passes (scorer inserted mid-run); 1
   assert.deepEqual(checkLogCounts([{ table: 'signal_scores', exact: '3', paged: 3 }]).failures, []);
   assert.match(checkCountAtLeast('signal_scores', 1500, 1000).failures[0], /signal_scores: paged total 1000 < exact count 1500/);
 });
+
+// ---- dev schema-probe fixture (owner ruling R14) ----
+import { SCHEMA_PROBE_EDGE_ID } from '../lib/probe-fixtures.mjs';
+
+test('R14: evaluateCandidates skips the schema-probe fixture with a note, no failure', () => {
+  const logs = [{ kind: 'edge', signalId: SCHEMA_PROBE_EDGE_ID, events: [ev(2709, { id: 'verify-1', shares: 1 })], anchorSeq: 2709 }];
+  const r = evaluateCandidates(logs, new Map(), new Map(), NOW);
+  assert.deepEqual(r.failures, []);
+  assert.deepEqual(r.out, []);
+  assert.deepEqual(r.notes, [`1 schema-probe test fixture skipped (edge|${SCHEMA_PROBE_EDGE_ID})`]);
+});

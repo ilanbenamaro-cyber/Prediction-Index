@@ -133,6 +133,7 @@ try {
   notes.push(`${rows.length} score row(s) checked (${tails.size} live, ${rows.length - tails.size} superseded): hash, qualifying event, replay`);
 
   const evaluated = evaluateCandidates(logs, live, markets, nowMs);
+  notes.push(...evaluated.notes);
   const u = checkUnscored(evaluated, markets, nowMs, scoredAtMax);
   absorb(u);
   totals.qualified.open = u.openByBasis.qualified;

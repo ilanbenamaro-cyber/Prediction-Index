@@ -29,6 +29,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolveTarget } from './operator-env.mjs';
 import { classifyProbe, classifyDeleteProbe } from '../lib/verify-edges-checks.mjs';
+import { SCHEMA_PROBE_EDGE_ID } from '../lib/probe-fixtures.mjs';
 
 
 /** Prod project ref (CONTEXT.md: prod ref). */
@@ -109,7 +110,7 @@ async function main() {
   const failures = [];
   const check = (ok, msg) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failures.push(msg); };
 
-  const MARK = 'verify-edges-schema-LEAVE-ME';
+  const MARK = SCHEMA_PROBE_EDGE_ID; // shared: the scorer and verify-scores skip exactly this id (R14)
   // existence probe FIRST, over all five tables (non-head select: a HEAD 404 carries no error body/code).
   // Any missing table (PGRST205 / 42P01 / "does not exist" ONLY) -> exit 2 with the list + recipe, before any
   // other check. Other probe errors, including a bare 404 (wrong URL / paused project) -> exit 1 with URL + error.

@@ -323,3 +323,32 @@ test('F5: due candidates are processed before not-due ones (3 not-due + 1 due, m
     assert.equal(calls.insert[0][0].signalId, 'due', `hour ${h}`);
   }
 });
+
+// ---- dev schema-probe fixture (owner ruling R14) ----
+import { SCHEMA_PROBE_EDGE_ID } from '../lib/probe-fixtures.mjs';
+
+const fixtureLog = () => log(SCHEMA_PROBE_EDGE_ID, [ev(2709, { id: 'verify-1', shares: 1, netPerShare: 0.01 })], 2709);
+
+test('R14: the schema-probe fixture edge is skipped by exact id and reported, not an error', () => {
+  const sel = selectCandidates([fixtureLog(), log('a', [ev(3, edgePayload())], 3)], new Map());
+  assert.equal(sel.errors, 0);
+  assert.deepEqual(sel.candidates.map((c) => c.signalId), ['a']);
+  assert.deepEqual(sel.fixtures, [`edge|${SCHEMA_PROBE_EDGE_ID}`]);
+});
+
+test('R14: only kind edge with that exact id is skipped', () => {
+  const sel = selectCandidates([
+    log(SCHEMA_PROBE_EDGE_ID, [ev(3, edgePayload())], 3, 'calibration'),
+    log(`${SCHEMA_PROBE_EDGE_ID}-2`, [ev(4, edgePayload())], 4),
+  ], new Map());
+  assert.equal(sel.candidates.length, 2);
+  assert.deepEqual(sel.fixtures, []);
+});
+
+test('R14: runScore with the fixture present answers no errors and logs the skip', async () => {
+  const { deps, calls, opts } = mk({ logs: [fixtureLog(), log('a', [ev(3, edgePayload())], 3)] });
+  const r = await runScore(deps, opts());
+  assert.equal(r.errors, 0);
+  assert.equal(r.scored, 1);
+  assert.ok(calls.logs.some((l) => l.join(' ').includes(`test fixture skipped edge|${SCHEMA_PROBE_EDGE_ID}`)));
+});
