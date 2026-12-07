@@ -1,7 +1,7 @@
 // components/screener/EdgeDetail.tsx — LEDGER-style edge detail (0 radius, mono numbers, colour =
 // meaning, no blue on data). Server component; only EdgeBooksVerify is client.
 import Link from 'next/link';
-import { fmtCents, fmtPct, fmtDays } from '@/lib/screener-format.mjs';
+import { fmtCents, fmtPct, fmtDays, polymarketUrl } from '@/lib/screener-format.mjs';
 import {
   mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
 } from '@/lib/edge-format.mjs';
@@ -9,9 +9,9 @@ import { EdgeBooksVerify } from './EdgeBooksVerify';
 
 interface Level { price: number; size: number }
 interface LevelRow { price: number; size: number }
-interface Leg { marketId: string; token: string; side: 'YES' | 'NO'; question: string }
+interface Leg { marketId: string; token: string; side: 'YES' | 'NO'; question: string; slug?: string }
 export interface EdgeData {
-  id: string; family: string; eventId: string; legs: Leg[]; payout: number; maxLevels: number;
+  id: string; family: string; eventId: string; eventSlug?: string; eventTitle?: string; legs: Leg[]; payout: number; maxLevels: number;
   shares: number; perShareCost: number; gross: number; net: number; netPerShare: number;
   annualized: number | null; daysToResolution: number | null; minOrderShares?: number | null; tradable: boolean; reason: string | null;
   booksSha256: string; booksUsed: Level[][]; computedAt: string;
@@ -31,7 +31,11 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
   return (
     <section className="ed">
       <div className="ed-nav"><Link href="/screener" className="mono">← Edge screener</Link></div>
-      <h1 className="ed-h label">Edge {edge.id} · {edge.family}</h1>
+      {edge.eventTitle ? <h1 className="ed-title" data-field="event-title">{edge.eventTitle}</h1> : null}
+      <div className="ed-h label">Edge {edge.id} · {edge.family}</div>
+      {polymarketUrl(edge.eventSlug) ? (
+        <div className="mono"><a className="ed-pm" href={polymarketUrl(edge.eventSlug)!} target="_blank" rel="noopener noreferrer" data-field="polymarket-event">Open event on Polymarket ↗</a></div>
+      ) : null}
       <div className="ed-status mono">
         <span className={TONE[st.tone]} data-field="status">{st.text}</span>
         {!current && edge.reason && <span className="faint"> · last state: untradable: {edge.reason}</span>}
@@ -46,7 +50,11 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
             <tr key={l.token}>
               <td className="mono">{i + 1}</td>
               <td>{legTitle(l)}</td>
-              <td className="mono faint" title="No Polymarket URL/slug is stored on the edge, so only the market id is shown">market id {l.marketId}</td>
+              <td className="mono">
+                {polymarketUrl(edge.eventSlug, l.slug)
+                  ? <a className="ed-pm" href={polymarketUrl(edge.eventSlug, l.slug)!} target="_blank" rel="noopener noreferrer" data-field="polymarket-leg">{l.side} on Polymarket ↗</a>
+                  : <span className="faint" title="This edge was recorded before slugs were stored, so only the market id is shown">market id {l.marketId}</span>}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -128,6 +136,8 @@ function Styles() {
       .ed-nav { margin-bottom: var(--sp-3); }
       .ed-nav a { color: var(--text-muted); }
       .ed-h { margin: 0 0 var(--sp-2); }
+      .ed-title { margin: 0 0 var(--sp-1); font-size: var(--fs-h2, 1.25rem); font-weight: 500; }
+      .ed-pm { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
       .ed-s { margin: var(--sp-6) 0 var(--sp-2); }
       .ed-status { margin-bottom: var(--sp-2); }
       .ed-table { width:100%; border-collapse:collapse; font-size:var(--fs-body); }

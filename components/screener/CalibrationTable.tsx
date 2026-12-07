@@ -7,7 +7,7 @@ import { CATEGORIES, CONCENTRATION_NOTE, LABEL } from '@/lib/calibration-format.
 import { ScreenerStyles } from '@/components/screener/ScreenerTable';
 
 export interface CalRow {
-  id: string; marketId: string; eventId: string | null; question: string; side: 'YES' | 'NO';
+  id: string; marketId: string; eventId: string | null; question: string; eventTitle: string | null; polymarketUrl: string | null; evUsd: number; side: 'YES' | 'NO';
   ask: number; rate: number | null; lo: number | null; hi: number | null; n: number | null;
   evPerShare: number; sizeUsd: number; daysToEnd: number; ageSec: number | null;
   stale: boolean; tradable: boolean; reason: string | null; category: string; href: string;
@@ -44,6 +44,9 @@ export function CalibrationFilters({ values }: { values: Record<string, string |
       <label className="label scr-chk">
         <input type="checkbox" name="all" value="1" defaultChecked={values.all === '1'} /> Show untradable
       </label>
+      <label className="label scr-chk" title="Rows whose expected value is under $1 in total are hidden by default">
+        <input type="checkbox" name="small" value="1" defaultChecked={values.small === '1'} /> Show under $1
+      </label>
       <button type="submit" className="mono">Apply</button>
       <Link href="/screener/calibration" className="faint mono">Reset</Link>
       <ScreenerStyles />
@@ -55,8 +58,8 @@ export function CalibrationTable({ rows, events }: { rows: CalRow[]; events: Map
   if (rows.length === 0) {
     return (
       <div className="scr-state">
-        <div className="mono">No calibration signals right now</div>
-        <div className="faint mono scr-detail">A row appears only when even the pessimistic end of a live bin&apos;s interval beats the ask plus fees.</div>
+        <div className="mono">No calibration signals worth trading right now</div>
+        <div className="faint mono scr-detail">A row appears only when even the pessimistic end of a live bin&apos;s interval beats the ask plus fees; rows under $1 expected are hidden unless you tick &ldquo;Show under $1&rdquo;.</div>
       </div>
     );
   }
@@ -66,7 +69,7 @@ export function CalibrationTable({ rows, events }: { rows: CalRow[]; events: Map
         <thead>
           <tr>
             <th>Market</th><th>Buy</th><th className="r">Ask</th><th className="r">Bin resolved</th>
-            <th className="r">n</th><th className="r">EV/sh</th><th className="r">Size</th>
+            <th className="r">n</th><th className="r">EV $</th><th className="r">EV/sh</th><th className="r">Size</th>
             <th className="r">Days</th><th className="r">Quote age</th><th>Status</th>
           </tr>
         </thead>
@@ -78,12 +81,15 @@ export function CalibrationTable({ rows, events }: { rows: CalRow[]; events: Map
               <tr key={r.id} className={r.tradable ? '' : 'scr-untradable'}>
                 <td>
                   <Link href={r.href} className="scr-link">{r.question}</Link>
+                  {r.polymarketUrl ? <> <a href={r.polymarketUrl} target="_blank" rel="noopener noreferrer" className="faint mono scr-pm" title="Open on Polymarket" data-field="polymarket">↗</a></> : null}
+                  {r.eventTitle && r.eventTitle !== r.question ? <div className="faint mono">{r.eventTitle}</div> : null}
                   {shared > 1 ? <span className="faint mono" title={CONCENTRATION_NOTE}> · {shared} rows in event</span> : null}
                 </td>
                 <td className="mono">{r.side}</td>
                 <td className="r mono">{r.ask.toFixed(3)}</td>
                 <td className="r mono">{p3(r.rate)} [{p3(r.lo)}–{p3(r.hi)}]</td>
                 <td className="r mono">{r.n?.toLocaleString('en-US') ?? '—'}</td>
+                <td className={`r mono ${r.evUsd > 0 && r.tradable ? 'is-up' : ''}`} data-field="ev-usd">${r.evUsd.toFixed(2)}</td>
                 <td className={`r mono ${r.evPerShare > 0 && r.tradable ? 'is-up' : ''}`}>{fmtCents(r.evPerShare)}</td>
                 <td className="r mono">{fmtUsd(r.sizeUsd)}</td>
                 <td className="r mono">{fmtDays(r.daysToEnd)}</td>

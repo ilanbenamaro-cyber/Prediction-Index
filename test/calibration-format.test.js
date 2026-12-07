@@ -14,6 +14,7 @@ test('header text is exact and carries the label', () => {
   assert.equal(calHeader({ binsVersion: 'ab12', marketCount: 104212, splitDate: '2025-07-01T00:00:00Z' }),
     'CALIBRATION · statistical, not guaranteed · bins vab12 · 104,212 resolved markets · split 2025-07-01');
   assert.equal(LABEL, 'statistical, not guaranteed');
+  assert.equal(calHeader({ binsVersion: null, marketCount: NaN, splitDate: null }), 'CALIBRATION · statistical, not guaranteed · no bins yet');
 });
 
 test('rows sorted by EV desc; tradable first; same-event rows counted', () => {
@@ -48,7 +49,18 @@ test('panel: collecting/unconfirmed show status and n only; live places the ask'
 });
 
 test('parseCalParams is strict', () => {
-  assert.deepEqual(parseCalParams({ category: 'sports', side: 'NO', min: '1.5', size: 'x', days: ' ', all: '1', junk: 'y' }),
+  assert.deepEqual(parseCalParams({ category: 'sports', side: 'NO', min: '1.5', size: 'x', days: ' ', all: '1', junk: 'y', small: '1' }),
     { category: 'sports', side: 'NO', minEvCents: 1.5, includeUntradable: true });
-  assert.deepEqual(parseCalParams({ category: 'nope', side: 'yes' }), {});
+  assert.deepEqual(parseCalParams({ category: 'nope', side: 'yes' }), { minEvUsd: 1 });
+});
+
+test('calibration dust: expected dollars below $1 hidden by default; sort by expected dollars; links', () => {
+  const big = sig('big', { evPerShare: 0.02, shares: 500 }); // $10
+  const tiny = sig('tiny', { evPerShare: 0.09, shares: 5 }); // $0.45
+  const { rows } = buildCalRows([{ signal: tiny }, { signal: big }], parseCalParams({}), NOW);
+  assert.deepEqual(rows.map((r) => r.id), ['big']);
+  const all = buildCalRows([{ signal: tiny }, { signal: big }], parseCalParams({ small: '1' }), NOW).rows;
+  assert.deepEqual(all.map((r) => r.id), ['big', 'tiny']);
+  assert.equal(toCalRow(sig('l', { eventSlug: 'nba-x', slug: 'lal' }), NOW).polymarketUrl, 'https://polymarket.com/event/nba-x/lal');
+  assert.equal(toCalRow(sig('l'), NOW).polymarketUrl, null);
 });

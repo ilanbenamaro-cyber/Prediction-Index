@@ -56,9 +56,9 @@ test('fmtAge', () => {
 });
 
 const rows = [
-  toRow(mk({ id: '1'.repeat(16), netPerShare: 0.05, tradable: true }), NOW),
+  toRow(mk({ id: '1'.repeat(16), netPerShare: 0.05, net: 5, tradable: true }), NOW),
   toRow(mk({ id: '2'.repeat(16), netPerShare: 0.2, tradable: false, reason: 'fee_unknown' }), NOW),
-  toRow(mk({ id: '3'.repeat(16), netPerShare: 0.1, family: 'threshold', shares: 1, daysToResolution: 400 }), NOW),
+  toRow(mk({ id: '3'.repeat(16), netPerShare: 0.1, net: 0.1, family: 'threshold', shares: 1, daysToResolution: 400 }), NOW),
 ];
 
 test('filters: untradable hidden by default, family, minNetCents, minSizeUsd, withinDays', () => {
@@ -70,9 +70,10 @@ test('filters: untradable hidden by default, family, minNetCents, minSizeUsd, wi
   assert.deepEqual(filterRows(rows, { withinDays: 60 }).map((r) => r.id), ['1'.repeat(16)]);
 });
 
-test('sort: netPerShare desc, untradable after tradable', () => {
+test('sort: net dollars desc (2026-12, was netPerShare), untradable after tradable', () => {
   const s = sortRows(rows);
-  assert.deepEqual(s.map((r) => r.id), ['3'.repeat(16), '1'.repeat(16), '2'.repeat(16)]);
+  // row 1: 0.05/sh on the fixture's shares beats row 3: 0.10/sh on 1 share
+  assert.deepEqual(s.map((r) => r.id), ['1'.repeat(16), '3'.repeat(16), '2'.repeat(16)]);
 });
 
 test('buildRows composes; scannedAt is max updated_at, null when empty', () => {
@@ -84,13 +85,13 @@ test('buildRows composes; scannedAt is max updated_at, null when empty', () => {
 });
 
 test('parseParams: strict, ignores junk', () => {
-  assert.deepEqual(parseParams({ family: 'deadline', min: '3', size: '100', days: '30', all: '1' }),
+  assert.deepEqual(parseParams({ family: 'deadline', min: '3', size: '100', days: '30', all: '1', small: '1' }),
     { family: 'deadline', minNetCents: 3, minSizeUsd: 100, withinDays: 30, includeUntradable: true });
-  assert.deepEqual(parseParams({ family: 'bogus', min: 'x' }), {});
+  assert.deepEqual(parseParams({ family: 'bogus', min: 'x' }), { minNetUsd: 1 }); // dust hidden by default (2026-12)
 });
 
 test('whitespace-only params are ignored, not parsed as 0', () => {
-  assert.deepEqual(parseParams({ min: '  ', size: ' ', days: '\t' }), {});
+  assert.deepEqual(parseParams({ min: '  ', size: ' ', days: '\t', small: '1' }), {});
 });
 
 test('small-value floors', () => {
@@ -106,6 +107,17 @@ test('isStale: older than 3 min (strict) or unparseable', () => {
   assert.equal(isStale(new Date(NOW - 180_001).toISOString(), NOW), true);
   assert.equal(isStale('garbage', NOW), true);
   assert.equal(isStale(new Date(NOW - 10_000).toISOString(), NOW), false);
+});
+
+test('dust: rows under $1 net are hidden only when minNetUsd is set (the page default)', () => {
+  assert.deepEqual(filterRows(rows, { minNetUsd: 1 }).map((r) => r.id), ['1'.repeat(16)]);
+  assert.equal(filterRows(rows, {}).length, 2);
+});
+
+test('event title prefers the stored gamma title; Polymarket link only with a slug', () => {
+  assert.equal(toRow(mk({ eventTitle: 'Hyperbeat FDV one day after launch?', eventSlug: 'hyperbeat-fdv' }), NOW).event, 'Hyperbeat FDV one day after launch?');
+  assert.equal(toRow(mk({ eventSlug: 'hyperbeat-fdv' }), NOW).polymarketUrl, 'https://polymarket.com/event/hyperbeat-fdv');
+  assert.equal(toRow(mk(), NOW).polymarketUrl, null);
 });
 
 test('stale row: never tradable, neutral status, hidden by default like untradable', () => {
