@@ -17,7 +17,8 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   const raw = await searchParams;
   const sp: Record<string, string | undefined> = {};
   for (const [k, v] of Object.entries(raw)) sp[k] = Array.isArray(v) ? v[0] : v;
-  if (sp.m) redirect(`/markets?m=${encodeURIComponent(sp.m)}`);
+  // old deep links: watchlist rows used numeric market ids, search used event slugs
+  if (sp.m) redirect(/^\d+$/.test(sp.m) ? `/watchlist?m=${sp.m}` : `/markets?m=${encodeURIComponent(sp.m)}`);
   const f = parseOppParams(sp);
   const nowMs = Date.now();
 
@@ -38,7 +39,17 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   }
 
   const v = buildOpportunities({ ...data, filters: f, nowMs });
-  const drawer = f.open ? await readDrawer(f.open) : null;
+  // a failing drawer read shows an error panel; it never takes the whole page down
+  let drawer: Awaited<ReturnType<typeof readDrawer>> = null;
+  let drawerError: string | null = null;
+  if (f.open) {
+    try {
+      drawer = await readDrawer(f.open);
+      if (!drawer) drawerError = 'This opportunity is no longer on record.';
+    } catch (e) {
+      drawerError = e instanceof Error ? e.message : 'unknown error';
+    }
+  }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rec: any = drawer ? ((drawer as any).edge ?? (drawer as any).signal) : null;
   const canonical = rec?.booksUsed ? canonicalJson(rec.booksUsed) : null;
@@ -46,7 +57,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   const showS = f.type !== 'guaranteed';
 
   return (
-    <div className={`opp-layout ${drawer ? 'has-drawer' : ''}`}>
+    <div className={`opp-layout ${drawer || drawerError ? 'has-drawer' : ''}`}>
       <div className="page-inner opp-main">
         <div className="opp-head">
           <div>
@@ -58,8 +69,10 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
             </div>
           </div>
           <div className="opp-live" data-field="scan-status">
-            <span className={`dot ${v.scan.live ? 'is-live' : 'is-stale'}`} aria-hidden="true" />
-            {v.scan.live ? 'live' : 'stale'} · scanned {v.scan.ageSec == null ? 'never' : `${fmtAge(v.scan.ageSec)} ago`}
+            <span className={`dot is-${v.scan.state}`} aria-hidden="true" />
+            {v.scan.state === 'unknown'
+              ? <>no open edges{v.scan.lastChangeSec != null ? ` · last change ${fmtAge(v.scan.lastChangeSec)} ago` : ''}</>
+              : <>{v.scan.state} · scanned {fmtAge(v.scan.ageSec)} ago</>}
           </div>
         </div>
         {v.scan.banner && <div className="opp-banner" role="alert">{v.scan.banner}</div>}
@@ -103,6 +116,13 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
         </section>
       </div>
       {drawer && <OppDrawer d={drawer} it={v.openItem} sp={sp} canonical={canonical} />}
+      {!drawer && drawerError && (
+        <aside className="opp-drawer" role="alert" data-field="drawer-error">
+          <div className="opp-drawer-head"><div className="tone-r">Details unavailable</div>
+            <a href={oppHref(sp, { open: undefined })} className="opp-close" aria-label="Close details">✕</a></div>
+          <div className="muted">{drawerError}</div>
+        </aside>
+      )}
     </div>
   );
 }

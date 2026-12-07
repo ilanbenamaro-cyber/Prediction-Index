@@ -84,11 +84,11 @@ export function OppChips({ sp }: { sp: SP }) {
   return (
     <nav className="opp-chips" aria-label="Filters">
       {CHIPS.map((c) => (
-        <Link key={c.label} href={oppHref(sp, { ...c.patch, open: undefined })} className={`chip ${c.on(sp) ? 'is-on' : ''}`}>{c.label}</Link>
+        <Link key={c.label} href={oppHref(sp, { ...c.patch, open: undefined })} className={`chip ${c.on(sp) ? 'is-on' : ''}`} aria-current={c.on(sp) ? 'true' : undefined}>{c.label}</Link>
       ))}
       <span className="chip-sep" aria-hidden="true" />
       {extra.map((c) => (
-        <Link key={c.label} href={oppHref(sp, { ...toggle(c.k, c.v), open: undefined })} className={`chip ${sp[c.k] === c.v ? 'is-on' : ''}`}>{c.label}</Link>
+        <Link key={c.label} href={oppHref(sp, { ...toggle(c.k, c.v), open: undefined })} className={`chip ${sp[c.k] === c.v ? 'is-on' : ''}`} aria-pressed={sp[c.k] === c.v}>{c.label}</Link>
       ))}
     </nav>
   );
@@ -133,6 +133,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
   const m = g ? mathsLine(rec) : null;
   const legs = it?.legs ?? (g ? rec.legs.map((l: any) => ({ side: l.side, label: l.question, ask: null, url: null })) : []);
   const tradeUrl = it?.url ?? null;
+  const tradable = it?.tradable === true; // stale or untradable: a quiet "View", never a green "Trade" (review 2026-12-07)
   return (
     <aside className="opp-drawer" aria-label="Opportunity details" data-field="drawer">
       <div className="opp-drawer-head">
@@ -190,10 +191,11 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
       {g && <div className="opp-drawer-sec tone-s opp-risk">{RESOLUTION_RISK_NOTE}</div>}
 
       {tradeUrl && (
-        <a className={`btn ${g ? 'btn-g' : 'btn-s'} btn-block`} href={tradeUrl} target="_blank" rel="noopener noreferrer">
-          {g && legs.length > 1 ? 'Trade the legs on Polymarket ↗' : 'Trade on Polymarket ↗'}
+        <a className={`btn ${!tradable ? 'btn-quiet' : g ? 'btn-g' : 'btn-s'} btn-block`} href={tradeUrl} target="_blank" rel="noopener noreferrer" data-field="drawer-trade">
+          {!tradable ? 'View on Polymarket ↗' : g && legs.length > 1 ? 'Trade the legs on Polymarket ↗' : 'Trade on Polymarket ↗'}
         </a>
       )}
+      {it && !tradable && <div className="tone-s opp-stab">{it.stale ? 'Stale quote: not tradable now.' : `Untradable: ${it.reason ?? 'unknown'}.`}</div>}
       <div className="opp-drawer-foot muted">
         <Link href={g ? `/edge/${rec.id}` : `/calibration/${encodeURIComponent(rec.marketId)}`}>Open full page</Link>
         {it?.stale ? ' · quote is stale' : ''}

@@ -105,3 +105,20 @@ test('market-page box and bins summary', () => {
   assert.deepEqual(forEvent(v, null), []);
   assert.deepEqual(binsSummary([{ status: 'live' }, { status: 'collecting' }, { status: 'collecting' }]), { live: 1, collecting: 2, unconfirmed: 0 });
 });
+
+test('review fixes: best ignores type/days chips; unknown scan state with no open edges; untradable count respects other filters', () => {
+  const rows = [edgeRow('a', { net: 12 }), edgeRow('b', { net: 4, tradable: false, reason: 'below_min_order', daysToResolution: 90 })];
+  const stat = buildOpportunities({ edgeRows: rows, calRows: [calRow('e')], filters: parseOppParams({ type: 'statistical' }), nowMs: NOW });
+  assert.equal(stat.best.valueUsd, 12); // a real $12 edge exists: the headline must not say "nothing"
+  assert.equal(stat.guaranteedCards.length, 0);
+  const days = buildOpportunities({ edgeRows: rows, filters: parseOppParams({ days: '10' }), nowMs: NOW });
+  // days chip: edge 'a' (30 days) is filtered from the list but is still the best edge overall
+  assert.equal(days.best.valueUsd, 12);
+  assert.equal(buildOpportunities({ edgeRows: rows, filters: parseOppParams({ days: '30' }), nowMs: NOW }).counts.hiddenUntradable, 0); // 'b' is excluded by days anyway
+  const none = buildOpportunities({ edgeRows: [], filters: parseOppParams({}), nowMs: NOW, lastEventAt: new Date(NOW - 120_000).toISOString() });
+  assert.equal(none.scan.state, 'unknown');
+  assert.equal(none.scan.banner, null);
+  assert.equal(none.scan.lastChangeSec, 120);
+  const dust = buildOpportunities({ edgeRows: [edgeRow('d', { net: 0.5 })], filters: parseOppParams({ small: '1' }), nowMs: NOW });
+  assert.equal(dust.best, null); // the headline never celebrates dust, even when dust is shown
+});

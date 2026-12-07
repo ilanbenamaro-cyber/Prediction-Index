@@ -580,13 +580,14 @@ a:hover { text-decoration: underline; }
   .topbar { padding: 0 var(--sp-3); gap: var(--sp-2); }
   .topnav, .topbar-user { display: none; }
   .topbar-search { max-width: none; }
-  .page-inner { padding: var(--sp-4) var(--sp-3) calc(var(--bottombar-h) + var(--sp-6)); }
+  .page-inner { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
+  .page { padding-bottom: var(--bottombar-h); } /* every page clears the fixed bottom nav (review 2026-12-07) */
   .bottombar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: var(--bottombar-h);
     justify-content: space-around; align-items: center; background: rgba(15, 17, 21, 0.96);
     border-top: 1px solid var(--border); backdrop-filter: blur(8px); }
   .bottombar a { color: var(--text-muted); font-size: var(--fs-micro); font-weight: 600; padding: var(--sp-2); }
   .bottombar a.is-active { color: var(--text); }
-  .wl-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; padding-bottom: var(--bottombar-h); }
+  .wl-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
   .rail { border-right: none; border-bottom: 1px solid var(--border); max-height: 42vh; }
   .detail { overflow: visible; }
 }
@@ -680,6 +681,7 @@ a:hover { text-decoration: underline; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 .dot.is-live { background: var(--c-high); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.15); }
 .dot.is-stale { background: var(--c-low); }
+.dot.is-unknown { background: var(--text-faint); }
 
 .opp-layout { display: grid; grid-template-columns: 1fr; }
 .opp-layout.has-drawer { grid-template-columns: 1fr minmax(340px, 400px); }
@@ -775,7 +777,7 @@ a:hover { text-decoration: underline; }
 .how-card li { margin: 6px 0; }
 @media (max-width: 860px) {
   .mkt-layout { grid-template-columns: 1fr; }
-  .mkt-side { padding: 0 var(--sp-3) calc(var(--bottombar-h) + var(--sp-6)); }
+  .mkt-side { padding: 0 var(--sp-3) var(--sp-6); }
   .how-card { padding: var(--sp-3) var(--sp-4); }
 }
 

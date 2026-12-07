@@ -52,7 +52,13 @@ export function KeyboardShortcuts() {
         const overlay = document.querySelector('[data-field="search-overlay"]');
         emit(KBD.escape); // close the search overlay + clear rail focus
         // nothing open → deselect the current market (stay on the same page; drop ?m= / ?open=)
-        if (!overlay && (pathname === '/watchlist' || pathname === '/markets' || pathname === '/')) router.push(pathname);
+        if (!overlay && (pathname === '/watchlist' || pathname === '/markets' || pathname === '/')) {
+          // keep the page's filters; drop only the selection (?m=) and the open drawer (?open=)
+          const q = new URLSearchParams(window.location.search);
+          q.delete('m'); q.delete('open');
+          const rest = q.toString();
+          router.push(rest ? `${pathname}?${rest}` : pathname, { scroll: false });
+        }
         return;
       }
       // Leave modifier combos (⌘K …) and typing to their own handlers.
