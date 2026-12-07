@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectEdges, canonicalJson, edgeId } from '../core/edges/detect.js';
+import { detectEdges, canonicalJson, edgeId, deadlinePairVerified, DEADLINE_CREATION_TOLERANCE_MS } from '../core/edges/detect.js';
 import { normalizeAsks, walkBasket } from '../core/edges/book.js';
 import { createHash } from 'node:crypto';
 import { validateEdge } from '../core/edges/validate.js';
@@ -24,7 +24,7 @@ test('deadline contradiction is found', () => {
   assert.deepEqual(e.legs.map((l) => [l.marketId, l.side]), [['m2', 'YES'], ['m1', 'NO']]);
   assert.equal(e.perShareCost, 0.87);
   assert.equal(e.netPerShare, 0.13);
-  // deadline family is gated: detected, stored, shown — never tradable in phase 1
+  // without allow-list evidence the deadline family stays gated: detected, stored, shown, not tradable
   assert.equal(e.tradable, false);
   assert.equal(e.reason, 'deadline_unverified');
   assert.equal(e.computedAt, NOW.toISOString());
@@ -175,22 +175,85 @@ test('past_end_date: past -> untradable, future -> tradable, fee_unknown wins, s
   assert.equal(detectEdges(nullEnd, books, opts)[0].tradable, true);
 });
 
-test('deadline family: always untradable deadline_unverified; precedence fee_unknown > past_end_date > deadline_unverified', () => {
+test('deadline family (no allow-list fields): untradable deadline_unverified; precedence fee_unknown > past_end_date > deadline_unverified', () => {
   const books = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
   const [d] = detectEdges(deadline(), books, opts);
   assert.equal(d.tradable, false);
   assert.equal(d.reason, 'deadline_unverified');
+  assert.equal(d.deadlineVerified, false);
   assert.deepEqual(validateEdge(d), { ok: true });
   assert.equal(detectEdges(deadline(), books, { feeFnOf: () => null, now: NOW })[0].reason, 'fee_unknown');
   const past = deadline(); past.legs.forEach((l) => { l.endDate = '2026-11-01T00:00:00Z'; });
   assert.equal(detectEdges(past, books, opts)[0].reason, 'past_end_date');
-  // deadline beats below_min_order and net_not_positive
+  // unverified deadline beats below_min_order and net_not_positive
   const small = new Map([['n1', book(0.42, 1)], ['y2', { ...book(0.45, 1), min_order_size: '5' }]]);
   assert.equal(detectEdges(deadline(), small, { feeFnOf: () => () => 0.1, now: NOW })[0].reason, 'deadline_unverified');
-  // the same books on a threshold board are tradable
+  // the same books on a threshold board are tradable, and threshold edges carry no deadlineVerified
   const [t] = detectEdges(threshold(), thrBooks(), opts);
   assert.equal(t.tradable, true);
   assert.equal(t.reason, null);
+  assert.equal('deadlineVerified' in t, false);
+});
+
+// allow-list (design docs/2026-12-deadline-allowlist-design-review.md): rulesWindow + creation order per pair
+const T0 = Date.parse('2026-11-24T02:14:00Z');
+const MIN = 60_000;
+const allowed = ({ rulesWindow = true, early = [T0, T0], late = [T0, T0] } = {}) => {
+  const s = deadline();
+  s.rulesWindow = rulesWindow;
+  [s.legs[0].createdLo, s.legs[0].createdHi] = early; // leg 1 = earlier deadline (NO side)
+  [s.legs[1].createdLo, s.legs[1].createdHi] = late;  // leg 2 = later deadline (YES side)
+  return s;
+};
+const dlBooks = () => new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+
+test('verified deadline pair (window rules, same-batch creation) is tradable', () => {
+  const [d] = detectEdges(allowed(), dlBooks(), opts);
+  assert.equal(d.deadlineVerified, true);
+  assert.equal(d.tradable, true);
+  assert.equal(d.reason, null);
+  assert.deepEqual(validateEdge(d), { ok: true });
+  // the allow-list never changes identity or the books hash
+  const [u] = detectEdges(deadline(), dlBooks(), opts);
+  assert.equal(d.id, u.id);
+  assert.equal(d.booksSha256, u.booksSha256);
+});
+
+test('creation order: later-deadline leg created 5 min after the early one -> verified; 11 min -> unverified', () => {
+  assert.equal(detectEdges(allowed({ late: [T0 + 5 * MIN, T0 + 5 * MIN] }), dlBooks(), opts)[0].deadlineVerified, true);
+  const [d] = detectEdges(allowed({ late: [T0 + 11 * MIN, T0 + 11 * MIN] }), dlBooks(), opts);
+  assert.equal(d.deadlineVerified, false);
+  assert.equal(d.reason, 'deadline_unverified');
+  // the bound is on the late leg's MAX vs the early leg's MIN (conservative)
+  assert.equal(detectEdges(allowed({ early: [T0, T0 + 20 * MIN], late: [T0 + 9 * MIN, T0 + 11 * MIN] }), dlBooks(), opts)[0].deadlineVerified, false);
+  assert.equal(detectEdges(allowed({ late: [T0 + 10 * MIN, T0 + 10 * MIN] }), dlBooks(), opts)[0].deadlineVerified, true);
+});
+
+test('creation order: later-deadline leg created a day EARLIER -> verified', () => {
+  assert.equal(detectEdges(allowed({ late: [T0 - 1440 * MIN, T0 - 1440 * MIN] }), dlBooks(), opts)[0].deadlineVerified, true);
+});
+
+test('unverified: rulesWindow false, missing creation range, or an old structure without allow-list fields', () => {
+  assert.equal(detectEdges(allowed({ rulesWindow: false }), dlBooks(), opts)[0].reason, 'deadline_unverified');
+  assert.equal(detectEdges(allowed({ early: [null, null] }), dlBooks(), opts)[0].reason, 'deadline_unverified');
+  assert.equal(detectEdges(allowed({ late: [T0, null] }), dlBooks(), opts)[0].reason, 'deadline_unverified');
+  const old = deadline(); old.legs.forEach((l) => { l.createdLo = T0; l.createdHi = T0; }); // no rulesWindow
+  assert.equal(detectEdges(old, dlBooks(), opts)[0].deadlineVerified, false);
+});
+
+test('verified deadline falls through to below_min_order / net_not_positive; fee_unknown still first', () => {
+  const small = new Map([['n1', book(0.42, 1)], ['y2', { ...book(0.45, 1), min_order_size: '5' }]]);
+  assert.equal(detectEdges(allowed(), small, opts)[0].reason, 'below_min_order');
+  assert.equal(detectEdges(allowed(), dlBooks(), { feeFnOf: () => null, now: NOW })[0].reason, 'fee_unknown');
+  const thin = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
+  assert.equal(detectEdges(allowed(), thin, { feeFnOf: () => () => 0.2, now: NOW })[0].reason, 'net_not_positive');
+});
+
+test('deadlinePairVerified + tolerance constant are exported for the gate', () => {
+  assert.equal(DEADLINE_CREATION_TOLERANCE_MS, 600000);
+  const s = allowed();
+  assert.equal(deadlinePairVerified(s, s.legs[1], s.legs[0]), true);
+  assert.equal(deadlinePairVerified({ ...s, rulesWindow: false }, s.legs[1], s.legs[0]), false);
 });
 
 test('minimum order size: 0.89 shares vs min 5 -> below_min_order; enough size -> tradable', () => {
