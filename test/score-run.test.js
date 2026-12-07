@@ -59,10 +59,11 @@ test('never-counted edge -> one anchor row from the anchor event', async () => {
   assert.equal(calls.insert[0][0].eventSeq, 3);
 });
 
-test('not counted and no anchor -> no candidate', async () => {
+test('not counted and no anchor -> no candidate, counted as an error (D20)', async () => {
   const { deps, calls, opts } = mk({ logs: [log('a', [ev(3, edgePayload({ tradable: false }))], null)] });
   const r = await runScore(deps, opts());
   assert.equal(r.candidates, 0);
+  assert.equal(r.errors, 1);
   assert.equal(calls.closed.length, 0);
   assert.equal(calls.insert.length, 0);
 });
@@ -246,4 +247,79 @@ test('a malformed payload is counted in errors, others still scored', async () =
   assert.equal(r.errors, 1);
   assert.equal(r.scored, 1);
   assert.equal(calls.insert[0].length, 1); // valid rows still written when errors > 0
+});
+
+// ---- final-review fix wave ----
+import { selectCandidates, isDue } from '../lib/score-run.mjs';
+import { EMPTY_LEGS_SHA256 } from '../lib/record-supersede.mjs';
+
+test('F1: anchor-basis exclusion carries to the qualified row once the signal qualifies (settled -> would-be numbers)', async () => {
+  const live = new Map([['edge|a|anchor', { id: 4, status: 'excluded', pnl: 0.5, reason: 'owner: wash', legCount: 2 }]]);
+  const logs = [log('a', [ev(3, edgePayload({ tradable: false })), ev(6, edgePayload(), 'resized')], 3)];
+  const { deps, calls, opts } = mk({ logs, live });
+  const r = await runScore(deps, opts());
+  assert.equal(r.scored, 0);
+  assert.equal(r.exclusionsCarried, 1);
+  const row = calls.insert[0][0];
+  assert.equal(row.basis, 'qualified');
+  assert.equal(row.eventSeq, 6);
+  assert.equal(row.status, 'excluded');
+  assert.equal(row.reason, 'owner: wash');
+  assert.equal(row.supersedes ?? null, null); // a different key: nothing to supersede
+  assert.equal(row.result.status, 'scored'); // honest would-be P&L kept
+});
+
+test('F1: anchor-basis exclusion + qualified legs still open -> pre-resolution excluded row written now', async () => {
+  const live = new Map([['edge|a|anchor', { id: 4, status: 'excluded', pnl: null, reason: 'owner: wash', legCount: 0 }]]);
+  const logs = [log('a', [ev(3, edgePayload({ tradable: false })), ev(6, edgePayload(), 'resized')], 3)];
+  const { deps, calls, opts } = mk({ logs, live, markets: () => new Map() });
+  const r = await runScore(deps, opts());
+  assert.equal(r.open, 0);
+  assert.equal(r.exclusionsCarried, 1);
+  const row = calls.insert[0][0];
+  assert.equal(row.basis, 'qualified');
+  assert.equal(row.status, 'excluded');
+  assert.equal(row.reason, 'owner: wash');
+  assert.deepEqual(row.result.legs, []);
+  assert.equal(row.result.resolutionSha256, EMPTY_LEGS_SHA256);
+  assert.notEqual(row.result.status, 'scored'); // toRow keeps money only for 'scored': all money null
+});
+
+test('F1: a non-excluded anchor row does not mark the qualified candidate', () => {
+  const live = new Map([['edge|a|anchor', { id: 4, status: 'scored', pnl: 0.5, reason: null, legCount: 2 }]]);
+  const logs = [log('a', [ev(3, edgePayload({ tradable: false })), ev(6, edgePayload(), 'resized')], 3)];
+  const { candidates } = selectCandidates(logs, live);
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].inherited, null);
+});
+
+test('M1 (D20): events but no anchor row and no qualifying event -> error, not a silent skip', () => {
+  const sel = selectCandidates([log('a', [ev(3, edgePayload({ tradable: false }))], null)], new Map());
+  assert.equal(sel.candidates.length, 0);
+  assert.equal(sel.errors, 1);
+  assert.match(sel.bad[0], /edge\|a: .*no anchor/);
+});
+
+test('F5: isDue — calibration endDate, edge computedAt + daysToResolution, unknown => due', () => {
+  const now = NOW;
+  assert.equal(isDue('calibration', { endDate: new Date(now - DAY).toISOString() }, now), true);
+  assert.equal(isDue('calibration', { endDate: new Date(now + DAY).toISOString() }, now), false);
+  assert.equal(isDue('calibration', {}, now), true);
+  assert.equal(isDue('edge', { computedAt: new Date(now - 3 * DAY).toISOString(), daysToResolution: 2 }, now), true);
+  assert.equal(isDue('edge', { computedAt: new Date(now - 1 * DAY).toISOString(), daysToResolution: 2 }, now), false);
+  assert.equal(isDue('edge', { computedAt: new Date(now).toISOString(), daysToResolution: null }, now), true);
+  assert.equal(isDue('edge', { daysToResolution: 5 }, now), true);
+});
+
+test('F5: due candidates are processed before not-due ones (3 not-due + 1 due, maxSignals 1)', async () => {
+  const future = { computedAt: new Date(NOW).toISOString(), daysToResolution: 30 };
+  const past = { computedAt: new Date(NOW - 10 * DAY).toISOString(), daysToResolution: 1 };
+  const logs = [log('n1', [ev(1, edgePayload(future))], 1), log('n2', [ev(2, edgePayload(future))], 2),
+    log('due', [ev(3, edgePayload(past))], 3), log('n3', [ev(4, edgePayload(future))], 4)];
+  for (let h = 0; h < 4; h++) { // whatever the rotation offset, the due one goes first
+    const { deps, calls, opts } = mk({ logs });
+    const r = await runScore(deps, opts({ maxSignals: 1, now: NOW + h * 3_600_000 }));
+    assert.equal(r.remaining, 3);
+    assert.equal(calls.insert[0][0].signalId, 'due', `hour ${h}`);
+  }
 });
