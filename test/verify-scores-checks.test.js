@@ -7,7 +7,7 @@ import { scoreSignal } from '../core/record/score.js';
 import { toRow } from '../lib/record-store.mjs';
 import {
   checkScoreRow, checkQualifying, checkUnscored, awaitingList, summaryLine, checkDuplicates, liveCounts, evaluateCandidates, checkLogCounts, checkCountAtLeast,
-  EMPTY_LEGS_SHA256, UNSCORED_MAX_MS,
+  EMPTY_LEGS_SHA256, UNSCORED_MAX_MS, checkExclusionCarried,
 } from '../lib/verify-scores-checks.mjs';
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
@@ -108,6 +108,35 @@ test('superseded row: only self-consistency (hash of stored legs), no gamma repl
   assert.match(checkScoreRow(bad, edgePayload(), now, { superseded: true }).failures.join('\n'), /resolution_sha256/);
 });
 
+test('M3: gamma metadata changed but the outcome is identical -> AMBER, not a failure', () => {
+  const row = stored('edge', edgePayload(), bothFinal());
+  const meta = markets({ ...final('m1', '["1","0"]'), closedTime: gammaTime(NOW - 2 * DAY), resolutionStatus: 'resolved' },
+    { ...final('m2', '["1","0"]'), outcomes: '["Yes", "No"]' });
+  const r = checkScoreRow(row, edgePayload(), meta);
+  assert.deepEqual(r.failures, []);
+  assert.equal(r.amber.length, 1);
+  assert.match(r.amber[0], /metadata changed, outcome identical/);
+});
+
+test('M3: a changed outcome stays FAIL "resolution changed — correction needed" (no amber)', () => {
+  const row = stored('edge', edgePayload(), bothFinal());
+  const r = checkScoreRow(row, edgePayload(), markets({ ...final('m1', '["0","1"]'), closedTime: gammaTime(NOW - 2 * DAY) }, final('m2', '["1","0"]')));
+  assert.equal(r.failures.length, 1);
+  assert.match(r.failures[0], /resolution changed — correction needed/);
+  assert.deepEqual(r.amber, []);
+  // void <-> final is an outcome change too
+  const v = checkScoreRow(row, edgePayload(), markets(final('m1', '["0.5","0.5"]'), final('m2', '["1","0"]')));
+  assert.match(v.failures.join('\n'), /resolution changed — correction needed/);
+});
+
+test('M3: excluded row with would-be numbers: metadata-only change -> AMBER', () => {
+  const row = stored('edge', edgePayload(), bothFinal(), { status: 'excluded', reason: 'operator: x' });
+  const meta = markets({ ...final('m1', '["1","0"]'), umaResolutionStatus: null, resolutionStatus: 'resolved' }, final('m2', '["1","0"]'));
+  const r = checkScoreRow(row, edgePayload(), meta);
+  assert.deepEqual(r.failures, []);
+  assert.match(r.amber.join('\n'), /metadata changed, outcome identical/);
+});
+
 // excluded rows: not replayed for status; numbers must be honest
 test('pre-resolution exclusion: legs [] + empty-legs hash + null money passes even with open legs', () => {
   assert.equal(EMPTY_LEGS_SHA256, sha(canonicalJson([])));
@@ -143,12 +172,45 @@ test('qualifying: unsorted input is sorted first; no qualifying event -> failure
   assert.match(checkQualifying({ kind: 'edge', signal_id: 'a', basis: 'qualified', event_seq: 2 }, dust).failures.join('\n'), /no qualifying event/);
 });
 
-test('anchor row: event_seq must equal the anchor seq, and no qualifying event may exist', () => {
+test('anchor row: event_seq must equal the anchor seq', () => {
   const events = [ev(2, edgePayload({ tradable: false }))];
   const row = { kind: 'edge', signal_id: 'a', basis: 'anchor', event_seq: 2 };
   assert.deepEqual(checkQualifying(row, events, 2).failures, []);
   assert.match(checkQualifying({ ...row, event_seq: 3 }, events, 2).failures.join('\n'), /anchor seq 2/);
-  assert.match(checkQualifying(row, [ev(2, edgePayload())], 2).failures.join('\n'), /qualifying event exists/);
+});
+
+test('F1: anchor row of a signal that later qualified is history, not a failure (event_seq still = anchor seq)', () => {
+  const events = [ev(2, edgePayload({ tradable: false })), ev(5, edgePayload(), 'resized')];
+  const row = { kind: 'edge', signal_id: 'a', basis: 'anchor', event_seq: 2 };
+  assert.deepEqual(checkQualifying(row, events, 2).failures, []);
+  assert.match(checkQualifying({ ...row, event_seq: 5 }, events, 2).failures.join('\n'), /event_seq 5 != anchor seq 2/);
+});
+
+test('F1: anchor-basis exclusion whose qualified live row is not excluded -> failure', () => {
+  const t = (rows) => new Map(rows.map((r) => [`${r.kind}|${r.signal_id}|${r.basis}`, r]));
+  const anEx = { id: 4, kind: 'edge', signal_id: 'a', basis: 'anchor', status: 'excluded', reason: 'wash' };
+  const qScored = { id: 9, kind: 'edge', signal_id: 'a', basis: 'qualified', status: 'scored', reason: null };
+  const f = checkExclusionCarried(t([anEx, qScored])).failures;
+  assert.equal(f.length, 1);
+  assert.match(f[0], /edge\|a\|qualified #9.*anchor-basis exclusion #4.*not excluded/);
+  assert.deepEqual(checkExclusionCarried(t([anEx, { ...qScored, status: 'excluded', reason: 'wash' }])).failures, []);
+  assert.deepEqual(checkExclusionCarried(t([anEx])).failures, []); // no qualified row yet: the scorer writes it
+  assert.deepEqual(checkExclusionCarried(t([{ ...anEx, status: 'scored' }, qScored])).failures, []);
+});
+
+test('M1 (D20): events but no anchor row and no qualifying event -> gate failure line', () => {
+  const r = checkUnscored(evaluateCandidates([{ kind: 'edge', signalId: 'z', events: [ev(3, edgePayload({ tradable: false }))], anchorSeq: null }],
+    new Map(), bothFinal(), NOW), bothFinal(), NOW, null);
+  assert.equal(r.failures.length, 1);
+  assert.match(r.failures[0], /edge\|z: .*no anchor/);
+});
+
+test('F1: an inherited (carried) exclusion candidate with open legs is not counted open', () => {
+  const live = new Map([['edge|a|anchor', { id: 4, status: 'excluded', pnl: null, reason: 'w', legCount: 0 }]]);
+  const logs = [{ kind: 'edge', signalId: 'a', events: [ev(2, edgePayload({ tradable: false })), ev(5, edgePayload(), 'resized')], anchorSeq: 2 }];
+  const r = checkUnscored(evaluateCandidates(logs, live, new Map(), NOW), new Map(), NOW, null);
+  assert.deepEqual(r.failures, []);
+  assert.equal(r.open, 0);
 });
 
 // ---------------------------------------------------------------- checkUnscored / awaitingList
@@ -212,18 +274,27 @@ test('checkDuplicates: two live rows for one key -> failure', () => {
   assert.match(checkDuplicates([{ key: 'edge|a|qualified', ids: [1, 2] }]).failures[0], /edge\|a\|qualified.*1, 2/);
 });
 
-test('liveCounts: excluded rows are skipped by the replay but counted', () => {
+test('liveCounts: by basis; excluded rows are skipped by the replay but counted', () => {
   const tails = new Map([
-    ['edge|a|qualified', { status: 'scored' }], ['edge|b|qualified', { status: 'void' }],
-    ['edge|c|qualified', { status: 'excluded' }], ['edge|d|anchor', { status: 'scored' }],
+    ['edge|a|qualified', { basis: 'qualified', status: 'scored' }], ['edge|b|qualified', { basis: 'qualified', status: 'void' }],
+    ['edge|c|qualified', { basis: 'qualified', status: 'excluded' }], ['edge|d|anchor', { basis: 'anchor', status: 'scored' }],
   ]);
-  assert.deepEqual(liveCounts(tails), { scored: 2, void: 1, excluded: 1 });
+  assert.deepEqual(liveCounts(tails), { qualified: { scored: 1, void: 1, excluded: 1 }, anchor: { scored: 1, void: 0, excluded: 0 } });
 });
 
-test('summaryLine: PASS / FAIL with counts', () => {
-  const c = { scored: 3, void: 1, excluded: 2, open: 4, awaiting: 1 };
-  assert.equal(summaryLine({ failures: [], ...c }), 'PASS (3 scored, 1 void, 2 excluded, 4 open, 1 awaiting)');
-  assert.equal(summaryLine({ failures: ['x', 'y'], ...c }), 'FAIL (2 check(s) failed; 3 scored, 1 void, 2 excluded, 4 open, 1 awaiting)');
+test('M2: summaryLine splits counts by basis', () => {
+  const c = { qualified: { scored: 3, void: 1, excluded: 2, open: 4 }, anchor: { scored: 5, void: 0, excluded: 1, open: 2 }, awaiting: 1 };
+  assert.equal(summaryLine({ failures: [], ...c }),
+    'PASS (qualified: 3 scored, 1 void, 2 excluded, 4 open · anchor: 5 scored, 0 void, 1 excluded, 2 open, 1 awaiting)');
+  assert.equal(summaryLine({ failures: ['x', 'y'], ...c }),
+    'FAIL (2 check(s) failed; qualified: 3 scored, 1 void, 2 excluded, 4 open · anchor: 5 scored, 0 void, 1 excluded, 2 open, 1 awaiting)');
+});
+
+test('M2: checkUnscored splits open by basis', () => {
+  const logs = [log('q', [ev(3, edgePayload())], 3), log('n', [ev(4, edgePayload({ tradable: false }))], 4)];
+  const r = unscored(logs, new Map(), new Map(), NOW, null);
+  assert.deepEqual(r.openByBasis, { qualified: 1, anchor: 1 });
+  assert.equal(r.open, 2);
 });
 
 // ---------------------------------------------------------------- script is read-only by construction

@@ -7,7 +7,9 @@
 // fail; gamma changed since scoring = "resolution changed — correction needed"); every row's stored hash is the hash
 // of its stored legs; excluded rows are not replayed for status but any numbers must equal the fresh score, and a
 // pre-resolution exclusion carries the empty-legs hash; the scored event really is the earliest qualifying one (anchor
-// seq for basis anchor); no duplicate live rows; no candidate with all legs settled left unscored > 24 h after its
+// seq for basis anchor; an anchor row of a signal that later qualified is history); an anchor-basis exclusion
+// carried to the qualified live row (exclusion is per signal); gamma metadata changed with an identical outcome is
+// AMBER; a signal with events but no anchor and no qualifying event fails (D20); no duplicate live rows; no candidate with all legs settled left unscored > 24 h after its
 // newest leg closed (ruling R7); awaiting (closed > 7 days, not settled) listed AMBER, never a failure.
 // Count cross-check: count:'exact' on signal_scores, the opened/resized events and the anchors (edge + calibration) is
 // taken FIRST, before any paged read; each paged total must be >= its count. These tables only grow while the gate
@@ -15,7 +17,8 @@
 // false-FAIL; a truncated read still fails (paged < exact). Insert-only tables never shift a page start past an
 // unread row (an insert can only make a later page re-read a row), so >= is sound.
 // No writes anywhere: the client is wrapped by readOnlyGuard (always on), and gamma is only read (public GET).
-// Final line: "PASS (N scored, V void, X excluded, O open, A awaiting)" or "FAIL (...)".
+// Final line: "PASS (qualified: N scored, V void, X excluded, O open · anchor: N scored, V void, X excluded, O open,
+// A awaiting)" or "FAIL (...)".
 // Exit (D19): 0 all passed · 1 real failure · 2 not run by design (env / tables missing) + recipe.
 
 import { createClient } from '@supabase/supabase-js';
@@ -27,7 +30,7 @@ import { readSignalLogs, chainTails, liveSummary, scoreKey } from '../lib/record
 import { createPoller } from '../lib/ingest/poller.mjs';
 import {
   checkScoreRow, checkQualifying, checkUnscored, awaitingList, checkDuplicates, liveCounts, legMarketIds, summaryLine,
-  evaluateCandidates, checkLogCounts,
+  evaluateCandidates, checkLogCounts, checkExclusionCarried,
 } from '../lib/verify-scores-checks.mjs';
 
 const TABLES = ['signal_scores', 'edge_events', 'edge_anchors'];
@@ -58,9 +61,11 @@ if (probeErrors.length) { console.error(`[verify-scores] FAIL: probe errors:\n  
 const failures = [];
 const notes = [];
 const amber = [];
-const absorb = (r) => { failures.push(...r.failures); notes.push(...(r.notes ?? [])); };
+const absorb = (r) => { failures.push(...r.failures); notes.push(...(r.notes ?? [])); amber.push(...(r.amber ?? [])); };
 const nowMs = Date.now();
-const totals = { scored: 0, void: 0, excluded: 0, open: 0, awaiting: 0 };
+const totals = {
+  qualified: { scored: 0, void: 0, excluded: 0, open: 0 }, anchor: { scored: 0, void: 0, excluded: 0, open: 0 }, awaiting: 0,
+};
 
 try {
   // 1. every exact count first (tables only grow during the run; compare paged >= exact afterwards)
@@ -101,7 +106,10 @@ try {
 
   const { tails, duplicates } = chainTails(rows);
   absorb(checkDuplicates(duplicates));
-  Object.assign(totals, liveCounts(tails));
+  const lc = liveCounts(tails);
+  Object.assign(totals.qualified, lc.qualified);
+  Object.assign(totals.anchor, lc.anchor);
+  absorb(checkExclusionCarried(tails));
   const live = new Map([...tails].map(([k, r]) => [k, liveSummary(r)]));
   const liveIds = new Set([...tails.values()].map((r) => Number(r.id)));
 
@@ -127,7 +135,8 @@ try {
   const evaluated = evaluateCandidates(logs, live, markets, nowMs);
   const u = checkUnscored(evaluated, markets, nowMs, scoredAtMax);
   absorb(u);
-  totals.open = u.open;
+  totals.qualified.open = u.openByBasis.qualified;
+  totals.anchor.open = u.openByBasis.anchor;
   totals.awaiting = u.awaiting;
   amber.push(...awaitingList(evaluated, markets));
 } catch (e) {
