@@ -26,6 +26,22 @@ function tokenOf(leg, side) {
   return side === 'YES' ? leg.yesToken : leg.noToken;
 }
 
+/** Deadline allow-list (docs/2026-12-deadline-allowlist-design-review.md): legs created in one batch differ by
+ *  seconds in no fixed order; a later-deadline leg created more than this after the early one can miss an event. */
+export const DEADLINE_CREATION_TOLERANCE_MS = 10 * 60_000;
+
+/** A deadline pair (YES on the later-deadline leg, NO on the earlier one) nests only if the board's rules define a
+ *  growing window AND both legs were created in one batch (all createdAt/startDate within the tolerance). */
+export function deadlinePairVerified(structure, yesLeg, noLeg) {
+  if (structure?.rulesWindow !== true) return false;
+  const v = [yesLeg?.createdLo, yesLeg?.createdHi, noLeg?.createdLo, noLeg?.createdHi];
+  if (!v.every((x) => typeof x === 'number' && Number.isFinite(x))) return false;
+  // symmetric: both legs' creation intervals fit in one tolerance span (rules can anchor on the state "at market
+  // creation", so a later-deadline leg created EARLIER is not a safe superset either — final review 2026-12-07)
+  const span = Math.max(yesLeg.createdHi, noLeg.createdHi) - Math.min(yesLeg.createdLo, noLeg.createdLo);
+  return span <= DEADLINE_CREATION_TOLERANCE_MS;
+}
+
 /** Candidate baskets: arrays of { leg, side } plus the payout. */
 function candidates(structure, hasAsk) {
   const { family, legs } = structure;
@@ -33,7 +49,8 @@ function candidates(structure, hasAsk) {
   if (family === 'deadline') {
     for (let i = 0; i < legs.length; i++)
       for (let j = i + 1; j < legs.length; j++)
-        out.push({ payout: 1, picks: [{ leg: legs[j], side: 'YES' }, { leg: legs[i], side: 'NO' }] });
+        out.push({ payout: 1, picks: [{ leg: legs[j], side: 'YES' }, { leg: legs[i], side: 'NO' }],
+          deadlineVerified: deadlinePairVerified(structure, legs[j], legs[i]) });
   } else if (family === 'threshold') {
     const below = structure.direction === 'below';
     for (let i = 0; i < legs.length; i++)
@@ -59,11 +76,11 @@ function minOrderOf(book) {
 }
 
 /** Untradable reason, in precedence order; null when tradable (or net simply positive). */
-function reasonOf({ feeUnknown, pastEnd, family, belowMin, netPositive }) {
+function reasonOf({ feeUnknown, pastEnd, family, deadlineVerified, belowMin, netPositive }) {
   if (feeUnknown) return 'fee_unknown';
   if (pastEnd) return 'past_end_date';
-  // deadline wording ("be above $X by", "be CEO by") can be point-in-time: nesting is unverifiable from text
-  if (family === 'deadline') return 'deadline_unverified';
+  // deadline nesting is unverifiable unless the allow-list verified this pair (rules window + creation order)
+  if (family === 'deadline' && deadlineVerified !== true) return 'deadline_unverified';
   if (belowMin) return 'below_min_order';
   return netPositive ? null : 'net_not_positive';
 }
@@ -84,7 +101,7 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
   const hasAsk = (token) => ladderOf(token) !== null;
 
   const edges = [];
-  for (const { payout, picks } of candidates(structure, hasAsk)) {
+  for (const { payout, picks, deadlineVerified } of candidates(structure, hasAsk)) {
     const tokens = picks.map((p) => tokenOf(p.leg, p.side));
     const ls = tokens.map(ladderOf);
     if (ls.some((l) => l === null)) continue;
@@ -107,7 +124,7 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
     const mins = tokens.map((t) => minOrderOf(books.get(t))).filter((x) => x !== null);
     const minOrderShares = mins.length ? Math.max(...mins) : null;
     const belowMin = minOrderShares !== null && walk.shares < minOrderShares;
-    const reason = reasonOf({ feeUnknown, pastEnd, family: structure.family, belowMin, netPositive: walk.net > 0 });
+    const reason = reasonOf({ feeUnknown, pastEnd, family: structure.family, deadlineVerified, belowMin, netPositive: walk.net > 0 });
     const tradable = reason === null;
     edges.push({
       id: edgeId(structure.family, structure.eventId, legs),
@@ -128,6 +145,7 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
       minOrderShares,
       tradable,
       reason,
+      ...(structure.family === 'deadline' ? { deadlineVerified: deadlineVerified === true } : {}),
       booksSha256: sha256(canonicalJson(walk.booksTouched)),
       booksUsed: walk.booksTouched,
       computedAt,

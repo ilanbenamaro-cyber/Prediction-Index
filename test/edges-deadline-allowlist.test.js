@@ -1,0 +1,166 @@
+// Deadline allow-list (design docs/2026-12-deadline-allowlist-design-review.md): the text-only rules-window
+// check and leg creation ranges. Fixtures are LIVE gamma descriptions (survey 2026-12-07), never invented.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { classifyEventStructure, primaryYesSentence, deadlineRulesWindow, legCreatedRange } from '../core/edges/structure.js';
+
+const LIVE = JSON.parse(readFileSync(new URL('./fixtures/deadline-rules-live.json', import.meta.url), 'utf8'));
+
+for (const [name, b] of Object.entries(LIVE.window)) {
+  test(`live window rules verify: ${name}`, () => {
+    assert.equal(deadlineRulesWindow(b.description), true, primaryYesSentence(b.description) ?? '(no primary sentence)');
+  });
+}
+
+for (const [name, b] of Object.entries(LIVE.noWindow)) {
+  test(`live non-window / point-in-time rules do NOT verify: ${name}`, () => {
+    assert.equal(deadlineRulesWindow(b.description), false, primaryYesSentence(b.description) ?? '(no primary sentence)');
+  });
+}
+
+test('primary sentence: Arena has two "Yes" sentences but only one says "Yes if"', () => {
+  const s = primaryYesSentence(LIVE.window.arena.description);
+  assert.match(s, /^This market will resolve to “Yes” if a model owned by a Chinese company/);
+  assert.match(s, /at any point between market creation and the specified date, 11:59 PM ET\.$/);
+});
+
+test('primary sentence: ambiguous (two "resolve to Yes if" sentences) -> null and not verified', () => {
+  const d = 'This market will resolve to "Yes" if X happens between market creation and the specified date. '
+    + 'This market will also resolve to "Yes" if Y is announced by the specified date.';
+  assert.equal(primaryYesSentence(d), null);
+  assert.equal(deadlineRulesWindow(d), false);
+});
+
+test('primary sentence: empty / null / no Yes sentence', () => {
+  for (const d of ['', null, undefined, 'Otherwise, this market will resolve to "No".']) {
+    assert.equal(primaryYesSentence(d), null);
+    assert.equal(deadlineRulesWindow(d), false);
+  }
+});
+
+test('reject markers override a window (live ceasefire/Cloudflare forms inside a window sentence)', () => {
+  assert.equal(deadlineRulesWindow('This market will resolve to "Yes" if a ceasefire goes into effect between market creation and the specified date and remains in effect.'), false);
+  assert.equal(deadlineRulesWindow('This market will resolve to “Yes” if Cloudflare experiences any incident classified as Critical (red) as of the time it is marked as “Resolved” between market creation and the listed date (ET).'), false);
+  assert.equal(deadlineRulesWindow('This market will resolve to "Yes" if the closing price is above $5 between market creation and the specified date.'), false);
+  assert.equal(deadlineRulesWindow('This market will resolve to "Yes" if X is still CEO between market creation and the specified date.'), false);
+  assert.equal(deadlineRulesWindow('This market will resolve to "Yes" if X holds the title on the specified date, between market creation and the specified date.'), false);
+});
+
+test('legCreatedRange: min/max of createdAt and startDate; missing or garbage -> null', () => {
+  const m = { createdAt: '2026-10-20T21:48:38.605347Z', startDate: '2026-10-20T21:48:47Z' };
+  assert.deepEqual(legCreatedRange(m), { lo: Date.parse(m.createdAt), hi: Date.parse(m.startDate) });
+  assert.deepEqual(legCreatedRange({ createdAt: m.startDate, startDate: m.createdAt }), { lo: Date.parse(m.createdAt), hi: Date.parse(m.startDate) });
+  assert.equal(legCreatedRange({ createdAt: m.createdAt }), null);
+  assert.equal(legCreatedRange({ createdAt: 'garbage', startDate: m.startDate }), null);
+  assert.equal(legCreatedRange({}), null);
+});
+
+let n = 0;
+const mk = (question, description, over = {}) => {
+  n += 1;
+  return {
+    id: `m${n}`, question, description, resolutionSource: '',
+    active: true, closed: false, acceptingOrders: true, endDate: '2027-06-30T00:00:00Z',
+    clobTokenIds: JSON.stringify([`y${n}`, `n${n}`]), outcomes: '["Yes","No"]',
+    createdAt: '2026-11-24T02:14:01.1Z', startDate: '2026-11-24T02:14:30Z', ...over,
+  };
+};
+const board = (qs, desc, over) => ({ id: 'e1', slug: 's', title: 't', negRisk: false, markets: qs.map((q) => mk(q, desc, over)) });
+
+test('classifier: live diplomat board -> deadline with rulesWindow true and numeric creation ranges', () => {
+  const b = LIVE.window.diplomat;
+  const s = classifyEventStructure(board(b.questions, b.description));
+  assert.equal(s.family, 'deadline');
+  assert.equal(s.rulesWindow, true);
+  for (const l of s.legs) {
+    assert.equal(l.createdLo, Date.parse('2026-11-24T02:14:01.1Z'));
+    assert.equal(l.createdHi, Date.parse('2026-11-24T02:14:30Z'));
+  }
+});
+
+test('classifier: bare "by" rules (live Axiom wording) -> deadline, rulesWindow false', () => {
+  const qs = ['Will Axiom launch a token by December 31, 2026?', 'Will Axiom launch a token by June 30, 2027?'];
+  const s = classifyEventStructure(board(qs, LIVE.noWindow.axiom.description));
+  assert.equal(s.family, 'deadline');
+  assert.equal(s.rulesWindow, false);
+});
+
+test('classifier: comparison wording in the question ("be above $5 by") -> rulesWindow false even with window rules', () => {
+  const qs = ['Will X be above $5 by December 31, 2026?', 'Will X be above $5 by June 30, 2027?'];
+  const s = classifyEventStructure(board(qs, LIVE.window.diplomat.description));
+  assert.equal(s.family, 'deadline');
+  assert.equal(s.rulesWindow, false);
+});
+
+test('classifier: one leg missing creation times -> that leg has null createdLo/createdHi', () => {
+  const b = LIVE.window.diplomat;
+  const e = board(b.questions, b.description);
+  delete e.markets[1].startDate;
+  const s = classifyEventStructure(e);
+  const leg = s.legs.find((l) => l.marketId === e.markets[1].id);
+  assert.equal(leg.createdLo, null);
+  assert.equal(leg.createdHi, null);
+});
+
+test('classifier: threshold structures carry no deadline fields', () => {
+  const qs = [100000, 110000].map((v) => `Will BTC be above $${v.toLocaleString('en-US')} on Dec 31?`);
+  const e = { id: 'e2', negRisk: false, markets: qs.map((q) => mk(q, 'Resolves YES if BTC is above the level on Dec 31, 2026.', { endDate: '2026-12-31T00:00:00Z' })) };
+  const s = classifyEventStructure(e);
+  assert.equal(s.family, 'threshold');
+  assert.equal('rulesWindow' in s, false);
+  assert.ok(s.legs.every((l) => !('createdLo' in l) && !('createdHi' in l)));
+});
+
+// ── final-review repros (synthetic strings from the whole-branch review; each was a false allow) ──
+const RS = (cond) => `This market will resolve to "Yes" if ${cond} Otherwise, this market will resolve to "No".`;
+const FALSE_ALLOWS = {
+  negatedNo: RS('no US bank fails between market creation and the listed date, 11:59 PM ET.'),
+  doesNot: RS('Iran does not strike Israel between market creation and the specified date, 11:59 PM ET.'),
+  notBroken: RS('the ceasefire is not broken between market creation and the specified date.'),
+  holds: RS('the ceasefire holds between market creation and the specified date.'),
+  everyDay: RS('Bitcoin trades below $50,000 every day between market creation and the specified date.'),
+  average: RS('the average daily transit count between market creation and the specified date is at least 60.'),
+  net: RS('the net change in BTC price between market creation and the specified date is positive.'),
+  most: RS('Candidate A receives the most votes cast between market creation and the specified date.'),
+  last: RS('the last reported reading between market creation and the specified date is above 50.'),
+  onWrittenDate: RS('Putin is President of Russia on December 31, 2026, regardless of any changes between market creation and the specified date.'),
+  atTimeOnDate: 'This market will resolve to "Yes" if X is CEO at 11:59 PM ET on December 31, 2026; any interim departure between market creation and the specified date is irrelevant.',
+  writtenStart: RS('X happens between January 1, 2027 and March 31, 2027, 11:59 PM ET.'),
+  conditionsBelow: RS('any of the conditions listed below are met between market creation and the specified date, 11:59 PM ET.'),
+};
+for (const [name, d] of Object.entries(FALSE_ALLOWS)) {
+  test(`review repro is NOT verified: ${name}`, () => assert.equal(deadlineRulesWindow(d), false));
+}
+
+test('review repro: "full rules" pointer to external text -> not verified', () => {
+  assert.equal(deadlineRulesWindow(RS('X happens between market creation and the specified date.') + '\n\nThe full rules can be found here: https://example.org/rules.pdf'), false);
+});
+
+test('the "No" of the Otherwise sentence is not a negation (live windows still verify)', () => {
+  assert.equal(deadlineRulesWindow(LIVE.window.diplomat.description), true);
+});
+
+test('review repro: tranche boards (different written starts per leg) are not verified', () => {
+  const e = { id: 'e3', negRisk: false, markets: [
+    mk('Will X happen by March 31, 2027?', RS('X happens between January 1, 2027 and March 31, 2027, 11:59 PM ET.')),
+    mk('Will X happen by June 30, 2027?', RS('X happens between April 1, 2027 and June 30, 2027, 11:59 PM ET.')),
+  ] };
+  const s = classifyEventStructure(e);
+  assert.equal(s?.rulesWindow ?? false, false);
+});
+
+test('review repro: a written END date that differs from the leg\'s own question date -> rulesWindow false', () => {
+  const e = { id: 'e4', negRisk: false, markets: [
+    mk('Will X happen by March 31, 2027?', RS('X happens between market creation and June 30, 2027, 11:59 PM ET.')),
+    mk('Will X happen by June 30, 2027?', RS('X happens between market creation and March 31, 2027, 11:59 PM ET.')),
+  ] };
+  const s = classifyEventStructure(e);
+  assert.equal(s?.rulesWindow ?? false, false);
+  // matching written ENDs still verify (live Hegseth / Pope form)
+  const ok = { id: 'e5', negRisk: false, markets: [
+    mk('Will X happen by March 31, 2027?', RS('X happens between market creation and March 31, 2027, 11:59 PM ET.')),
+    mk('Will X happen by June 30, 2027?', RS('X happens between market creation and June 30, 2027, 11:59 PM ET.')),
+  ] };
+  assert.equal(classifyEventStructure(ok).rulesWindow, true);
+});

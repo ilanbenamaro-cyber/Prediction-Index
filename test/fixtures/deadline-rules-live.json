@@ -1,0 +1,188 @@
+{
+ "_source": "live gamma descriptions, survey 2026-12-07 (read-only); first leg of each board, verbatim",
+ "window": {
+  "diplomat": {
+   "question": "Another Iranian diplomat expelled by December 31, 2026?",
+   "questions": [
+    "Another Iranian diplomat expelled by December 31, 2026?",
+    "Another Iranian diplomat expelled by March 31, 2027?",
+    "Another Iranian diplomat expelled by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if an Iranian diplomat is expelled from any country by the government of that country between market creation and the listed date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nFor the purposes of this market, “expel” refers to a formal action by a country requiring the Iranian diplomat to leave that country, including a declaration of persona non grata. Revocation of the diplomat’s visa or denial of entry to the relevant country will not alone suffice.\n\nAn announcement of a qualifying expulsion will suffice for a “Yes” resolution, regardless of whether the diplomat actually leaves the country.\n\nThe primary resolution source for this market will be official information from the governments of the expelling country and Iran; however, a consensus of credible reporting may also be used."
+  },
+  "arena": {
+   "question": "Will a Chinese model be ranked #1 on Arena by December 31, 2026?",
+   "questions": [
+    "Will a Chinese model be ranked #1 on Arena by December 31, 2026?",
+    "Will a Chinese model be ranked #1 on Arena by January 31, 2027?",
+    "Will a Chinese model be ranked #1 on Arena by March 31, 2027?",
+    "Will a Chinese model be ranked #1 on Arena by June 30, 2027?",
+    "Will a Chinese model be ranked #1 on Arena by December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if a model owned by a Chinese company is ranked first on the arena.ai Text Arena (Overall) leaderboard at any point between market creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nResults from the “Model Ranking” column at https://arena.ai/leaderboard/chat/text?scoring=raw, with the category set to “Overall”, the “Models” view selected, the “Adjustments” filter set to “None” (style control off), the “License” filter set to “All”, and all other filters at their default settings, will be used to resolve this market.\n\nChinese Companies include but are not limited to Alibaba, ByteDance, Baidu, Moonshot, Z.ai, DeepSeek, Meituan, Xiaomi, StepFun, Tencent, and MiniMax. Companies not headquartered in China or not primarily owned or operating within the Chinese technology ecosystem are not considered primarily Chinese.\n\nNote: Models marked “AutoEval” will not be considered, regardless of whether they display a rank or score.\n\nModels will be ordered primarily by their position in the “Model Ranking” column. If two or more models are tied on rank, they will be ordered by their Arena score, including any underlying, unrounded, granular values reflected in the data below the leaderboard. If a Chinese company’s model is exactly tied for first place after this ordering, this market will resolve to “Yes”.\n\nThe resolution source for this market is the arena.ai Text Arena (Overall) leaderboard. If this resolution source becomes permanently unavailable, this market will resolve based on another credible resolution source."
+  },
+  "btc100k": {
+   "question": "Will Bitcoin hit $100k by December 31, 2026?",
+   "questions": [
+    "Will Bitcoin hit $100k by December 31, 2026?",
+    "Will Bitcoin hit $100k by March 31, 2027?",
+    "Will Bitcoin hit $100k by June 30, 2027?",
+    "Will Bitcoin hit $100k by September 30, 2027?",
+    "Will Bitcoin hit $100k by December 31, 2027?"
+   ],
+   "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) from the creation of this market until 11:59 PM ET on the date specified in the title has a final \"High\" price equal to or greater than $100,000. Otherwise, this market will resolve to \"No\".\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market."
+  },
+  "hegseth": {
+   "question": "Pete Hegseth impeached by December 31, 2026?",
+   "questions": [
+    "Pete Hegseth impeached by December 31, 2026?",
+    "Pete Hegseth impeached by March 31, 2027?",
+    "Pete Hegseth impeached by June 30, 2027?"
+   ],
+   "description": "This market will resolve to “Yes“ if the US House of Representatives, by simple majority vote, approves or passes one or more articles of impeachment of United States Secretary of War Pete Hegseth, between market creation and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nIf the named individual permanently vacates the specified office prior to the satisfaction of the criteria for a \"Yes\" resolution, this market will immediately resolve to \"No\".\n\nThe primary resolution source for this market will be information from the federal government of the United States; however, a consensus of credible reporting may also be used."
+  },
+  "putinZelenskyy": {
+   "question": "Will Putin meet with Zelenskyy by March 31, 2027?",
+   "questions": [
+    "Will Putin meet with Zelenskyy by March 31, 2027?",
+    "Will Putin meet with Zelenskyy by June 30, 2027?",
+    "Will Putin meet with Zelenskyy by December 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Vladimir Putin meets with Volodymyr Zelenskyy between this market's creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nAn exchange of words, handshake, direct conversation, or other clear personal interaction between the named individuals will qualify as a meeting. Merely standing in proximity, making eye contact, or being present in the same room or event without direct interaction will not qualify.\n\nA meeting is defined as any encounter where both Zelenskyy and Putin are present and interact with each other in person.\n\nThe resolution source will be a consensus of credible reporting."
+  },
+  "bearMarket": {
+   "question": "Will the S&P 500 close in a bear market by December 31, 2026?",
+   "questions": [
+    "Will the S&P 500 close in a bear market by December 31, 2026?",
+    "Will the S&P 500 close in a bear market by March 31, 2027?",
+    "Will the S&P 500 close in a bear market by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if the S&P 500 Index (SPX) closes in bear market territory on any trading day between market creation and the listed date (ET), inclusive. Otherwise, this market will resolve to \"No\".\n\nA close in bear market territory is an official closing value that is at least 20% below the index's highest official closing value on any earlier trading day (its record close). A close qualifies if it is less than or equal to 80% of the record close, with that threshold rounded to the nearest hundredth.\n\nAs of market creation, the S&P 500's record close is 7,818.93, set on October 6, 2026, so a close at or below 6,255.14 would qualify. If the index sets a new record close after market creation, the 20% threshold will be measured from that new record close. Intraday values will not count.\n\nIf a trading day is shortened (for example, due to a market-holiday schedule), the official closing value published for that shortened session will be used. If no official closing value is published for a trading day (for example, due to a trading halt or system issue), that day will not be considered.\n\nThe resolution source for this market is Yahoo Finance, specifically the S&P 500 (^GSPC) \"Close\" values available at https://finance.yahoo.com/quote/%5EGSPC/history, published under \"Historical Prices\". ^GSPC is Yahoo Finance's symbol for the S&P 500 Index (SPX). If Yahoo Finance is unavailable or clearly in error, the S&P 500 Index (SPX) \"Close\" values published by the Wall Street Journal at https://www.wsj.com/market-data/quotes/index/SPX/historical-prices may be used."
+  },
+  "erdogan": {
+   "question": "Erdoğan out by December 31, 2026?",
+   "questions": [
+    "Erdoğan out by December 31, 2026?",
+    "Erdoğan out by December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if Recep Tayyip Erdoğan ceases to be President of the Republic of Türkiye for any period of time between market creation and the specified date (ET). Otherwise, this market will resolve to “No”.\n\nAn announcement of Recep Tayyip Erdoğan's resignation/removal before this market's end date will immediately resolve this market to \"Yes\", regardless of when the announced resignation/removal goes into effect.\n\nIf the specified individual is detained, effectively removed from the specified position, or otherwise permanently prevented from fulfilling the duties of the specified position within this market’s timeframe, it will qualify for a “Yes” resolution.\n\nThe resolution source for this market will be official information from Recep Tayyip Erdoğan and the government of Türkiye; however, a consensus of credible reporting may also be used."
+  },
+  "spacexCarrier": {
+   "question": "SpaceX becomes a US mobile carrier by June 30, 2027?",
+   "questions": [
+    "SpaceX becomes a US mobile carrier by June 30, 2027?",
+    "SpaceX becomes a US mobile carrier by December 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if SpaceX makes a mobile phone plan available for purchase in the United States between market creation and 11:59 PM ET on the specified date. Otherwise, this market will resolve to \"No\".\n\n“SpaceX” refers to the company known as SpaceX at market creation. Changes to the names or branding of SpaceX, its subsidiaries, acquired carriers, or their mobile services will not affect resolution.\n\nA mobile phone plan means a mobile service sold directly by SpaceX or an entity it directly or indirectly controls that gives the subscriber a U.S. phone number with voice calls, text messaging, and mobile data. Voice calls and text messaging available only through third-party internet applications will not satisfy these requirements. A qualifying plan may use SpaceX’s own network, another carrier’s network, or a combination of satellite and terrestrial networks. Plans offered by a carrier that SpaceX acquires a controlling interest in will count once the acquisition is completed and the plan satisfies all other requirements of these rules. Satellite services sold as an add-on to another carrier's plan, such as T-Mobile's T-Satellite, will not count.\n\nA mobile phone plan is available when members of the general public are able to purchase it directly from SpaceX or an entity it directly or indirectly controls and activate and begin using the required voice, text messaging, and mobile data services. Availability to customers in at least one U.S. state will qualify. Availability limited to customers outside the United States, internal or employee testing, waitlists, and invite-only programs will not qualify.\n\nAnnouncements, pre-orders, and deposits alone will not qualify; the mobile phone plan must be available by the deadline. Acquiring spectrum licenses or network assets, or obtaining regulatory approval, alone will not qualify.\n\nThe primary resolution source for this market will be official information from Starlink and SpaceX (including their official websites and https://x.com/Starlink, https://x.com/SpaceX); however, a consensus of credible reporting may also be used."
+  }
+ },
+ "noWindow": {
+  "axiom": {
+   "question": "Will Axiom launch a token by December 31, 2026?",
+   "questions": [
+    "Will Axiom launch a token by December 31, 2026?",
+    "Will Axiom launch a token by December 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Axiom officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nThe token must be actively and publicly transferable and tradable. Announcements alone do not qualify\n\nThe primary resolution source for this market will be information from Axiom, however a consensus of credible reporting will also be used.\n"
+  },
+  "openaiIpo": {
+   "question": "Will OpenAI IPO by December 31 2026?",
+   "questions": [
+    "Will OpenAI IPO by December 31 2026?",
+    "Will OpenAI IPO by March 31 2027?",
+    "Will OpenAI IPO by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if OpenAI completes an Initial Public Offering (IPO) by the listed date ET, as confirmed by official company announcements and credible news sources. Otherwise, this market will resolve to \"No\".\n\nThe IPO refers to the first sale of stock by the listed company to the public on any recognized stock exchange.\n\nIf OpenAI is acquired by another company that is already public, this market will immediately resolve to \"No.\"\n\nThe resolution source for this market is a consensus of credible reporting."
+  },
+  "merz": {
+   "question": "Friedrich Merz out as Chancellor of Germany before December 31, 2026?",
+   "questions": [
+    "Friedrich Merz out as Chancellor of Germany before December 31, 2026?",
+    "Friedrich Merz out as Chancellor of Germany before March 31, 2027?",
+    "Friedrich Merz out as Chancellor of Germany before June 30, 2027?",
+    "Friedrich Merz out as Chancellor of Germany before December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if Friedrich Merz ceases to be the Chancellor of Germany for any period of time by the specified date, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nAn announcement of Friedrich Merz's resignation/removal before this market's end date will immediately resolve this market to \"Yes\", regardless of when the announced resignation/removal goes into effect.\n\nThe resolution source for this market will be the government of Germany, however a consensus of credible reporting will also suffice."
+  },
+  "ceasefire": {
+   "question": "Russia x Ukraine ceasefire by December 31, 2026?",
+   "questions": [
+    "Russia x Ukraine ceasefire by December 31, 2026?",
+    "Russia x Ukraine ceasefire by March 31, 2027?",
+    "Russia x Ukraine ceasefire by June 30, 2027?",
+    "Russia x Ukraine ceasefire by December 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if a ceasefire between Russia and Ukraine goes into effect by 11:59 PM Eastern European Time (EET) on the specified date and remains continuously in effect for at least 10 calendar days. Otherwise, this market will resolve to \"No\".\n\nA ceasefire refers to any mutually agreed suspension of direct military engagement between Russia and Ukraine, which is officially announced by both countries or confirmed by a consensus of credible reporting to have been mutually agreed by both countries, and which constitutes a general suspension of direct kinetic military engagement across the primary theater of the overall conflict. A broader peace deal, normalization agreement, political framework, truce, or humanitarian pause (including holiday ceasefires) will count provided they otherwise qualify under this market’s rules. \n\nAny form of informal understanding, backchannel communication, de-escalation without an announced agreement, or unilateral pause in hostilities will not be considered a ceasefire. Agreements which only apply to specific conflict categories (e.g. restrictions on certain target categories or certain locations) will not qualify.\n\nAny calendar day (EET) during which the ceasefire is in effect (including the first day of the ceasefire) will count towards the 10-day total. The required 10 day period will end at 11:59 PM EET on the 10th day (inclusive). If a qualifying ceasefire goes into effect prior to this market’s end date, this market will remain open until the ceasefire is no longer in effect, or until the 10 calendar days have been reached. \n\nA ceasefire is considered no longer in effect when a consensus of credible reporting indicates the general suspension of hostilities has substantively ended across the primary theater. Temporary or technical lapses or expiration of a formal ceasefire term, isolated incidents, localized violations, or accusations alone will not invalidate the ceasefire provided the general suspension of hostilities across the primary theater continues. Where official government statements conflict with a consensus of credible field reporting, the reporting will take precedence over the government statements. \n\nThe resolution source for this market will be a consensus of credible sources.\n\nExamples of qualifying Ceasefires:\n\nApril 8, 2026 US–Iran ceasefire: The United States and Iran publicly announced and implemented a mutually agreed ceasefire framework intended to broadly halt direct military hostilities between the two countries. Despite subsequent maritime confrontations, alleged violations, isolated retaliatory strikes, and disputes regarding compliance, the broader ceasefire framework continued to function and widescale fighting across the primary theater did not resume.\n\nNovember 27, 2024 Israel–Hezbollah ceasefire: Israel and Hezbollah implemented a broadly operative ceasefire framework brokered through international mediators that substantially reduced hostilities across southern Lebanon and northern Israel, including the effective halt of Israel’s major ground offensive into Lebanon and a significant reduction in Hezbollah rocket fire. Although the ceasefire was not formally announced through a single joint declaration by both parties and public statements differed in framing and characterization, a consensus of credible reporting confirmed the arrangement had been mutually agreed and implemented in practice. Despite continued isolated strikes, alleged violations, and disputes regarding compliance, credible reporting broadly treated the ceasefire as remaining operational and widescale fighting across the primary theater of the conflict did not resume.\n\nExamples of non qualifying Ceasefires:\n\nNovember 24, 2023 Israel–Hamas humanitarian pause: Although it was a mutually agreed and publicly announced broad suspension of hostilities across Gaza, the ceasefire framework remained in effect for only approximately 7 days before wide-scale fighting resumed, failing the required 10-calendar-day duration requirement. Ceasefire violations prior to November 30, would not have invalidated the ceasefire. \n\nJuly 22, 2022 Black Sea Grain Initiative: Although Russia and Ukraine entered into internationally brokered agreements governing grain exports and reducing risks to commercial shipping in the Black Sea, the arrangement did not constitute a general suspension of direct military engagement across the primary theater of the war. Hostilities continued across Ukraine throughout the duration of the agreement and the arrangement applied only to specific categories of activity and geographic areas.\n\nMay 2023 Sudan ceasefires (SAF–RSF): Although the Sudanese Armed Forces (SAF) and Rapid Support Forces (RSF) publicly agreed to multiple internationally brokered ceasefires, a consensus of credible reporting indicated that the general suspension of hostilities across the primary theater never substantively took effect and large-scale fighting broadly continued throughout the ceasefire periods. While some temporary reductions in violence and localized humanitarian access reportedly occurred in certain areas, artillery fire, airstrikes, urban combat, troop movements, and offensive operations continued across major parts of Sudan almost immediately after implementation. Credible reporting broadly treated the ceasefires as having failed or collapsed in practice despite technically remaining in force on paper."
+  },
+  "cloudflare": {
+   "question": "Another critical Cloudflare incident by December 15, 2026?",
+   "questions": [
+    "Another critical Cloudflare incident by December 15, 2026?",
+    "Another critical Cloudflare incident by December 31, 2026?",
+    "Another critical Cloudflare incident by January 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if Cloudflare experiences any incident classified as Critical (red) as of the time it is marked as “Resolved” between market creation and the listed date (ET). Otherwise, this market will resolve to “No”.\n\nClassifications of an incident while it is ongoing will have no bearing on the resolution of this market. Only classifications of events that are resolved will be considered.\n\nQualifying incidents include outages and other issues classified as critical when they are resolved, during this market's above-specified timeframe.\n\nAn incident resolved outside this market’s timeframe will only qualify if ongoing at this market’s resolution time, in which case the market will remain open until that incident is marked as “Resolved,” and resolution will be based on the first impact classification thereafter, regardless of subsequent revisions or corrections.\n\nRevisions that upgrade an incident’s impact classification to Critical will qualify if the incident was resolved and the revision is published within this market’s timeframe.\n\nThe primary resolution source for this market will be official information from Cloudflare (for example, on cloudflarestatus.com or cloudflarestatus.com/history); however, a consensus of credible reporting may also be used."
+  },
+  "coinbase": {
+   "question": "Tokenized stocks available on Coinbase by December 31, 2026?",
+   "questions": [
+    "Tokenized stocks available on Coinbase by December 31, 2026?",
+    "Tokenized stocks available on Coinbase by March 31, 2027?",
+    "Tokenized stocks available on Coinbase by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Coinbase makes tokenized stocks available for purchase in the United States by 11:59 PM ET on the specified date. Otherwise, this market will resolve to \"No\".\n\nA tokenized stock means a blockchain-based token that represents one share, or a fraction of a share, of a stock or ETF listed on a U.S. national securities exchange (such as Nasdaq or the NYSE) and is either backed one-to-one by that security or is itself a share of that security recorded on a blockchain. Tokens tracking shares of private companies, synthetic or derivative products that track a stock's price without being backed by the underlying shares, and stablecoins will not count.\n\nTokenized stocks are available when customers holding a U.S. Coinbase account are able to buy at least one tokenized stock on Coinbase, regardless of subscription tier or account minimum. Availability to customers in at least one U.S. state will qualify. Availability limited to customers outside the United States, accredited investors, internal or employee testing, waitlists, and invite-only programs will not qualify. Purchases through a self-custodial wallet or a decentralized exchange, including one reached through the Coinbase app, will not count.\n\nAnnouncements alone will not qualify; tokenized stocks must be actively purchasable by the deadline.\n\nThe primary resolution source for this market will be official information from Coinbase (https://x.com/coinbase, https://www.coinbase.com/blog); however, a consensus of credible reporting may also be used."
+  },
+  "marathon": {
+   "question": "Marathon Fusion's high-rate gold alchemy confirmed by December 31, 2026?",
+   "questions": [
+    "Marathon Fusion's high-rate gold alchemy confirmed by December 31, 2026?",
+    "Marathon Fusion's high-rate gold alchemy confirmed by June 30, 2027?"
+   ],
+   "description": "On October 21, 2026, Marathon Fusion announced that it had \"demonstrated high-rate alchemy,\" turning mercury into stable gold using fusion neutrons and \"beating CERN's record by a factor of 10.\" (see: https://x.com/MarathonFusion/status/2113001073019662481)\n\nThis market will resolve to \"Yes\" if high-rate alchemy is confirmed through at least one of the qualifying confirmation methods listed below by 11:59 PM ET on the specified date. Otherwise, this market will resolve to \"No\".\n\n\"High-rate alchemy\" refers to the experimental production of stable gold-197 from mercury using neutrons generated by deuterium-tritium fusion reactions (including deuterium-tritium neutron generators) at an average rate of more than 800,000 gold-197 atoms per second. For reference, CERN's ALICE collaboration reported a maximum rate of approximately 89,000 gold nuclei per second in May 2025.\n\nThe production rate will be calculated as the total number of gold-197 atoms produced by the irradiation, including gold-197 resulting from the decay of mercury-197 created during the irradiation, divided by the total duration of the neutron irradiation. Confirmations that only establish that some gold was produced from mercury, that establish a lower production rate, that rely on neutrons not generated by deuterium-tritium fusion reactions, or that are based on simulations or modeling without an experimental demonstration will not qualify.\n\nThe qualifying confirmation methods are:\n(i) Peer-reviewed publication: experimental results demonstrating high-rate alchemy, whether by Marathon Fusion or by other researchers, are published in a reputable peer-reviewed scientific journal. Preprints and other publications that have not completed peer review will not qualify.\n(ii) Independent verification: a credible scientific institution unaffiliated with Marathon Fusion (e.g., a national laboratory, university research group, or accredited analytical laboratory) publicly confirms, based on its own measurements of material irradiated in Marathon Fusion's experiment or its direct observation of that experiment, that high-rate alchemy was achieved. The confirmation must be published by the verifying institution itself; confirmations relayed only by Marathon Fusion will not qualify.\n(iii) Independent replication: researchers unaffiliated with Marathon Fusion or the authors of the paper titled \"Scalable Chrysopoeia via (n, 2n) Reactions Driven by Deuterium-Tritium Fusion Neutrons\" (https://arxiv.org/abs/2507.13461) experimentally demonstrate high-rate alchemy, and the results are made public.\n\nConfirmations published or made public after the specified date will not be considered, even if the underlying experiment took place before it.\n\nMarathon Fusion's employees, investors, and funders, including ARPA-E, Breakthrough Energy, the 1517 Fund, and Strong Atomics, are considered affiliated with Marathon Fusion. Statements, social media posts, or press releases by Marathon Fusion or its affiliates, and media reports that only relay such claims, will not alone qualify.\n\nThe resolution source for this market will be a consensus of credible sources and relevant scientific experts verifying the legitimacy of the qualifying confirmation."
+  },
+  "doge": {
+   "question": "Will the Doge-1 Lunar Mission launch by December 31, 2026?",
+   "questions": [
+    "Will the Doge-1 Lunar Mission launch by December 31, 2026?",
+    "Will the Doge-1 Lunar Mission launch by June 30, 2027?",
+    "Will the Doge-1 Lunar Mission launch by December 31, 2027?"
+   ],
+   "description": "If the Doge-1 12U Lunar Cube satellite successfully launches from its launch pad by December 31, 2026, 11:59 PM ET, this market will resolve to “Yes”. Otherwise, this market will resolve to “No.”\n\nThe outcome of any launch will be corroborated by examining official video provided by SpaceX (https://www.youtube.com/c/SpaceX), as well as secondary video feeds and/or written reports if necessary.\n\nAny subsequent anomaly (e.g., an explosion) after the launch will have no bearing on the outcome. Any name change of the satellite with another vehicle will have no bearing on the outcome of the market."
+  },
+  "peaceCombo": {
+   "question": "Russia x Ukraine Peace Combo by June 30, 2027?",
+   "questions": [
+    "Russia x Ukraine Peace Combo by June 30, 2027?",
+    "Russia x Ukraine Peace Combo by December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if any of the conditions listed below are met between market creation and the specified date, 11:59 PM ET.\n\n- Ukraine signs peace deal with Russia\n- Russia x Ukraine ceasefire agreement\n- Russia x Ukraine ceasefire\n- European country agrees to give Ukraine security guarantee\n- U.S. agrees to give Ukraine security guarantee\n- Ukraine joins NATO\n- Ukraine peace referendum passed\n\nOtherwise, this market will resolve to “No”.\n\nThe full rules for this market can be found here:\nhttps://polymarket-upload.s3.us-east-2.amazonaws.com/market_products/NEH/Russia+x+Ukraine+Peace+Combo.pdf"
+  },
+  "riyadh": {
+   "question": "Will Riyadh airport be closed by December 15, 2026?",
+   "questions": [
+    "Will Riyadh airport be closed by December 15, 2026?",
+    "Will Riyadh airport be closed by December 31, 2026?",
+    "Will Riyadh airport be closed by January 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if no flight departs from Riyadh's King Khalid International Airport (RUH) for a period of at least 24 consecutive hours, where that period begins between market creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nDepartures will be evaluated as displayed by FlightAware on its King Khalid Int'l Airport (Riyadh) RUH airport page (https://www.flightaware.com/live/airport/OERK) and the corresponding departures page (https://www.flightaware.com/live/airport/OERK/departures). Only confirmed departures, displayed with an actual departure time, qualify; scheduled departures do not qualify. Announcements, NOTAMs, airline cancellations, or reports that the airport is closed, suspended, or restricted will not qualify on their own if FlightAware displays departures.\n\nA qualifying period may begin as late as the specified date, 11:59 PM ET, and end after it. If a period without departures has begun but has not reached 24 consecutive hours by the specified date, 11:59 PM ET, this market will remain open until either a flight departs RUH or 24 consecutive hours have elapsed. A qualifying closure counts regardless of its cause.\n\nThe resolution source for this market will be information from FlightAware (https://www.flightaware.com/live/airport/OERK)."
+  },
+  "amelia": {
+   "question": "Amelia Earhart’s plane found by December 31, 2026?",
+   "questions": [
+    "Amelia Earhart’s plane found by December 31, 2026?",
+    "Amelia Earhart’s plane found by December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if it is publicly confirmed that the “Taraia Object,” or any other object, is wreckage or a component of the Lockheed Electra 10E that disappeared with Amelia Earhart and Fred Noonan on July 2, 1937, between market creation and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nFor the purposes of resolving this market, \"confirmed\" means an official public announcement by the research team, institution, or government body involved in the investigation or its authorized representative, definitively confirming the identity of the object as wreckage or a component of that specific aircraft, based on physical inspection, imaging, or recovered material evidence. The evidence must support identification as Earhart’s specific aircraft; resemblance to an aircraft or identification as a Lockheed Electra alone is insufficient. Independent corroboration is not required.\n\nConfirmation of an individual component qualifies; locating or recovering the complete aircraft is not required. Resolution turns on the date of the public confirmation, regardless of when the object was located or inspected.\n\nSimply locating or investigating an object, or preliminary statements that it is merely \"consistent with\" or \"could be\" Earhart's plane, will not qualify as \"confirmed\".\n\nThe primary resolution sources will be official announcements by the research team, institution, or government body involved in the investigation; however, a consensus of credible reporting may also be used to establish that a qualifying confirmation was publicly issued. Reporting that merely repeats tentative or speculative claims will not qualify."
+  },
+  "trumpImpeached": {
+   "question": "Will Trump be impeached by December 31, 2026?",
+   "questions": [
+    "Will Trump be impeached by December 31, 2026?",
+    "Will Trump be impeached by June 30, 2027?",
+    "Will Trump be impeached by December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes“ if the US House of Representatives by simple majority vote to approve or pass one or more articles of impeachment of President Donald Trump, between July 24, 2025, and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nThe primary resolution source for this market will be information from the federal government of the United States, however a consensus of credible reporting will be used."
+  }
+ },
+ "_note": "noWindow.riyadh and noWindow.amelia are cumulative but rejected by the reviewer-driven reject-first markers (negation \"no flight\", a written \"on <date>\"): accepted coverage cost. noWindow.trumpImpeached (written start \"July 24, 2025\") is rejected because written starts are no longer accepted (tranche risk)."
+}

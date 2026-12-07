@@ -263,3 +263,16 @@ test('listUniverse carries event + market slugs (display-only Polymarket links)'
   assert.equal(e.markets[0].slug, 'mkt-a');
   assert.equal(e.markets[1].slug, undefined);
 });
+
+test('trimmed multi-leg markets keep createdAt and startDate (deadline creation-order check); single-leg stays slim', async () => {
+  const c = { createdAt: '2026-11-24T02:14:01.1Z', startDate: '2026-11-24T02:14:30Z' };
+  const f = fakeFetch(() => res({ events: [
+    ev('multi', [mk('a', ['t1', 't2'], c), mk('b', ['t3', 't4'], c)]),
+    ev('single', [mk('s', ['t9'], c)]),
+  ] }));
+  const [multi, single] = await createPoller({ fetchImpl: f }).listUniverse();
+  assert.equal(multi.markets[0].createdAt, c.createdAt);
+  assert.equal(multi.markets[0].startDate, c.startDate);
+  assert.equal(single.markets[0].createdAt, undefined);
+  assert.equal(single.markets[0].startDate, undefined);
+});
