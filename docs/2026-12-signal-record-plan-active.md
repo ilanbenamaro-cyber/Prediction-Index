@@ -278,4 +278,17 @@ All numbers `r6` (copy the one-liner from `core/edges/detect.js:7`).
 
 ## Run log
 
-(append dated entries here)
+- **2026-12-07, Tasks 1–8:** built subagent-driven with per-task spec + quality review, then a whole-branch review and
+  one fix wave (F1–F6, M1–M8). Rulings R1–R13 recorded in the SDD ledger; R10 (flip logging only into counted) and R7
+  (24 h unscored) changed the spec, which was updated.
+- **2026-12-07, Task 9 (dev):** 0021 applied on dev in the SQL editor; grants checked with the service-role key: select
+  ok, update/delete 42501, anon select 42501. `next start` on a fresh port: `/api/score` → 58 candidates, 6 scored;
+  rerun → 0 new. One error: the dev-only schema-probe fixture `verify-edges-schema-LEAVE-ME` (no legs) → owner ruling
+  **R14**: skip exactly that (edge, id) and report it (555aaad). After R14: `/api/score` 200, 0 errors;
+  `verify-scores` PASS (6 rows replayed, 59 open, 1 fixture skipped); `verify-edges` PASS after a local universe + scan
+  refresh (the scan logged the first qualified-basis candidate under R10). `/track-record` at 1440×900 and 375×812:
+  0 console errors, no page overflow (table scrolls in its wrapper).
+- **2026-12-07, prod sizing (read-only, guarded client):** 1,093 candidates (1,068 edge/anchor, 21 edge/qualified,
+  4 calibration), 557 due, 0 errors; ~180 new edge signals/day; 5,763 leg lookups = 119 gamma calls in 6 slices, 17.0 s;
+  `readSignalLogs` 6.2 s for 9.5k events. R13 is far off; the growing log read is the real limit (known debt).
+- **Pending:** owner applies 0021 on prod before the merge → grants check → merge → `verify-scores --prod`.
