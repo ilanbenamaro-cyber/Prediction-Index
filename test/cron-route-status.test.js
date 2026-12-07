@@ -17,3 +17,8 @@ test('non-session API paths: exact path or a sub-path, never a mere prefix', () 
     assert.equal(isNonSessionApiPath(p), false, p);
   }
 });
+
+test('/api/score is exempt (exact path or sub-path), /api/scores is not', () => {
+  for (const p of ['/api/score', '/api/score/', '/api/score/x']) assert.equal(isNonSessionApiPath(p), true, p);
+  for (const p of ['/api/scores', '/api/score-admin', '/api/scorer']) assert.equal(isNonSessionApiPath(p), false, p);
+});

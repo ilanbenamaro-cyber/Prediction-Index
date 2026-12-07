@@ -6,6 +6,7 @@
     { "path": "/api/snapshot", "schedule": "0 18 * * *" },
     { "path": "/api/universe", "schedule": "*/15 * * * *" },
     { "path": "/api/scan", "schedule": "* * * * *" },
-    { "path": "/api/calibration-refresh", "schedule": "30 3 * * *" }
+    { "path": "/api/calibration-refresh", "schedule": "30 3 * * *" },
+    { "path": "/api/score", "schedule": "0 * * * *" }
   ]
 }
