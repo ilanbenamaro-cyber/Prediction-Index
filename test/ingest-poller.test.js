@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPoller } from '../lib/ingest/poller.mjs';
+import { createPoller, GAMMA_IDS_PER_CALL } from '../lib/ingest/poller.mjs';
 import { feeFnFromSchedule } from '../lib/ingest/fees.mjs';
 
 const mk = (id, tok, extra = {}) => ({
@@ -275,4 +275,32 @@ test('trimmed multi-leg markets keep createdAt and startDate (deadline creation-
   assert.equal(multi.markets[0].startDate, c.startDate);
   assert.equal(single.markets[0].createdAt, undefined);
   assert.equal(single.markets[0].startDate, undefined);
+});
+
+test('getClosedMarkets batches ids (120 -> 3 calls), closed=true, keyed by string id, absent ids absent', async () => {
+  const ids = Array.from({ length: 120 }, (_, i) => String(1000 + i));
+  const f = fakeFetch((url) => {
+    const got = new URL(url).searchParams.getAll('id');
+    return res(got.filter((i) => i !== '1005').map((i) => ({ id: Number(i), closed: true })));
+  });
+  const out = await createPoller({ fetchImpl: f }).getClosedMarkets(ids);
+  assert.equal(f.calls.length, 3);
+  for (const c of f.calls) {
+    const u = new URL(c.url);
+    assert.equal(u.searchParams.get('closed'), 'true');
+    assert.ok(u.searchParams.getAll('id').length <= GAMMA_IDS_PER_CALL);
+    assert.match(c.url, /gamma-api\.polymarket\.com\/markets\?/);
+    assert.equal(c.init.headers['User-Agent'].length > 0, true);
+  }
+  assert.equal(out.size, 119);
+  assert.ok(out.has('1000'));
+  assert.equal(out.has('1005'), false);
+});
+
+test('getClosedMarkets: empty ids -> empty map, no calls; validation-error object body throws naming the endpoint', async () => {
+  const f0 = fakeFetch(() => res([]));
+  assert.equal((await createPoller({ fetchImpl: f0 }).getClosedMarkets([])).size, 0);
+  assert.equal(f0.calls.length, 0);
+  const f = fakeFetch(() => res({ type: 'validation error', error: 'bad' }));
+  await assert.rejects(createPoller({ fetchImpl: f }).getClosedMarkets(['1']), /gamma \/markets/);
 });

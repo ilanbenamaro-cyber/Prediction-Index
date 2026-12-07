@@ -78,6 +78,9 @@ export interface Ingest {
     onEvent: (ev: ClosedEvent) => void | Promise<void>;
   }): Promise<{ events: number; markets: number; pages: number; shrunkPages: number }>;
   getPriceHistory(tokenId: string): Promise<{ t: number; p: number }[]>;
+  /** Closed markets by id, batched; ids gamma does not return are absent. Throws on a non-array body. */
+  getClosedMarkets(ids: string[]): Promise<Map<string, any>>;
   getMarketContext(marketId: string): Promise<{ market: any; eventId: string | null; tags: string[] } | null>;
 }
+export const GAMMA_IDS_PER_CALL: number;
 export function createPoller(opts?: { fetchImpl?: typeof fetch; userAgent?: string; retryDelayMs?: number }): Ingest;

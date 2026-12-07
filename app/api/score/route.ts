@@ -1,0 +1,45 @@
+// app/api/score/route.ts — signal record cron (hourly): score every published edge/calibration signal whose markets
+// have resolved, insert-once into signal_scores.
+//
+// THIN SHELL over lib/score-run.mjs (pure, injected deps, unit-tested). Auth mirrors /api/scan:
+// timing-safe CRON_SECRET Bearer, FAIL CLOSED when the env var is unset. 503 (body = summary) for an aborted run
+// (gamma/DB error, or over budget with no slice done) OR a complete run with errors > 0 (valid rows still written);
+// 200 only for a complete, error-free run (a capped run with remaining > 0 is complete).
+
+import { timingSafeEqual } from 'node:crypto';
+import { createPoller } from '@/lib/ingest/poller.mjs';
+import { httpStatusForScore } from '@/lib/cron-route-status.mjs';
+import { runScore } from '@/lib/score-run.mjs';
+import { readSignalLogs, readLiveScores, insertScores } from '@/lib/record-store.mjs';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+const NO_STORE = { 'cache-control': 'no-store' } as const;
+// Soft budget, kept under maxDuration (there is no graceful-shutdown hook).
+const BUDGET_MS = 50_000;
+
+function authorized(req: Request): boolean {
+  const expected = process.env.CRON_SECRET;
+  if (!expected) return false; // fail closed
+  const got = Buffer.from(req.headers.get('authorization') ?? '');
+  const want = Buffer.from(`Bearer ${expected}`);
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+export async function GET(req: Request): Promise<Response> {
+  if (!authorized(req)) {
+    return Response.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE });
+  }
+  try {
+    const summary = await runScore(
+      { ingest: createPoller(), store: { readSignalLogs, readLiveScores, insertScores }, log: console.log },
+      { budgetMs: BUDGET_MS, now: Date.now() },
+    );
+    return Response.json(summary, { status: httpStatusForScore(summary), headers: NO_STORE });
+  } catch (e) {
+    console.error('[score] failed', (e as Error).message);
+    return Response.json({ error: `score failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });
+  }
+}
