@@ -42,3 +42,20 @@ test('baseline is logged, not latest scan', () => {
   assert.equal(diffEdges(prev, m(e('a', 73))).resized.length, 1);
   assert.equal(diffEdges(prev, m(e('a', 81))).resized.length, 0);
 });
+
+test('tradable false -> true with same size is resized', () => {
+  const p = { id: 'a', shares: 100, netPerShare: 0.13, tradable: false, net: 13 };
+  const n = { ...p, tradable: true };
+  assert.equal(diffEdges(new Map([['a', { edge: p, logged: p }]]), new Map([['a', n]])).resized.length, 1);
+});
+test('net crossing $1 is resized even under the size/net-per-share thresholds; counted->counted small move is not', () => {
+  const mk = (net) => ({ id: 'a', shares: 100, netPerShare: 0.01, tradable: true, net });
+  const run = (a, b) => diffEdges(new Map([['a', { edge: a, logged: a }]]), new Map([['a', b]])).resized.length;
+  assert.equal(run(mk(0.9), mk(1.1)), 1);
+  assert.equal(run(mk(1.1), mk(1.2)), 0);
+});
+test('calibration signal crossing $1 via evPerShare*shares is resized', () => {
+  const mk = (ev) => ({ id: 'c', kind: 'calibration', shares: 100, netPerShare: ev, evPerShare: ev, tradable: true });
+  const run = (a, b) => diffEdges(new Map([['c', { edge: a, logged: a }]]), new Map([['c', b]])).resized.length;
+  assert.equal(run(mk(0.0099), mk(0.0101)), 1);
+});
