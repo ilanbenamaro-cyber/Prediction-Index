@@ -80,7 +80,7 @@ export function ScreenerTable({ rows, scannedAt }: { rows: ScreenerRow[]; scanne
             return (
             <tr key={r.id} className={r.tradable ? '' : 'scr-untradable'}>
               <td className="mono">{r.family}</td>
-              <td>
+              <td className="scr-event">
                 <Link href={r.href} className="scr-link">{r.event}</Link>
                 {r.polymarketUrl ? <> <a href={r.polymarketUrl} target="_blank" rel="noopener noreferrer" className="faint mono scr-pm" title="Open on Polymarket" data-field="polymarket">↗</a></> : null}
               </td>
@@ -136,6 +136,7 @@ export function ScreenerStyles() {
       .scr-link { color:var(--text); }
       .scr-link:hover { text-decoration:underline; }
       .scr-pm { text-decoration:none; }
+      .scr-event { min-width:16rem; }
       .scr-pm:hover { color:var(--text); }
       .scr-untradable td { color:var(--text-faint); }
       .scr-untradable .scr-link { color:var(--text-faint); }
