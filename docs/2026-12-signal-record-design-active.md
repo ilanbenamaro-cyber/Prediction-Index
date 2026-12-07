@@ -31,6 +31,7 @@ and re-checkable by anyone, the same way edges already re-hash to their stored b
 | O4 | **No headline dollar total.** Edges share legs, so summed P&L overstates. The headline shows counts, "paid ≥ promised", median return. Each row keeps its own dollar P&L. A realistic non-overlapping portfolio total is a possible later add-on. |
 | O5 | **Page behind the invite login**, layout A from the mockup (summary cards first). |
 | O7 | **Our own bugs are excluded visibly, never hidden.** If a logged edge later proves to come from a detection or classifier bug, an operator script (dry-run → owner OK → `--apply`) appends an `excluded` row with its reason. The card shows "n excluded (reason)", and the row stays listed with the P&L it would have had. It is not in the headline counts. |
+| O8 | **Finality accepts either settlement path (owner, 2026-12-07, after a gamma survey):** a leg is final when `closed`, `umaResolutionStatus === 'resolved'` OR `resolutionStatus === 'resolved'`, and a clean 1/0 outcome. Survey of the last 1,000 closed markets: 739 settled by the automatic oracle path (`resolutionStatus` resolved, `umaResolutionStatus` empty), 261 by UMA. Both fields are stored in the hashed resolution record. Scoring only; the live lifecycle (D8) is unchanged. |
 | O6 | **Approach A:** an hourly cron writes stored, insert-once scores; the page only reads them; a read-only gate replays them. |
 
 ## 4. Approaches considered (owner picked A)
@@ -49,15 +50,15 @@ and re-checkable by anyone, the same way edges already re-hash to their stored b
 `opened`/`resized` event whose payload has `tradable === true` and value ≥ `DUST_USD`. If none qualifies, the signal is
 **not counted** (see §6).
 
-**Resolution, per leg.** A leg is final when gamma reports `closed: true`, `umaResolutionStatus === 'resolved'`, and
-its outcome prices are a clean 1/0 (`outcomeOf` in `core/calibration/sample.js`, the one shared predicate; settlement
-truth only under `uma='resolved'`, D4/D8).
-- Not closed, or closed but UMA not `resolved` (proposed, disputed, pending): the signal stays **open**. A dispute is
+**Resolution, per leg (O8).** A leg is *settled* when gamma reports `closed: true` and `umaResolutionStatus ===
+'resolved'` or `resolutionStatus === 'resolved'`. It is *final* when settled with clean 1/0 outcome prices (`outcomeOf`
+in `core/calibration/sample.js`, the one shared predicate). Gamma returns closed markets in an id lookup only with
+`closed=true`; an id missing from that answer is treated as not closed.
+- Not closed, or closed but not settled (proposed, disputed, pending): the signal stays **open**. A dispute is
   not a void.
-- Closed, UMA `resolved`, but outcome not a clean 1/0 (a 50/50 or any other split): the leg is **void**, so the signal
+- Settled, but outcome not a clean 1/0 (a 50/50 or any other split): the leg is **void**, so the signal
   is **void**. Shown with a count and its reason. Never dropped and never a win.
-- Closed with a clean 1/0 outcome but UMA status missing or not `resolved` (my call, builder check): stays **open**
-  (D4: settlement truth only under `uma='resolved'`), but it is never parked silently. A signal with any leg closed
+- Closed but not settled under either status (my call, builder check): stays **open**, but it is never parked silently. A signal with any leg closed
   for more than 7 days without a final outcome is counted as **awaiting resolution** on the page, and `verify-scores`
   lists it (AMBER, not a failure). The builder measures first how often gamma returns such legs.
 - A signal is scored only when **every** leg is final. Legs resolving at different times (deadline pairs) simply wait.
@@ -103,7 +104,7 @@ scored at its first qualifying quote. Scored hourly · last <time>".
 One insert-once table, `signal_scores` (names are the builder's call):
 `id bigserial`, `kind` ('edge' | 'calibration'), `signal_id`, `basis` ('qualified' | 'anchor', for "not counted"),
 `event_seq` (the scored event), `status` ('scored' | 'void' | 'excluded'), `reason` (void or exclusion reason), `legs` jsonb (per leg: marketId, token,
-side, closed, umaResolutionStatus, outcomes, outcomePrices, closedTime, won), `resolution_sha256` (canonical JSON of
+side, closed, umaResolutionStatus, resolutionStatus, outcomes, outcomePrices, closedTime, won), `resolution_sha256` (canonical JSON of
 `legs`), `shares`, `cost`, `fees`, `paid`, `pnl`, `return`, `promised_met` / `won`, `scored_at`, `supersedes` (null,
 or the id of the row a correction replaces). Unique on (`kind`, `signal_id`, `basis`) where `supersedes is null`.
 Deny-all RLS; `select, insert` for `service_role` only, with update/delete/truncate revoked from
