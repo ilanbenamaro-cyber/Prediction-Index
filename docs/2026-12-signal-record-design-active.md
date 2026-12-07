@@ -27,7 +27,7 @@ and re-checkable by anyone, the same way edges already re-hash to their stored b
 |---|---|
 | O1 | **What counts:** the headline record holds only signals that were **tradable and worth ≥ $1** (edges: `net ≥ 1`; calibration: `evPerShare × shares ≥ 1`, the same value the home page uses, `DUST_USD`) when published. |
 | O2 | **Which moment is scored:** the **earliest logged event** (`opened` or `resized`, across the whole append-only log, re-openings included) at which the signal qualified under O1. Its price, size and fees are what we score. Never a later or better event. (This refines the parent design's "first `opened` event" rule. The insert-once anchors stay as they are and are still used for the "not counted" section.) |
-| O3 | **Log tradable flips:** from now on, the scan writes a `resized` event whenever `tradable` flips, even if size and net barely moved. Flips that happened before this change left no event. Those signals stay "not counted" if no logged event qualifies, and the page says so. |
+| O3 | **Log tradable flips:** from now on, the scan writes a `resized` event whenever `tradable` flips, even if size and net barely moved. Flips that happened before this change left no event. Those signals stay "not counted" if no logged event qualifies, and the page says so. *Owner-approved O3, refined by controller ruling R10 to avoid event floods: only a move INTO counted (tradable and ≥ $1) vs the logged baseline is force-logged; transitions out of counted are not force-logged (see §9).* |
 | O4 | **No headline dollar total.** Edges share legs, so summed P&L overstates. The headline shows counts, "paid ≥ promised", median return. Each row keeps its own dollar P&L. A realistic non-overlapping portfolio total is a possible later add-on. |
 | O5 | **Page behind the invite login**, layout A from the mockup (summary cards first). |
 | O7 | **Our own bugs are excluded visibly, never hidden.** If a logged edge later proves to come from a detection or classifier bug, an operator script (dry-run → owner OK → `--apply`) appends an `excluded` row with its reason. The card shows "n excluded (reason)", and the row stays listed with the P&L it would have had. It is not in the headline counts. |
@@ -59,8 +59,8 @@ in `core/calibration/sample.js`, the one shared predicate). Gamma returns closed
 - Settled, but outcome not a clean 1/0 (a 50/50 or any other split): the leg is **void**, so the signal
   is **void**. Shown with a count and its reason. Never dropped and never a win.
 - Closed but not settled under either status (my call, builder check): stays **open**, but it is never parked silently. A signal with any leg closed
-  for more than 7 days without a final outcome is counted as **awaiting resolution** on the page, and `verify-scores`
-  lists it (AMBER, not a failure). The builder measures first how often gamma returns such legs.
+  for more than 7 days without a final outcome is counted as **awaiting resolution**: the count is shown by
+  `verify-scores`, not on the page (R8: the page reads no gamma), which lists it (AMBER, not a failure). The builder measures first how often gamma returns such legs.
 - A signal is scored only when **every** leg is final. Legs resolving at different times (deadline pairs) simply wait.
 
 **Payout.** Per share, the sum over legs of 1 if that leg's bought side won, else 0. This is general across families:
@@ -79,8 +79,9 @@ a deadline pair can pay 2, an exclusive basket of n NO legs pays n if no outcome
 
 ## 6. What the page shows (`/track-record`, layout A)
 
-Nav gains **Track record** (phone bottom bar label "Record"). Sub-line: "Every edge we published as tradable (≥ $1),
-scored at its first qualifying quote. Scored hourly · last <time>".
+Nav gains **Track record** (phone bottom bar label "Record"). Sub-line: "Every signal we published as tradable (≥ $1),
+scored at its first qualifying quote. Scored hourly · last <time>". Awaiting-resolution counts are shown by
+`verify-scores`, not on the page (R8).
 
 - **Guaranteed card (green):** scored n · paid ≥ promised (x / n) · median return · open · void · excluded (with
   reason, O7; shown only when > 0). A by-family line with
@@ -96,7 +97,10 @@ scored at its first qualifying quote. Scored hourly · last <time>".
   appear with their reason. Newest first, paged.
 - **Not counted (collapsed):** logged signals that never qualified under O1. They're scored with the same rules at
   their insert-once anchor (first `opened`) and labelled hypothetical. Count shown; expanded list paged. Old signals
-  whose tradable flip left no event (O3) are explained here.
+  whose tradable flip left no event (O3) are explained here, with no date: "Signals whose tradable flip or $1 crossing
+  happened before this logging change went live left no event and are listed here." An anchor row of a signal that
+  later qualified is history (not listed here). Exclusion is per signal: an anchor-basis exclusion carries to the
+  qualified row.
 - **Honesty:** zero-state "Collecting" everywhere a count is 0. Never a number not backed by a stored score row.
 
 ## 7. Storage (migration 0021)
@@ -127,16 +131,21 @@ aborted run. Each run:
    returns closed markets by id and how many ids per call it accepts.
 3. Score signals whose legs are all final (pure `core/` functions), write rows insert-once, re-read to confirm
    (gotcha 7: `ignoreDuplicates` can silently no-op).
-4. Record the run in `cron_runs` like the other crons.
+4. `/api/score` does not write `cron_runs` (same as `/api/scan` and `/api/universe`); a killed run is visible in Vercel
+   logs and caught by verify-scores' 24 h unscored rule (R7).
 
 Bounded per run (a cap on signals scored, the rest next hour) so it fits the function time limit.
 
 ## 9. Scan change (O3)
 
-`lib/edges-diff.mjs isResized` also returns true when `prev.tradable !== next.tradable`, **or when the value crosses
-`DUST_USD` in either direction** (my call, builder check: otherwise a signal can grow from $0.90 to $1.10 without an
-event, show on the home page as tradable ≥ $1, and still land in "not counted", which would make the page's sub-line
-false). This applies to edges and calibration (both use it). `verify-edges` / `verify-calibration` assumptions about resize thresholds are updated to
+`lib/edges-diff.mjs isResized` also returns true when **the new state is counted (tradable and ≥ `DUST_USD`) and the
+logged baseline is not**: a tradable flip into counted or a $1 crossing upward (otherwise a signal can grow from $0.90
+to $1.10 without an event, show on the home page as tradable ≥ $1, and still land in "not counted", which would make
+the page's sub-line false). Owner-approved O3, refined by controller ruling R10 to avoid event floods: transitions
+OUT of counted are not force-logged (the 25% size / 0.005 net-per-share thresholds still apply). The baseline only
+becomes counted when a counted event is logged, so each id logs at most one forced event per uncounted baseline; a
+signal flickering around $1 or tradable cannot flood the log. Scoring needs only the earliest counted moment (O2),
+which is still logged immediately. This applies to edges and calibration (both use it). `verify-edges` / `verify-calibration` assumptions about resize thresholds are updated to
 match. Effective from deploy only.
 
 ## 10. Verification
@@ -146,7 +155,7 @@ match. Effective from deploy only.
   exclusive paying n; edge and calibration P&L; resolution hash; page formatting incl. zero states; `isResized` flip.
 - **`scripts/verify-scores.mjs [--prod]` (read-only, D19 exit contract):** every score row re-fetched from gamma,
   re-hashed and replayed (mismatch = fail, printed); no score with any leg not final; no qualifying signal with all
-  legs final left unscored for > 2 h; no duplicate live rows; the scored event really is the earliest qualifying one;
+  legs final left unscored for > 24 h (R7); no duplicate live rows; the scored event really is the earliest qualifying one;
   counts cross-checked with `count:'exact'`.
 - **Done =** design approved → plan → TDD build → migration applied on dev → gate PASS on dev → PR with owner OK
   (D25) → migration on prod (owner names the action) → deploy → `verify-scores --prod` PASS against prod data.
