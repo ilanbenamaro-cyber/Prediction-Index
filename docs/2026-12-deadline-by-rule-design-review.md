@@ -100,15 +100,30 @@ its paragraph:
 "arrives" / "departs". In each live sentence the verb describes something that happens once and stays done.
 `noWindow.coinbase` therefore flips to allowed.
 
-## Expected effect (prototype over the 2026-12-08 snapshot; `endOk` not applied, so these are upper bounds)
+## Measured effect (live 2026-12-08, 16740 events; `scripts/deadline-allowlist-dry.mjs` against origin/main as baseline)
 
-- Window form: 187 → 195 boards (splitter fix). No board loses its verdict.
-- `by` form: 138 boards pass the text before rules 5–7, and 124 after rule 6 (whole-description persistence). 95 of the
-  138 have at least one pair inside the 10-min span (471 of 616 pairs); the builder re-measures with the final rule.
-- Every one of the 138 allowed sentences was read by eye: no false allow found.
-- Still gated after this: 95 boards (start word 13, state verb 18, no `by <END>` 11, comparison 7, condition word 13,
-  no event verb 8, no single primary sentence 19, persistence 3, on-date 2, external 1).
-- Tradable edges gained today: about 0 (1 deadline edge live in total).
+- Verified boards 187 → 299 of 428: window 184 / `by` 115 / none 129. Pairs verified 522 → 900. Boards with a verified
+  pair 169 → 240.
+- 11 previously verified window boards were lost, all to the No-override check: 6 genuine override / timing clauses
+  (Hegseth, Zelenskyy–Putin, US anti-cartel, HLE-Diamond, UK election, Bab el-Mandeb) and 5 "no"-word false positives
+  (Bolsonaro, Israeli election, US–China AI, P vs NP, P vs BQP). 123 boards gained (115 `by`, 8 window); every gained
+  rule sentence was read by eye, no false allow found.
+- `by` is 115, not the prototype's 124: the "and" reject −1, the IPO No-override −7, dropping the "If no" exemption −1.
+- Dry edges 0; dev gates PASS (scan 17 edges / 7 tradable; `verify-edges` PASS). Tradable edges gained today: about 0.
+- Still gated (129): two-Yes-path boards, condition-first sentences, state verbs, over-strict "no"-word rejects,
+  IPO "acquired → immediately No" boards, "on or before". Parked minors: void / 50-50 / "resolves negatively"
+  override wordings are not detected.
+
+## Rulings during build
+
+- Owner, 2026-12-08: approach A; "must be" paragraphs are event qualifiers; borderline verbs ("available") kept.
+- No-override check, both forms: a "No" clause in any non-primary sentence rejects, unless the sentence is exactly the
+  default `Otherwise, <this market|the market|it> will resolve to "No".` (quote and period variants only). This
+  tightens D33's window path.
+- `by` form rejects `and` in the condition before the `by <END>` phrase, and `until|through|during|while|stays|keeps`
+  anywhere after it.
+- Text after `by <END>` must match a tail allow-list.
+- Splitter keeps initials; exactly one `resolve to "Yes" if` per description.
 
 ## Where it lives (builder's calls, stated)
 
