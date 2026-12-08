@@ -15,8 +15,9 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   (`5694dc3`); the 2026-12-07 22:00 UTC `/api/score` run scored 536 signals (535 anchor + 1 qualified, 0 void) and
   `node scripts/verify-scores.mjs --prod` PASSES (561 open; gamma 1,815 of 4,730 legs closed). Calibration 24 h re-read
   done (PR #31: scan P95 18 s, gates PASS, rollback not triggered). Worktree `signal-record` removed.
-- **Next step:** fix the signal-record debt: make `readSignalLogs` read only unscored signals. (Prod `/track-record`
-  checked 2026-12-08 at 1440×900 and 375×812: 0 console errors, no overflow; 2 counted edges scored, 2/2 paid ≥ promised.)
+- **Next step:** after the `feat/score-unscored-only` PR merges, compare the `[score]` run `ms` in Vercel logs with
+  the pre-merge runs (the hourly scorer now reads only unscored signals). (Prod `/track-record` checked 2026-12-08 at
+  1440×900 and 375×812: 0 console errors, no overflow; 2 counted edges scored, 2/2 paid ≥ promised.)
   Still due: 233 of 411 deadline boards gated (needs a new design).
 - **Blockers:** none technical. Owner decisions pending: alert channel for the gates; named outcomes (C7).
 
@@ -169,8 +170,8 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
   confirmed by a real fill; `below_min_order` not replayable from hashed books (min_order_size unhashed); overlapping
   scans can duplicate `opened` events; abbreviated months not parsed; edges recorded before 2026-12-06 have no slugs
   (no Polymarket links).
-- ⚠ Signal record: `readSignalLogs` reads every event each run (6.2 s for 9.5k prod events, +~700/day) → read only
-  unscored signals before it nears the budget; the page doesn't re-derive carried exclusions for old rows (R12, gate flags
+- ⚠ Signal record: the hourly scorer reads only anchored signals without a final row (`readUnscoredSignalLogs`, 2026-12-08),
+  but the gate and `/track-record` still read every event (6.2 s for 9.5k prod events, +~700/day); the page doesn't re-derive carried exclusions for old rows (R12, gate flags
   it); the qualified basis only exists for flips logged after deploy (R10); returns show "-" where P&L shows "−".
 - ⚠ UI: the Details drawer doesn't move keyboard focus; no alerting on any gate; deep-links to watchlist ids
   `/?m=<number>` go to `/watchlist` (slug ids to `/markets`).
