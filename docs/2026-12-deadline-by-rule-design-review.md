@@ -1,6 +1,6 @@
 # Deadline "by" rule: design (review)
 
-The owner picked approach A on 2026-12-08. It extends the D33 allow-list. D33 itself stays as it is.
+The owner picked approach A and **approved this design on 2026-12-08**. It extends the D33 allow-list. D33 itself stays as it is.
 Survey data and scripts are in the side-session notes, `deadline-boards-survey-2026-12-08.md`: `failing.json`,
 `classify.mjs`, `analyze.mjs`, and the prototype `proto-by.mjs` + `proto-by-allowed.json`. All of it is read-only,
 gamma only, with no DB.
