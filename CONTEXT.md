@@ -172,8 +172,9 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
   scans can duplicate `opened` events; abbreviated months not parsed; edges recorded before 2026-12-06 have no slugs
   (no Polymarket links).
 - ⚠ Signal record: the hourly scorer reads only anchored signals without a final row (`readUnscoredSignalLogs`, 2026-12-08),
-  but the gate and `/track-record` still read every event (6.2 s for 9.5k prod events, +~700/day); the page doesn't re-derive carried exclusions for old rows (R12, gate flags
-  it); the qualified basis only exists for flips logged after deploy (R10); returns show "-" where P&L shows "−".
+  so a signal with events but no anchor row (seen once on prod 2026-12-08 07:00 UTC, healed by the next scan) is now
+  reported only by `verify-scores`, which has no alert channel; the gate and `/track-record` still read every event
+  (6.2 s for 9.5k prod events, +~700/day); the page doesn't re-derive carried exclusions for old rows (R12, gate flags it); the qualified basis only exists for flips logged after deploy (R10); returns show "-" where P&L shows "−".
 - ⚠ UI: the Details drawer doesn't move keyboard focus; no alerting on any gate; deep-links to watchlist ids
   `/?m=<number>` go to `/watchlist` (slug ids to `/markets`).
 - ⚠ `lib/watchlist.d.ts` likely doesn't type `lib/watchlist.mjs` (needs `.d.mts`); pre-existing.
