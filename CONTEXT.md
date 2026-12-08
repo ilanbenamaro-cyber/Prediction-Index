@@ -15,8 +15,8 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   (`5694dc3`); the 2026-12-07 22:00 UTC `/api/score` run scored 536 signals (535 anchor + 1 qualified, 0 void) and
   `node scripts/verify-scores.mjs --prod` PASSES (561 open; gamma 1,815 of 4,730 legs closed). Calibration 24 h re-read
   done (PR #31: scan P95 18 s, gates PASS, rollback not triggered). Worktree `signal-record` removed.
-- **Next step:** owner signs in on prod in the built-in browser → check `/track-record` at 1440×900 and 375×812 (never
-  checked by eye on prod). Then fix the signal-record debt: make `readSignalLogs` read only unscored signals.
+- **Next step:** fix the signal-record debt: make `readSignalLogs` read only unscored signals. (Prod `/track-record`
+  checked 2026-12-08 at 1440×900 and 375×812: 0 console errors, no overflow; 2 counted edges scored, 2/2 paid ≥ promised.)
   Still due: 233 of 411 deadline boards gated (needs a new design).
 - **Blockers:** none technical. Owner decisions pending: alert channel for the gates; named outcomes (C7).
 
