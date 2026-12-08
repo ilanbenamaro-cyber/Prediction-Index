@@ -10,6 +10,20 @@ import { detectEdges, deadlinePairVerified } from '../core/edges/detect.js';
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const samples = Number(arg('--samples') ?? 10);
+// fail loud BEFORE the ~70 s walk: a flag given without a value, or a baseline that is missing / not JSON
+const die = (msg) => { console.error(`deadline-allowlist-dry: ${msg}`); process.exit(1); };
+for (const k of ['--json', '--baseline', '--samples']) {
+  const i = process.argv.indexOf(k);
+  if (i > 0 && (process.argv[i + 1] == null || process.argv[i + 1].startsWith('--'))) die(`${k} needs a value`);
+}
+const basePath = arg('--baseline');
+let base = null;
+if (basePath) {
+  try { base = JSON.parse(readFileSync(basePath, 'utf8')); } catch (e) { die(`cannot read baseline ${basePath}: ${e.message}`); }
+  if (!base || typeof base !== 'object' || (!base.verdicts && !Array.isArray(base.allowedTitles))) {
+    die(`baseline ${basePath} has neither "verdicts" nor "allowedTitles"`);
+  }
+}
 const poller = createPoller({ userAgent: 'prediction-index/1.0 (deadline allow-list dry scan, read-only)' });
 
 const t0 = Date.now();
@@ -45,10 +59,8 @@ const report = {
   sampleAllowed: allowed.slice(0, samples).map((s) => ({ title: s.eventTitle, rule: sentenceOf(s) })),
   sampleRejected: rejected.slice(0, samples).map((s) => ({ title: s.eventTitle, rule: sentenceOf(s) })),
 };
-const basePath = arg('--baseline');
-if (basePath) {
+if (base) {
   // title-matched; a baseline without `verdicts` (the pre-D36 script) is read from allowedTitles, all of them window form
-  const base = JSON.parse(readFileSync(basePath, 'utf8'));
   const was = new Map(base.verdicts
     ? Object.entries(base.verdicts).filter(([, f]) => f).map(([id, f]) => [base.titles?.[id] ?? id, f])
     : (base.allowedTitles ?? []).map((t) => [t, 'window']));
