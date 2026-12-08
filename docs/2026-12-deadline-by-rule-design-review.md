@@ -124,6 +124,10 @@ its paragraph:
   anywhere after it.
 - Text after `by <END>` must match a tail allow-list.
 - Splitter keeps initials; exactly one `resolve to "Yes" if` per description.
+- Final review F1: the No-outcome check also runs on the primary sentence, on its text after the `Yes if` match.
+- Final review F2: `50-50|50/50|resolv* (as) invalid|void|negatively|refund*` is an override in both forms (bare "invalid" is not).
+- Final review F3 (`by` form): `on <date>` (incl. "on the date specified in the title") and persistence up to a date
+  rejected in every sentence outside the `by <END>` phrase and the default "Otherwise … No" line. Live cost 0 each.
 
 ## Where it lives (builder's calls, stated)
 
