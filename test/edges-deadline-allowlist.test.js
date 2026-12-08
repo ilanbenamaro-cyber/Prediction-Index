@@ -377,7 +377,9 @@ test('F2: an override inside the primary sentence (after "Yes if") is NOT verifi
   assert.equal(deadlineRulesForm('This market will resolve to "Yes" if Acme launches a token between market creation and the specified date, 11:59 PM ET, unless the launch is cancelled, in which case it will resolve 50-50.'), null);
 });
 test('F2: a bare "invalid" / "invalidation" outside resolution wording is not an override', () => {
-  assert.equal(deadlineRulesForm(`${FR_WIN}\n\nA judicial invalidation of the deal after the specified date does not affect resolution.`), 'window');
+  assert.equal(deadlineRulesForm(`${FR_WIN}\n\nA judicial invalidation of the deal after the specified date is irrelevant here.`), 'window');
+  // R-A (owner 2026-12-08): inside a resolution sentence, "invalidation" is a non-Yes outcome token
+  assert.equal(deadlineRulesForm(`${FR_WIN}\n\nA judicial invalidation of the deal after the specified date does not affect resolution.`), null);
 });
 
 // F3: point-in-time / persistence wording in another paragraph of the live Axiom rule (by form)
@@ -399,4 +401,91 @@ test('M7: "makes the app unavailable" is not the event "makes … available"', (
   const d = (w) => `This market will resolve to "Yes" if Apple makes the app ${w} in the EU by the specified date, 11:59 PM ET. Otherwise, this market will resolve to "No".`;
   assert.equal(deadlineRulesForm(d('available')), 'by');
   assert.equal(deadlineRulesForm(d('unavailable')), null);
+});
+
+// ── residual gaps R1–R3 (gaps-brief 2026-12-08): structural resolution-sentence check (R-A) and wider
+// point-in-time dates (R-B). Probe strings verbatim from the brief; bases are the live Axiom / diplomat rules. ──
+const withPara = (base, extra) => `${base.trimEnd()}\n\n${extra}`;
+const R_IF = 'If the token is delisted, this market will';
+const R1_OUTCOMES = {
+  fiftyFiftyWords: 'resolve fifty-fifty.',
+  fiftyEnDash: 'resolve 50–50.',
+  fiftyColon: 'resolve 50:50.',
+  fiftyPercent: 'resolve to 50%.',
+  quotedInvalid: 'resolve as "invalid".',
+  voided: 'be voided.',
+  resolveToVoid: 'resolve to void.',
+  na: 'resolve to N/A.',
+  unknown: 'resolve to Unknown.',
+  tie: 'resolves as a tie.',
+  equally: 'resolve equally.',
+};
+const R1_PROBES = {
+  ...Object.fromEntries(Object.entries(R1_OUTCOMES).map(([k, v]) => [k, `${R_IF} ${v}`])),
+  cancelledReturned: 'If the token is delisted, the market is cancelled and positions returned.',
+};
+for (const [name, extra] of Object.entries(R1_PROBES)) {
+  test(`R-A: non-Yes override paragraph NOT verified (by + window): ${name}`, () => {
+    assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, extra)), null);
+    assert.equal(deadlineRulesForm(withPara(LIVE.window.diplomat.description, extra)), null);
+  });
+}
+// the outcome-token path alone (no conditional word in the sentence)
+for (const [name, v] of Object.entries(R1_OUTCOMES)) {
+  test(`R-A: outcome token without a conditional NOT verified (by + window): ${name}`, () => {
+    const extra = `In that case this market will ${v}`;
+    assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, extra)), null);
+    assert.equal(deadlineRulesForm(withPara(LIVE.window.diplomat.description, extra)), null);
+  });
+}
+// owner decision 2026-12-08: token arm only — a conditional word alone (no outcome token) does not reject
+test('R-A: a conditional resolution sentence without an outcome token still verifies (token arm only)', () => {
+  for (const extra of ['When the token is delisted, the market resolves immediately.', 'Resolution will instead follow the exchange listing.']) {
+    assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, extra)), 'by', extra);
+    assert.equal(deadlineRulesForm(withPara(LIVE.window.diplomat.description, extra)), 'window', extra);
+  }
+});
+
+// R2: point-in-time at the close / end of a date, or persistence to a numeric date (by form)
+for (const [name, extra] of Object.entries({
+  atCloseOfSpecified: 'The token must be listed at the close of the specified date.',
+  atEndOfWritten: 'The token must be tradable at the end of December 31, 2026.',
+  throughNumeric: 'The token must keep trading through 12/31/2026.',
+})) {
+  test(`R-B: live Axiom + point-in-time paragraph NOT verified: ${name}`, () => {
+    assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, extra)), null);
+  });
+}
+test('R-B: ISO / abbreviated-month dates and "at the start of" are point-in-time too (by + window)', () => {
+  for (const extra of ['The token must keep trading through 2026-12-31.', 'The token must be tradable on Dec. 31, 2026.',
+    'The token must stay listed until Sept 30, 2026.', 'The diplomat must be abroad at the start of the listed date.']) {
+    assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, extra)), null, extra);
+  }
+  // window form: the point-in-time check reads the primary paragraph
+  const winPara = (x) => LIVE.window.diplomat.description.replace('11:59 PM ET. Otherwise', `11:59 PM ET. ${x} Otherwise`);
+  assert.equal(deadlineRulesForm(winPara('The diplomat must be abroad.')), 'window');
+  assert.equal(deadlineRulesForm(winPara('The diplomat must be abroad at the end of the listed date.')), null);
+  assert.equal(deadlineRulesForm(winPara('The diplomat must be abroad on 12/31/2026.')), null);
+});
+
+// R3: a No clause BEFORE "Yes if" in the primary sentence
+test('R-A: window primary with a No clause before "Yes if" NOT verified (probe 16)', () => {
+  const s = primaryYesSentence(LIVE.window.diplomat.description);
+  const rest = s.slice(s.match(/resolve to "Yes" if /).index + 'resolve to "Yes" if '.length);
+  const d = LIVE.window.diplomat.description.replace(s, `Unless the launch is later reversed, in which case it will resolve to "No", this market will resolve to "Yes" if ${rest}`);
+  assert.notEqual(d, LIVE.window.diplomat.description);
+  assert.equal(deadlineRulesForm(d), null);
+});
+test('R-A: by primary with a No clause before "Yes if" NOT verified (probe 17)', () => {
+  const s = primaryYesSentence(LIVE.by.axiom.description);
+  const d = LIVE.by.axiom.description.replace(s, 'Notwithstanding any reversal, which resolves the market to "No", this market will resolve to "Yes" if Axiom officially launches a token by 11:59 PM ET on the date specified in the title.');
+  assert.notEqual(d, LIVE.by.axiom.description);
+  assert.equal(deadlineRulesForm(d), null);
+});
+
+// keep-case: a plain resolution-source sentence (no conditional, no outcome token) still verifies
+test('R-A: plain resolution-source sentence appended keeps both forms verified', () => {
+  const src = 'The primary resolution source for this market will be official information from Axiom; however, a consensus of credible reporting may also be used.';
+  assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, src)), 'by');
+  assert.equal(deadlineRulesForm(withPara(LIVE.window.diplomat.description, src)), 'window');
 });

@@ -41,15 +41,6 @@
    ],
    "description": "This market will resolve to \"Yes\" if Vladimir Putin meets with Volodymyr Zelenskyy between this market's creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nAn exchange of words, handshake, direct conversation, or other clear personal interaction between the named individuals will qualify as a meeting. Merely standing in proximity, making eye contact, or being present in the same room or event without direct interaction will not qualify.\n\nA meeting is defined as any encounter where both Zelenskyy and Putin are present and interact with each other in person.\n\nThe resolution source will be a consensus of credible reporting."
   },
-  "bearMarket": {
-   "question": "Will the S&P 500 close in a bear market by December 31, 2026?",
-   "questions": [
-    "Will the S&P 500 close in a bear market by December 31, 2026?",
-    "Will the S&P 500 close in a bear market by March 31, 2027?",
-    "Will the S&P 500 close in a bear market by June 30, 2027?"
-   ],
-   "description": "This market will resolve to \"Yes\" if the S&P 500 Index (SPX) closes in bear market territory on any trading day between market creation and the listed date (ET), inclusive. Otherwise, this market will resolve to \"No\".\n\nA close in bear market territory is an official closing value that is at least 20% below the index's highest official closing value on any earlier trading day (its record close). A close qualifies if it is less than or equal to 80% of the record close, with that threshold rounded to the nearest hundredth.\n\nAs of market creation, the S&P 500's record close is 7,818.93, set on October 6, 2026, so a close at or below 6,255.14 would qualify. If the index sets a new record close after market creation, the 20% threshold will be measured from that new record close. Intraday values will not count.\n\nIf a trading day is shortened (for example, due to a market-holiday schedule), the official closing value published for that shortened session will be used. If no official closing value is published for a trading day (for example, due to a trading halt or system issue), that day will not be considered.\n\nThe resolution source for this market is Yahoo Finance, specifically the S&P 500 (^GSPC) \"Close\" values available at https://finance.yahoo.com/quote/%5EGSPC/history, published under \"Historical Prices\". ^GSPC is Yahoo Finance's symbol for the S&P 500 Index (SPX). If Yahoo Finance is unavailable or clearly in error, the S&P 500 Index (SPX) \"Close\" values published by the Wall Street Journal at https://www.wsj.com/market-data/quotes/index/SPX/historical-prices may be used."
-  },
   "erdogan": {
    "question": "Erdoğan out by December 31, 2026?",
    "questions": [
@@ -181,6 +172,16 @@
    ],
    "description": "This market will resolve to “Yes“ if the US House of Representatives, by simple majority vote, approves or passes one or more articles of impeachment of United States Secretary of War Pete Hegseth, between market creation and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nIf the named individual permanently vacates the specified office prior to the satisfaction of the criteria for a \"Yes\" resolution, this market will immediately resolve to \"No\".\n\nThe primary resolution source for this market will be information from the federal government of the United States; however, a consensus of credible reporting may also be used.",
    "rejectedBy": "\"No\" override outside the primary sentence: \"If the named individual permanently vacates the specified office prior to the satisfaction of the criteria for a \\\"Yes\\\" resolution, this market will immediately resolve to \\\"No\\\".\""
+  },
+  "bearMarket": {
+   "question": "Will the S&P 500 close in a bear market by December 31, 2026?",
+   "questions": [
+    "Will the S&P 500 close in a bear market by December 31, 2026?",
+    "Will the S&P 500 close in a bear market by March 31, 2027?",
+    "Will the S&P 500 close in a bear market by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if the S&P 500 Index (SPX) closes in bear market territory on any trading day between market creation and the listed date (ET), inclusive. Otherwise, this market will resolve to \"No\".\n\nA close in bear market territory is an official closing value that is at least 20% below the index's highest official closing value on any earlier trading day (its record close). A close qualifies if it is less than or equal to 80% of the record close, with that threshold rounded to the nearest hundredth.\n\nAs of market creation, the S&P 500's record close is 7,818.93, set on October 6, 2026, so a close at or below 6,255.14 would qualify. If the index sets a new record close after market creation, the 20% threshold will be measured from that new record close. Intraday values will not count.\n\nIf a trading day is shortened (for example, due to a market-holiday schedule), the official closing value published for that shortened session will be used. If no official closing value is published for a trading day (for example, due to a trading halt or system issue), that day will not be considered.\n\nThe resolution source for this market is Yahoo Finance, specifically the S&P 500 (^GSPC) \"Close\" values available at https://finance.yahoo.com/quote/%5EGSPC/history, published under \"Historical Prices\". ^GSPC is Yahoo Finance's symbol for the S&P 500 Index (SPX). If Yahoo Finance is unavailable or clearly in error, the S&P 500 Index (SPX) \"Close\" values published by the Wall Street Journal at https://www.wsj.com/market-data/quotes/index/SPX/historical-prices may be used.",
+   "rejectedBy": "non-Yes outcome token \"%\" in a resolution sentence (R-A, owner 2026-12-08): \"The resolution source for this market is Yahoo Finance, specifically the S&P 500 (^GSPC) \"Close\" values available at https://finance.yahoo.com/quote/%5EGSPC/history, published under \"Historical Prices\". ^GSPC is Yahoo Finance's symbol for the S&P 500 Index (SPX).\""
   }
  },
  "_note": "noWindow.riyadh and noWindow.amelia are cumulative but rejected by the reviewer-driven reject-first markers (negation \"no flight\", a written \"on <date>\"): accepted coverage cost. noWindow.trumpImpeached (written start \"July 24, 2025\") is rejected because written starts are no longer accepted (tranche risk).",

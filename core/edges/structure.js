@@ -126,8 +126,14 @@ const RULES_REJECT_RE = /\b(?:as of|remains?|still|continu\w*|at the time of|clo
 // non-monotone conditions: negated, universal, aggregate or last-value (a decreasing condition breaks nesting)
 const CONDITION_REJECT_RE = /\b(?:no|not|never|none|nothing|neither|nor|without|fails? to|every|each|all|average|mean|median|net|most|last|hold|holds|only)\b|n['’]t\b/i;
 const QUOTED_NO_RE = /["“”'‘’]no\.?["“”'‘’]/gi;
-// point-in-time on a date, outside the matched window END ("on December 31, 2026", "on the specified date")
-const ON_DATE_RE = new RegExp(String.raw`\bon (?:the (?:specified|listed|stated) date|the date specified in the (?:title|question)|${DATE_WORDS})`, 'i');
+// date forms for the point-in-time / persistence REJECT checks only (never an accepted END): D33's END forms plus
+// abbreviated months, numeric "12/31/2026" and ISO "2026-12-31" (gaps-brief R-B)
+const ABBR_DATE = String.raw`(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}`;
+const NUM_DATE = String.raw`\d{1,2}\/\d{1,2}\/\d{2,4}\b|\d{4}-\d{2}-\d{2}\b`;
+const POINT_DATE = String.raw`(?:(?:the )?(?:specified|listed|stated|resolution) date|(?:the )?date specified(?: in the (?:title|question))?|${DATE_WORDS}|${ABBR_DATE}|${NUM_DATE})`;
+// point-in-time on a date, outside the matched window END ("on December 31, 2026", "on the specified date",
+// "at the close of the specified date", "on 12/31/2026")
+const ON_DATE_RE = new RegExp(String.raw`\b(?:on|at the (?:close|end|start) of) ${POINT_DATE}`, 'i');
 // rules that defer to text we cannot read (an external rules document, a sub-condition list)
 const EXTERNAL_RULES_RE = /\bfull rules\b|\b(?:conditions|criteria) (?:listed|described|set out) below\b/i;
 const WRITTEN_DATE_RE = new RegExp(String.raw`^${DATE_WORDS}$`, 'i');
@@ -149,7 +155,7 @@ const BY_ANNOUNCED_CONTENT_RE = /\bannounc(?:es|ed) that\b.*$/i;
 // persistence connectives outside "by <END>": the condition must hold over time, not happen once
 const BY_PERSIST_RE = /\b(?:until|through|during|while|stays?|keeps?)\b/i;
 // persistence up to a date anywhere in the description (same sentence): "stay tradable through the specified date"
-const BY_PERSIST_DATE_RE = new RegExp(String.raw`\b(?:stays?|keeps?|until|through|during|while)\b[^.!?]*?(?:\b(?:the )?(?:specified|listed|stated|resolution) date|\bdate specified|\b${DATE_WORDS})`, 'i');
+const BY_PERSIST_DATE_RE = new RegExp(String.raw`\b(?:stays?|keeps?|until|through|during|while)\b.*?\b${POINT_DATE}`, 'i');
 // "and" in the condition (between "Yes if" and "by <END>") can join a state to the event ("leads … and announces")
 const BY_AND_RE = /\band\b/i;
 // the only text allowed after "by <END>": [, [at] 11:59 PM <tz>] | (ET) | ET, then [, as confirmed by … sources], then "."
@@ -162,6 +168,11 @@ const NO_OUTCOME_RE = /\b(?:resolv\w*|resolution|outcome|settle\w*|void\w*)\b/i;
 // overrides with no standalone "No" (final review F2); a bare "invalid" is NOT one ("judicial invalidation")
 const OVERRIDE_RE = /(?:\b50-50|\b50\/50|\bresolv\w* (?:as )?(?:invalid|void|negatively)\b|\brefund\w*)/i;
 const NO_DEFAULT_RE = /^Otherwise,? (?:this market|the market|it) will (?:immediately )?resolve to ["“”'‘’]No(?:\.["“”'‘’]|["“”'‘’]\.)$/i;
+// R-A (gaps-brief, structural; owner 2026-12-08: outcome-token arm only): a "resolution sentence" mentions how the
+// market resolves; it rejects when it carries any non-Yes outcome token. Only the exact default line and the
+// primary's own "Yes if" phrase pass. (A conditional-word arm was measured at +68 boards lost and not adopted.)
+const RESOLUTION_MENTION_RE = /\b(?:resolv\w*|resolution|outcome|settle\w*|void\w*|refund\w*|cancel\w*|annul\w*|payout|pays? out)\b/i;
+const NON_YES_OUTCOME_RE = /\bno\b|\b50\b|\bfifty\b|%|\bvoid\w*|\binvalid\w*|\brefund\w*|\bcancel\w*|\bannul\w*|\bn\/?a\b|\bunknown\b|\btie\b|\bequal\w*|\bsplit\b|\bnegativ\w*/i;
 
 /** The single sentence of the rules containing `resolve to "Yes" if`, else null. Occurrences are counted over the
  *  WHOLE description (a second one anywhere, even in the same sentence, is ambiguous -> null). */
@@ -194,12 +205,26 @@ function hasNoOverride(description) {
   return false;
 }
 
+/** R-A: true when any resolution sentence (every sentence; the primary one with its `resolve to "Yes" if` phrase
+ *  removed, text before AND after it) has a non-Yes outcome token (no / 50 / fifty / % / void / invalid / …). The exact default
+ *  `Otherwise, … resolve to "No".` line is the only exempt sentence. New override wordings reject by default. */
+function hasResolutionOverride(description, primary) {
+  for (const s of sentencesOf(description)) {
+    if (s !== primary && NO_DEFAULT_RE.test(s)) continue;
+    const t = s === primary ? s.replace(YES_IF_RE, ' ') : s;
+    if (!RESOLUTION_MENTION_RE.test(t)) continue;
+    if (NON_YES_OUTCOME_RE.test(t)) return true;
+  }
+  return false;
+}
+
 /** { form: 'window' | 'by', end } when the description passes every allow-list check of one form, else null. */
 function deadlineRules(description) {
   const s = primaryYesSentence(description);
   if (!s) return null;
   if (EXTERNAL_RULES_RE.test(String(description))) return null;
   if (hasNoOverride(description)) return null;
+  if (hasResolutionOverride(description, s)) return null;
   const para = String(description).split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).find((p) => p.includes(s)) ?? s;
   if (RULES_REJECT_RE.test(para)) return null;
   if (CONDITION_REJECT_RE.test(para.replace(QUOTED_NO_RE, ''))) return null;
