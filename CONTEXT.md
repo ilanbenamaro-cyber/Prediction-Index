@@ -15,10 +15,11 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   (`5694dc3`); the 2026-12-07 22:00 UTC `/api/score` run scored 536 signals (535 anchor + 1 qualified, 0 void) and
   `node scripts/verify-scores.mjs --prod` PASSES (561 open; gamma 1,815 of 4,730 legs closed). Calibration 24 h re-read
   done (PR #31: scan P95 18 s, gates PASS, rollback not triggered). Worktree `signal-record` removed.
-- **Next step:** after the `feat/score-unscored-only` PR merges, compare the `[score]` run `ms` in Vercel logs with
-  the pre-merge runs (the hourly scorer now reads only unscored signals). (Prod `/track-record` checked 2026-12-08 at
-  1440×900 and 375×812: 0 console errors, no overflow; 2 counted edges scored, 2/2 paid ≥ promised.)
-  Still due: 233 of 411 deadline boards gated (needs a new design).
+- **Also done 2026-12-08:** prod `/track-record` checked at 1440×900 and 375×812 (0 console errors, no overflow; 2 counted
+  edges scored, 2/2 paid ≥ promised). The hourly scorer reads only unscored signals (PR #34, `15627cc`): first prod run
+  (17:00 UTC) 13.9 s vs 16.1–20.4 s for the 12 runs before, 631 candidates, 0 errors, 0 remaining (one run only).
+- **Next step:** design the 233 of 411 deadline boards still gated `deadline_unverified` (needs a new design; start
+  from `node scripts/deadline-allowlist-dry.mjs`). Watch: a later `[score]` run `ms` to confirm the read stays flat.
 - **Blockers:** none technical. Owner decisions pending: alert channel for the gates; named outcomes (C7).
 
 ## Stack & deploy
