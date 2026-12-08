@@ -291,3 +291,27 @@ for (const [name, c] of Object.entries({
 })) {
   test(`synthetic "by" false allow is NOT verified: ${name}`, () => assert.equal(deadlineRulesForm(RS_BY(c)), null));
 }
+
+// ── task-2 review fix round 1: by-form tail allow-list; "No" overrides outside the primary sentence (both forms) ──
+const REVIEW_FALSE_ALLOWS = {
+  tailOnThatDate: 'This market will resolve to "Yes" if X launches a token by the specified date, 11:59 PM ET, and it trades on Binance on that date. Otherwise, this market will resolve to "No".',
+  tailAtThatTime: 'This market will resolve to "Yes" if X announces a merger by the specified date, 11:59 PM ET, and Acme shareholders approve it at that time. Otherwise, this market will resolve to "No".',
+  noOverrideParagraph: 'This market will resolve to "Yes" if X launches a token by the specified date, 11:59 PM ET. Otherwise, this market will resolve to "No".\n\nIf the token is delisted before the specified date, this market will resolve to "No".',
+  noOverrideNewline: 'This market will resolve to "Yes" if X launches a token by the specified date, 11:59 PM ET. Otherwise, this market will resolve to "No".\nIf the token is delisted before the specified date, this market will resolve to "No".',
+  noOverrideVetoed: 'This market will resolve to "Yes" if X launches a token by the specified date, 11:59 PM ET. Otherwise, this market will resolve to "No".\n\nIf the signing is reversed or the bill is vetoed by Congress before resolution, this market will resolve to "No".',
+};
+for (const [name, d] of Object.entries(REVIEW_FALSE_ALLOWS)) {
+  test(`review fix round 1: NOT verified: ${name}`, () => assert.equal(deadlineRulesForm(d), null));
+}
+
+test('a "No" override outside the primary sentence also rejects the window form', () => {
+  const d = `${LIVE.window.diplomat.description}\n\nIf the diplomat is later reinstated, this market will resolve to "No".`;
+  assert.equal(deadlineRulesForm(LIVE.window.diplomat.description), 'window');
+  assert.equal(deadlineRulesForm(d), null);
+});
+
+test('"Otherwise …" and "If no …" sentences are not overrides; a merged sentence with two "No" clauses is', () => {
+  const base = 'This market will resolve to "Yes" if X launches a token by the specified date, 11:59 PM ET.';
+  assert.equal(deadlineRulesForm(`${base}\n\nIf no token is launched by the specified date, this market will resolve to "No".`), 'by');
+  assert.equal(deadlineRulesForm(`${base} Otherwise, this market will resolve to "No." If the token is delisted, this market will resolve to "No".`), null);
+});

@@ -150,6 +150,12 @@ const BY_ANNOUNCED_CONTENT_RE = /\bannounc(?:es|ed) that\b.*$/i;
 const BY_PERSIST_RE = /\b(?:until|through|during|while|stays?|keeps?)\b/i;
 // "and" in the condition (between "Yes if" and "by <END>") can join a state to the event ("leads … and announces")
 const BY_AND_RE = /\band\b/i;
+// the only text allowed after "by <END>": [, [at] 11:59 PM <tz>] | (ET) | ET, then [, as confirmed by … sources], then "."
+const BY_TAIL_RE = /^(?:,? (?:at )?11:59 ?(?:PM|pm|p\.m\.) (?:ET|EST|EDT|UTC|GMT|(?:[A-Z][a-z]+ ){1,2}(?:Standard|Daylight) Time)| \(ET\)| ET)?(?:, as confirmed by official company announcements and credible news sources)?\.$/;
+// a resolve-to-"No" clause; outside the primary sentence it may override the Yes path (both forms)
+const NO_CLAUSE_RE = /resolve(?:s|d)?\s+(?:to\s*)?["“”'‘’]?no\b/gi;
+// sentences that only restate the default "No" ("Otherwise, …", "If no …") are not overrides
+const NO_DEFAULT_RE = /^(?:otherwise\b|if no\b)/i;
 
 /** The single sentence of the rules containing `resolve to "Yes" if`, else null. Occurrences are counted over the
  *  WHOLE description (a second one anywhere, even in the same sentence, is ambiguous -> null). */
@@ -163,11 +169,25 @@ export function primaryYesSentence(description) {
   return null;
 }
 
+/** True when a sentence other than the primary one carries a resolve-to-"No" clause, except a sentence that starts
+ *  with "Otherwise" / "If no" and has exactly one such clause (a merged "No." + "If …" sentence has two). */
+function hasNoOverride(description) {
+  for (const para of String(description).split(/\n\s*\n/)) {
+    for (const s of para.replace(/\s+/g, ' ').trim().split(SENTENCE_SPLIT)) {
+      if (YES_IF_RE.test(s)) continue;
+      const n = (s.match(NO_CLAUSE_RE) ?? []).length;
+      if (n > 1 || (n === 1 && !NO_DEFAULT_RE.test(s))) return true;
+    }
+  }
+  return false;
+}
+
 /** { form: 'window' | 'by', end } when the description passes every allow-list check of one form, else null. */
 function deadlineRules(description) {
   const s = primaryYesSentence(description);
   if (!s) return null;
   if (EXTERNAL_RULES_RE.test(String(description))) return null;
+  if (hasNoOverride(description)) return null;
   const para = String(description).split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).find((p) => p.includes(s)) ?? s;
   if (RULES_REJECT_RE.test(para)) return null;
   if (CONDITION_REJECT_RE.test(para.replace(QUOTED_NO_RE, ''))) return null;
@@ -189,6 +209,7 @@ function deadlineByRules(description, s, para) {
   const rest = `${before} ${after}`;
   if (BY_START_RE.test(rest) || BY_COMPARE_RE.test(rest) || BY_STATE_RE.test(rest)) return null;
   if (BY_PERSIST_RE.test(rest)) return null;
+  if (!BY_TAIL_RE.test(after)) return null;
   const yesIf = before.match(YES_IF_RE);
   if (!yesIf || BY_AND_RE.test(before.slice(yesIf.index + yesIf[0].length))) return null;
   if (!BY_EVENT_RE.test(rest)) return null;

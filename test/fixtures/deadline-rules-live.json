@@ -32,15 +32,6 @@
    ],
    "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) from the creation of this market until 11:59 PM ET on the date specified in the title has a final \"High\" price equal to or greater than $100,000. Otherwise, this market will resolve to \"No\".\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market."
   },
-  "hegseth": {
-   "question": "Pete Hegseth impeached by December 31, 2026?",
-   "questions": [
-    "Pete Hegseth impeached by December 31, 2026?",
-    "Pete Hegseth impeached by March 31, 2027?",
-    "Pete Hegseth impeached by June 30, 2027?"
-   ],
-   "description": "This market will resolve to “Yes“ if the US House of Representatives, by simple majority vote, approves or passes one or more articles of impeachment of United States Secretary of War Pete Hegseth, between market creation and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nIf the named individual permanently vacates the specified office prior to the satisfaction of the criteria for a \"Yes\" resolution, this market will immediately resolve to \"No\".\n\nThe primary resolution source for this market will be information from the federal government of the United States; however, a consensus of credible reporting may also be used."
-  },
   "putinZelenskyy": {
    "question": "Will Putin meet with Zelenskyy by March 31, 2027?",
    "questions": [
@@ -172,6 +163,16 @@
     "Will Trump be impeached by December 31, 2027?"
    ],
    "description": "This market will resolve to “Yes“ if the US House of Representatives by simple majority vote to approve or pass one or more articles of impeachment of President Donald Trump, between July 24, 2025, and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nThe primary resolution source for this market will be information from the federal government of the United States, however a consensus of credible reporting will be used."
+  },
+  "hegseth": {
+   "question": "Pete Hegseth impeached by December 31, 2026?",
+   "questions": [
+    "Pete Hegseth impeached by December 31, 2026?",
+    "Pete Hegseth impeached by March 31, 2027?",
+    "Pete Hegseth impeached by June 30, 2027?"
+   ],
+   "description": "This market will resolve to “Yes“ if the US House of Representatives, by simple majority vote, approves or passes one or more articles of impeachment of United States Secretary of War Pete Hegseth, between market creation and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nIf the named individual permanently vacates the specified office prior to the satisfaction of the criteria for a \"Yes\" resolution, this market will immediately resolve to \"No\".\n\nThe primary resolution source for this market will be information from the federal government of the United States; however, a consensus of credible reporting may also be used.",
+   "rejectedBy": "\"No\" override outside the primary sentence: \"If the named individual permanently vacates the specified office prior to the satisfaction of the criteria for a \\\"Yes\\\" resolution, this market will immediately resolve to \\\"No\\\".\""
   }
  },
  "_note": "noWindow.riyadh and noWindow.amelia are cumulative but rejected by the reviewer-driven reject-first markers (negation \"no flight\", a written \"on <date>\"): accepted coverage cost. noWindow.trumpImpeached (written start \"July 24, 2025\") is rejected because written starts are no longer accepted (tranche risk).",
@@ -211,15 +212,6 @@
     "Will Axiom launch a token by December 31, 2027?"
    ],
    "description": "This market will resolve to \"Yes\" if Axiom officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nThe token must be actively and publicly transferable and tradable. Announcements alone do not qualify\n\nThe primary resolution source for this market will be information from Axiom, however a consensus of credible reporting will also be used.\n"
-  },
-  "openaiIpo": {
-   "question": "Will OpenAI IPO by December 31 2026?",
-   "questions": [
-    "Will OpenAI IPO by December 31 2026?",
-    "Will OpenAI IPO by March 31 2027?",
-    "Will OpenAI IPO by June 30, 2027?"
-   ],
-   "description": "This market will resolve to \"Yes\" if OpenAI completes an Initial Public Offering (IPO) by the listed date ET, as confirmed by official company announcements and credible news sources. Otherwise, this market will resolve to \"No\".\n\nThe IPO refers to the first sale of stock by the listed company to the public on any recognized stock exchange.\n\nIf OpenAI is acquired by another company that is already public, this market will immediately resolve to \"No.\"\n\nThe resolution source for this market is a consensus of credible reporting."
   },
   "coinbase": {
    "question": "Tokenized stocks available on Coinbase by December 31, 2026?",
@@ -443,6 +435,16 @@
     "Skin cancer vaccine FDA approved by September 30, 2027?"
    ],
    "description": "This market will resolve to \"Yes\" if the U.S. Food and Drug Administration (FDA) grants approval of intismeran autogene for any indication by December 31, 2027, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nIntismeran autogene refers to the individualized neoantigen therapy developed by Moderna and Merck and evaluated in the Phase 3 INTerpath-001 trial (NCT05933577), also known as mRNA-4157 and V940, together with any brand, trade, or nonproprietary name later assigned to that product, as well as any renamed or modified version that the relevant company or the FDA identify as the same product or a direct continuation of the V940/mRNA-4157 program.\n\nDifferences in neoantigen composition between patients will not affect resolution. Changes to the product's formulation will not affect resolution, provided the FDA approves the product described above. Approval as part of a combination regimen will qualify. Approval for a narrower population than the one studied in INTerpath-001 will qualify. Approval for an indication other than melanoma will also qualify. Both standard and accelerated approval will qualify.\n\nAn approval is defined as:\nFor new drugs: FDA issuance of an approval letter for a New Drug Application (NDA) or Biologics License Application (BLA)\nFor already-marketed drugs seeking new indications: FDA approval of a supplemental NDA (sNDA) or supplemental BLA (sBLA) for the specific indication referenced\nFor generic drugs: FDA approval of an Abbreviated New Drug Application (ANDA)\nFor biosimilars: FDA approval of a 351(k) application\n\nThe following constitute qualifying approvals:\nStandard approval (traditional approval based on clinical benefit), Accelerated approval (based on surrogate endpoints), Approval with Risk Evaluation and Mitigation Strategy (REMS), Approval with restricted distribution or indication limitations, except compassionate use/expanded access programs\n\nThe following do not constitute qualifying approvals:\nApprovable letters that require additional actions before approval\nTentative approvals pending patent or exclusivity expiration\nFDA requests for additional information or studies\nExtension of Prescription Drug User Fee Act (PDUFA) dates\nApproval for compassionate use or expanded access programs only\nApproval only for export or for use outside the United States\nEmergency Use Authorization (EUA) without full approval\nComplete Response Letters (CRLs) indicating the application cannot be approved in its current form\n\nIf the listed drug is approved before the end of the specified period, the market will resolve to \"Yes,\" regardless of potential Advisory Committee votes against approval or later withdrawal of approval.\n\nConditional approvals may include post-marketing requirements or commitments and still qualify.\n\nThe primary resolution source for this market will be official information from the FDA; however, a consensus of credible reporting may also be used."
+  },
+  "openaiIpo": {
+   "question": "Will OpenAI IPO by December 31 2026?",
+   "questions": [
+    "Will OpenAI IPO by December 31 2026?",
+    "Will OpenAI IPO by March 31 2027?",
+    "Will OpenAI IPO by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if OpenAI completes an Initial Public Offering (IPO) by the listed date ET, as confirmed by official company announcements and credible news sources. Otherwise, this market will resolve to \"No\".\n\nThe IPO refers to the first sale of stock by the listed company to the public on any recognized stock exchange.\n\nIf OpenAI is acquired by another company that is already public, this market will immediately resolve to \"No.\"\n\nThe resolution source for this market is a consensus of credible reporting.",
+   "rejectedBy": "\"No\" override outside the primary sentence: \"If OpenAI is acquired by another company that is already public, this market will immediately resolve to \\\"No.\\\"\""
   }
  }
 }
