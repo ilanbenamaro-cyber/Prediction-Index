@@ -9,16 +9,15 @@ been a hosted multi-market product with accounts, watchlists, history, and five 
 `ilanbenamaro-cyber/Prediction-Index` (PUBLIC; the old polymarket-tracker URL redirects). Folder moved into
 ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/polymarket-tracker …`.
 
-## Resume here (updated 2026-12-07)
+## Resume here (updated 2026-12-08)
 
-- **Last done:** phase 3 **signal record** (D35) built on `feat/signal-record`, PR open: hourly `/api/score`, table
-  `signal_scores` (0021), gate `verify-scores`, page `/track-record`. Design `docs/2026-12-signal-record-design-active.md`,
-  plan + run log `docs/2026-12-signal-record-plan-active.md`. 0021 applied on dev (grants verified); dev run + both gates PASS;
-  read-only prod sizing: 1,093 candidates, ~180 new/day, one full run ≈ 23 s of the 50 s budget.
-- **Next step:** 0021 is on prod (grants verified 2026-12-07). Owner OK → `gh pr merge 30 --merge` → after the deploy's
-  next hourly run, `node scripts/verify-scores.mjs --prod` (expect a large first batch: ~2,000 of 5,763 legs closed).
-  Still due from earlier: 233 of 411 deadline boards gated (needs a new design); calibration 24 h re-read (Vercel P95s,
-  03:30 refresh 200, `verify-calibration --prod`).
+- **Last done:** phase 3 **signal record** (D35) is live on prod: 0021 applied + grants verified, PR #30 merged
+  (`5694dc3`); the 2026-12-07 22:00 UTC `/api/score` run scored 536 signals (535 anchor + 1 qualified, 0 void) and
+  `node scripts/verify-scores.mjs --prod` PASSES (561 open; gamma 1,815 of 4,730 legs closed). Calibration 24 h re-read
+  done (PR #31: scan P95 18 s, gates PASS, rollback not triggered). Worktree `signal-record` removed.
+- **Next step:** owner signs in on prod in the built-in browser → check `/track-record` at 1440×900 and 375×812 (never
+  checked by eye on prod). Then fix the signal-record debt: make `readSignalLogs` read only unscored signals.
+  Still due: 233 of 411 deadline boards gated (needs a new design).
 - **Blockers:** none technical. Owner decisions pending: alert channel for the gates; named outcomes (C7).
 
 ## Stack & deploy
@@ -163,8 +162,8 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
 
 ## Known debt / open threads
 
-- ⚠ Calibration (live since 2026-12-07, 0 signals so far with 2 live bins): Vercel memory PEAK with candidates not yet
-  measured (one 985 MB sample). Open: the resolved-legs-of-open-events walk, named outcomes (C7). Low: `writeBins`
+- ⚠ Calibration (live since 2026-12-07; 10 signals, 2 live bins at the 2026-12-08 re-read): Vercel memory PEAK not shown
+  (universe avg 1.13 GB of 2.05 GB, +15% vs baseline; scan 0.2% / universe 1% platform timeouts) → watch. Open: the resolved-legs-of-open-events walk, named outcomes (C7). Low: `writeBins`
   "latest" uses the writer's clock; JS vs SQL rounding at an exact .5 in the 7th decimal could differ.
 - ⚠ Edge screener phase-1 debt: deadline boards without an allow-listed window (233 of 411 live) stay `deadline_unverified`, and a second Yes path worded "resolves to" / condition-first isn't counted by the one-primary-sentence rule (none live); fee formula not
   confirmed by a real fill; `below_min_order` not replayable from hashed books (min_order_size unhashed); overlapping
