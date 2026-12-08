@@ -129,7 +129,8 @@ its paragraph:
 - Final review F3 (`by` form): `on <date>` (incl. "on the date specified in the title") and persistence up to a date
   rejected in every sentence outside the `by <END>` phrase and the default "Otherwise … No" line. Live cost 0 each.
 - R-A (owner, 2026-12-08: outcome-token arm only): a resolution sentence (any sentence naming resolution; the primary minus its "Yes if" phrase, before and after) with a non-Yes token (no/50/fifty/%/void/invalid/refund/cancel/annul/N/A/unknown/tie/equal/split/negativ) rejects, both forms, the default line excepted; conditional-word arm measured +68 boards, not adopted. Live cost 12 window boards.
-- R-B: point-in-time `on|at the close/end/start of <date>` and persistence-to-a-date also match abbreviated months, `12/31/2026`, `2026-12-31` (reject-only date forms; accepted ENDs unchanged). Live cost 0.
+- R-B: point-in-time `on|at the close/end/start of <date>` (by form: every sentence; window form: only this, on the primary paragraph) and by-form-only persistence-to-a-date also match abbreviated months, `12/31/2026`, `2026-12-31` (reject-only date forms; accepted ENDs unchanged). Live cost 0.
+- Round 3 (review of d1abc43): a quoted "No" or fifty-fifty (`fifty`, `50-50`/`50:50`/`50/50`) rejects in any sentence, resolution word or not; more tokens in resolution sentences (zero, 0, 0.5/.5, half, draw, null*, worthless, n.a., "not resolve to Yes"). Live cost 0.
 
 ## Where it lives (builder's calls, stated)
 
