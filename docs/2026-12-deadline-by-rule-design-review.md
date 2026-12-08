@@ -89,6 +89,9 @@ its paragraph:
    **whole description**, not just the primary paragraph. A bare "by" has no "at any point between" wording to make a
    later condition momentary. Live cost: 14 boards ("remain open until…", "at the time of the filing", "as of market
    creation").
+   **Owner decision (2026-12-08):** "must be" requirements in other paragraphs ("The token must be actively and
+   publicly transferable and tradable") are **qualifiers of the event**: they define what counts as the event at the
+   moment it happens, so they don't gate the board (108 of the 138 boards carry one).
 7. **Exactly one `resolve to "Yes" if` occurrence in the whole description** (builder check, designer's call; both
    forms): count occurrences, not sentences, so the fixed splitter can't merge two Yes paths into one hit. Live cost: 0
    window boards (Arena still passes).
