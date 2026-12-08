@@ -127,7 +127,7 @@ const RULES_REJECT_RE = /\b(?:as of|remains?|still|continu\w*|at the time of|clo
 const CONDITION_REJECT_RE = /\b(?:no|not|never|none|nothing|neither|nor|without|fails? to|every|each|all|average|mean|median|net|most|last|hold|holds|only)\b|n['’]t\b/i;
 const QUOTED_NO_RE = /["“”'‘’]no\.?["“”'‘’]/gi;
 // point-in-time on a date, outside the matched window END ("on December 31, 2026", "on the specified date")
-const ON_DATE_RE = new RegExp(String.raw`\bon (?:the (?:specified|listed|stated) date|${DATE_WORDS})`, 'i');
+const ON_DATE_RE = new RegExp(String.raw`\bon (?:the (?:specified|listed|stated) date|the date specified in the (?:title|question)|${DATE_WORDS})`, 'i');
 // rules that defer to text we cannot read (an external rules document, a sub-condition list)
 const EXTERNAL_RULES_RE = /\bfull rules\b|\b(?:conditions|criteria) (?:listed|described|set out) below\b/i;
 const WRITTEN_DATE_RE = new RegExp(String.raw`^${DATE_WORDS}$`, 'i');
@@ -141,13 +141,15 @@ const BY_COMPARE_RE = /\b(?:above|below|greater than|less than|more than|at leas
 // state verbs: a condition that can stop being true breaks nesting
 const BY_STATE_RE = /\b(?:ceases?|leaves?|left|dissolved|in effect|takes effect|unable|reinstated|scheduled|recognizes?|ends?|falls?|has been|have been|becomes?|is out|is ranked|controls?|is in office)\b/i;
 // event verbs: one-off events that stay done once they happen (at least one required)
-const BY_EVENT_RE = /\b(?:launches|is launched|completes|announces|is announced|releases|is released|is made available|makes [\w ]{0,40}available|signs|is reached|withdraws|performs|grants|is declared|is called|agrees|commits|is passed|is sentenced|is convicted|enters|is arrested|is detained|delivers|has delivered|occurs|scores|pleads guilty|awards|is activated|adds|arrives|departs|is sworn in|confirms|is confirmed|designates|publishes|issues|files|submits|takes a qualifying|is traded|is impeached)\b/i;
+const BY_EVENT_RE = /\b(?:launches|is launched|completes|announces|is announced|releases|is released|is made available|makes (?:[\w ]{1,40} )?available|signs|is reached|withdraws|performs|grants|is declared|is called|agrees|commits|is passed|is sentenced|is convicted|enters|is arrested|is detained|delivers|has delivered|occurs|scores|pleads guilty|awards|is activated|adds|arrives|departs|is sworn in|confirms|is confirmed|designates|publishes|issues|files|submits|takes a qualifying|is traded|is impeached)\b/i;
 // state copula: is/are/was/were/be/being not followed by an allow-listed participle ("is CEO", "is available")
 const BY_COPULA_RE = /\b(?:is|are|was|were|be|being)\b(?!\s+(?:made|launched|announced|released|reached|declared|called|passed|sentenced|convicted|arrested|detained|confirmed|activated|sworn|traded|impeached)\b)/i;
 // announcement content ("announces that he is running …") up to the "by <END>" phrase: exempt from the copula check
 const BY_ANNOUNCED_CONTENT_RE = /\bannounc(?:es|ed) that\b.*$/i;
 // persistence connectives outside "by <END>": the condition must hold over time, not happen once
 const BY_PERSIST_RE = /\b(?:until|through|during|while|stays?|keeps?)\b/i;
+// persistence up to a date anywhere in the description (same sentence): "stay tradable through the specified date"
+const BY_PERSIST_DATE_RE = new RegExp(String.raw`\b(?:stays?|keeps?|until|through|during|while)\b[^.!?]*?(?:\b(?:the )?(?:specified|listed|stated|resolution) date|\bdate specified|\b${DATE_WORDS})`, 'i');
 // "and" in the condition (between "Yes if" and "by <END>") can join a state to the event ("leads … and announces")
 const BY_AND_RE = /\band\b/i;
 // the only text allowed after "by <END>": [, [at] 11:59 PM <tz>] | (ET) | ET, then [, as confirmed by … sources], then "."
@@ -157,6 +159,8 @@ const BY_TAIL_RE = /^(?:,? (?:at )?11:59 ?(?:PM|pm|p\.m\.) (?:ET|EST|EDT|UTC|GMT
 const NO_WORD_RE = /\bno\b/i;
 const NO_OUTCOME_RE = /\b(?:resolv\w*|resolution|outcome|settle\w*|void\w*)\b/i;
 // the only exempt No sentence: the plain default "Otherwise, this market / the market / it will resolve to "No"."
+// overrides with no standalone "No" (final review F2); a bare "invalid" is NOT one ("judicial invalidation")
+const OVERRIDE_RE = /(?:\b50-50|\b50\/50|\bresolv\w* (?:as )?(?:invalid|void|negatively)\b|\brefund\w*)/i;
 const NO_DEFAULT_RE = /^Otherwise,? (?:this market|the market|it) will (?:immediately )?resolve to ["“”'‘’]No(?:\.["“”'‘’]|["“”'‘’]\.)$/i;
 
 /** The single sentence of the rules containing `resolve to "Yes" if`, else null. Occurrences are counted over the
@@ -171,14 +175,21 @@ export function primaryYesSentence(description) {
   return null;
 }
 
-/** True when a sentence other than the primary one names a "No" outcome, except the plain default restatement
- *  (a merged "No." + "If …" sentence is not the plain restatement, so it counts). */
+/** All sentences of the description, paragraph by paragraph, whitespace-normalised. */
+function sentencesOf(description) {
+  return String(description).split(/\n\s*\n/).flatMap((para) => para.replace(/\s+/g, ' ').trim().split(SENTENCE_SPLIT));
+}
+
+/** True when a sentence other than the primary one names a "No" outcome (except the plain default restatement) or
+ *  an override outcome (50-50 / invalid / void / negatively / refund). The primary sentence is checked too, on its
+ *  text after the "Yes if" match (a No clause merged across "U.S." / "Inc." or joined by ";" / ", unless").
+ *  A merged "No." + "If …" sentence is not the plain restatement, so it counts. */
 function hasNoOverride(description) {
-  for (const para of String(description).split(/\n\s*\n/)) {
-    for (const s of para.replace(/\s+/g, ' ').trim().split(SENTENCE_SPLIT)) {
-      if (YES_IF_RE.test(s)) continue;
-      if (NO_WORD_RE.test(s) && NO_OUTCOME_RE.test(s) && !NO_DEFAULT_RE.test(s)) return true;
-    }
+  for (const s of sentencesOf(description)) {
+    const yesIf = s.match(YES_IF_RE);
+    const t = yesIf ? s.slice(yesIf.index + yesIf[0].length) : s;
+    if (OVERRIDE_RE.test(t)) return true;
+    if (NO_WORD_RE.test(t) && NO_OUTCOME_RE.test(t) && (yesIf || !NO_DEFAULT_RE.test(s))) return true;
   }
   return false;
 }
@@ -193,19 +204,22 @@ function deadlineRules(description) {
   if (RULES_REJECT_RE.test(para)) return null;
   if (CONDITION_REJECT_RE.test(para.replace(QUOTED_NO_RE, ''))) return null;
   const m = WINDOW_RES.map((re) => s.match(re)).find(Boolean);
-  if (!m) return deadlineByRules(description, s, para);
+  if (!m) return deadlineByRules(description, s);
   if (ON_DATE_RE.test(para.replace(m[0], ''))) return null;
   return { form: 'window', end: m[1] };
 }
 
-/** D36 "by" form: a one-off event verb, exactly one "by <END>", no start / comparison / state / copula wording, and
- *  no persistence wording anywhere in the description. Called only when no D33 window matched. */
-function deadlineByRules(description, s, para) {
+/** D36 "by" form: a one-off event verb, exactly one "by <END>", no start / comparison / state / copula / persistence
+ *  wording in the primary sentence, and no "on <date>" or persistence-up-to-a-date wording in any other sentence.
+ *  Called only when no D33 window matched. */
+function deadlineByRules(description, s) {
   if (RULES_REJECT_RE.test(String(description).replace(/\s+/g, ' '))) return null;
   const bys = [...s.matchAll(BY_END_RE)];
   if (bys.length !== 1) return null;
   const [phrase, end] = bys[0];
-  if (ON_DATE_RE.test(para.replace(phrase, ''))) return null;
+  // point-in-time / persistence wording anywhere outside "by <END>" and the default "Otherwise … No" line (F3)
+  const others = sentencesOf(description).filter((x) => !NO_DEFAULT_RE.test(x)).map((x) => (x === s ? x.replace(phrase, '') : x));
+  if (others.some((x) => ON_DATE_RE.test(x) || BY_PERSIST_DATE_RE.test(x))) return null;
   const before = s.slice(0, bys[0].index), after = s.slice(bys[0].index + phrase.length);
   const rest = `${before} ${after}`;
   if (BY_START_RE.test(rest) || BY_COMPARE_RE.test(rest) || BY_STATE_RE.test(rest)) return null;

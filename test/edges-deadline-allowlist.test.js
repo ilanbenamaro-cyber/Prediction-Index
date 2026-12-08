@@ -343,3 +343,60 @@ test('live "Otherwise, the market will resolve to “No”." default is not an o
 test('synthetic: "Otherwise, it will resolve to "No" unless …" is still an override', () => {
   assert.equal(deadlineRulesForm(`${BASE_BY}\n\nOtherwise, it will resolve to "No" unless the token is delisted.`), null);
 });
+
+// ── final review fix wave (F1–F3, M7): reviewer probe strings, every one a false allow at 80f9664 ──
+const FR_BY = 'This market will resolve to "Yes" if Acme officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to "No".';
+const FR_WIN = 'This market will resolve to "Yes" if Acme officially launches a token between market creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to "No".';
+
+// F1: a No clause inside the primary sentence (merged across "U.S." / "Inc." or joined by ";" / ", unless")
+for (const [name, d] of Object.entries({
+  mergedUS: 'This market will resolve to "Yes" if a qualifying deal is signed between market creation and the specified date, 11:59 PM ET, as confirmed by the U.S. If the deal is later revoked, this market will resolve to "No".',
+  mergedInc: 'This market will resolve to "Yes" if a token is launched between market creation and the specified date, 11:59 PM ET, by Acme Inc. If the token is delisted before the specified date, this market will resolve to "No".',
+  semicolonHowever: 'This market will resolve to "Yes" if Acme launches a token between market creation and the specified date, 11:59 PM ET; however, if the token is delisted before the specified date, it will resolve to "No".',
+  unlessInWhichCase: 'This market will resolve to "Yes" if Acme launches a token between market creation and the specified date, 11:59 PM ET, unless the launch is reversed, in which case it will resolve to "No".',
+  byMergedInc: 'This market will resolve to "Yes" if a token is launched by the specified date, 11:59 PM ET, by Acme Inc. If the token is delisted before the specified date, this market will resolve to "No".',
+})) {
+  test(`F1: No clause inside the primary sentence NOT verified: ${name}`, () => assert.equal(deadlineRulesForm(d), null));
+}
+
+// F2: overrides without a standalone "No" (50-50 / invalid / void / negatively / refund), both forms
+const F2_EXTRA = {
+  fiftyFifty: '\n\nIf the launch is postponed past the specified date due to a hack, this market will resolve 50-50.',
+  toFiftyFifty: '\n\nIf the token launch is cancelled, this market will resolve to 50-50.',
+  negatively: '\n\nIf the token is delisted before the specified date, this market will resolve negatively.',
+  refunded: '\n\nIf the token is delisted, all positions will be refunded at 50-50.',
+  resolvedAsInvalid: '\n\nIf the token is delisted before resolution, this market will be resolved as invalid.',
+};
+for (const [name, extra] of Object.entries(F2_EXTRA)) {
+  test(`F2: override without a "No" NOT verified (by + window): ${name}`, () => {
+    assert.equal(deadlineRulesForm(FR_BY + extra), null);
+    assert.equal(deadlineRulesForm(FR_WIN + extra), null);
+  });
+}
+test('F2: an override inside the primary sentence (after "Yes if") is NOT verified', () => {
+  assert.equal(deadlineRulesForm('This market will resolve to "Yes" if Acme launches a token between market creation and the specified date, 11:59 PM ET, unless the launch is cancelled, in which case it will resolve 50-50.'), null);
+});
+test('F2: a bare "invalid" / "invalidation" outside resolution wording is not an override', () => {
+  assert.equal(deadlineRulesForm(`${FR_WIN}\n\nA judicial invalidation of the deal after the specified date does not affect resolution.`), 'window');
+});
+
+// F3: point-in-time / persistence wording in another paragraph of the live Axiom rule (by form)
+for (const [name, extra] of Object.entries({
+  stayThrough: '\n\nThe token must stay tradable through the specified date.',
+  mustOnDate: '\n\nThe token must be tradable on the specified date.',
+  onDateInTitle: '\n\nThe token must be publicly tradable at 11:59 PM ET on the date specified in the title.',
+  listedUntil: '\n\nThe token must be listed on a major exchange until the specified date.',
+  secondYesPathOnDate: '\n\nA token trading on a major exchange at 11:59 PM ET on the specified date will also resolve this market to "Yes".',
+})) {
+  test(`F3: live Axiom + point-in-time paragraph NOT verified: ${name}`, () => {
+    assert.equal(deadlineRulesForm(LIVE.by.axiom.description), 'by');
+    assert.equal(deadlineRulesForm(`${LIVE.by.axiom.description.trimEnd()}${extra}`), null);
+  });
+}
+
+// M7: "makes … available" must not match "unavailable"
+test('M7: "makes the app unavailable" is not the event "makes … available"', () => {
+  const d = (w) => `This market will resolve to "Yes" if Apple makes the app ${w} in the EU by the specified date, 11:59 PM ET. Otherwise, this market will resolve to "No".`;
+  assert.equal(deadlineRulesForm(d('available')), 'by');
+  assert.equal(deadlineRulesForm(d('unavailable')), null);
+});
