@@ -248,3 +248,85 @@ test('F4: rebuilt payload round-trips through scoreSignal, isDue and rowLabel; b
   for (const [k, v] of Object.entries(pe)) assert.deepEqual(v, fullEdge[k], k);
   for (const [k, v] of Object.entries(pc)) assert.deepEqual(v, fullCal[k], k);
 });
+
+// ---- readUnscoredSignalLogs: the hourly scorer reads only signals without a final (legs-bearing) live row ----
+import { readUnscoredSignalLogs, finalSignalIds } from '../lib/record-store.mjs';
+import { selectCandidates } from '../lib/score-run.mjs';
+
+const edgeEv = (seq, id, extra = {}) => ({ seq, edge_id: id, kind: 'opened', edge: { ...fullEdge, id, ...extra } });
+const anchor = (id, seq) => ({ edge_id: id, opened_seq: seq });
+
+test('finalSignalIds: legs-bearing live rows are final; pending exclusions (no legs) are not', () => {
+  const live = new Map([
+    ['edge|a|qualified', { id: 1, status: 'scored', pnl: 1, reason: null, legCount: 2 }],
+    ['edge|b|anchor', { id: 2, status: 'void', pnl: null, reason: 'not_clean_outcome', legCount: 1 }],
+    ['edge|c|anchor', { id: 3, status: 'excluded', pnl: null, reason: 'r', legCount: 0 }],
+    ['calibration|d|anchor', { id: 4, status: 'excluded', pnl: 2, reason: 'r', legCount: 1 }],
+  ]);
+  assert.deepEqual([...finalSignalIds(live)].sort(), ['calibration|d', 'edge|a', 'edge|b']);
+});
+
+test('readUnscoredSignalLogs: skips final signals, keeps unscored and pending-exclusion ones', async () => {
+  const c = fake({
+    edge_events: [edgeEv(1, 'a'), edgeEv(2, 'b'), edgeEv(3, 'c'), { ...edgeEv(4, 'b'), kind: 'resized' }],
+    edge_anchors: [anchor('a', 1), anchor('b', 2), anchor('c', 3)],
+  });
+  const live = new Map([
+    ['edge|a|qualified', { id: 1, status: 'scored', pnl: 1, reason: null, legCount: 2 }],
+    ['edge|c|anchor', { id: 2, status: 'excluded', pnl: null, reason: 'r', legCount: 0 }],
+  ]);
+  const logs = await readUnscoredSignalLogs(live, c);
+  assert.deepEqual(logs.map((l) => l.signalId).sort(), ['b', 'c']);
+  const b = logs.find((l) => l.signalId === 'b');
+  assert.equal(b.anchorSeq, 2);
+  assert.deepEqual(b.events.map((e) => e.seq), [2, 4]);
+  // event reads name only unscored ids
+  assert.ok(c.log.filter((l) => l.t === 'edge_events').every((l) => l.op === 'select'));
+});
+
+test('readUnscoredSignalLogs: same candidates as the full read for every anchored signal', async () => {
+  const seed = {
+    edge_events: [edgeEv(1, 'a'), edgeEv(2, 'b', { tradable: false }), edgeEv(3, 'c'), edgeEv(5, 'b'), edgeEv(6, 'd', { tradable: false })],
+    edge_anchors: [anchor('a', 1), anchor('b', 2), anchor('c', 3), anchor('d', 6)],
+    calibration_events: [{ seq: 7, signal_id: 's', kind: 'opened', signal: fullCal }, { seq: 8, signal_id: 't', kind: 'opened', signal: fullCal }],
+    calibration_anchors: [{ signal_id: 's', opened_seq: 7 }, { signal_id: 't', opened_seq: 8 }],
+  };
+  const live = new Map([
+    ['edge|a|qualified', { id: 1, status: 'scored', pnl: 1, reason: null, legCount: 2 }],
+    ['edge|d|anchor', { id: 2, status: 'excluded', pnl: null, reason: 'r', legCount: 0 }],
+    ['calibration|s|qualified', { id: 3, status: 'void', pnl: null, reason: 'x', legCount: 1 }],
+  ]);
+  const full = selectCandidates(await readSignalLogs(fake(structuredClone(seed))), live);
+  const part = selectCandidates(await readUnscoredSignalLogs(live, fake(structuredClone(seed))), live);
+  const key = (x) => `${x.kind}|${x.signalId}|${x.basis}`;
+  assert.deepEqual(part.candidates.map(key).sort(), full.candidates.map(key).sort());
+  assert.deepEqual(part.candidates.map(key).sort(), ['calibration|t|qualified', 'edge|b|qualified', 'edge|c|qualified', 'edge|d|anchor']);
+  assert.equal(part.errors, full.errors);
+});
+
+test('readUnscoredSignalLogs: event reads go in id chunks of <= 200 and page past 1,000 rows', async () => {
+  const ids = Array.from({ length: 450 }, (_, i) => `e${i}`);
+  const ev = [];
+  let seq = 0;
+  for (const id of ids) { ev.push(edgeEv(++seq, id)); if (id === 'e0') for (let k = 0; k < 1200; k++) ev.push({ ...edgeEv(++seq, id), kind: 'resized' }); }
+  const c = fake({ edge_events: ev, edge_anchors: ids.map((id, i) => anchor(id, i === 0 ? 1 : 1201 + i + 1)) });
+  const ins = [];
+  const orig = c.from;
+  c.from = (t) => { const b = orig(t); const inn = b.in; b.in = (col, v) => { if (t === 'edge_events' && col === 'edge_id') ins.push(v.length); return inn(col, v); }; return b; };
+  const logs = await readUnscoredSignalLogs(new Map(), c);
+  assert.equal(logs.length, 450);
+  assert.equal(logs.find((l) => l.signalId === 'e0').events.length, 1201);
+  assert.ok(ins.length >= 3 && ins.every((n) => n <= 200), String(ins));
+});
+
+test('readUnscoredSignalLogs: an anchor-less signal is not read (the verify-scores gate still sees it)', async () => {
+  const c = fake({ edge_events: [edgeEv(1, 'a'), edgeEv(2, 'orphan')], edge_anchors: [anchor('a', 1)] });
+  const logs = await readUnscoredSignalLogs(new Map(), c);
+  assert.deepEqual(logs.map((l) => l.signalId), ['a']);
+});
+
+test('readUnscoredSignalLogs: missing calibration tables -> edges only; missing edge anchors throws', async () => {
+  const c = fake({ edge_events: [edgeEv(1, 'a')], edge_anchors: [anchor('a', 1)] }, { missing: ['calibration_events', 'calibration_anchors'] });
+  assert.deepEqual((await readUnscoredSignalLogs(new Map(), c)).map((l) => l.kind), ['edge']);
+  await assert.rejects(readUnscoredSignalLogs(new Map(), fake({}, { missing: ['edge_anchors'] })), /edge_anchors/);
+});
