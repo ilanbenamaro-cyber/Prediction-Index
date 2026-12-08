@@ -17,7 +17,7 @@ function mk({ logs = [], live = new Map(), markets = bothFinal, closedImpl, inse
   const calls = { closed: [], insert: [], logs: [] };
   const deps = {
     store: {
-      readSignalLogs: async () => logs,
+      readUnscoredSignalLogs: async () => logs,
       readLiveScores: async () => live,
       insertScores: insertImpl ?? (async (rows) => { calls.insert.push(rows); }),
     },
@@ -351,4 +351,23 @@ test('R14: runScore with the fixture present answers no errors and logs the skip
   assert.equal(r.errors, 0);
   assert.equal(r.scored, 1);
   assert.ok(calls.logs.some((l) => l.join(' ').includes(`test fixture skipped edge|${SCHEMA_PROBE_EDGE_ID}`)));
+});
+
+test('the run reads live scores first and hands them to the unscored-only log read', async () => {
+  const live = new Map([['edge|z|qualified', { id: 9, status: 'scored', pnl: 1, reason: null, legCount: 2 }]]);
+  const order = [];
+  const { deps, opts } = mk({ logs: [log('a', [ev(3, edgePayload())], 3)], live });
+  deps.store.readLiveScores = async () => { order.push('live'); return live; };
+  deps.store.readUnscoredSignalLogs = async (l) => { order.push('logs'); assert.equal(l, live); return [log('a', [ev(3, edgePayload())], 3)]; };
+  const r = await runScore(deps, opts());
+  assert.deepEqual(order, ['live', 'logs']);
+  assert.equal(r.scored, 1);
+});
+
+test('a failed unscored-log read aborts the run', async () => {
+  const { deps, opts } = mk();
+  deps.store.readUnscoredSignalLogs = async () => { throw new Error('boom'); };
+  const r = await runScore(deps, opts());
+  assert.equal(r.status, 'aborted');
+  assert.match(r.reason, /store read failed: boom/);
 });

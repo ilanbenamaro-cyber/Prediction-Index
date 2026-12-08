@@ -10,7 +10,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createPoller } from '@/lib/ingest/poller.mjs';
 import { httpStatusForScore } from '@/lib/cron-route-status.mjs';
 import { runScore } from '@/lib/score-run.mjs';
-import { readSignalLogs, readLiveScores, insertScores } from '@/lib/record-store.mjs';
+import { readUnscoredSignalLogs, readLiveScores, insertScores } from '@/lib/record-store.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,7 +34,7 @@ export async function GET(req: Request): Promise<Response> {
   }
   try {
     const summary = await runScore(
-      { ingest: createPoller(), store: { readSignalLogs, readLiveScores, insertScores }, log: console.log },
+      { ingest: createPoller(), store: { readUnscoredSignalLogs, readLiveScores, insertScores }, log: console.log },
       { budgetMs: BUDGET_MS, now: Date.now() },
     );
     return Response.json(summary, { status: httpStatusForScore(summary), headers: NO_STORE });
