@@ -333,3 +333,13 @@ for (const [name, extra] of Object.entries({
 })) {
   test(`review fix round 2: No override NOT verified: ${name}`, () => assert.equal(deadlineRulesForm(BASE_BY + extra), null));
 }
+
+// ── controller ruling: the default restatement may name the market as "this market", "the market" or "it" ──
+test('live "Otherwise, the market will resolve to “No”." default is not an override (Russia/Dobropillia window)', () => {
+  assert.match(LIVE.window.russiaDobropillia.description, /Otherwise, the market will resolve to “No”\./);
+  assert.equal(deadlineRulesForm(LIVE.window.russiaDobropillia.description), 'window');
+});
+
+test('synthetic: "Otherwise, it will resolve to "No" unless …" is still an override', () => {
+  assert.equal(deadlineRulesForm(`${BASE_BY}\n\nOtherwise, it will resolve to "No" unless the token is delisted.`), null);
+});

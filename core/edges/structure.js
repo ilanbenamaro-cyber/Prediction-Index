@@ -156,8 +156,8 @@ const BY_TAIL_RE = /^(?:,? (?:at )?11:59 ?(?:PM|pm|p\.m\.) (?:ET|EST|EDT|UTC|GMT
 // override the Yes path (both forms)
 const NO_WORD_RE = /\bno\b/i;
 const NO_OUTCOME_RE = /\b(?:resolv\w*|resolution|outcome|settle\w*|void\w*)\b/i;
-// the only exempt No sentence: the plain default restatement "Otherwise, this market will resolve to "No"."
-const NO_DEFAULT_RE = /^Otherwise,? this market will (?:immediately )?resolve to ["“”'‘’]No(?:\.["“”'‘’]|["“”'‘’]\.)$/i;
+// the only exempt No sentence: the plain default "Otherwise, this market / the market / it will resolve to "No"."
+const NO_DEFAULT_RE = /^Otherwise,? (?:this market|the market|it) will (?:immediately )?resolve to ["“”'‘’]No(?:\.["“”'‘’]|["“”'‘’]\.)$/i;
 
 /** The single sentence of the rules containing `resolve to "Yes" if`, else null. Occurrences are counted over the
  *  WHOLE description (a second one anywhere, even in the same sentence, is ambiguous -> null). */
