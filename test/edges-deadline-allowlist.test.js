@@ -164,3 +164,26 @@ test('review repro: a written END date that differs from the leg\'s own question
   ] };
   assert.equal(classifyEventStructure(ok).rulesWindow, true);
 });
+
+// ── splitter fix + whole-description "Yes if" count (design docs/2026-12-deadline-by-rule-design-review.md, Step 0) ──
+test('splitter keeps "U.S." / "J.D." / "H.W." inside the sentence', () => {
+  for (const d of [LIVE.window.rubioSecState, LIVE.splitter.vanceAnnounces, LIVE.splitter.bushDeparts]) {
+    assert.match(primaryYesSentence(d.description), /11:59 PM ET\.$/);
+  }
+});
+
+test('"Inc." does not end a sentence', () => {
+  assert.ok(primaryYesSentence(LIVE.splitter.dojAmd.description).includes('between market creation and the specified date'));
+});
+
+test('two "Yes if" in one sentence -> null', () => {
+  const d = 'This market will resolve to "Yes" if A happens, or resolve to "Yes" if B happens, between market creation and the specified date.';
+  assert.equal(primaryYesSentence(d), null);
+  assert.equal(deadlineRulesWindow(d), false);
+});
+
+test('odd quote pair counts once (live Trump-impeached): sentence found, verdict stays false', () => {
+  const d = LIVE.noWindow.trumpImpeached.description;
+  assert.notEqual(primaryYesSentence(d), null);
+  assert.equal(deadlineRulesWindow(d), false);
+});

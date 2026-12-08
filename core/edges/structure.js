@@ -111,7 +111,7 @@ export function deadlineDateForm(question) {
 // recognised here is unverified. Fixtures: test/fixtures/deadline-rules-live.json (live wording).
 const YES_IF_RE = /resolve to\s*["“”'‘’]?yes["“”'‘’]?\s+if\b/i;
 // sentence ends at . ! ? + whitespace + capital/quote — but not after an initial ("U.S.") or a common abbreviation
-const SENTENCE_SPLIT = /(?<!\b[A-Z])(?<!\b(?:Inc|Corp|Ltd|Co|Jr|Sr|St|Mr|Mrs|Ms|Dr|vs|No))(?<=[.!?])\s+(?=[A-Z"“'‘(])/;
+const SENTENCE_SPLIT = /(?<!\b[A-Z]\.)(?<!\b(?:Inc|Corp|Ltd|Co|Jr|Sr|St|Mr|Mrs|Ms|Dr|vs|No)\.)(?<=[.!?])\s+(?=[A-Z"“'‘(])/;
 const DATE_WORDS = String.raw`(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}(?:st|nd|rd|th)?,? \d{4}`;
 const TZ_ON = String.raw`(?:11:59 ?(?:pm|p\.m\.)(?: [a-z()]+){0,4} on )`;
 // START = market creation only: a written start date can differ per leg (tranches, not nested windows) and the
@@ -132,13 +132,16 @@ const ON_DATE_RE = new RegExp(String.raw`\bon (?:the (?:specified|listed|stated)
 const EXTERNAL_RULES_RE = /\bfull rules\b|\b(?:conditions|criteria) (?:listed|described|set out) below\b/i;
 const WRITTEN_DATE_RE = new RegExp(String.raw`^${DATE_WORDS}$`, 'i');
 
-/** The single sentence of the rules containing `resolve to "Yes" if`, else null (none, or ambiguous: 2+). */
+/** The single sentence of the rules containing `resolve to "Yes" if`, else null. Occurrences are counted over the
+ *  WHOLE description (a second one anywhere, even in the same sentence, is ambiguous -> null). */
 export function primaryYesSentence(description) {
-  const hits = [];
-  for (const para of String(description ?? '').split(/\n\s*\n/)) {
-    for (const s of para.replace(/\s+/g, ' ').trim().split(SENTENCE_SPLIT)) if (YES_IF_RE.test(s)) hits.push({ s, para });
+  const text = String(description ?? '');
+  const yesIfAll = new RegExp(YES_IF_RE.source, 'gi');
+  if ((text.match(yesIfAll) ?? []).length !== 1) return null;
+  for (const para of text.split(/\n\s*\n/)) {
+    for (const s of para.replace(/\s+/g, ' ').trim().split(SENTENCE_SPLIT)) if (YES_IF_RE.test(s)) return s;
   }
-  return hits.length === 1 ? hits[0].s : null;
+  return null;
 }
 
 /** The rules' window END text ("the specified date", "December 31, 2026", …) when the description passes every

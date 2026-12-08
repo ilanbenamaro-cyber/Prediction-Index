@@ -74,6 +74,22 @@
     "SpaceX becomes a US mobile carrier by December 31, 2027?"
    ],
    "description": "This market will resolve to \"Yes\" if SpaceX makes a mobile phone plan available for purchase in the United States between market creation and 11:59 PM ET on the specified date. Otherwise, this market will resolve to \"No\".\n\n“SpaceX” refers to the company known as SpaceX at market creation. Changes to the names or branding of SpaceX, its subsidiaries, acquired carriers, or their mobile services will not affect resolution.\n\nA mobile phone plan means a mobile service sold directly by SpaceX or an entity it directly or indirectly controls that gives the subscriber a U.S. phone number with voice calls, text messaging, and mobile data. Voice calls and text messaging available only through third-party internet applications will not satisfy these requirements. A qualifying plan may use SpaceX’s own network, another carrier’s network, or a combination of satellite and terrestrial networks. Plans offered by a carrier that SpaceX acquires a controlling interest in will count once the acquisition is completed and the plan satisfies all other requirements of these rules. Satellite services sold as an add-on to another carrier's plan, such as T-Mobile's T-Satellite, will not count.\n\nA mobile phone plan is available when members of the general public are able to purchase it directly from SpaceX or an entity it directly or indirectly controls and activate and begin using the required voice, text messaging, and mobile data services. Availability to customers in at least one U.S. state will qualify. Availability limited to customers outside the United States, internal or employee testing, waitlists, and invite-only programs will not qualify.\n\nAnnouncements, pre-orders, and deposits alone will not qualify; the mobile phone plan must be available by the deadline. Acquiring spectrum licenses or network assets, or obtaining regulatory approval, alone will not qualify.\n\nThe primary resolution source for this market will be official information from Starlink and SpaceX (including their official websites and https://x.com/Starlink, https://x.com/SpaceX); however, a consensus of credible reporting may also be used."
+  },
+  "rubioSecState": {
+   "question": "Marco Rubio out as Secretary of State by December 31, 2026?",
+   "questions": [
+    "Marco Rubio out as Secretary of State by December 31, 2026?",
+    "Marco Rubio out as Secretary of State by March 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if Marco Rubio ceases to be U.S. Secretary of State for any period of time between market creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nAn announcement of Marco Rubio's resignation/removal by this market's end date will immediately resolve this market to \"Yes\", regardless of when the announced resignation/removal goes into effect.\n\nThe resolution source for this market will be official information from Marco Rubio and the U.S. government; however, a consensus of credible reporting may also be used."
+  },
+  "scotusJustice": {
+   "question": "Supreme Court justice confirmed by December 31, 2027?",
+   "questions": [
+    "Supreme Court justice confirmed by December 31, 2027?",
+    "Supreme Court justice confirmed by January 20, 2029?"
+   ],
+   "description": "This market will resolve to \"Yes\" if the U.S. Senate confirms any nominee to be a new Justice of the Supreme Court of the United States between market creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nConfirmation to the position of Associate Justice or Chief Justice both qualify. The confirmation of a sitting Associate Justice to the position of Chief Justice will not qualify. The Senate's confirmation vote is the trigger; the nominee's subsequent commissioning or swearing-in is not required. Recess appointments without Senate confirmation will not count toward a \"Yes\" resolution.\n\nThe primary resolution source for this market is official information from the U.S. Senate; however, a consensus of credible reporting may also be used."
   }
  },
  "noWindow": {
@@ -184,5 +200,33 @@
    "description": "This market will resolve to “Yes“ if the US House of Representatives by simple majority vote to approve or pass one or more articles of impeachment of President Donald Trump, between July 24, 2025, and the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nNeither trial nor conviction by the US Senate, nor removal from office, is necessary to resolve this market to “Yes“.\n\nThe primary resolution source for this market will be information from the federal government of the United States, however a consensus of credible reporting will be used."
   }
  },
- "_note": "noWindow.riyadh and noWindow.amelia are cumulative but rejected by the reviewer-driven reject-first markers (negation \"no flight\", a written \"on <date>\"): accepted coverage cost. noWindow.trumpImpeached (written start \"July 24, 2025\") is rejected because written starts are no longer accepted (tranche risk)."
+ "_note": "noWindow.riyadh and noWindow.amelia are cumulative but rejected by the reviewer-driven reject-first markers (negation \"no flight\", a written \"on <date>\"): accepted coverage cost. noWindow.trumpImpeached (written start \"July 24, 2025\") is rejected because written starts are no longer accepted (tranche risk).",
+ "splitter": {
+  "vanceAnnounces": {
+   "question": "Will J.D. Vance announce a presidential run by March 31, 2027?",
+   "questions": [
+    "Will J.D. Vance announce a presidential run by March 31, 2027?",
+    "Will J.D. Vance announce a presidential run by June 30, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if J.D. Vance officially announces that they are running for U.S. President in the 2028 United States presidential election by the specified date, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nAn announcement by J.D. Vance will be sufficient to trigger a \"Yes\" resolution, regardless of whether they actually filed a nomination to run, or whether they actually file a nomination to run in the future.\n\nA qualifying announcement must be explicit and unambiguous. Conditional statements, or statements that are clearly sarcastic, made in jest, or immediately clarified as not being genuine will not count.\n\nThe primary resolution source for this market will be official statements by J.D. Vance (ex: via speech, social media, etc.), however a consensus of credible reporting may also be used."
+  },
+  "bushDeparts": {
+   "question": "Will the USS George H.W. Bush depart CENTCOM by February 28, 2027?",
+   "questions": [
+    "Will the USS George H.W. Bush depart CENTCOM by February 28, 2027?",
+    "Will the USS George H.W. Bush depart CENTCOM by March 31, 2027?",
+    "Will the USS George H.W. Bush depart CENTCOM by April 30, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if the USS George H.W. Bush (CVN-77) departs the U.S. Central Command (CENTCOM) area of responsibility by the listed date, 11:59 PM ET. Otherwise, this market will resolve to “No.”\n\nThe Bush will be considered to have departed the CENTCOM area of responsibility upon confirmation by the U.S. Navy, the U.S. Department of Defense, U.S. Central Command, or U.S. Indo-Pacific Command that the ship has departed the CENTCOM area of responsibility or entered any other area of operations, or upon a consensus of credible reporting confirming that the ship has physically exited the CENTCOM area of responsibility.\n\nThe departure must occur by the listed deadline. In the event of ambiguity as to whether the USS George H.W. Bush left the specified area by the specified time, this market will remain open until the earlier of: (i) confirmation that the USS George H.W. Bush left the specified area by the listed deadline, or (ii) the end of the seventh calendar day (ET) following the listed deadline. The market will resolve based on the totality of information available at that time. If there is material ambiguity as to whether the USS George H.W. Bush left the specified area by that time, this market will resolve to “No.”\n\nPort calls, temporary stops, crew liberty at an intermediate port, or other movements within the CENTCOM area of responsibility will not qualify. Announcements, orders, schedules, or reports that the ship will depart, is preparing to depart, or is awaiting relief will not qualify absent confirmation that the qualifying departure has occurred. A qualifying departure will count regardless of the ship's subsequent movements or tasking.\n\nThe resolution sources for this market will be official information from the United States government and military, including the U.S. Navy, the Department of Defense, U.S. Central Command, and U.S. Indo-Pacific Command, and a consensus of credible reporting."
+  },
+  "dojAmd": {
+   "question": "DOJ criminally charges AMD by December 31, 2026?",
+   "questions": [
+    "DOJ criminally charges AMD by December 31, 2026?",
+    "DOJ criminally charges AMD by March 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if the United States Department of Justice formally charges, files a criminal complaint against, or otherwise announces a criminal indictment of Advanced Micro Devices, Inc. (“AMD”) or any of its subsidiaries or successors between market creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nA federal criminal complaint, information, or indictment naming AMD or any of its subsidiaries or successors as a defendant will qualify. Charges filed under seal will qualify only once they are unsealed or publicly announced by the US federal government within this market's timeframe, regardless of when they were originally filed.\n\nCharges under any federal criminal statute will qualify (for example, criminal antitrust violations under the Sherman Act, export-control or sanctions violations, violations of the Foreign Agents Registration Act (FARA), or fraud). Civil enforcement actions, including civil FARA or civil antitrust actions, will not qualify.\n\nA qualifying charge need not result in a conviction. This market will resolve to “Yes” even if the charge is later dismissed, reduced, or resolved through a deferred prosecution agreement, so long as it was publicly filed, unsealed, or announced by the specified date. Charges solely against individuals, including Lisa Su or other current or former AMD executives, charges against any other entity, investigations, subpoenas, sanctions designations, Entity List additions, and administrative export-control penalties will not qualify.\n\nThe primary resolution source for this market will be official information from US governmental sources, however a wide consensus of credible reporting will also be used."
+  }
+ },
+ "_splitterNote": "splitter: live wording (survey 2026-12-08) used only to test sentence splitting around U.S./J.D./H.W./Inc.; no verdict asserted by the fixture loops."
 }
