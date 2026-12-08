@@ -96,9 +96,9 @@ its paragraph:
    forms): count occurrences, not sentences, so the fixed splitter can't merge two Yes paths into one hit. Live cost: 0
    window boards (Arena still passes).
 
-Borderline verbs the owner should check in the list: "makes … available" / "is made available" (could be read as a
-state, "available by"), "is traded", "arrives" / "departs" (could repeat). Each is an action in the live sentences
-that uses it. If any is dropped, those boards stay gated.
+**Owner decision (2026-12-08): keep the borderline verbs** "makes … available" / "is made available", "is traded",
+"arrives" / "departs". In each live sentence the verb describes something that happens once and stays done.
+`noWindow.coinbase` therefore flips to allowed.
 
 ## Expected effect (prototype over the 2026-12-08 snapshot; `endOk` not applied, so these are upper bounds)
 
@@ -136,7 +136,7 @@ that uses it. If any is dropped, those boards stay gated.
 - A mixed board (one leg window form, one leg `by` form) → not verified.
 - Every existing **window-form** D33 fixture keeps its verdict. The bare-"by" fixtures (`noWindow.axiom`, `openaiIpo`,
   and the test "bare 'by' rules (live Axiom wording) → rulesWindow false") flip to allowed as this design intends;
-  `noWindow.coinbase` follows the borderline-verb decision.
+  `noWindow.coinbase` flips too (owner kept the borderline verbs).
 - Gates: `npm test`, `npx tsc --noEmit`, `rm -rf .next` + clean build, then the live dry scan with `--baseline`.
   The scan must show 0 boards lost, and every newly allowed sentence is read by eye; any false allow goes back to the
   tests as a failing case. Then on **dev** (`dxoyxjxcfbgygvjvrrfk`): `/api/universe` → `/api/scan` on a local
