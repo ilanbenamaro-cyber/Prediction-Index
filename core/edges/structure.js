@@ -152,10 +152,12 @@ const BY_PERSIST_RE = /\b(?:until|through|during|while|stays?|keeps?)\b/i;
 const BY_AND_RE = /\band\b/i;
 // the only text allowed after "by <END>": [, [at] 11:59 PM <tz>] | (ET) | ET, then [, as confirmed by … sources], then "."
 const BY_TAIL_RE = /^(?:,? (?:at )?11:59 ?(?:PM|pm|p\.m\.) (?:ET|EST|EDT|UTC|GMT|(?:[A-Z][a-z]+ ){1,2}(?:Standard|Daylight) Time)| \(ET\)| ET)?(?:, as confirmed by official company announcements and credible news sources)?\.$/;
-// a resolve-to-"No" clause; outside the primary sentence it may override the Yes path (both forms)
-const NO_CLAUSE_RE = /resolve(?:s|d)?\s+(?:to\s*)?["“”'‘’]?no\b/gi;
-// sentences that only restate the default "No" ("Otherwise, …", "If no …") are not overrides
-const NO_DEFAULT_RE = /^(?:otherwise\b|if no\b)/i;
+// a No-outcome sentence: a standalone "No" (any quotes) plus resolution wording; outside the primary sentence it may
+// override the Yes path (both forms)
+const NO_WORD_RE = /\bno\b/i;
+const NO_OUTCOME_RE = /\b(?:resolv\w*|resolution|outcome|settle\w*|void\w*)\b/i;
+// the only exempt No sentence: the plain default restatement "Otherwise, this market will resolve to "No"."
+const NO_DEFAULT_RE = /^Otherwise,? this market will (?:immediately )?resolve to ["“”'‘’]No(?:\.["“”'‘’]|["“”'‘’]\.)$/i;
 
 /** The single sentence of the rules containing `resolve to "Yes" if`, else null. Occurrences are counted over the
  *  WHOLE description (a second one anywhere, even in the same sentence, is ambiguous -> null). */
@@ -169,14 +171,13 @@ export function primaryYesSentence(description) {
   return null;
 }
 
-/** True when a sentence other than the primary one carries a resolve-to-"No" clause, except a sentence that starts
- *  with "Otherwise" / "If no" and has exactly one such clause (a merged "No." + "If …" sentence has two). */
+/** True when a sentence other than the primary one names a "No" outcome, except the plain default restatement
+ *  (a merged "No." + "If …" sentence is not the plain restatement, so it counts). */
 function hasNoOverride(description) {
   for (const para of String(description).split(/\n\s*\n/)) {
     for (const s of para.replace(/\s+/g, ' ').trim().split(SENTENCE_SPLIT)) {
       if (YES_IF_RE.test(s)) continue;
-      const n = (s.match(NO_CLAUSE_RE) ?? []).length;
-      if (n > 1 || (n === 1 && !NO_DEFAULT_RE.test(s))) return true;
+      if (NO_WORD_RE.test(s) && NO_OUTCOME_RE.test(s) && !NO_DEFAULT_RE.test(s)) return true;
     }
   }
   return false;

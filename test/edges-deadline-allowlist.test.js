@@ -310,8 +310,26 @@ test('a "No" override outside the primary sentence also rejects the window form'
   assert.equal(deadlineRulesForm(d), null);
 });
 
-test('"Otherwise …" and "If no …" sentences are not overrides; a merged sentence with two "No" clauses is', () => {
+test('only the plain "Otherwise … No" default is exempt; "If no …" and a merged "No." + "If …" sentence are overrides', () => {
   const base = 'This market will resolve to "Yes" if X launches a token by the specified date, 11:59 PM ET.';
-  assert.equal(deadlineRulesForm(`${base}\n\nIf no token is launched by the specified date, this market will resolve to "No".`), 'by');
+  for (const tail of [' Otherwise, this market will resolve to "No".', ' Otherwise, this market will resolve to “No.”', ' Otherwise this market will immediately resolve to \'No\'.']) {
+    assert.equal(deadlineRulesForm(base + tail), 'by', tail);
+  }
+  assert.equal(deadlineRulesForm(`${base}\n\nIf no token is launched by the specified date, this market will resolve to "No".`), null);
   assert.equal(deadlineRulesForm(`${base} Otherwise, this market will resolve to "No." If the token is delisted, this market will resolve to "No".`), null);
 });
+
+// ── task-2 re-review fix round 2: any No-outcome wording outside the primary sentence is an override ──
+const BASE_BY = 'This market will resolve to "Yes" if X launches a token by the specified date, 11:59 PM ET. Otherwise, this market will resolve to "No".';
+for (const [name, extra] of Object.entries({
+  resolveAsNo: '\n\nIf the token is delisted, this market will resolve as No.',
+  settleToNo: '\n\nIf the token is delisted, this market will settle to "No".',
+  outcomeIsNo: '\n\nIf delisted, the outcome is "No".',
+  resolutionWillBeNo: '\n\nIf delisted, the resolution will be "No".',
+  voidedNoOutcome: '\n\nIf delisted, this market will be voided and resolve to a "No" outcome.',
+  otherwiseIfDelisted: '\n\nOtherwise, if the token is delisted, this market will resolve to "No".',
+  ifNoOrDelisted: '\n\nIf no token is launched or it is delisted, this market will resolve to "No".',
+  secondOtherwise: ' Otherwise if delisted this market will resolve to "No".',
+})) {
+  test(`review fix round 2: No override NOT verified: ${name}`, () => assert.equal(deadlineRulesForm(BASE_BY + extra), null));
+}
