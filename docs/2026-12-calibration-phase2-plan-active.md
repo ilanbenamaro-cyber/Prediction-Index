@@ -631,3 +631,17 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   2.05 GB (P95 = avg, single run; 48%), 0 errors; `/api/scan` 15 runs, P95 13 s, memory 778 MB, 0 errors/timeouts.
   Rollback rule (scan P95 > 45 s or any edge-scan abort): **not triggered**. Flag stays on. Re-read universe memory
   over a full day once calibration has candidates (only one sample so far).
+- **24 h re-read (2026-12-08 ~15:50 UTC, Vercel Observability, production, last 24 h, owner's session):**
+  `/api/scan` ~1.4K invocations, duration avg/P75/P95 15 s / 15 s / **18 s** (baseline 13 s; budget 50 s), memory avg
+  802 MB of 2.05 GB, CPU throttle P75 9.9%, errors 0%, **timeouts 0.2% (~3 runs)**. `/api/universe` 97 invocations,
+  duration avg/P75/P95 1 m / 1 m / 1 m (Vercel rounds; recent logged runs 48 s and 73 s vs 50 s baseline), memory
+  avg/P75/P95 **1.13 GB** of 2.05 GB (55%; baseline 985 MB single run; peak not shown), CPU throttle P75 31%, errors 0%,
+  **timeouts 1% (1 run)**. A 5XX spike ~8–9 h before the read matches those platform timeouts (killed runs log no
+  summary, so the cause isn't visible in runtime logs). Runtime-log search over the day for `aborted` / `partial` /
+  `503`: **none**; sampled scan summaries all `status: complete, calibration: complete` (12 candidates, 10 signals).
+  Daily cron `/api/calibration-refresh` (03:30 UTC 2026-12-08): `status: complete` in 96 s (→ 200 per the route),
+  231 fetched / 42 new samples, 0 history errors, 192,017 stored, bins `c9fcc2b0ba7b596e`, 2 live, watermark
+  `2026-12-08T03:30:48.239Z`; route error rate 0%. Gates: `verify-calibration --prod` **PASS** (10 signals, 192,017
+  samples, bins `c9fcc2b0`); `verify-edges --prod` **PASS** (18 edges, 1,203 anchors, universe `cdb0239b`).
+  Rollback rule (scan P95 > 45 s or any edge-scan abort): **not triggered**. Flag stays on. Watch: the scan/universe
+  timeouts and universe memory (+15% vs the single-run baseline).
