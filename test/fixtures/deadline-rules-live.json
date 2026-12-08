@@ -93,23 +93,6 @@
   }
  },
  "noWindow": {
-  "axiom": {
-   "question": "Will Axiom launch a token by December 31, 2026?",
-   "questions": [
-    "Will Axiom launch a token by December 31, 2026?",
-    "Will Axiom launch a token by December 31, 2027?"
-   ],
-   "description": "This market will resolve to \"Yes\" if Axiom officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nThe token must be actively and publicly transferable and tradable. Announcements alone do not qualify\n\nThe primary resolution source for this market will be information from Axiom, however a consensus of credible reporting will also be used.\n"
-  },
-  "openaiIpo": {
-   "question": "Will OpenAI IPO by December 31 2026?",
-   "questions": [
-    "Will OpenAI IPO by December 31 2026?",
-    "Will OpenAI IPO by March 31 2027?",
-    "Will OpenAI IPO by June 30, 2027?"
-   ],
-   "description": "This market will resolve to \"Yes\" if OpenAI completes an Initial Public Offering (IPO) by the listed date ET, as confirmed by official company announcements and credible news sources. Otherwise, this market will resolve to \"No\".\n\nThe IPO refers to the first sale of stock by the listed company to the public on any recognized stock exchange.\n\nIf OpenAI is acquired by another company that is already public, this market will immediately resolve to \"No.\"\n\nThe resolution source for this market is a consensus of credible reporting."
-  },
   "merz": {
    "question": "Friedrich Merz out as Chancellor of Germany before December 31, 2026?",
    "questions": [
@@ -138,15 +121,6 @@
     "Another critical Cloudflare incident by January 31, 2027?"
    ],
    "description": "This market will resolve to “Yes” if Cloudflare experiences any incident classified as Critical (red) as of the time it is marked as “Resolved” between market creation and the listed date (ET). Otherwise, this market will resolve to “No”.\n\nClassifications of an incident while it is ongoing will have no bearing on the resolution of this market. Only classifications of events that are resolved will be considered.\n\nQualifying incidents include outages and other issues classified as critical when they are resolved, during this market's above-specified timeframe.\n\nAn incident resolved outside this market’s timeframe will only qualify if ongoing at this market’s resolution time, in which case the market will remain open until that incident is marked as “Resolved,” and resolution will be based on the first impact classification thereafter, regardless of subsequent revisions or corrections.\n\nRevisions that upgrade an incident’s impact classification to Critical will qualify if the incident was resolved and the revision is published within this market’s timeframe.\n\nThe primary resolution source for this market will be official information from Cloudflare (for example, on cloudflarestatus.com or cloudflarestatus.com/history); however, a consensus of credible reporting may also be used."
-  },
-  "coinbase": {
-   "question": "Tokenized stocks available on Coinbase by December 31, 2026?",
-   "questions": [
-    "Tokenized stocks available on Coinbase by December 31, 2026?",
-    "Tokenized stocks available on Coinbase by March 31, 2027?",
-    "Tokenized stocks available on Coinbase by June 30, 2027?"
-   ],
-   "description": "This market will resolve to \"Yes\" if Coinbase makes tokenized stocks available for purchase in the United States by 11:59 PM ET on the specified date. Otherwise, this market will resolve to \"No\".\n\nA tokenized stock means a blockchain-based token that represents one share, or a fraction of a share, of a stock or ETF listed on a U.S. national securities exchange (such as Nasdaq or the NYSE) and is either backed one-to-one by that security or is itself a share of that security recorded on a blockchain. Tokens tracking shares of private companies, synthetic or derivative products that track a stock's price without being backed by the underlying shares, and stablecoins will not count.\n\nTokenized stocks are available when customers holding a U.S. Coinbase account are able to buy at least one tokenized stock on Coinbase, regardless of subscription tier or account minimum. Availability to customers in at least one U.S. state will qualify. Availability limited to customers outside the United States, accredited investors, internal or employee testing, waitlists, and invite-only programs will not qualify. Purchases through a self-custodial wallet or a decentralized exchange, including one reached through the Coinbase app, will not count.\n\nAnnouncements alone will not qualify; tokenized stocks must be actively purchasable by the deadline.\n\nThe primary resolution source for this market will be official information from Coinbase (https://x.com/coinbase, https://www.coinbase.com/blog); however, a consensus of credible reporting may also be used."
   },
   "marathon": {
    "question": "Marathon Fusion's high-rate gold alchemy confirmed by December 31, 2026?",
@@ -228,5 +202,247 @@
    "description": "This market will resolve to “Yes” if the United States Department of Justice formally charges, files a criminal complaint against, or otherwise announces a criminal indictment of Advanced Micro Devices, Inc. (“AMD”) or any of its subsidiaries or successors between market creation and the specified date, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nA federal criminal complaint, information, or indictment naming AMD or any of its subsidiaries or successors as a defendant will qualify. Charges filed under seal will qualify only once they are unsealed or publicly announced by the US federal government within this market's timeframe, regardless of when they were originally filed.\n\nCharges under any federal criminal statute will qualify (for example, criminal antitrust violations under the Sherman Act, export-control or sanctions violations, violations of the Foreign Agents Registration Act (FARA), or fraud). Civil enforcement actions, including civil FARA or civil antitrust actions, will not qualify.\n\nA qualifying charge need not result in a conviction. This market will resolve to “Yes” even if the charge is later dismissed, reduced, or resolved through a deferred prosecution agreement, so long as it was publicly filed, unsealed, or announced by the specified date. Charges solely against individuals, including Lisa Su or other current or former AMD executives, charges against any other entity, investigations, subpoenas, sanctions designations, Entity List additions, and administrative export-control penalties will not qualify.\n\nThe primary resolution source for this market will be official information from US governmental sources, however a wide consensus of credible reporting will also be used."
   }
  },
- "_splitterNote": "splitter: live wording (survey 2026-12-08) used only to test sentence splitting around U.S./J.D./H.W./Inc.; no verdict asserted by the fixture loops."
+ "_splitterNote": "splitter: live wording (survey 2026-12-08) used only to test sentence splitting around U.S./J.D./H.W./Inc.; no verdict asserted by the fixture loops.",
+ "by": {
+  "axiom": {
+   "question": "Will Axiom launch a token by December 31, 2026?",
+   "questions": [
+    "Will Axiom launch a token by December 31, 2026?",
+    "Will Axiom launch a token by December 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Axiom officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nThe token must be actively and publicly transferable and tradable. Announcements alone do not qualify\n\nThe primary resolution source for this market will be information from Axiom, however a consensus of credible reporting will also be used.\n"
+  },
+  "openaiIpo": {
+   "question": "Will OpenAI IPO by December 31 2026?",
+   "questions": [
+    "Will OpenAI IPO by December 31 2026?",
+    "Will OpenAI IPO by March 31 2027?",
+    "Will OpenAI IPO by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if OpenAI completes an Initial Public Offering (IPO) by the listed date ET, as confirmed by official company announcements and credible news sources. Otherwise, this market will resolve to \"No\".\n\nThe IPO refers to the first sale of stock by the listed company to the public on any recognized stock exchange.\n\nIf OpenAI is acquired by another company that is already public, this market will immediately resolve to \"No.\"\n\nThe resolution source for this market is a consensus of credible reporting."
+  },
+  "coinbase": {
+   "question": "Tokenized stocks available on Coinbase by December 31, 2026?",
+   "questions": [
+    "Tokenized stocks available on Coinbase by December 31, 2026?",
+    "Tokenized stocks available on Coinbase by March 31, 2027?",
+    "Tokenized stocks available on Coinbase by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Coinbase makes tokenized stocks available for purchase in the United States by 11:59 PM ET on the specified date. Otherwise, this market will resolve to \"No\".\n\nA tokenized stock means a blockchain-based token that represents one share, or a fraction of a share, of a stock or ETF listed on a U.S. national securities exchange (such as Nasdaq or the NYSE) and is either backed one-to-one by that security or is itself a share of that security recorded on a blockchain. Tokens tracking shares of private companies, synthetic or derivative products that track a stock's price without being backed by the underlying shares, and stablecoins will not count.\n\nTokenized stocks are available when customers holding a U.S. Coinbase account are able to buy at least one tokenized stock on Coinbase, regardless of subscription tier or account minimum. Availability to customers in at least one U.S. state will qualify. Availability limited to customers outside the United States, accredited investors, internal or employee testing, waitlists, and invite-only programs will not qualify. Purchases through a self-custodial wallet or a decentralized exchange, including one reached through the Coinbase app, will not count.\n\nAnnouncements alone will not qualify; tokenized stocks must be actively purchasable by the deadline.\n\nThe primary resolution source for this market will be official information from Coinbase (https://x.com/coinbase, https://www.coinbase.com/blog); however, a consensus of credible reporting may also be used."
+  },
+  "newsomRun": {
+   "question": "Will Gavin Newsom announce a Presidential run by December 31, 2026?",
+   "questions": [
+    "Will Gavin Newsom announce a Presidential run by December 31, 2026?",
+    "Will Gavin Newsom announce a presidential run by March 31, 2027?",
+    "Will Gavin Newsom announce a presidential run by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Gavin Newsom officially announces that he is running for U.S. President in the 2028 presidential election, by the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No.\"\n\nFor the purpose of resolving this market, an announcement by Gavin Newsom will be sufficient to trigger a \"Yes\" resolution, regardless of whether he actually filed a nomination to run, or whether he actually files a nomination to run in the future.\n\nThe primary resolution source for this market will be official statements by Gavin Newsom (e.g., via speech, social media, etc.) or his official or legal representatives; however, a consensus of credible reporting may also be used."
+  },
+  "vanceRun": {
+   "question": "Will J.D. Vance announce a presidential run by March 31, 2027?",
+   "questions": [
+    "Will J.D. Vance announce a presidential run by March 31, 2027?",
+    "Will J.D. Vance announce a presidential run by June 30, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if J.D. Vance officially announces that they are running for U.S. President in the 2028 United States presidential election by the specified date, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nAn announcement by J.D. Vance will be sufficient to trigger a \"Yes\" resolution, regardless of whether they actually filed a nomination to run, or whether they actually file a nomination to run in the future.\n\nA qualifying announcement must be explicit and unambiguous. Conditional statements, or statements that are clearly sarcastic, made in jest, or immediately clarified as not being genuine will not count.\n\nThe primary resolution source for this market will be official statements by J.D. Vance (ex: via speech, social media, etc.), however a consensus of credible reporting may also be used."
+  },
+  "vucicArrested": {
+   "question": "Aleksandar Vučić arrested by December 31, 2026?",
+   "questions": [
+    "Aleksandar Vučić arrested by December 31, 2026?",
+    "Aleksandar Vučić arrested by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Aleksandar Vučić is arrested or detained by law enforcement by the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nTemporary holding at a detention facility while awaiting a judge’s decision on whether to grant a detention warrant qualifies, so long as they are held by law enforcement in an official capacity during that time.\n\nA qualifying arrest/detention includes:\n* Being taken into physical custody by law enforcement authorities (including federal, state, local, military, or international law enforcement)\n* Voluntarily surrendering to law enforcement authorities in response to an arrest warrant\n* Being formally booked or processed following detention\n* Being handcuffed by a state authority and taken to a police station\n* Surrendering at a police station or courthouse with their attorney\n* Being placed under house arrest or electronic monitoring\n\nThe following scenarios will NOT qualify as an arrest/detention\n* An arrest warrant being issued but not executed\n* Being questioned or interviewed without arrest\n* Being named in an indictment without arrest\n\nThe primary resolution source for this market will be official information from the arresting government and law enforcement; however, a consensus of credible reporting may also be used."
+  },
+  "grok5": {
+   "question": "Will Grok 5 be released by December 31, 2026?",
+   "questions": [
+    "Will Grok 5 be released by December 31, 2026?",
+    "Will Grok 5 be released by March 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if xAI's Grok 5 model is made available to the general public by the specified date (ET). Otherwise, this market will resolve to \"No.\"\n\nGrok 5 refers to a product explicitly named Grok 5, or a model that is clearly recognized as xAI’s next flagship generation succeeding Grok 4. Models released under the Grok 4 generation, including Grok 4.6, Grok 4.7, or similar variants, will not qualify.\n\nQualifying releases of task-specialized models or cost-efficiency variants will not count unless they are explicitly branded as Grok 5 or otherwise clearly announced by xAI as its next flagship Grok generation.\n\nFor this market to resolve to \"Yes,\" a qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice.\n\nThe release must be either clearly defined and publicly announced by xAI as being accessible to the general public or otherwise made publicly accessible and explicitly labeled within the company’s official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from xAI, with additional verification from a consensus of credible reporting."
+  },
+  "gpuFutures": {
+   "question": "Will a GPU compute futures contract trade on a US exchange by December 31, 2026?",
+   "questions": [
+    "Will a GPU compute futures contract trade on a US exchange by December 31, 2026?",
+    "Will a GPU compute futures contract trade on a US exchange by March 31, 2027?",
+    "Will a GPU compute futures contract trade on a US exchange by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if a GPU compute futures contract is traded on a federally regulated US exchange by December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nA GPU compute futures contract means a futures contract listed on a designated contract market registered with the US Commodity Futures Trading Commission that settles based on a price or price index for graphics processing unit (GPU) compute, such as a GPU rental price per GPU-hour. Options on futures, perpetual futures, event contracts, binary contracts, and futures based on company share prices, electricity, or data center capacity do not qualify.\n\nA GPU compute futures contract is traded once at least one trade in the contract has been executed competitively on the exchange's centralized market on its live production venue. Block trades, exchange-for-related-position transactions, and other privately negotiated trades executed away from the centralized market do not qualify. Announcements, regulatory filings, regulatory approvals, listings with no executed trade, scheduled future launch dates, and test or simulation environments do not qualify.\n\nIf a qualifying trade occurs by the deadline, this market will resolve to \"Yes\" even if the contract is later suspended or delisted.\n\nThe primary resolution source for this market will be official information from the listing exchange; however, a consensus of credible reporting may also be used."
+  },
+  "bitcoinHalving": {
+   "question": "Will the Bitcoin halving occur by March 31, 2028?",
+   "questions": [
+    "Will the Bitcoin halving occur by March 31, 2028?",
+    "Will the Bitcoin halving occur by June 30, 2028?"
+   ],
+   "description": "This market will resolve to “Yes” if the next Bitcoin halving occurs by the date specified in the title, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nThe next Bitcoin halving refers to the mining of Bitcoin block 1,050,000, the block at which the Bitcoin network’s block subsidy is next scheduled to be reduced by half.\n\nThe resolution source is mempool.space (https://mempool.space), specifically the “Timestamp” value displayed on the page for block 1,050,000 once it has been mined, converted to Eastern Time. For an example of where the “Timestamp” value is displayed on a block’s page, see this earlier block: https://mempool.space/block/00000000000000000001e019fb455cb292d5ba5b41ebfad92ab4e0f378e83d25.\n\nThis market is based solely on the “Timestamp” value displayed on mempool.space for block 1,050,000, not on network propagation or observation times, data from third-party explorers, or unofficial sources.\n\nIf the resolution source becomes permanently unavailable within this market’s timeframe and before resolution criteria are met, the market will resolve based on a reliable alternative source, such as another Bitcoin block explorer, or public data consistent with the Bitcoin blockchain."
+  },
+  "ronaldo": {
+   "question": "Will Cristiano Ronaldo score his 1,000th career goal by December 13, 2026?",
+   "questions": [
+    "Will Cristiano Ronaldo score his 1,000th career goal by December 13, 2026?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by December 20, 2026?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by February 14, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by February 21, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by February 28, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by March 7, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by March 14, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by March 21, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by April 4, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by April 11, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by April 18, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by April 25, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by May 2, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by May 9, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by May 16, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by May 23, 2027?",
+    "Will Cristiano Ronaldo score his 1,000th career goal by May 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Cristiano Ronaldo scores his 1,000th career goal by the listed date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nCareer goals will be counted according to ESPN's Cristiano Ronaldo goal tracker, which covers goals for his clubs and the Portugal senior men's national team in official competitive matches. Only goals the tracker credits to Cristiano Ronaldo will count toward his career total.\n\nThe 1,000th career goal will be considered scored on the date (ET) of the match in which it is scored, regardless of when the tracker is updated.\n\nThe primary resolution source for this market will be ESPN's Cristiano Ronaldo goal tracker (https://www.espn.com/soccer/story/_/id/46751020/cristiano-ronaldo-goal-tracker-road-1000-career-goals); however, if the tracker is unavailable or has not been updated, a consensus of credible reporting may be used."
+  },
+  "saxonySnapElection": {
+   "question": "Saxony-Anhalt snap election called by December 31, 2026?",
+   "questions": [
+    "Saxony-Anhalt snap election called by December 31, 2026?",
+    "Saxony-Anhalt snap election called by March 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if a snap election is called in Saxony-Anhalt by December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to “No.”\n\nThe calling of a snap election requires the formal dissolution of the Landtag of Saxony-Anhalt, or another formal scheduling, according to the rules of the jurisdiction, of an election for all members of the Landtag of Saxony-Anhalt prior to their scheduled election at the end of the legislative term. Dissolution by resolution of the Landtag, dissolution following a failure to elect a Minister-President, and any other means of dissolution provided for by the Constitution of the State of Saxony-Anhalt all qualify.\n\nAn announcement of an intention to seek dissolution, a failed vote on dissolution, or the failure of coalition negotiations will not by itself qualify toward a “Yes” resolution.\n\nThe resolution source for this market will be official information from the government of Saxony-Anhalt and the Landtag of Saxony-Anhalt; however, a consensus of credible reporting may also be used."
+  },
+  "nordStream": {
+   "question": "Nord Stream pipeline turned on by December 31, 2026?",
+   "questions": [
+    "Nord Stream pipeline turned on by December 31, 2026?",
+    "Nord Stream pipeline turned on by June 30, 2027?",
+    "Nord Stream pipeline turned on by December 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if any line of either Nord Stream 1 or Nord Stream 2 delivers natural gas to Germany or any EU member state in commercial quantities at any point by December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\n\"Commercial quantities\" refers to sustained, measurable flows of gas intended for end-user distribution. Test flows, pressure tests, or symbolic gas transfers not tied to actual supply operations will not count.\n\nThe resolution source will be a consensus of credible reporting.\n\n\n"
+  }
+ },
+ "_byNote": "by / noBy: live wording, legs[0] of each board (snapshot 2026-12-08), verbatim; by.axiom/openaiIpo/coinbase moved from noWindow (survey 2026-12-07). by = verifies under the D36 \"by\" form; noBy = must not.",
+ "noBy": {
+  "cuba": {
+   "question": "Cuban regime falls by June 30, 2027?",
+   "questions": [
+    "Cuban regime falls by June 30, 2027?",
+    "Cuban regime falls by December 31, 2027?",
+    "Cuban regime falls by December 31, 2026?"
+   ],
+   "description": "This market will resolve to “Yes” if the Communist Party of Cuba (PCC) ceases to exercise de facto governing control over Cuba by June 30, 2027, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nA “Yes” resolution requires a clear and widely reported break from the PCC’s historical control over the government of Cuba. This may include events such as the overthrow or dissolution of the PCC and its replacement by a new government or transitional authority, the constitutional removal of the PCC’s status as the sole ruling party followed by a transfer of governing power to a different political entity, or the holding of multi-party national elections that result in a government not controlled by the PCC. A “Yes” resolution does not require the formal dissolution of the PCC, provided the PCC no longer exercises de facto governing control over Cuba.\n\nLeadership changes within the PCC, including replacement of the First Secretary, or governmental reforms that preserve the PCC’s de facto governing control over Cuba, will not suffice. Partial loss of territory, civil unrest, or challenges by rebel or exile groups will not qualify unless the PCC no longer administers the majority of the Cuban population within Cuba.\n\nThe primary resolution source will be a consensus of credible reporting."
+  },
+  "voxLeaves": {
+   "question": "Will Vox leave the Spanish government by June 30, 2027?",
+   "questions": [
+    "Will Vox leave the Spanish government by June 30, 2027?",
+    "Will Vox leave the Spanish government by December 31, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if Vox leaves the Spanish government by the listed date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nFor the purposes of this market, Vox is considered to have left the government if it ceases to be a coalition partner in the first Spanish government formed following the November 29, 2026 general election.\n\nA departure may be evidenced by:\n– a formal withdrawal from the coalition,\n– the resignation or dismissal of all ministers from Vox,\n– the President of the Government resigning because of a breakdown between the coalition parties,\n– or the appointment of a new government that does not include Vox.\n\nIf all ministers affiliated with Vox resign or are dismissed, this may signal Vox's withdrawal from the coalition, even if one or more individuals remain in office as independents or continue without representing the party.\n\nIf Vox leaves the government and the sitting President of the Government remains in office with a new coalition, as a minority government, or as head of a caretaker (acting) government, this market will still resolve to “Yes.” A government resignation that does not result from a breakdown between the coalition parties (e.g., following a successful motion of no confidence while the coalition parties all remain committed to the coalition) will not count.\n\nIf Vox does not join the first Spanish government formed following the November 29, 2026 general election, or if no such government is formed by the listed date, this market will resolve to “No.” Vox is considered to have joined the government if at least one member of Vox is appointed to the Council of Ministers (as a Vice-President or Minister); parliamentary support without such a post will not qualify.\n\nThe departure date is the date on which it becomes officially confirmed that Vox has left the government; mere reports of negotiations, speculation, threats to leave, or indications of an impending departure will not suffice.\n\nThe primary resolution source for this market will be official information from the Government of Spain; however, a consensus of credible reporting from major reputable news outlets may also be used."
+  },
+  "malaysiaDissolved": {
+   "question": "Will the Malaysian House of Representatives be dissolved by December 31, 2026?",
+   "questions": [
+    "Will the Malaysian House of Representatives be dissolved by December 31, 2026?",
+    "Will the Malaysian House of Representatives be dissolved by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if the sitting Malaysian House of Representatives (Dewan Rakyat) is dissolved by the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nThe primary resolution source for this market is official information from the government of Malaysia, however a consensus of credible reporting will also be used."
+  },
+  "socialSecurityUnable": {
+   "question": "Social Security insolvent by December 31, 2027?",
+   "questions": [
+    "Social Security insolvent by December 31, 2027?",
+    "Social Security insolvent by December 31, 2028?"
+   ],
+   "description": "This market will resolve to “Yes” if the United States Social Security Administration is unable to fully pay benefits due to lack of solvency by the specified date at 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nFor the purposes of this market, Social Security will be considered to have a lack of solvency if its Trust Funds' combined asset reserves are exhausted and benefit payments must be reduced or eliminated. A temporary lack of payments related to the debt ceiling limit will not qualify. \n\nA projected depletion date alone will not qualify; actual depletion must occur. \n\nThe primary resolution source will be official publications from the Social Security Administration or the White House, however a consensus of credible reporting may also be used."
+  },
+  "ukSocialMediaBan": {
+   "question": "Will a UK social media ban take effect by December 31, 2026?",
+   "questions": [
+    "Will a UK social media ban take effect by December 31, 2026?",
+    "Will a UK social media ban take effect by June 30, 2027?"
+   ],
+   "description": "On June 15, 2026, Prime Minister Keir Starmer announced the UK government’s intention to ban children under the age of 16 from accessing social media services.\n\nThis market will resolve to \"Yes\" if a ban on the use of social media by children under the age of 16 within the United Kingdom takes effect by the listed date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nA ban will qualify when legislation or a mandate from Ofcom or another UK government regulator is effectively imposed on any group of social media platforms, requiring them to prevent children under the age of 16 from accessing their services, with regulatory penalties to be applied for noncompliance.\n\nA qualifying ban must be in effect against a group of social media platforms, defined as consumer-facing online services whose primary function is to view, share, create, and interact with user-generated content. An age restriction applying to online streaming (Netflix, Amazon Prime Video, Disney+, etc.) or pornographic (PornHub, OnlyFans, etc.) services will not qualify. For the purposes of this market, user-generated video and live-streaming websites like YouTube, Twitch, Kick, and Rumble will qualify as social media platforms.\n\nTo qualify, a ban must be effectively imposed on social media platforms by the listed date. The enactment of legislation or announcement of future policy without policy effectiveness will not qualify. \n\nWhile a qualifying ban may include exemptions for certain platforms and categories of social media, like direct messaging, a targeted age restriction policy applying to only one company or platform will not qualify.\n\nThe primary resolution source for this market will be official information from the United Kingdom, including Ofcom (https://www.ofcom.org.uk), however a consensus of credible reporting will also be used."
+  },
+  "elSalvadorHaiti": {
+   "question": "El Salvador ends Haiti deployment by December 31, 2026?",
+   "questions": [
+    "El Salvador ends Haiti deployment by December 31, 2026?",
+    "El Salvador ends Haiti deployment by March 31, 2027?",
+    "El Salvador ends Haiti deployment by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if the government of El Salvador announces it has withdrawn all military forces deployed to Haiti since October 18, 2026, or that this deployment has ended, by the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nFor this market to resolve to \"Yes\" it is sufficient that the government of El Salvador announces that all Salvadoran military forces deployed to Haiti since October 18, 2026, have withdrawn from Haitian territory or that this deployment has ended. However, an announcement of a planned or future withdrawal, or of a partial drawdown, will not suffice.\n\nAbsent such an announcement, this market will also resolve to \"Yes\" if an overwhelming consensus of credible reporting confirms that all Salvadoran military forces deployed to Haiti since October 18, 2026, have withdrawn from Haitian territory by the specified date.\n\nSalvadoran personnel serving under the command of the UN-authorized Gang Suppression Force (GSF) will not be considered toward this market's resolution. If forces deployed to Haiti since October 18, 2026, are formally placed under the command of the GSF, they will be treated as GSF personnel for the purposes of this market.\n\nThe primary resolution source for this market will be information from the government of El Salvador, however an overwhelming consensus of credible reporting confirming that El Salvador has withdrawn may also be used."
+  },
+  "anthropicSp500": {
+   "question": "Will Anthropic be added to the S&P 500 by June 30, 2027?",
+   "questions": [
+    "Will Anthropic be added to the S&P 500 by June 30, 2027?",
+    "Will Anthropic be added to the S&P 500 by December 31, 2027?"
+   ],
+   "description": "The S&P 500 typically undergoes quarterly rebalancing on the third Friday of March, June, September, and December, and S&P Dow Jones Indices may also add companies outside those dates.\n\nThis market will resolve to \"Yes\" if Anthropic, PBC becomes a constituent of the S&P 500 Index (SPX) effective prior to the open of trading on a trading day that is on or before the listed date. Otherwise, this market will resolve to \"No\".\n\nThe effective time of an addition is the time stated by S&P Dow Jones Indices in its announcement (for example, \"prior to the open of trading on\" a given date). \"Prior to the open of trading\" refers to the start of the regular trading session of the U.S. equity markets (9:30 AM ET) on a day on which the New York Stock Exchange is open for trading, as stated by S&P Dow Jones Indices in its announcement. An addition stated as effective after the close of trading on a given date will be treated as effective prior to the open of trading on the next trading day. An announcement published by the listed date does not qualify if the addition becomes effective after that date. If S&P Dow Jones Indices postpones or cancels an announced addition before it becomes effective, the revised effective date, if any, will be used. If Anthropic publicly announces a definitive agreement to be acquired by or merged into another company before its addition becomes effective, this market will resolve to \"No\", regardless of whether that transaction is later completed or terminated.\n\nReferences to Anthropic, PBC include any holding company formed to hold all or substantially all of its business for the purpose of its initial public offering, and any successor by name change.\n\nThe primary resolution source will be official announcements from S&P Dow Jones Indices or S&P Global Inc. (https://www.spglobal.com/en/press/press-release) and the published S&P 500 constituent list; however, a consensus of credible reporting may also be used."
+  },
+  "teslaRoadster": {
+   "question": "Tesla Roadster delivered by December 31, 2026?",
+   "questions": [
+    "Tesla Roadster delivered by December 31, 2026?",
+    "Tesla Roadster delivered by December 31, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if it is confirmed that Tesla has delivered at least one Roadster to a qualifying customer by the specified date, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\n\"Roadster\" refers to the next-generation Tesla Roadster unveiled on November 16, 2017, in any trim or edition, including the Founders Series, or a clearly designated successor product marketed by Tesla as the Roadster. The original Tesla Roadster produced from 2008 to 2012 will not qualify.\n\nA delivery means the physical handover of a production vehicle to a qualifying customer, in any region. A qualifying customer must be a member of the general public, including a reservation holder, who has purchased the vehicle in a bona fide retail transaction under publicly available terms. Deliveries to Tesla or SpaceX employees, executives, directors, or their family members, to subsidiaries or internal entities, or for promotional, testing, demonstration, or internal fleet purposes will not qualify. A single handover to a recipient selected by Tesla outside its public order or reservation process (for example a celebrity delivery ahead of deliveries to reservation holders) will not qualify.\n\nUnveilings, demonstrations, test rides, prototype displays, announced delivery dates, and production announcements will not qualify on their own; a completed delivery meeting the above criteria must occur within this market's timeframe.\n\nConfirmation of the delivery must occur within this market's timeframe.\n\nThe primary resolution source for this market will be official information from Tesla; however, a consensus of credible reporting may also be used."
+  },
+  "bitcoin150k": {
+   "question": "Will Bitcoin hit $150k by December 31, 2026?",
+   "questions": [
+    "Will Bitcoin hit $150k by December 31, 2026?",
+    "Will Bitcoin hit $150k by June 30, 2027?",
+    "Will Bitcoin hit $150k by December 31, 2027?",
+    "Will Bitcoin hit $150k by March 31, 2027?",
+    "Will Bitcoin hit $150k by September 30, 2027?"
+   ],
+   "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market."
+  },
+  "clavicularSentenced": {
+   "question": "Clavicular sentenced to prison by December 31, 2027?",
+   "questions": [
+    "Clavicular sentenced to prison by December 31, 2027?",
+    "Clavicular sentenced to prison by December 31, 2026?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Braden Eric Peters (known as Clavicular) is sentenced to any time in jail/prison for any charges, by December 31, 2027, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nThis market will remain open through December 31, 2027 or until Clavicular is sentenced to time in jail/prison, regardless of any initial sentencing that does not include prison. Any sentencing will qualify, regardless of subsequent appeals or changes to the sentence.\n\nCivil lawsuits, regulatory actions, administrative complaints, investigations without charges, internal employment actions, or public accusations without the filing of criminal charges will not qualify, even if widely reported or described colloquially as “charges.”\n\nIf at any point all charges against Clavicular for all criminal cases are dropped for whatever reason, due to a plea agreement without an admission of guilt, a dismissal, or any other situation in which no judgement is rendered or will be rendered by the court, this market will resolve to \"No\".\n\nThe primary resolution source for this market will be official information from the US government and law enforcement; however a consensus of credible reporting may also be used."
+  },
+  "anthropicBankruptcy": {
+   "question": "Will Anthropic announce bankruptcy by December 31, 2027?",
+   "questions": [
+    "Will Anthropic announce bankruptcy by December 31, 2027?",
+    "Will Anthropic announce bankruptcy by December 31, 2028?",
+    "Will Anthropic announce bankruptcy by December 31, 2029?"
+   ],
+   "description": "This market will resolve to \"Yes\" if Anthropic announces that it will file for bankruptcy or has filed for bankruptcy of any variety by the listed date, 11:59 PM ET. An announcement will suffice for a \"Yes\" resolution, regardless of if or when the actual filing occurs. The announcement must be made through any of their official or verified channels, as a recorded or written statement by their CEO, legal representation, or other individual or team which officially represents Anthropic. A definitive consensus of credible reporting may also be used.\n\n\"Anthropic\" refers to Anthropic, PBC, the parent company of the Anthropic group, or any other entity that is controlled by, or is under common control with, Anthropic, PBC and that holds, directly or indirectly, all or substantially all of Anthropic's business and assets at the time of the filing or announcement. Unless named above, foreign entities, financing entities, special purpose vehicles, and entities used to separate specific legal liabilities will not qualify, even if they meet that test.\n\nA filing for bankruptcy means a petition by an entity this market refers to (each, a \"covered entity\") under Chapter 7 or Chapter 11 of the United States Bankruptcy Code, or a bankruptcy case for a covered entity filed in a court outside the United States under that country's bankruptcy or insolvency law, including a court-appointed administration. A petition filed against a covered entity by its creditors will qualify only if the court enters an order for relief on that petition by the listed date.\n\nAn announcement must state that a covered entity has decided to file for bankruptcy, or has filed for bankruptcy. Statements that the company is considering, exploring, or open to bankruptcy, or that bankruptcy is one of several options, will not qualify.\n\nA definitive consensus of credible reporting may be used to confirm that a qualifying announcement or filing occurred. Reports citing unnamed sources that a covered entity plans or is preparing to file will not qualify on their own.\n\nOnce a qualifying filing or announcement occurs, this market will resolve to \"Yes\" even if the petition is later withdrawn, dismissed, or converted, or the company later reverses its decision.\n\nThe following will not qualify on their own: a missed payment or other default on debt; a breach of a loan covenant; foreclosure or other enforcement action by creditors; a credit rating downgrade; a debt exchange or other restructuring agreed outside of court; the appointment of a receiver; and an assignment for the benefit of creditors.\n\nIf a covered entity stops existing because of a merger or similar transaction, it will no longer be a covered entity. If, after the merger, no covered entity remains, this market will resolve to \"No\". If the transaction only changes a covered entity's name, state of incorporation, or legal form, or places a new holding company over the same business, the resulting entity will be treated as that covered entity.\n\nA filing occurs at the time recorded by the court. An announcement occurs at the time it is first published by a covered entity or its representative."
+  },
+  "coreweaveDowngrade": {
+   "question": "CoreWeave downgraded by Moody's or S&P by December 31, 2026?",
+   "questions": [
+    "CoreWeave downgraded by Moody's or S&P by December 31, 2026?",
+    "CoreWeave downgraded by Moody's or S&P by March 31, 2027?",
+    "CoreWeave downgraded by Moody's or S&P by June 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if either Moody's Ratings or S&P Global Ratings publishes a rating action lowering its long-term credit rating for CoreWeave, Inc., or its rating on CoreWeave, Inc.'s senior unsecured debt, by 11:59 PM ET on the listed date. Otherwise, this market will resolve to \"No.\"\n\n\"Long-term credit rating\" means S&P Global Ratings' long-term issuer credit rating, or Moody's Ratings' corporate family rating or long-term issuer rating, on CoreWeave, Inc.\n\nA downgrade of CoreWeave, Inc.'s senior unsecured debt by either agency will qualify, even if that agency's long-term credit rating for CoreWeave, Inc. is unchanged.\n\nA change in outlook or CreditWatch/review status alone (for example, a move from Stable to Negative outlook, or placement on review for downgrade) will not qualify.\n\nAs of market creation, CoreWeave, Inc. is rated B+ by S&P Global Ratings (https://cbonds.com/news/3865295/) and Ba3 by Moody's Ratings (https://cbonds.com/news/3865521/), both below investment grade.\n\nThe primary resolution sources for this market will be the official rating action publications of Moody's Ratings (https://ratings.moodys.com) and S&P Global Ratings (https://www.spglobal.com/ratings); however, a consensus of credible reporting may also be used."
+  },
+  "ussGeorgeHWBush": {
+   "question": "Will the USS George H.W. Bush depart CENTCOM by February 28, 2027?",
+   "questions": [
+    "Will the USS George H.W. Bush depart CENTCOM by February 28, 2027?",
+    "Will the USS George H.W. Bush depart CENTCOM by March 31, 2027?",
+    "Will the USS George H.W. Bush depart CENTCOM by April 30, 2027?"
+   ],
+   "description": "This market will resolve to “Yes” if the USS George H.W. Bush (CVN-77) departs the U.S. Central Command (CENTCOM) area of responsibility by the listed date, 11:59 PM ET. Otherwise, this market will resolve to “No.”\n\nThe Bush will be considered to have departed the CENTCOM area of responsibility upon confirmation by the U.S. Navy, the U.S. Department of Defense, U.S. Central Command, or U.S. Indo-Pacific Command that the ship has departed the CENTCOM area of responsibility or entered any other area of operations, or upon a consensus of credible reporting confirming that the ship has physically exited the CENTCOM area of responsibility.\n\nThe departure must occur by the listed deadline. In the event of ambiguity as to whether the USS George H.W. Bush left the specified area by the specified time, this market will remain open until the earlier of: (i) confirmation that the USS George H.W. Bush left the specified area by the listed deadline, or (ii) the end of the seventh calendar day (ET) following the listed deadline. The market will resolve based on the totality of information available at that time. If there is material ambiguity as to whether the USS George H.W. Bush left the specified area by that time, this market will resolve to “No.”\n\nPort calls, temporary stops, crew liberty at an intermediate port, or other movements within the CENTCOM area of responsibility will not qualify. Announcements, orders, schedules, or reports that the ship will depart, is preparing to depart, or is awaiting relief will not qualify absent confirmation that the qualifying departure has occurred. A qualifying departure will count regardless of the ship's subsequent movements or tasking.\n\nThe resolution sources for this market will be official information from the United States government and military, including the U.S. Navy, the Department of Defense, U.S. Central Command, and U.S. Indo-Pacific Command, and a consensus of credible reporting."
+  },
+  "fdaSkinVaccine": {
+   "question": "Skin cancer vaccine FDA approved by December 31, 2027?",
+   "questions": [
+    "Skin cancer vaccine FDA approved by December 31, 2027?",
+    "Skin cancer vaccine FDA approved by June 30, 2027?",
+    "Skin cancer vaccine FDA approved by September 30, 2027?"
+   ],
+   "description": "This market will resolve to \"Yes\" if the U.S. Food and Drug Administration (FDA) grants approval of intismeran autogene for any indication by December 31, 2027, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nIntismeran autogene refers to the individualized neoantigen therapy developed by Moderna and Merck and evaluated in the Phase 3 INTerpath-001 trial (NCT05933577), also known as mRNA-4157 and V940, together with any brand, trade, or nonproprietary name later assigned to that product, as well as any renamed or modified version that the relevant company or the FDA identify as the same product or a direct continuation of the V940/mRNA-4157 program.\n\nDifferences in neoantigen composition between patients will not affect resolution. Changes to the product's formulation will not affect resolution, provided the FDA approves the product described above. Approval as part of a combination regimen will qualify. Approval for a narrower population than the one studied in INTerpath-001 will qualify. Approval for an indication other than melanoma will also qualify. Both standard and accelerated approval will qualify.\n\nAn approval is defined as:\nFor new drugs: FDA issuance of an approval letter for a New Drug Application (NDA) or Biologics License Application (BLA)\nFor already-marketed drugs seeking new indications: FDA approval of a supplemental NDA (sNDA) or supplemental BLA (sBLA) for the specific indication referenced\nFor generic drugs: FDA approval of an Abbreviated New Drug Application (ANDA)\nFor biosimilars: FDA approval of a 351(k) application\n\nThe following constitute qualifying approvals:\nStandard approval (traditional approval based on clinical benefit), Accelerated approval (based on surrogate endpoints), Approval with Risk Evaluation and Mitigation Strategy (REMS), Approval with restricted distribution or indication limitations, except compassionate use/expanded access programs\n\nThe following do not constitute qualifying approvals:\nApprovable letters that require additional actions before approval\nTentative approvals pending patent or exclusivity expiration\nFDA requests for additional information or studies\nExtension of Prescription Drug User Fee Act (PDUFA) dates\nApproval for compassionate use or expanded access programs only\nApproval only for export or for use outside the United States\nEmergency Use Authorization (EUA) without full approval\nComplete Response Letters (CRLs) indicating the application cannot be approved in its current form\n\nIf the listed drug is approved before the end of the specified period, the market will resolve to \"Yes,\" regardless of potential Advisory Committee votes against approval or later withdrawal of approval.\n\nConditional approvals may include post-marketing requirements or commitments and still qualify.\n\nThe primary resolution source for this market will be official information from the FDA; however, a consensus of credible reporting may also be used."
+  }
+ }
 }

@@ -131,6 +131,21 @@ const ON_DATE_RE = new RegExp(String.raw`\bon (?:the (?:specified|listed|stated)
 // rules that defer to text we cannot read (an external rules document, a sub-condition list)
 const EXTERNAL_RULES_RE = /\bfull rules\b|\b(?:conditions|criteria) (?:listed|described|set out) below\b/i;
 const WRITTEN_DATE_RE = new RegExp(String.raw`^${DATE_WORDS}$`, 'i');
+// ── D36 "by" form (design docs/2026-12-deadline-by-rule-design-review.md, owner-approved 2026-12-08) ──
+// "by <END>" with D33's END forms; the primary sentence must carry exactly one ("by law enforcement" doesn't count)
+const BY_END_RE = new RegExp(String.raw`\bby ${W_END}`, 'gi');
+// start words: a bare "by" has no start, so any start wording outside "by <END>" is unrecognised
+const BY_START_RE = /\b(?:between|from|since|after|following|starting|beginning|before|prior to)\b/i;
+// comparison words: a threshold condition is not a one-off event
+const BY_COMPARE_RE = /\b(?:above|below|greater than|less than|more than|at least|at most|or more|or less|higher than|lower than|equal to)\b/i;
+// state verbs: a condition that can stop being true breaks nesting
+const BY_STATE_RE = /\b(?:ceases?|leaves?|left|dissolved|in effect|takes effect|unable|reinstated|scheduled|recognizes?|ends?|falls?|has been|have been|becomes?|is out|is ranked|controls?|is in office)\b/i;
+// event verbs: one-off events that stay done once they happen (at least one required)
+const BY_EVENT_RE = /\b(?:launches|is launched|completes|announces|is announced|releases|is released|is made available|makes [\w ]{0,40}available|signs|is reached|withdraws|performs|grants|is declared|is called|agrees|commits|is passed|is sentenced|is convicted|enters|is arrested|is detained|delivers|has delivered|occurs|scores|pleads guilty|awards|is activated|adds|arrives|departs|is sworn in|confirms|is confirmed|designates|publishes|issues|files|submits|takes a qualifying|is traded|is impeached)\b/i;
+// state copula: is/are/was/were/be/being not followed by an allow-listed participle ("is CEO", "is available")
+const BY_COPULA_RE = /\b(?:is|are|was|were|be|being)\b(?!\s+(?:made|launched|announced|released|reached|declared|called|passed|sentenced|convicted|arrested|detained|confirmed|activated|sworn|traded|impeached)\b)/i;
+// announcement content ("announces that he is running …") up to the "by <END>" phrase: exempt from the copula check
+const BY_ANNOUNCED_CONTENT_RE = /\bannounc(?:es|ed) that\b.*$/i;
 
 /** The single sentence of the rules containing `resolve to "Yes" if`, else null. Occurrences are counted over the
  *  WHOLE description (a second one anywhere, even in the same sentence, is ambiguous -> null). */
@@ -144,9 +159,8 @@ export function primaryYesSentence(description) {
   return null;
 }
 
-/** The rules' window END text ("the specified date", "December 31, 2026", …) when the description passes every
- *  allow-list check, else null. */
-export function deadlineWindowEnd(description) {
+/** { form: 'window' | 'by', end } when the description passes every allow-list check of one form, else null. */
+function deadlineRules(description) {
   const s = primaryYesSentence(description);
   if (!s) return null;
   if (EXTERNAL_RULES_RE.test(String(description))) return null;
@@ -154,15 +168,41 @@ export function deadlineWindowEnd(description) {
   if (RULES_REJECT_RE.test(para)) return null;
   if (CONDITION_REJECT_RE.test(para.replace(QUOTED_NO_RE, ''))) return null;
   const m = WINDOW_RES.map((re) => s.match(re)).find(Boolean);
-  if (!m) return null;
+  if (!m) return deadlineByRules(description, s, para);
   if (ON_DATE_RE.test(para.replace(m[0], ''))) return null;
-  return m[1];
+  return { form: 'window', end: m[1] };
 }
 
-/** True only when the primary sentence defines an explicit growing window and its paragraph carries no
- *  point-in-time / persistence / negated / aggregate marker. */
+/** D36 "by" form: a one-off event verb, exactly one "by <END>", no start / comparison / state / copula wording, and
+ *  no persistence wording anywhere in the description. Called only when no D33 window matched. */
+function deadlineByRules(description, s, para) {
+  if (RULES_REJECT_RE.test(String(description).replace(/\s+/g, ' '))) return null;
+  const bys = [...s.matchAll(BY_END_RE)];
+  if (bys.length !== 1) return null;
+  const [phrase, end] = bys[0];
+  if (ON_DATE_RE.test(para.replace(phrase, ''))) return null;
+  const before = s.slice(0, bys[0].index), after = s.slice(bys[0].index + phrase.length);
+  const rest = `${before} ${after}`;
+  if (BY_START_RE.test(rest) || BY_COMPARE_RE.test(rest) || BY_STATE_RE.test(rest)) return null;
+  if (!BY_EVENT_RE.test(rest)) return null;
+  if (BY_COPULA_RE.test(`${before.replace(BY_ANNOUNCED_CONTENT_RE, '')} ${after}`)) return null;
+  return { form: 'by', end };
+}
+
+/** Which allow-listed rules form the description has ('window' = D33, 'by' = D36), else null. */
+export function deadlineRulesForm(description) {
+  return deadlineRules(description)?.form ?? null;
+}
+
+/** The rules' END text ("the specified date", "December 31, 2026", …) when the description passes every
+ *  allow-list check of either form, else null. */
+export function deadlineWindowEnd(description) {
+  return deadlineRules(description)?.end ?? null;
+}
+
+/** True only when the rules pass the D33 window form or the D36 "by" form. */
 export function deadlineRulesWindow(description) {
-  return deadlineWindowEnd(description) !== null;
+  return deadlineRulesForm(description) !== null;
 }
 
 /** Creation interval of one leg: [min, max] of gamma createdAt / startDate in ms; null if either is unusable. */
@@ -186,12 +226,14 @@ function tryDeadline(rows) {
   const keys = parsed.map((p) => p.key);
   if (!distinct(keys)) return null;
   // a written window END must be the leg's own deadline (a swapped / mislabeled END breaks nesting)
-  const endOk = (r, key) => {
-    const end = deadlineWindowEnd(r.m.description);
-    if (end === null) return false;
-    return !WRITTEN_DATE_RE.test(end) || parseByDeadline(`by ${end}`)?.key === key;
+  const rules = rows.map((r) => deadlineRules(r.m.description));
+  const endOk = (rule, key) => {
+    if (rule === null) return false;
+    return !WRITTEN_DATE_RE.test(rule.end) || parseByDeadline(`by ${rule.end}`)?.key === key;
   };
-  const rulesWindow = rows.every((r, i) => endOk(r, keys[i]))
+  // every leg passes the SAME form (a window leg and a "by" leg are not one family of nested rules)
+  const rulesWindow = rules.every((rule, i) => endOk(rule, keys[i]))
+    && rules.every((rule) => rule.form === rules[0].form)
     && !rows.some((r) => ABOVE_RE.test(String(r.m.question ?? '')) || BELOW_RE.test(String(r.m.question ?? '')));
   return { family: 'deadline', rulesWindow, rows: rows.map((r, i) => ({ ...r, key: keys[i] })) };
 }

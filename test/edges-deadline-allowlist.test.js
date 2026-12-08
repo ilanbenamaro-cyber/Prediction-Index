@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifyEventStructure, primaryYesSentence, deadlineRulesWindow, legCreatedRange } from '../core/edges/structure.js';
+import { classifyEventStructure, primaryYesSentence, deadlineRulesWindow, deadlineRulesForm, deadlineWindowEnd, legCreatedRange } from '../core/edges/structure.js';
+import { deadlinePairVerified } from '../core/edges/detect.js';
 
 const LIVE = JSON.parse(readFileSync(new URL('./fixtures/deadline-rules-live.json', import.meta.url), 'utf8'));
 
@@ -79,11 +80,11 @@ test('classifier: live diplomat board -> deadline with rulesWindow true and nume
   }
 });
 
-test('classifier: bare "by" rules (live Axiom wording) -> deadline, rulesWindow false', () => {
+test('classifier: live Axiom board -> rulesWindow true', () => {
   const qs = ['Will Axiom launch a token by December 31, 2026?', 'Will Axiom launch a token by June 30, 2027?'];
-  const s = classifyEventStructure(board(qs, LIVE.noWindow.axiom.description));
+  const s = classifyEventStructure(board(qs, LIVE.by.axiom.description));
   assert.equal(s.family, 'deadline');
-  assert.equal(s.rulesWindow, false);
+  assert.equal(s.rulesWindow, true);
 });
 
 test('classifier: comparison wording in the question ("be above $5 by") -> rulesWindow false even with window rules', () => {
@@ -186,4 +187,97 @@ test('odd quote pair counts once (live Trump-impeached): sentence found, verdict
   const d = LIVE.noWindow.trumpImpeached.description;
   assert.notEqual(primaryYesSentence(d), null);
   assert.equal(deadlineRulesWindow(d), false);
+});
+
+// ── D36 "by" form (design docs/2026-12-deadline-by-rule-design-review.md, "The rule", owner-approved 2026-12-08) ──
+for (const [name, b] of Object.entries(LIVE.by)) {
+  test(`live "by" rules verify: ${name}`, () => {
+    assert.equal(deadlineRulesForm(b.description), 'by', primaryYesSentence(b.description) ?? '(no primary sentence)');
+    assert.equal(deadlineRulesWindow(b.description), true);
+  });
+}
+
+for (const [name, b] of Object.entries(LIVE.noBy)) {
+  test(`live rules outside the "by" form do NOT verify: ${name}`, () => {
+    assert.equal(deadlineRulesForm(b.description), null, primaryYesSentence(b.description) ?? '(no primary sentence)');
+    assert.equal(deadlineRulesWindow(b.description), false);
+  });
+}
+
+test('live window rules keep the window form; merz / marathon stay rejected', () => {
+  for (const b of Object.values(LIVE.window)) assert.equal(deadlineRulesForm(b.description), 'window');
+  for (const k of ['merz', 'marathon']) assert.equal(deadlineRulesForm(LIVE.noWindow[k].description), null);
+});
+
+test('"by" END value is the W_END capture', () => {
+  assert.equal(deadlineWindowEnd(LIVE.by.axiom.description), '11:59 PM ET on the date specified in the title');
+  assert.equal(deadlineWindowEnd(LIVE.by.saxonySnapElection.description), 'December 31, 2026');
+});
+
+test('synthetic: two "by <END>" -> null', () => {
+  assert.equal(deadlineRulesForm('This market will resolve to "Yes" if X launches a token by the specified date, 11:59 PM ET, or by December 31, 2026.'), null);
+});
+
+test('synthetic: state copula rejects', () => {
+  assert.equal(deadlineRulesForm('This market will resolve to "Yes" if Jane Doe is CEO of Acme and announces a merger by the specified date, 11:59 PM ET.'), null);
+});
+
+test('announcement content is exempt from the copula check (live Newsom: "announces that he is running")', () => {
+  assert.match(primaryYesSentence(LIVE.by.newsomRun.description), /announces that he is running/);
+  assert.equal(deadlineRulesForm(LIVE.by.newsomRun.description), 'by');
+});
+
+test('synthetic: non-ET timezone after the END verifies', () => {
+  const d = LIVE.by.saxonySnapElection.description.replace('11:59 PM ET', '11:59 PM Syria Standard Time');
+  assert.notEqual(d, LIVE.by.saxonySnapElection.description);
+  assert.equal(deadlineRulesForm(d), 'by');
+});
+
+test('classifier: mixed forms (window leg + "by" leg) -> rulesWindow false', () => {
+  const e = { id: 'e6', negRisk: false, markets: [
+    mk('Will Axiom launch a token by December 31, 2026?', LIVE.window.diplomat.description),
+    mk('Will Axiom launch a token by June 30, 2027?', LIVE.by.axiom.description),
+  ] };
+  assert.equal(deadlineRulesForm(e.markets[0].description), 'window');
+  assert.equal(deadlineRulesForm(e.markets[1].description), 'by');
+  // the same-rules guard (masked descriptions differ) already drops this board; the same-form check is defence in depth
+  const s = classifyEventStructure(e);
+  assert.equal(s?.rulesWindow ?? false, false);
+});
+
+test('classifier: "by" board with a written END != leg date -> rulesWindow false', () => {
+  const d26 = LIVE.by.saxonySnapElection.description; // END "December 31, 2026"
+  // live leg 2 of this board differs from leg 1 only in the written date
+  const d27 = d26.replaceAll('December 31, 2026', 'March 31, 2027');
+  const bad = { id: 'e7', negRisk: false, markets: [
+    mk('Saxony-Anhalt snap election called by June 30, 2026?', d26),
+    mk('Saxony-Anhalt snap election called by March 31, 2027?', d27),
+  ] };
+  const s = classifyEventStructure(bad);
+  assert.equal(s.family, 'deadline');
+  assert.equal(s.rulesWindow, false);
+  const ok = { id: 'e8', negRisk: false, markets: [
+    mk('Saxony-Anhalt snap election called by December 31, 2026?', d26),
+    mk('Saxony-Anhalt snap election called by March 31, 2027?', d27),
+  ] };
+  assert.equal(classifyEventStructure(ok).rulesWindow, true);
+});
+
+test('pair: "by" board, legs created a day apart (either order) -> not verified; same batch -> verified', () => {
+  const qs = ['Will Axiom launch a token by December 31, 2026?', 'Will Axiom launch a token by June 30, 2027?'];
+  const early = { createdAt: '2026-11-24T02:14:01.1Z', startDate: '2026-11-24T02:14:30Z' };
+  const late = { createdAt: '2026-11-25T02:14:01.1Z', startDate: '2026-11-25T02:14:30Z' };
+  const pair = (o1, o2) => {
+    const s = classifyEventStructure({ id: 'e9', negRisk: false, markets: [mk(qs[0], LIVE.by.axiom.description, o1), mk(qs[1], LIVE.by.axiom.description, o2)] });
+    assert.equal(s.rulesWindow, true);
+    const [a, b] = [...s.legs].sort((x, y) => x.key - y.key);
+    return deadlinePairVerified(s, b, a);
+  };
+  assert.equal(pair(early, late), false);
+  assert.equal(pair(late, early), false);
+  assert.equal(pair(early, early), true);
+});
+
+test('synthetic: the noun "launch" is not an event verb (list says "launches")', () => {
+  assert.equal(deadlineRulesForm('This market will resolve to "Yes" if the launch of X happens by the specified date, 11:59 PM ET.'), null);
 });
