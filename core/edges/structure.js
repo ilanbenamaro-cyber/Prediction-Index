@@ -146,6 +146,10 @@ const BY_EVENT_RE = /\b(?:launches|is launched|completes|announces|is announced|
 const BY_COPULA_RE = /\b(?:is|are|was|were|be|being)\b(?!\s+(?:made|launched|announced|released|reached|declared|called|passed|sentenced|convicted|arrested|detained|confirmed|activated|sworn|traded|impeached)\b)/i;
 // announcement content ("announces that he is running …") up to the "by <END>" phrase: exempt from the copula check
 const BY_ANNOUNCED_CONTENT_RE = /\bannounc(?:es|ed) that\b.*$/i;
+// persistence connectives outside "by <END>": the condition must hold over time, not happen once
+const BY_PERSIST_RE = /\b(?:until|through|during|while|stays?|keeps?)\b/i;
+// "and" in the condition (between "Yes if" and "by <END>") can join a state to the event ("leads … and announces")
+const BY_AND_RE = /\band\b/i;
 
 /** The single sentence of the rules containing `resolve to "Yes" if`, else null. Occurrences are counted over the
  *  WHOLE description (a second one anywhere, even in the same sentence, is ambiguous -> null). */
@@ -184,6 +188,9 @@ function deadlineByRules(description, s, para) {
   const before = s.slice(0, bys[0].index), after = s.slice(bys[0].index + phrase.length);
   const rest = `${before} ${after}`;
   if (BY_START_RE.test(rest) || BY_COMPARE_RE.test(rest) || BY_STATE_RE.test(rest)) return null;
+  if (BY_PERSIST_RE.test(rest)) return null;
+  const yesIf = before.match(YES_IF_RE);
+  if (!yesIf || BY_AND_RE.test(before.slice(yesIf.index + yesIf[0].length))) return null;
   if (!BY_EVENT_RE.test(rest)) return null;
   if (BY_COPULA_RE.test(`${before.replace(BY_ANNOUNCED_CONTENT_RE, '')} ${after}`)) return null;
   return { form: 'by', end };

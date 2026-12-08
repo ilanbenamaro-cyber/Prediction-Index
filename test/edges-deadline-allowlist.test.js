@@ -240,7 +240,7 @@ test('classifier: mixed forms (window leg + "by" leg) -> rulesWindow false', () 
   ] };
   assert.equal(deadlineRulesForm(e.markets[0].description), 'window');
   assert.equal(deadlineRulesForm(e.markets[1].description), 'by');
-  // the same-rules guard (masked descriptions differ) already drops this board; the same-form check is defence in depth
+  // sameRules drops mixed descriptions before tryDeadline; its same-form check is defence in depth
   const s = classifyEventStructure(e);
   assert.equal(s?.rulesWindow ?? false, false);
 });
@@ -281,3 +281,13 @@ test('pair: "by" board, legs created a day apart (either order) -> not verified;
 test('synthetic: the noun "launch" is not an event verb (list says "launches")', () => {
   assert.equal(deadlineRulesForm('This market will resolve to "Yes" if the launch of X happens by the specified date, 11:59 PM ET.'), null);
 });
+
+// ── controller ruling (task-2 review): persistence connectives and "and"-joined conditions reject the "by" form ──
+const RS_BY = (cond) => `This market will resolve to "Yes" if ${cond} Otherwise, this market will resolve to "No".`;
+for (const [name, c] of Object.entries({
+  andJoinedState: 'X leads the polls and announces a run by the specified date, 11:59 PM ET.',
+  keepsUntil: 'X launches a token by the specified date and keeps it listed until June 30, 2027.',
+  stays: 'X launches a token by the specified date, 11:59 PM ET, and it stays tradable.',
+})) {
+  test(`synthetic "by" false allow is NOT verified: ${name}`, () => assert.equal(deadlineRulesForm(RS_BY(c)), null));
+}
