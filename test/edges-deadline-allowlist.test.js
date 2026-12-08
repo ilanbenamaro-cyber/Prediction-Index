@@ -438,7 +438,8 @@ for (const [name, v] of Object.entries(R1_OUTCOMES)) {
     assert.equal(deadlineRulesForm(withPara(LIVE.window.diplomat.description, extra)), null);
   });
 }
-// owner decision 2026-12-08: token arm only — a conditional word alone (no outcome token) does not reject
+// Records the owner's 2026-12-08 decision (R-A token arm only): a conditional word alone (no outcome token) does not
+// reject. A later tightening that adopts the conditional arm should flip this test to expect null.
 test('R-A: a conditional resolution sentence without an outcome token still verifies (token arm only)', () => {
   for (const extra of ['When the token is delisted, the market resolves immediately.', 'Resolution will instead follow the exchange listing.']) {
     assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, extra)), 'by', extra);
@@ -488,4 +489,43 @@ test('R-A: plain resolution-source sentence appended keeps both forms verified',
   const src = 'The primary resolution source for this market will be official information from Axiom; however, a consensus of credible reporting may also be used.';
   assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, src)), 'by');
   assert.equal(deadlineRulesForm(withPara(LIVE.window.diplomat.description, src)), 'window');
+});
+
+// ── round 3 (review of d1abc43): I1 a quoted "No" / fifty-fifty with no resolution word; M2 more outcome tokens ──
+for (const [name, extra] of Object.entries({
+  consideredNo: 'If the token is delisted, this market will be considered "No".',
+  defaultNo: 'If the token is delisted, this market will default to "No".',
+  countAsNo: 'If the token is delisted, this market will count as "No".',
+  beFiftyFifty: 'If the token is delisted, this market will be fifty-fifty.',
+  curlyNo: 'If the token is delisted, this market will be considered “No”.',
+  fiftySlash: 'If the token is delisted, positions will be 50 / 50.',
+})) {
+  test(`I1: quoted "No" / fifty-fifty without a resolution word NOT verified (by + window): ${name}`, () => {
+    assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, extra)), null);
+    assert.equal(deadlineRulesForm(withPara(LIVE.window.diplomat.description, extra)), null);
+  });
+}
+test('I1: primary "Barring a "No" ruling, … resolve to "Yes" if …" NOT verified (by + window)', () => {
+  for (const base of [LIVE.by.axiom.description, LIVE.window.diplomat.description]) {
+    const s = primaryYesSentence(base);
+    const d = base.replace(s, `Barring a "No" ruling, ${s.charAt(0).toLowerCase()}${s.slice(1)}`);
+    assert.notEqual(d, base);
+    assert.equal(deadlineRulesForm(d), null);
+  }
+});
+for (const [name, v] of Object.entries({
+  zero: 'resolve to zero.', numericZero: 'resolve at 0.', numericZeroDot: 'resolve at 0.00.', half: 'resolve at half.',
+  pointFive: 'resolve at 0.5.', barePointFive: 'resolve at .5.', draw: 'resolve as a draw.', nullified: 'have its resolution nullified.',
+  worthless: 'resolve worthless.', dottedNA: 'resolve to n.a.', notResolveYes: 'not resolve to "Yes".', notBeResolvedYes: 'not be resolved as Yes.',
+})) {
+  test(`M2: outcome token in a resolution sentence NOT verified (by + window): ${name}`, () => {
+    const extra = `In that case this market will ${v}`;
+    assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, extra)), null, extra);
+    assert.equal(deadlineRulesForm(withPara(LIVE.window.diplomat.description, extra)), null, extra);
+  });
+}
+test('M2: "K3.5" is not a half token; "against" is not a token', () => {
+  for (const extra of ['The resolution source will include the K3.5 model card.', 'The resolution will weigh reports for and against.']) {
+    assert.equal(deadlineRulesForm(withPara(LIVE.by.axiom.description, extra)), 'by', extra);
+  }
 });

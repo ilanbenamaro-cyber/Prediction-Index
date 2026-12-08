@@ -172,7 +172,14 @@ const NO_DEFAULT_RE = /^Otherwise,? (?:this market|the market|it) will (?:immedi
 // market resolves; it rejects when it carries any non-Yes outcome token. Only the exact default line and the
 // primary's own "Yes if" phrase pass. (A conditional-word arm was measured at +68 boards lost and not adopted.)
 const RESOLUTION_MENTION_RE = /\b(?:resolv\w*|resolution|outcome|settle\w*|void\w*|refund\w*|cancel\w*|annul\w*|payout|pays? out)\b/i;
-const NON_YES_OUTCOME_RE = /\bno\b|\b50\b|\bfifty\b|%|\bvoid\w*|\binvalid\w*|\brefund\w*|\bcancel\w*|\bannul\w*|\bn\/?a\b|\bunknown\b|\btie\b|\bequal\w*|\bsplit\b|\bnegativ\w*/i;
+const NON_YES_OUTCOME_RE = new RegExp([
+  String.raw`\bno\b|\b50\b|\bfifty\b|%|\bvoid\w*|\binvalid\w*|\brefund\w*|\bcancel\w*|\bannul\w*|\bn\/?a\b|\bn\.a\.?|\bunknown\b`,
+  String.raw`\btie\b|\bequal\w*|\bsplit\b|\bnegativ\w*|\bzero\b|\b0(?:\.0+)?\b|(?<![\w.])0?\.5\b|\bhalf\b|\bdraw\b|\bnull\w*|\bworthless\b`,
+  String.raw`\bnot (?:be )?resolv\w* (?:to |as )?["“”'‘’]?yes`,
+].join('|'), 'i');
+// I1: a quoted "No" or a fifty-fifty outcome rejects in ANY sentence (no resolution word needed), except the exact
+// default line; the primary sentence is read without its "Yes if" phrase ("Barring a "No" ruling, …")
+const ANY_NON_YES_RE = /["“”'‘’]no\.?["“”'‘’]|\bfifty\b|\b50\s*[-–:/]\s*50\b/i;
 
 /** The single sentence of the rules containing `resolve to "Yes" if`, else null. Occurrences are counted over the
  *  WHOLE description (a second one anywhere, even in the same sentence, is ambiguous -> null). */
@@ -206,12 +213,14 @@ function hasNoOverride(description) {
 }
 
 /** R-A: true when any resolution sentence (every sentence; the primary one with its `resolve to "Yes" if` phrase
- *  removed, text before AND after it) has a non-Yes outcome token (no / 50 / fifty / % / void / invalid / …). The exact default
+ *  removed, text before AND after it) has a non-Yes outcome token (no / 50 / fifty / % / void / invalid / …), or
+ *  when any such sentence, resolution word or not, has a quoted "No" or a fifty-fifty (I1). The exact default
  *  `Otherwise, … resolve to "No".` line is the only exempt sentence. New override wordings reject by default. */
 function hasResolutionOverride(description, primary) {
   for (const s of sentencesOf(description)) {
     if (s !== primary && NO_DEFAULT_RE.test(s)) continue;
     const t = s === primary ? s.replace(YES_IF_RE, ' ') : s;
+    if (ANY_NON_YES_RE.test(t)) return true;
     if (!RESOLUTION_MENTION_RE.test(t)) continue;
     if (NON_YES_OUTCOME_RE.test(t)) return true;
   }
