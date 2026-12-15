@@ -9,17 +9,15 @@ been a hosted multi-market product with accounts, watchlists, history, and five 
 `ilanbenamaro-cyber/Prediction-Index` (PUBLIC; the old polymarket-tracker URL redirects). Folder moved into
 ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/polymarket-tracker …`.
 
-## Resume here (updated 2026-12-08)
+## Resume here (updated 2026-12-15)
 
-- **Last done:** phase 3 **signal record** (D35) is live on prod: 0021 applied + grants verified, PR #30 merged
-  (`5694dc3`); the 2026-12-07 22:00 UTC `/api/score` run scored 536 signals (535 anchor + 1 qualified, 0 void) and
-  `node scripts/verify-scores.mjs --prod` PASSES (561 open; gamma 1,815 of 4,730 legs closed). Calibration 24 h re-read
-  done (PR #31: scan P95 18 s, gates PASS, rollback not triggered).
-- **Also done 2026-12-08:** prod `/track-record` checked at 1440×900 and 375×812 (0 console errors, no overflow; 2/2 counted
-  edges paid ≥ promised). Hourly scorer reads only unscored signals (PR #34, `15627cc`): first prod run (17:00 UTC) 13.9 s
-  vs 16.1–20.4 s before, 0 errors. **D36** built on branch `claude/deadline-boards-design-93cfbe` (`dcbd7a5..75a16bf`), unpushed.
-- **Next step:** owner's OK to push / PR branch `claude/deadline-boards-design-93cfbe` (D36, dry-scan report in the PR),
-  then a prod check. Watch: a later `[score]` run `ms` to confirm the read stays flat.
+- **Last done:** **D36** deadline "by" rule merged (PR #37, `17f6c3f`, 2026-12-08 21:08 UTC): 1244/1244 tests, tsc clean,
+  dev gates PASS; snapshot dry scan verifies 287 of 428 live deadline boards (window 172 / by 115), up from 187.
+  `node scripts/verify-edges.mjs --prod` PASSES on 2026-12-15 (30 edges, 2133 anchors). Branches + worktrees cleaned up.
+- **Also live (2026-12-08):** signal record D35 (`verify-scores --prod` PASS) and `/track-record` (checked both sizes);
+  the hourly scorer reads only unscored signals (PR #34): first prod run 13.9 s vs 16.1–20.4 s before.
+- **Next step:** ask the owner which thread is next: the 141 still-gated deadline boards (largest classes in Known debt:
+  two-Yes-path, condition-first, state verbs, R-B date forms) or the time-CDF EPIC. Watch a later `[score]` run `ms` stays flat.
 - **Blockers:** none technical. Owner decisions pending: alert channel for the gates; named outcomes (C7).
 
 ## Stack & deploy
