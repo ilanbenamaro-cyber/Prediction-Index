@@ -39,7 +39,7 @@ function liveFixture({ probs = [0.08, 0.21, 0.38, 0.55], settled = [null, null, 
 }
 const proofFor = (n = 4, extra = {}) => ({
   rules_form: 'by', proven_at: '2026-12-17T12:00:00.000Z',
-  curve_legs: Array.from({ length: n }, (_, i) => ({ id: `m${i}`, deadline: ['2027-03-31', '2027-06-30', '2027-09-30', '2027-12-31'][i], created: null })),
+  curve_legs: Array.from({ length: n }, (_, i) => ({ id: `m${i}`, deadline: ['2027-03-31', '2027-06-30', '2027-09-30', '2027-12-31'][i], created: { lo: 1e12 + i, hi: 1e12 + i } })),
   not_comparable: [], ...extra,
 });
 const build = (live, proof = proofFor()) => buildDeadlineCdfRecord(live, '1.15.0', CONFIG, { state: 'OPEN' }, proof);
@@ -129,4 +129,15 @@ test('a settled-yes leg: happened, no windows', () => {
   assert.equal('windows' in d, false);
   assert.equal(d.legs[1].settled, 'yes');
   assert.match(d.narrative, /2027-06-30/);
+});
+
+test('F4: schema requires every stored curve leg to carry a {lo, hi} creation range (null rejected)', () => {
+  const rec = build(liveFixture(), proofFor(4));
+  assert.doesNotThrow(() => validateRecord(rec));
+  const bad = JSON.parse(JSON.stringify(rec));
+  bad.snapshot.derived.timing.basis.curve_legs[0].created = null;
+  assert.throws(() => validateRecord(bad));
+  const missing = JSON.parse(JSON.stringify(rec));
+  delete missing.snapshot.derived.timing.basis.curve_legs[1].created.hi;
+  assert.throws(() => validateRecord(missing));
 });

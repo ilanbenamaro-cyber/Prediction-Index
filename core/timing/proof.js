@@ -11,7 +11,7 @@
 // closed leg that has dropped out of the event still constrains new legs.
 //
 //   Proof = { rules_form: 'window'|'by', proven_at: ISO,
-//             curve_legs: [{ id: gamma market id, deadline: 'YYYY-MM-DD', created: { lo, hi } | null }] (deadline order),
+//             curve_legs: [{ id: gamma market id, deadline: 'YYYY-MM-DD', created: { lo, hi } }] (deadline order),
 //             not_comparable: [{ id, reason: 'created_apart'|'end_date_mismatch'|'unparsed' }] }
 
 import { classifyEventStructure, deadlineRulesForm, deadlineWindowEnd, legCreatedRange } from '../edges/structure.js';
@@ -25,7 +25,9 @@ const liveMarkets = (event) => (Array.isArray(event?.markets) ? event.markets : 
 const usable = (s) => s && s.family === 'deadline' && s.rulesWindow === true;
 const sub = (event, markets) => ({ id: event.id, negRisk: event.negRisk, markets });
 const both = (s, a, b) => deadlinePairVerified(s, a, b) && deadlinePairVerified(s, b, a);
-const entry = (id, iso, range) => ({ id, deadline: iso, created: range ? { lo: range.lo, hi: range.hi } : null });
+const entry = (id, iso, range) => ({ id, deadline: iso, created: { lo: range.lo, hi: range.hi } });
+// A stored creation range as the leg shape deadlinePairVerified reads (missing range → nulls → never verifies).
+const storedLeg = (c) => ({ createdLo: c?.created?.lo ?? null, createdHi: c?.created?.hi ?? null });
 const WRITTEN_END = /^[A-Za-z]+ \d{1,2}(?:st|nd|rd|th)?,? \d{4}$/;
 
 // classifyEventStructure's own yes/no outcome test (not exported): a curve leg that fails it is silently dropped there.
@@ -85,8 +87,9 @@ export function proveLadder(event, now) {
  * Re-check a stored proof against the live event: { proof } (curve kept, new legs joined or listed as
  * not_comparable) or { cleared: reason } when a live curve leg no longer verifies. Only live curve legs are
  * re-checked (rules form and END, deadline, creation range unchanged from the stored evidence, still classified);
- * closed ones stay as proven. A new leg joins only if its creation range fits the tolerance with EVERY stored
- * curve leg (stored evidence, so closed legs gone from the event still count), its deadline is new, and it
+ * closed ones stay as proven; a live curve leg with no stored creation range clears (fail closed). A new leg joins
+ * only if its creation range verifies (deadlinePairVerified, both ways) with EVERY stored curve leg's range (stored
+ * evidence, so closed legs gone from the event still count; a missing range never verifies), its deadline is new, and it
  * verifies both ways against every live curve leg. A leg the classifier cannot read is 'unparsed'.
  */
 export function reproveLadder(event, prior, now) {
@@ -105,7 +108,8 @@ export function reproveLadder(event, prior, now) {
     if (WRITTEN_END.test(end ?? '') && legDeadline(`by ${end}`, null).iso !== dl.iso) return { cleared: `leg ${id} rules end date is not its own deadline` };
     if (!yesNo(m)) return { cleared: `leg ${id} is no longer a Yes/No market` };
     const r = legCreatedRange(m);
-    if (stored.created && (!r || r.lo !== stored.created.lo || r.hi !== stored.created.hi)) return { cleared: `leg ${id} creation time changed` };
+    if (!stored.created) return { cleared: `leg ${id} has no stored creation range` }; // fail closed
+    if (!r || r.lo !== stored.created.lo || r.hi !== stored.created.hi) return { cleared: `leg ${id} creation time changed` };
   }
   let liveStructure = null;
   if (liveCurve.length >= 2) {
@@ -141,8 +145,8 @@ export function reproveLadder(event, prior, now) {
       ? s.legs.find((l) => String(l.marketId) === c.id) : null;
     if (!leg || members.some((x) => x.deadline === c.iso)) { notComparable.push({ id: c.id, reason: 'unparsed' }); continue; }
     const r = legCreatedRange(c.m);
-    const fits = r && members.every((x) => !x.created
-      || Math.max(x.created.hi, r.hi) - Math.min(x.created.lo, r.lo) <= TOL);
+    // the audited check, both ways, against every STORED range; a missing stored range fails closed
+    const fits = r != null && members.every((x) => both(s, storedLeg(x), storedLeg({ created: r })));
     const liveOk = s.legs.every((l) => l === leg || !anchors.some((a) => String(a.id) === String(l.marketId))
       || both(s, l, leg));
     if (!fits || !liveOk) { notComparable.push({ id: c.id, reason: 'created_apart' }); continue; }

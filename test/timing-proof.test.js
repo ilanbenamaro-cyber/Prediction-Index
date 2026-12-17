@@ -239,3 +239,25 @@ test('Finding 4: a live curve leg that classification silently drops -> cleared,
   const r = reproveLadder(e, p, NOW);
   assert.ok(r.cleared && r.cleared.includes('2690124'), JSON.stringify(r));
 });
+
+// ── final review F4: creation-range checks fail closed ──
+test('F4: a stored curve leg with no creation range blocks every join (fail closed)', () => {
+  const full = clone(FX.by_ladder);
+  const p = proveLadder(full, NOW);
+  // DERIVED: proof made before the Jun 2027 leg existed; the (closed) first leg's stored range is missing
+  const prior = { ...p, curve_legs: p.curve_legs.filter((c) => c.id !== '2690124').map((c) => (c.id === '2690122' ? { ...c, created: null } : c)) };
+  for (const m of full.markets) if (m.id === '2690122') { m.closed = true; m.acceptingOrders = false; }
+  const r = reproveLadder(full, prior, NOW + 1000);
+  assert.deepEqual(cids(r.proof), ['2690122', '2690123', '2690125']);
+  assert.ok(r.proof.not_comparable.some((x) => x.id === '2690124' && x.reason === 'created_apart'), JSON.stringify(r.proof.not_comparable));
+  // control: with the stored range present the same leg joins
+  const ok = reproveLadder(full, { ...p, curve_legs: p.curve_legs.filter((c) => c.id !== '2690124') }, NOW + 1000);
+  assert.ok(cids(ok.proof).includes('2690124'));
+});
+
+test('F4: a live curve leg whose stored creation range is missing -> cleared (fail closed)', () => {
+  const p = proveLadder(FX.by_ladder, NOW);
+  const prior = { ...p, curve_legs: p.curve_legs.map((c) => (c.id === '2690123' ? { ...c, created: null } : c)) }; // DERIVED
+  const r = reproveLadder(FX.by_ladder, prior, NOW);
+  assert.ok(r.cleared && r.cleared.includes('2690123'), JSON.stringify(r));
+});
