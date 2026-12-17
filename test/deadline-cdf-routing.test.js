@@ -310,3 +310,27 @@ test('F7: re-proving warns once per excluded end_date_mismatch leg too', async (
   assert.equal(w.length, 1);
   assert.match(w[0], /5443474/);
 });
+
+// ── final review F6: a proven curve leg with no witnessed price is shown, not dropped ────────
+
+test('F6: a proven curve leg with no price is in the record (raw null, no adjusted, stored deadline); legs_total counts it', async () => {
+  const e = clone(FX.by_ladder);
+  const gone = e.markets.find((m) => m.id === '2690123');
+  const goneYes = parseClobTokenIds(gone)[0];
+  const yes = e.markets.map((m) => parseClobTokenIds(m)[0]);
+  const mid = Object.fromEntries(yes.filter((t) => t !== goneYes).map((t, i) => [t, String(0.1 + 0.1 * i)]));
+  const book = Object.fromEntries(yes.filter((t) => t !== goneYes).map((t, i) => [t, { BUY: String(0.09 + 0.1 * i), SELL: String(0.11 + 0.1 * i) }]));
+  const { record } = await withNet(e, () => computeMarketRecord({ id: 'catena', prior: null }), { mid, book });
+  validateRecord(record);
+  const d = record.snapshot.derived;
+  assert.deepEqual(d.legs.map((l) => l.id), CURVE);
+  const leg = d.legs.find((l) => l.id === '2690123');
+  const stored = d.timing.basis.curve_legs.find((c) => c.id === '2690123');
+  assert.equal(leg.raw_probability, null);
+  assert.equal('adjusted_probability' in leg, false);
+  assert.equal(leg.deadline, stored.deadline);
+  assert.equal(leg.label, (gone.groupItemTitle && String(gone.groupItemTitle).trim()) || gone.question);
+  assert.equal(d.timing.basis.legs_total, 4);
+  assert.equal(d.timing.basis.legs_priced, 3);
+  assert.equal(record.snapshot.raw_inputs.some((r) => r.token_id === goneYes), false); // D2: no fabricated input
+});

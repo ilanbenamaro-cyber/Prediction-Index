@@ -1074,7 +1074,9 @@ async function priceCategoricalMeta(meta, slug, fetchedAt, minOutcomes = 2) {
 // (R10) — never copied into raw_inputs.
 
 /** Pure: the full gamma event + its Proof → { title, end_date, legs (proof legs, each with market_id), all_legs,
- *  proof }. all_legs = every event leg with an order book (the lifecycle classifier's input, as categorical). */
+ *  leg_labels, proof }. all_legs = every event leg with an order book (the lifecycle classifier's input, as
+ *  categorical). leg_labels = market id → label (groupItemTitle, else question) for every proof leg in the event,
+ *  priced or not, so an unpriced curve leg is labelled like the others. */
 export function deadlineCdfMetaFromEvent(event, proof) {
   const markets = Array.isArray(event?.markets) ? event.markets : [];
   const ids = new Set([...proof.curve_legs.map((c) => String(c.id)), ...(proof.not_comparable ?? []).map((n) => String(n.id))]);
@@ -1084,6 +1086,8 @@ export function deadlineCdfMetaFromEvent(event, proof) {
     end_date: event?.endDate ?? null,
     legs: markets.filter((m) => ids.has(String(m.id))).map(legOf).filter(Boolean),
     all_legs: markets.map(legOf).filter(Boolean),
+    leg_labels: Object.fromEntries(markets.filter((m) => ids.has(String(m.id)))
+      .map((m) => [String(m.id), (m.groupItemTitle != null && String(m.groupItemTitle).trim()) || m.question])),
     proof,
   };
 }
@@ -1102,6 +1106,7 @@ export async function fetchDeadlineCdfSnapshot(meta, slug) {
     o.market_id = meta.legs[live.raw_inputs[k].threshold].market_id;
     o.settled = settledSide(o.midpoint_source, live.raw_inputs[k].midpoint);
   });
+  live.leg_labels = meta.leg_labels ?? {}; // supplementary, never hashed
   return live;
 }
 

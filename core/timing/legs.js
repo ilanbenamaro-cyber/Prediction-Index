@@ -70,3 +70,12 @@ export function legDeadline(question, endDate) {
   const pad = (n) => String(n).padStart(2, '0');
   return { iso: `${day.y}-${pad(day.m)}-${pad(day.d)}`, ms };
 }
+
+/** A stored 'YYYY-MM-DD' leg deadline → { iso, ms } (23:59 America/New_York), or null if malformed. */
+export function deadlineFromIso(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return null;
+  return { iso, ms: endOfDayEtMs(y, mo, d) };
+}

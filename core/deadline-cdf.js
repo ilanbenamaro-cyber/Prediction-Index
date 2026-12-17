@@ -5,14 +5,15 @@
 // timing/curve.js and the leg dates in timing/legs.js; this file only assembles and words the record.
 //
 //   live: fetchCategoricalSnapshot shape; each outcomes[] entry also carries market_id (gamma id) and
-//         settled ('yes' | 'no' | null).
+//         settled ('yes' | 'no' | null); live.leg_labels (optional) maps a proof leg's market id → its label, so a
+//         proven leg with no witnessed price is still shown ("no price") rather than dropped.
 //   proof: the Proof from timing/proof.js — curve_legs say which outcomes are on the curve.
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
 import { daysUntil } from './confidence.js';
 import { scoreCategoricalConfidence } from './categorical.js';
-import { legDeadline } from './timing/legs.js';
+import { legDeadline, deadlineFromIso } from './timing/legs.js';
 import { buildTiming } from './timing/curve.js';
 
 const num = (v) => {
@@ -38,9 +39,18 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
   const byId = new Map((live.outcomes ?? []).filter((o) => o.market_id != null).map((o) => [String(o.market_id), o]));
   const notComparable = [];
   const curveLegs = [];
-  for (const { id } of proof.curve_legs) {
+  for (const { id, deadline: storedIso } of proof.curve_legs) {
     const o = byId.get(String(id));
-    if (!o) continue; // no live price for this proven leg: it is simply not on today's curve
+    if (!o) {
+      // proven but no witnessed price: shown as "no price" on the stored deadline (never priced, never in raw_inputs)
+      const deadline = deadlineFromIso(storedIso);
+      if (!deadline) continue;
+      curveLegs.push({
+        id: String(id), label: live.leg_labels?.[String(id)] ?? storedIso, deadline,
+        raw: null, bid: null, ask: null, volume: null, midpoint_source: null, settled: null,
+      });
+      continue;
+    }
     const deadline = legDeadline(o.question, o.leg_end_date);
     if (deadline.excluded) { notComparable.push({ id: String(id), label: o.label, reason: deadline.excluded }); continue; }
     curveLegs.push({
