@@ -216,3 +216,15 @@ legs included), sequentially in 4 workers with a User-Agent; 0 fetch failures. E
 - Caveat: boards in the 5,659 + 115 skipped events are assumed unchanged (they have no deadline-family classification on the
   slim feed, and the proof requires that classification); not individually fetched.
 
+
+### Release gates (2026-12-17)
+- Migration 0022 applied on dev by Claude in the SQL editor at the owner's request; check query returns
+  `CHECK ((kind = ANY (ARRAY['threshold_ladder', 'binary', 'directional_touch', 'categorical', 'deadline_cdf'])))`.
+- Visual check on a local `next start` (port 3471), board `will-qfex-launch-a-token-by` (kind deadline_cdf, 5/5 dates):
+  1440×900 and 375×812, 0 console errors, no horizontal overflow (scrollWidth = clientWidth). The narrow title column
+  on phones is the shared `detail-head` layout of every detail view (pre-existing, not this branch).
+- Order-break edge lookup: the `edge->>family` + `edge->>eventSlug` PostgREST filter returns the expected rows on dev
+  (dev has no deadline edge with a slug, so a threshold board was used to prove the filter).
+- Dev gates: `verify-edges` fails only on stale universe/edges (dev has no cron); `verify-plausibility` output identical
+  to the base branch.
+- Still open: 0022 on PROD before the deploy; one proven ladder checked on prod after deploy.
