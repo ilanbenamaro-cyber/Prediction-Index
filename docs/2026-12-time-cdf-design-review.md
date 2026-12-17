@@ -1,6 +1,6 @@
 # Time-CDF ("when will it happen") — design
 
-Status: review · 2026-12-17 · owner approved the approach in chat ("Run with your design")
+Status: review · 2026-12-17 · owner approved the approach ("Run with your design") and coverage option B
 
 ## Intent and why
 
@@ -74,7 +74,11 @@ directions (this carries the 10-minute creation rule for the window form). Other
 route unchanged. Proven bare "hit $X by date" boards move off the degenerate survival path; "reach/dip to $X"
 boards are already `directional_touch` and are only affected if they prove as ladders first.
 
-Which legs form the curve: **OPEN QUESTION for the owner (coverage)**, see the end of this doc.
+Which legs form the curve (**owner, 2026-12-17: option B**): the largest group of legs whose every pair passes
+`deadlinePairVerified` both ways, and at least 2 of them. Ties: the group with the most volume, then the earliest
+creation. Legs outside the group are listed under the curve as "not comparable" with the reason (created more than
+10 minutes apart from the others) and never enter windows, median or movement. Live count 2026-12-17: 242 boards
+(23 with ≥ $100k traded), 743 of 860 legs; option A would cover 217 (11), option C 297 (44).
 
 Signature change (builder-check finding): `marketShapeFromMarkets(markets)` sees only the markets array, but
 `classifyEventStructure` needs the whole gamma event (`id`, `negRisk`, `slug`, per-leg `description`,
@@ -153,7 +157,7 @@ curve uses the neutral data colour). A how-it-works entry explains the timing vi
 - `verify-*` gates touched by records (`verify-plausibility`) still pass on dev; a visual check at 1440×900 and
   375×812 with 0 console errors.
 
-## Open question for the owner: which legs make the curve
+## Coverage options considered (owner chose B)
 
 Live count 2026-12-17 (read-only): 297 ladders pass the rules text; 44 of them have ≥ $100k volume. The window form
 also needs legs created within 10 minutes of each other (a leg added later has a shorter window, so it is not
@@ -162,7 +166,7 @@ strictly nested with the others).
 | Option | Boards | ≥ $100k | What the curve shows |
 |---|---|---|---|
 | A. Every leg must verify against every other | 217 | 11 | all dates, or no curve |
-| B. The largest group of legs that verify together (recommended) | 242 | 23 | most dates (743 of 860 legs); left-out dates listed as "not comparable" with the reason |
+| **B. The largest group of legs that verify together (chosen)** | 242 | 23 | most dates (743 of 860 legs); left-out dates listed as "not comparable" with the reason |
 | C. Rules text alone | 297 | 44 | all dates; late-added legs nest only approximately |
 
 ## Left to the builder
