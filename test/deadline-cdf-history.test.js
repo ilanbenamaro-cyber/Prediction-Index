@@ -141,3 +141,37 @@ test('F1: the deadline_cdf lean read projects exclusivity, so nested categorical
   const rows = [r, rowOf(1, cdfAt(0.41))];
   assert.equal(deadlineCdfSegment(rows).length, 2);
 });
+
+// ── R15: a deadline_cdf → deadline_cdf change of the last curve leg is a cut; a null-headline day is skipped ──
+
+const cdfLast = (label, adj) => cdfRecord([leg('A', '2027-04-01T03:59:00Z', 0.1, 0.1), leg(label, '2028-01-01T04:59:00Z', adj, adj)]);
+const cdfUnpriced = () => cdfRecord([leg('A', '2027-04-01T03:59:00Z', 0.1), leg('Dec 31', '2028-01-01T04:59:00Z', null)]);
+
+test('R15: a cdf series whose last curve leg changes → cut: no jump, velocity collecting on the new leg only', () => {
+  const recs = [cdfLast('Dec 31', 0.70), cdfLast('Dec 31', 0.70), cdfLast('Dec 31', 0.70), cdfLast('Dec 31', 0.70),
+    cdfLast('June 30', 0.30), cdfLast('June 30', 0.31), cdfLast('June 30', 0.32)];
+  const rows = recs.map((r, i) => rowOf(i, r));
+  assert.deepEqual(deadlineCdfSegment(rows).map((r) => r.dominant_outcome), ['June 30', 'June 30', 'June 30']);
+  assert.equal(detectJumps(rows).hasRecentJump, false);
+  const v = deriveVelocity(rows);
+  assert.equal(v.status, 'collecting');
+  assert.equal(v.days_have, 3);
+});
+
+test('R15: one null-headline day between same-leg cdf rows does not reset the series', () => {
+  const recs = [cdfLast('Dec 31', 0.40), cdfLast('Dec 31', 0.41), cdfLast('Dec 31', 0.42), cdfUnpriced(),
+    cdfLast('Dec 31', 0.44), cdfLast('Dec 31', 0.45), cdfLast('Dec 31', 0.46), cdfLast('Dec 31', 0.47)];
+  const rows = recs.map((r, i) => rowOf(i, r));
+  assert.equal(rows[3].dominant_outcome, null);
+  assert.equal(deadlineCdfSegment(rows).length, 8);
+  const v = deriveVelocity(rows);
+  assert.equal(v.status, 'ok');
+  assert.equal(v.days_have, 7); // 8 rows, the unpriced day carries no point
+});
+
+test('R15: a null-headline day does not bridge two different legs', () => {
+  const recs = [cdfLast('Dec 31', 0.70), cdfLast('Dec 31', 0.70), cdfUnpriced(), cdfLast('June 30', 0.30), cdfLast('June 30', 0.31)];
+  const rows = recs.map((r, i) => rowOf(i, r));
+  assert.deepEqual(deadlineCdfSegment(rows).map((r) => r.dominant_outcome), [null, 'June 30', 'June 30']);
+  assert.equal(detectJumps(rows).hasRecentJump, false);
+});
