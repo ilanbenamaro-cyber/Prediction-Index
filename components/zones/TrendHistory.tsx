@@ -8,6 +8,7 @@
 // itself is the only client island).
 
 import { HistoryChart, type HistoryPoint, type ChartSeries } from './HistoryChart';
+import { isProbKind } from '@/lib/deadline-cdf-format.mjs';
 
 // `jump` (Increment 4): a recent single-day jump in the headline series. When present, the card
 // reports 'converged' (stabilized after the move) or 'volatile' instead of a misleading linreg trend.
@@ -30,7 +31,7 @@ export interface HistoryUI { velocity: VelocityResult; dispersion: DispersionRes
 /** Velocity card: rate/direction of the headline value over the last 7 days, or an explicit
  *  "Collecting" state below the minimum. */
 function VelocityCard({ v, unit }: { v: VelocityResult; unit: string }) {
-  const isProb = v.kind === 'binary' || v.kind === 'categorical';
+  const isProb = isProbKind(v.kind);
   const pfx = unit === '%' ? '' : '$'; // percent-DENOMINATED value ladders carry no '$'
   const fmtMag = (m: number) => isProb
     ? `${m >= 0 ? '+' : '−'}${Math.abs(m * 100).toFixed(1)}pp`

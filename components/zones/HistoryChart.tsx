@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { ChartCrosshair, type SnapAnchor, type TooltipRow } from './ChartCrosshair';
 import { pickTicks, probDomain, fmtDateShort } from '@/lib/chart-hover.mjs';
 import { niceTicks } from '@/lib/touch-rangebar.mjs';
+import { isProbKind } from '@/lib/deadline-cdf-format.mjs';
 
 export interface HistoryPoint { date: string; value: number }
 export interface ChartLine { key: string; label?: string; threshold?: number; points: HistoryPoint[]; faint?: boolean; dashed?: boolean }
@@ -48,7 +49,7 @@ const lineColor = (l: ChartLine, i: number) => KEY_COLORS[l.key] ?? SERIES_PALET
 const ms = (date: string) => Date.parse(`${date}T00:00:00Z`);
 
 /** Probability-axis kinds use a 0–100% scale; value kinds use a padded data range. */
-const isPctKind = (kind: string) => kind === 'binary' || kind === 'categorical';
+const isPctKind = (kind: string) => isProbKind(kind);
 
 /** Axis-label formatter by kind: probability kinds → %, otherwise value + unit.
  *  A percent-DENOMINATED value ladder (UK GDP, unit '%') carries no '$' prefix. */

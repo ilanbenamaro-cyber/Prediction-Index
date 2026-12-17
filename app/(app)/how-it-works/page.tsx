@@ -34,6 +34,18 @@ export default function HowItWorksPage() {
         </ul>
       </section>
 
+      <section className="how-card" id="timing">
+        <h2>Timing: &ldquo;when will it happen?&rdquo;</h2>
+        <p>Some events are asked as a ladder of dates: &ldquo;by March 31?&rdquo;, &ldquo;by June 30?&rdquo;, &ldquo;by December 31?&rdquo;. When we can prove the dates share the same rules, the market page shows them as one timing curve.</p>
+        <ul>
+          <li>Each bar is the chance it happens <b>by</b> that date. A later date can&apos;t be less likely, so where prices dip we smooth them into a curve that never falls (the raw prices stay visible and in the hash).</li>
+          <li>The chance per window is the difference between two dates. We only know the dates that have a market: <b>nothing is filled in between them</b>.</li>
+          <li>&ldquo;After the last date or never&rdquo; is what the last date leaves over: it may happen later, or not at all. The market can&apos;t tell those apart.</li>
+          <li>The median is the first window where the chance reaches 50%.</li>
+          <li>An <b>order break</b> is a later date priced below an earlier one, which can&apos;t be right. When the screener finds a trade in it, the break links to that edge.</li>
+        </ul>
+      </section>
+
       <section className="how-card">
         <h2>Verify anything</h2>
         <p>Every opportunity stores the exact order-book levels it was priced on and their SHA-256 hash. Open any opportunity&apos;s Details and press <b>verify</b>: your browser re-hashes the books and compares. Market pages carry the same check for their data. Each opportunity is recorded the first time it appears, so the track record can&apos;t be cherry-picked.</p>

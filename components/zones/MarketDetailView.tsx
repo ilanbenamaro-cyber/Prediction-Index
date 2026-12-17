@@ -16,8 +16,9 @@ import { AddToWatchlist, type Membership } from './AddToWatchlist';
 import { ShapeNotice } from './ShapeNotice';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { after } from 'next/server';
-import { readHistoryLean, headlineValue, deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves, deriveChartSeries, deriveTouchSeries, deriveCategoricalSeries, headlineChange, latestSnapshotWindow, deriveReliabilityTrend, readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
+import { readHistoryLean, deriveLegMovement, headlineValue, deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves, deriveChartSeries, deriveTouchSeries, deriveCategoricalSeries, headlineChange, latestSnapshotWindow, deriveReliabilityTrend, readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
 import { triggerBackfill } from '@/lib/trigger-backfill.mjs';
+import { readDeadlineEdgesForEvent } from '@/lib/edge-read.mjs';
 import { unitFromLadder, fmtMoney, fmtRange, fmtEastern, impliedMedianLabel, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, synthesizeSignals, platformLabel } from '@/lib/format-detail.mjs';
 import { DistributionSVG } from './DistributionSVG';
 import { SettlementConsensus } from './SettlementConsensus';
@@ -31,7 +32,8 @@ import { LadderThresholdTable } from './LadderThresholdTable';
 import { BinaryDetailView } from './BinaryDetailView';
 import { TouchDetailView } from './TouchDetailView';
 import { CategoricalDetailView } from './CategoricalDetailView';
-import type { MarketRecord, ServeBody, Analytics, ResolvedLeg, LadderRow, ThresholdDelta, BiggestMoves, Mover } from './market-record';
+import { DeadlineCdfDetailView } from './DeadlineCdfDetailView';
+import type { MarketRecord, ServeBody, Analytics, ResolvedLeg, LadderRow, ThresholdDelta, BiggestMoves, Mover, LegMovement } from './market-record';
 
 // Shape for the Phase 1 history rows (lib/market-history.mjs is untyped JS; this types the
 // boundary readHistory returns). The derived velocity/dispersion/UI types live in TrendHistory.
@@ -80,6 +82,7 @@ export async function DetailData({ id }: { id: string }) {
   const dk = body.record?.snapshot?.derived?.kind;
   const chartKind = dk === 'binary' ? 'binary'
     : dk === 'categorical' ? 'categorical'
+    : dk === 'deadline_cdf' ? 'deadline_cdf'
     : dk === 'directional_touch' ? 'directional_touch' : 'ladder';
   // Read up to a year of history so the chart's 90D/ALL toggle can show the FULL backfilled
   // series (a backfill can write 180+ days; the old 90-day window hid most of it, and for a
@@ -125,7 +128,9 @@ export async function DetailData({ id }: { id: string }) {
       ? (deriveTouchSeries(rows, { unit: body.record?.snapshot?.derived?.unit ?? body.record?.snapshot?.derived?.implied_range?.unit ?? '' }) as HistoryUI['series'])
       : chartKind === 'categorical'
         ? (deriveCategoricalSeries(rows) as HistoryUI['series'])
-        : deriveChartSeries(rows),
+        : chartKind === 'deadline_cdf'
+          ? null // the headline line (chance by the last date); per-date movement is shown on the bars
+          : deriveChartSeries(rows),
     // Increment 2: capture window of the latest datapoint (US-hours vs off-peak) for the data note.
     snapshotWindow: latestSnapshotWindow(rows) as 'us-hours' | 'off-peak' | null,
     backfillStatus,
@@ -146,6 +151,18 @@ export async function DetailData({ id }: { id: string }) {
   const thresholds = (body.record?.snapshot?.derived?.markets ?? []).map((m) => m.threshold);
   const deltas = deriveDeltas(rows, thresholds) as ThresholdDelta[];
   const movers = deriveBiggestMoves(rows, 30) as BiggestMoves;
+  // deadline_cdf (R12): per-date 7d/30d change in the ADJUSTED chance, from the lean legs projection. Order breaks
+  // link to a current deadline screener edge of this event; a read failure degrades to plain text, never a broken page.
+  let legMovement: LegMovement | null = null;
+  let timingEdges: { id: string; legIds: string[] }[] = [];
+  if (chartKind === 'deadline_cdf') {
+    legMovement = deriveLegMovement(rows) as LegMovement;
+    const hasBreaks = ((body.record?.snapshot?.derived as { order_breaks?: unknown[] } | undefined)?.order_breaks ?? []).length > 0;
+    if (hasBreaks) {
+      try { timingEdges = (await readDeadlineEdgesForEvent(id)) as { id: string; legIds: string[] }[]; }
+      catch (e) { console.error('[detail] deadline edge lookup failed:', e); timingEdges = []; }
+    }
+  }
   // v1 ITEM 1: history-derived narrative pieces. The 30d sentence needs a near-full month of data
   // so a short window isn't mislabelled "past month"; the band direction needs dispersion (≥30d).
   const daysHave = (hist.velocity as VelocityResult & { days_have?: number }).days_have ?? 0;
@@ -188,13 +205,14 @@ export async function DetailData({ id }: { id: string }) {
   } catch (e) {
     console.error('[detail] add-to-watchlist membership read failed:', e);
   }
-  return <MarketDetailView record={body.record} envelope={body} hist={hist} deltas={deltas} movers={movers} narrativeBits={narrativeBits} addControl={addControl} />;
+  return <MarketDetailView record={body.record} envelope={body} hist={hist} deltas={deltas} movers={movers} narrativeBits={narrativeBits} addControl={addControl} legMovement={legMovement} timingEdges={timingEdges} />;
 }
 
 interface NarrativeBits { change7: number | null; change30: number | null; bandDirection: 'narrowing' | 'widening' | 'steady' | null; }
 
-function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBits, addControl }:
-  { record: MarketRecord; envelope: ServeBody; hist: HistoryUI; deltas: ThresholdDelta[]; movers: BiggestMoves; narrativeBits: NarrativeBits; addControl?: React.ReactNode }) {
+function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBits, addControl, legMovement = null, timingEdges = [] }:
+  { record: MarketRecord; envelope: ServeBody; hist: HistoryUI; deltas: ThresholdDelta[]; movers: BiggestMoves; narrativeBits: NarrativeBits; addControl?: React.ReactNode;
+    legMovement?: LegMovement | null; timingEdges?: { id: string; legIds: string[] }[] }) {
   // Binary (Yes/No) markets get a distinct, simpler layout — no CDF/ladder/analytics.
   if (record?.snapshot?.derived?.kind === 'binary') {
     return <BinaryDetailView record={record} envelope={envelope} hist={hist} addControl={addControl} />;
@@ -202,6 +220,10 @@ function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBit
   // Directional-touch (WTI/Silver "hit $X") markets: implied range + touch table, no CDF.
   if (record?.snapshot?.derived?.kind === 'directional_touch') {
     return <TouchDetailView record={record} envelope={envelope} hist={hist} addControl={addControl} />;
+  }
+  // Deadline ladder ("X by date1…daten"): the timing curve, per-date movement, order-break edge links.
+  if (record?.snapshot?.derived?.kind === 'deadline_cdf') {
+    return <DeadlineCdfDetailView record={record} envelope={envelope} hist={hist} movement={legMovement} edges={timingEdges} addControl={addControl} />;
   }
   // Categorical (named outcomes, e.g. Fed rate cuts): outcome distribution, no CDF.
   if (record?.snapshot?.derived?.kind === 'categorical') {
