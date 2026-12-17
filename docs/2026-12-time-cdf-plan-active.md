@@ -195,4 +195,24 @@ Each line has a named test in the owning task (Tasks 1, 2, 3, 5, 6).
 
 ## Run log
 
-(filled during execution)
+### Task 8: live dry run (2026-12-17, `node scripts/time-cdf-dry.mjs`, 42 s, read-only)
+
+Universe: 15,578 slim events from listUniverse; 6,766 with >= 2 open legs. Pre-filter (slim edge family `deadline`, or old
+shape categorical/survival/unsupported/directional_touch with "by"/"before" in a question) kept 992 candidates; skipped
+8,812 single-open-leg events (cannot prove: < 2 live legs), 5,659 multi-leg events with no deadline signal, 115 whose slim
+shape is binary/bucket_pmf (not a changeable old shape). All 992 candidates were re-fetched as FULL gamma events (closed
+legs included), sequentially in 4 workers with a User-Agent; 0 fetch failures. Every count below covers the 992 candidates only.
+
+- Proven boards: **242** (target 242 from the slim-feed edge classifier: 0.0% difference). The match is exact because the
+  proof still gates on the same edge classifier (`family === 'deadline'`, rulesWindow); full events with closed legs did not
+  add or remove a board at this snapshot.
+- Curve legs 688 of 723 proven-board legs; 35 legs listed `not_comparable` (created_apart / end_date_mismatch).
+- Shape changes (new router vs `marketShapeFromMarkets` on the same full event): 242, all old -> `deadline_cdf`:
+  233 categorical, 9 survival; 0 unsupported, 0 directional_touch, 0 other. 0 boards changed shape outside the proof set;
+  0 proof-set boards not routed to `deadline_cdf`. Violations: **0**. PASS.
+- 10 sample records priced live through the compute path (deadlineCdfMetaFromEvent -> fetchDeadlineCdfSnapshot ->
+  buildDeadlineCdfRecord), 0 failures. Read by eye: curve legs are date-ordered, adjusted F is monotone (the Ronaldo board
+  shows order breaks of 0.03/0.03/0.005 pooled to 0.609 adjusted), median window or `beyond_last` present, windows = legs + 1.
+- Caveat: boards in the 5,659 + 115 skipped events are assumed unchanged (they have no deadline-family classification on the
+  slim feed, and the proof requires that classification); not individually fetched.
+
