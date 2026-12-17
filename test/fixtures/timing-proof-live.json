@@ -1,0 +1,520 @@
+{
+ "_note": "Live gamma events captured read-only 2026-12-17 via lib/ingest/poller.mjs listUniverse (events/keyset), trimmed to the fields core/edges/structure.js and core/timing read. Wording, dates, creation times and volumes are verbatim.",
+ "window_split": {
+  "id": "964598",
+  "negRisk": false,
+  "title": "Claude 6 released by...?",
+  "markets": [
+   {
+    "id": "4215003",
+    "question": "Claude 6 released by March 31, 2027?",
+    "description": "This market will resolve to \"Yes\" if Anthropic's Claude 6 model is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Claude\" and be designated as version 6 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. Any of Anthropic's general-purpose model families qualifies, including Fable, Opus, Sonnet, Haiku, or a successor general-purpose family, provided the version designation of 6 or higher appears in the name or model identifier. For example, Claude Fable 6, Claude Opus 6, Claude Sonnet 6, or a later version such as Claude Fable 6.1 or Claude 7 would qualify, while models that retain a version designation below 6, such as Claude Fable 5.1 or Claude Opus 5, and models that do not carry an explicit version number of 6 or higher in their name or identifier, regardless of how they are described or positioned, will not qualify. A Mythos-branded release available only through Anthropic's verification or trusted-access programs, and task-specific products or restricted lines such as Claude Code, Claude Gov, or Claude Security, will not qualify on their own.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by Anthropic as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from Anthropic, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-03-31T23:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 77137.139655,
+    "createdAt": "2026-09-04T14:58:35.535128Z",
+    "startDate": "2026-09-04T14:58:51Z",
+    "clobTokenIds": [
+     "110114238565191672778541014341764035309969160372620354068935417439644922491205",
+     "105087126908952882657520276495151754294125047599378659597209090233170647674182"
+    ],
+    "groupItemTitle": "March 31, 2027"
+   },
+   {
+    "id": "4215004",
+    "question": "Claude 6 released by June 30, 2027?",
+    "description": "This market will resolve to \"Yes\" if Anthropic's Claude 6 model is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Claude\" and be designated as version 6 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. Any of Anthropic's general-purpose model families qualifies, including Fable, Opus, Sonnet, Haiku, or a successor general-purpose family, provided the version designation of 6 or higher appears in the name or model identifier. For example, Claude Fable 6, Claude Opus 6, Claude Sonnet 6, or a later version such as Claude Fable 6.1 or Claude 7 would qualify, while models that retain a version designation below 6, such as Claude Fable 5.1 or Claude Opus 5, and models that do not carry an explicit version number of 6 or higher in their name or identifier, regardless of how they are described or positioned, will not qualify. A Mythos-branded release available only through Anthropic's verification or trusted-access programs, and task-specific products or restricted lines such as Claude Code, Claude Gov, or Claude Security, will not qualify on their own.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by Anthropic as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from Anthropic, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-06-30T23:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 19135.012472,
+    "createdAt": "2026-09-04T14:58:35.876145Z",
+    "startDate": "2026-09-04T14:58:50Z",
+    "clobTokenIds": [
+     "74499402595783306163960573944055433779501804838522277691744489333195237938399",
+     "4256522825362342543371063476142552403196115291421054264104177360117497890955"
+    ],
+    "groupItemTitle": "June 30, 2027"
+   },
+   {
+    "id": "4215005",
+    "question": "Claude 6 released by December 31, 2027?",
+    "description": "This market will resolve to \"Yes\" if Anthropic's Claude 6 model is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Claude\" and be designated as version 6 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. Any of Anthropic's general-purpose model families qualifies, including Fable, Opus, Sonnet, Haiku, or a successor general-purpose family, provided the version designation of 6 or higher appears in the name or model identifier. For example, Claude Fable 6, Claude Opus 6, Claude Sonnet 6, or a later version such as Claude Fable 6.1 or Claude 7 would qualify, while models that retain a version designation below 6, such as Claude Fable 5.1 or Claude Opus 5, and models that do not carry an explicit version number of 6 or higher in their name or identifier, regardless of how they are described or positioned, will not qualify. A Mythos-branded release available only through Anthropic's verification or trusted-access programs, and task-specific products or restricted lines such as Claude Code, Claude Gov, or Claude Security, will not qualify on their own.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by Anthropic as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from Anthropic, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-12-31T23:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 11932.309453,
+    "createdAt": "2026-09-04T14:58:36.182065Z",
+    "startDate": "2026-09-04T14:58:51Z",
+    "clobTokenIds": [
+     "105083548246268850123176862792839729936169766795618566249165205675682179432615",
+     "3594116246852184634207201332708384046274553610533112410546395948280868477109"
+    ],
+    "groupItemTitle": "December 31, 2027"
+   },
+   {
+    "id": "6907487",
+    "question": "Claude 6 released by December 31, 2026?",
+    "description": "This market will resolve to \"Yes\" if Anthropic's Claude 6 model is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Claude\" and be designated as version 6 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. Any of Anthropic's general-purpose model families qualifies, including Fable, Opus, Sonnet, Haiku, or a successor general-purpose family, provided the version designation of 6 or higher appears in the name or model identifier. For example, Claude Fable 6, Claude Opus 6, Claude Sonnet 6, or a later version such as Claude Fable 6.1 or Claude 7 would qualify, while models that retain a version designation below 6, such as Claude Fable 5.1 or Claude Opus 5, and models that do not carry an explicit version number of 6 or higher in their name or identifier, regardless of how they are described or positioned, will not qualify. A Mythos-branded release available only through Anthropic's verification or trusted-access programs, and task-specific products or restricted lines such as Claude Code, Claude Gov, or Claude Security, will not qualify on their own.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by Anthropic as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from Anthropic, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-01-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 48347.345035,
+    "createdAt": "2026-11-09T15:48:38.477236Z",
+    "startDate": "2026-11-09T15:48:48Z",
+    "clobTokenIds": [
+     "70512948219976486048126999667264736097927094527637647877963673047198437054531",
+     "84639241732901865064144718917407998091096726500107994539166544032025258290952"
+    ],
+    "groupItemTitle": "December 31, 2026"
+   }
+  ]
+ },
+ "window_tie": {
+  "id": "1064297",
+  "negRisk": false,
+  "title": "Next Grok Model (4.8+) released by...?",
+  "markets": [
+   {
+    "id": "7504242",
+    "question": "Next Grok Model (4.8+) released by December 31, 2026?",
+    "description": "This market will resolve to \"Yes\" if SpaceXAI's next Grok model (4.8+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Grok\" and be designated as version 4.8 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 4.8 or higher named in the same manner as Grok 4.5, Grok 4.6, or Grok 4.7 would qualify, including reasoning, Fast, Heavy, or similar variants carrying a 4.8 or higher designation and a new whole-number generation such as Grok 5, while models whose name does not include \"Grok\" or which retain a version designation below 4.8, such as Grok 4.7 (released September 21, 2026), including any rollout, promotion, or snapshot of it, will not qualify. Separately numbered product lines that do not carry the core Grok version designation, such as Grok Code Fast or Grok Imagine, will not qualify, and version numbers of the Grok app, website, or other products that do not correspond to a new underlying model will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by SpaceXAI as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from SpaceXAI, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-01-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 11888.44942,
+    "createdAt": "2026-12-01T15:50:50.866864Z",
+    "startDate": "2026-12-01T15:51:01Z",
+    "clobTokenIds": [
+     "59531468775932911383022966150366413192474221362618345748535383654908488083005",
+     "97245799977894357598837147532833620529723311424040955615366725927895481626724"
+    ],
+    "groupItemTitle": "December 31"
+   },
+   {
+    "id": "7504244",
+    "question": "Next Grok Model (4.8+) released by December 22, 2026?",
+    "description": "This market will resolve to \"Yes\" if SpaceXAI's next Grok model (4.8+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Grok\" and be designated as version 4.8 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 4.8 or higher named in the same manner as Grok 4.5, Grok 4.6, or Grok 4.7 would qualify, including reasoning, Fast, Heavy, or similar variants carrying a 4.8 or higher designation and a new whole-number generation such as Grok 5, while models whose name does not include \"Grok\" or which retain a version designation below 4.8, such as Grok 4.7 (released September 21, 2026), including any rollout, promotion, or snapshot of it, will not qualify. Separately numbered product lines that do not carry the core Grok version designation, such as Grok Code Fast or Grok Imagine, will not qualify, and version numbers of the Grok app, website, or other products that do not correspond to a new underlying model will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by SpaceXAI as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from SpaceXAI, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2026-12-23T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 3342.453677,
+    "createdAt": "2026-12-01T15:50:51.518436Z",
+    "startDate": "2026-12-01T15:51:00Z",
+    "clobTokenIds": [
+     "22386174019133666900094967553669265613719119928706366321417005378800704492949",
+     "5897142180455644876097646742670399969375322099570732095254343534604215961898"
+    ],
+    "groupItemTitle": "December 22"
+   },
+   {
+    "id": "7578195",
+    "question": "Next Grok Model (4.8+) released by January 15, 2027?",
+    "description": "This market will resolve to \"Yes\" if SpaceXAI's next Grok model (4.8+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Grok\" and be designated as version 4.8 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 4.8 or higher named in the same manner as Grok 4.5, Grok 4.6, or Grok 4.7 would qualify, including reasoning, Fast, Heavy, or similar variants carrying a 4.8 or higher designation and a new whole-number generation such as Grok 5, while models whose name does not include \"Grok\" or which retain a version designation below 4.8, such as Grok 4.7 (released September 21, 2026), including any rollout, promotion, or snapshot of it, will not qualify. Separately numbered product lines that do not carry the core Grok version designation, such as Grok Code Fast or Grok Imagine, will not qualify, and version numbers of the Grok app, website, or other products that do not correspond to a new underlying model will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by SpaceXAI as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from SpaceXAI, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-01-16T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 2230.182034,
+    "createdAt": "2026-12-04T15:38:07.612055Z",
+    "startDate": "2026-12-04T15:38:15Z",
+    "clobTokenIds": [
+     "15237006998155854949178451953249505665693862492097496092551788284773910865523",
+     "92410633131463892727424186024240032921884015488093882839140826888166519280236"
+    ],
+    "groupItemTitle": "January 15"
+   },
+   {
+    "id": "7578194",
+    "question": "Next Grok Model (4.8+) released by January 31, 2027?",
+    "description": "This market will resolve to \"Yes\" if SpaceXAI's next Grok model (4.8+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Grok\" and be designated as version 4.8 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 4.8 or higher named in the same manner as Grok 4.5, Grok 4.6, or Grok 4.7 would qualify, including reasoning, Fast, Heavy, or similar variants carrying a 4.8 or higher designation and a new whole-number generation such as Grok 5, while models whose name does not include \"Grok\" or which retain a version designation below 4.8, such as Grok 4.7 (released September 21, 2026), including any rollout, promotion, or snapshot of it, will not qualify. Separately numbered product lines that do not carry the core Grok version designation, such as Grok Code Fast or Grok Imagine, will not qualify, and version numbers of the Grok app, website, or other products that do not correspond to a new underlying model will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by SpaceXAI as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from SpaceXAI, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-02-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 1407.318759,
+    "createdAt": "2026-12-04T15:38:07.605094Z",
+    "startDate": "2026-12-04T15:38:15Z",
+    "clobTokenIds": [
+     "59409754454883887722927755048252492102917682979788914034615088434394443967169",
+     "62492169459977310294184614196996871761648746451619754129358857240392612831507"
+    ],
+    "groupItemTitle": "January 31"
+   }
+  ]
+ },
+ "window_mismatch": {
+  "id": "1156045",
+  "negRisk": false,
+  "title": "Next Claude Haiku (5.6+) released by...?",
+  "markets": [
+   {
+    "id": "5443473",
+    "question": "Next Claude Haiku (5.6+) released by December 31, 2026?",
+    "description": "This market will resolve to \"Yes\" if Anthropic's next Claude Haiku model (5.6+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Haiku\" and be designated as version 5.6 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 5.6 or higher named in the same manner as Claude Haiku 4.5 or Claude Haiku 5.5 would qualify, including a new whole-number generation such as Claude Haiku 6, while models whose name does not include \"Haiku\" or which retain a version designation below 5.6, such as Claude Haiku 5.5, including any rollout, promotion, or snapshot of it, will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by Anthropic as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from Anthropic, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-01-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 7310.581583,
+    "createdAt": "2026-10-08T21:58:47.170072Z",
+    "startDate": "2026-10-08T21:59:04Z",
+    "clobTokenIds": [
+     "86553003449072558375613292386629712763964195797463093553946793861477530667585",
+     "75904925907225555226884865816830382621973433077681971727389874470594224237712"
+    ],
+    "groupItemTitle": "December 31, 2026"
+   },
+   {
+    "id": "5443474",
+    "question": "Next Claude Haiku (5.6+) released by January 31, 2027?",
+    "description": "This market will resolve to \"Yes\" if Anthropic's next Claude Haiku model (5.6+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Haiku\" and be designated as version 5.6 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 5.6 or higher named in the same manner as Claude Haiku 4.5 or Claude Haiku 5.5 would qualify, including a new whole-number generation such as Claude Haiku 6, while models whose name does not include \"Haiku\" or which retain a version designation below 5.6, such as Claude Haiku 5.5, including any rollout, promotion, or snapshot of it, will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by Anthropic as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from Anthropic, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-04-01T03:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 39861.569359,
+    "createdAt": "2026-10-08T21:58:47.661015Z",
+    "startDate": "2026-10-08T21:59:04Z",
+    "clobTokenIds": [
+     "15041055441624587195532756336602813573258216602657140185073895994172775619839",
+     "97591438837443722717108086205986757658885790574210744069764835049720287565031"
+    ],
+    "groupItemTitle": "January 31, 2027"
+   },
+   {
+    "id": "7500027",
+    "question": "Next Claude Haiku (5.6+) released by February 28, 2027?",
+    "description": "This market will resolve to \"Yes\" if Anthropic's next Claude Haiku model (5.6+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Haiku\" and be designated as version 5.6 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 5.6 or higher named in the same manner as Claude Haiku 4.5 or Claude Haiku 5.5 would qualify, including a new whole-number generation such as Claude Haiku 6, while models whose name does not include \"Haiku\" or which retain a version designation below 5.6, such as Claude Haiku 5.5, including any rollout, promotion, or snapshot of it, will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by Anthropic as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from Anthropic, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-03-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 6.818182,
+    "createdAt": "2026-12-01T10:43:57.395456Z",
+    "startDate": "2026-12-01T10:44:07Z",
+    "clobTokenIds": [
+     "90582556874783706333550031905287902188130133951673286757949277459318534199328",
+     "63634115705783478954422635883076491823779726137732678365313623848814813261990"
+    ],
+    "groupItemTitle": "February 28, 2027"
+   },
+   {
+    "id": "7500028",
+    "question": "Next Claude Haiku (5.6+) released by March 31, 2027?",
+    "description": "This market will resolve to \"Yes\" if Anthropic's next Claude Haiku model (5.6+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"Haiku\" and be designated as version 5.6 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 5.6 or higher named in the same manner as Claude Haiku 4.5 or Claude Haiku 5.5 would qualify, including a new whole-number generation such as Claude Haiku 6, while models whose name does not include \"Haiku\" or which retain a version designation below 5.6, such as Claude Haiku 5.5, including any rollout, promotion, or snapshot of it, will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by Anthropic as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from Anthropic, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-04-01T03:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 8202.742695,
+    "createdAt": "2026-12-01T10:43:57.615014Z",
+    "startDate": "2026-12-01T10:44:07Z",
+    "clobTokenIds": [
+     "83336913874700401305595818778404609384591935165630849335392734502463094825109",
+     "76260469306591362313277552288298780262193444949262747050866077909866053131946"
+    ],
+    "groupItemTitle": "March 31, 2027"
+   }
+  ]
+ },
+ "window_majority": {
+  "id": "1427706",
+  "negRisk": false,
+  "title": "Next GPT Sol (6.3+) released by...?",
+  "markets": [
+   {
+    "id": "7182935",
+    "question": "Next GPT Sol (6.3+) released by December 31, 2026?",
+    "description": "This market will resolve to \"Yes\" if OpenAI's next GPT Sol model (6.3+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"GPT\" and \"Sol\" and be designated as version 6.3 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 6.3 or higher named in the same manner as GPT-6.1 Sol or GPT-6.2 Sol would qualify, including a new whole-number generation such as GPT-7 Sol, while models whose name does not include “Sol” or which retain a version designation below 6.3, such as GPT-6.2 Sol (released November 17, 2026), including any rollout, promotion, or snapshot of it, GPT-6 Luna, or GPT-6.2 Astra, will not qualify. Fine-tunes, modes, or restricted-access variants of an existing version, such as GPT-5.6-Cyber or GPT-6.1 Sol Ultrafast, will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by OpenAI as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from OpenAI, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-01-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 17248.134616,
+    "createdAt": "2026-11-19T22:54:58.013121Z",
+    "startDate": "2026-11-19T22:55:13Z",
+    "clobTokenIds": [
+     "54484443044041814059447163993028818258759740415591255394377010766952165022291",
+     "3454489996496969435343902902896672288110626602563370231161677985395956241504"
+    ],
+    "groupItemTitle": "December 31"
+   },
+   {
+    "id": "7182936",
+    "question": "Next GPT Sol (6.3+) released by January 31, 2027?",
+    "description": "This market will resolve to \"Yes\" if OpenAI's next GPT Sol model (6.3+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"GPT\" and \"Sol\" and be designated as version 6.3 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 6.3 or higher named in the same manner as GPT-6.1 Sol or GPT-6.2 Sol would qualify, including a new whole-number generation such as GPT-7 Sol, while models whose name does not include “Sol” or which retain a version designation below 6.3, such as GPT-6.2 Sol (released November 17, 2026), including any rollout, promotion, or snapshot of it, GPT-6 Luna, or GPT-6.2 Astra, will not qualify. Fine-tunes, modes, or restricted-access variants of an existing version, such as GPT-5.6-Cyber or GPT-6.1 Sol Ultrafast, will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by OpenAI as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from OpenAI, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-02-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 2863.835554,
+    "createdAt": "2026-11-19T22:54:58.718045Z",
+    "startDate": "2026-11-19T22:55:14Z",
+    "clobTokenIds": [
+     "48936467166548696732551351675471911934653967735595265765019064239489407319466",
+     "2298168911629581922348546198328978246343531329732622109328446879260762990163"
+    ],
+    "groupItemTitle": "January 31"
+   },
+   {
+    "id": "7182937",
+    "question": "Next GPT Sol (6.3+) released by February 28, 2027?",
+    "description": "This market will resolve to \"Yes\" if OpenAI's next GPT Sol model (6.3+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"GPT\" and \"Sol\" and be designated as version 6.3 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 6.3 or higher named in the same manner as GPT-6.1 Sol or GPT-6.2 Sol would qualify, including a new whole-number generation such as GPT-7 Sol, while models whose name does not include “Sol” or which retain a version designation below 6.3, such as GPT-6.2 Sol (released November 17, 2026), including any rollout, promotion, or snapshot of it, GPT-6 Luna, or GPT-6.2 Astra, will not qualify. Fine-tunes, modes, or restricted-access variants of an existing version, such as GPT-5.6-Cyber or GPT-6.1 Sol Ultrafast, will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by OpenAI as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from OpenAI, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-03-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 1595.7226390000003,
+    "createdAt": "2026-11-19T22:54:59.120307Z",
+    "startDate": "2026-11-19T22:55:14Z",
+    "clobTokenIds": [
+     "81899526569540550231367148924582479361690174077395513269662816800088504557980",
+     "98744204213544230585428998290497847342595974844107614910807057181812067999103"
+    ],
+    "groupItemTitle": "February 28"
+   },
+   {
+    "id": "7685008",
+    "question": "Next GPT Sol (6.3+) released by December 18, 2026?",
+    "description": "This market will resolve to \"Yes\" if OpenAI's next GPT Sol model (6.3+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"GPT\" and \"Sol\" and be designated as version 6.3 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 6.3 or higher named in the same manner as GPT-6.1 Sol or GPT-6.2 Sol would qualify, including a new whole-number generation such as GPT-7 Sol, while models whose name does not include “Sol” or which retain a version designation below 6.3, such as GPT-6.2 Sol (released November 17, 2026), including any rollout, promotion, or snapshot of it, GPT-6 Luna, or GPT-6.2 Astra, will not qualify. Fine-tunes, modes, or restricted-access variants of an existing version, such as GPT-5.6-Cyber or GPT-6.1 Sol Ultrafast, will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by OpenAI as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from OpenAI, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2026-12-19T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 9284.158103,
+    "createdAt": "2026-12-08T17:23:26.209326Z",
+    "startDate": "2026-12-08T17:23:35Z",
+    "clobTokenIds": [
+     "83120058972235188844567693893228538583317243427652812751313544867601298079718",
+     "83319276950353046168113700070724217811814330948096887698507207661170122048100"
+    ],
+    "groupItemTitle": "December 18"
+   },
+   {
+    "id": "7685007",
+    "question": "Next GPT Sol (6.3+) released by December 25, 2026?",
+    "description": "This market will resolve to \"Yes\" if OpenAI's next GPT Sol model (6.3+) is made available to the general public between market creation and the specified date (ET). Otherwise, this market will resolve to \"No\".\n\nA qualifying model must have a name or model identifier that includes \"GPT\" and \"Sol\" and be designated as version 6.3 or higher, regardless of capitalization or surrounding prefixes, suffixes, dates, or descriptors. For example, a version 6.3 or higher named in the same manner as GPT-6.1 Sol or GPT-6.2 Sol would qualify, including a new whole-number generation such as GPT-7 Sol, while models whose name does not include “Sol” or which retain a version designation below 6.3, such as GPT-6.2 Sol (released November 17, 2026), including any rollout, promotion, or snapshot of it, GPT-6 Luna, or GPT-6.2 Astra, will not qualify. Fine-tunes, modes, or restricted-access variants of an existing version, such as GPT-5.6-Cyber or GPT-6.1 Sol Ultrafast, will not qualify.\n\nA qualifying model must be launched and publicly accessible, including via open beta or open rolling waitlist signups. A closed beta or any form of private access will not suffice. The release must either be clearly defined and publicly announced by OpenAI as accessible to the general public, or otherwise be made publicly accessible and explicitly labeled on the company's official website. Labeling errors, placeholder text, or version names displayed on the website that do not correspond to a model that is actually accessible to the general public will not qualify.\n\nThe primary resolution source for this market will be official information from OpenAI, with additional verification from a consensus of credible reporting.",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2026-12-26T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 7980.294892,
+    "createdAt": "2026-12-08T17:23:26.10008Z",
+    "startDate": "2026-12-08T17:23:35Z",
+    "clobTokenIds": [
+     "89564397140327793453678374631775817594774929672276035480327841397992852970540",
+     "9267665372187290282101079316144333967176706521362764551794519467314157447693"
+    ],
+    "groupItemTitle": "December 25"
+   }
+  ]
+ },
+ "by_ladder": {
+  "id": "635762",
+  "negRisk": false,
+  "title": "Will Catena launch a token by ___?",
+  "markets": [
+   {
+    "id": "2690122",
+    "question": "Will Catena launch a token by December 31, 2026?",
+    "description": "This market will resolve to \"Yes\" if Catena officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Catena will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Catena (https://x.com/catena_labs), however a consensus of credible reporting will also be used.",
+    "resolutionSource": "https://x.com/catena_labs",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-01-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 3463.65799,
+    "createdAt": "2026-06-26T05:52:00.790489Z",
+    "startDate": "2026-06-26T06:01:35.235934Z",
+    "clobTokenIds": [
+     "21217902538235590028550138386832804206444682323413618124576505113421302072000",
+     "107150310928854425136501674562551452012559654488825727959549063137037129688995"
+    ],
+    "groupItemTitle": "December 31, 2026"
+   },
+   {
+    "id": "2690123",
+    "question": "Will Catena launch a token by March 31, 2027?",
+    "description": "This market will resolve to \"Yes\" if Catena officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Catena will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Catena (https://x.com/catena_labs), however a consensus of credible reporting will also be used.",
+    "resolutionSource": "https://x.com/catena_labs",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-04-01T03:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 2204.6633269999998,
+    "createdAt": "2026-06-26T05:52:01.062911Z",
+    "startDate": "2026-06-26T06:01:47.043023Z",
+    "clobTokenIds": [
+     "27919566916809141041615815636632584701292064067840325665026212725114440411231",
+     "20140319115796547918928627657719867247224573541994064454538178088715573409835"
+    ],
+    "groupItemTitle": "March 31, 2027"
+   },
+   {
+    "id": "2690124",
+    "question": "Will Catena launch a token by June 30, 2027?",
+    "description": "This market will resolve to \"Yes\" if Catena officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Catena will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Catena (https://x.com/catena_labs), however a consensus of credible reporting will also be used.",
+    "resolutionSource": "https://x.com/catena_labs",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-07-01T03:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 1911.470049,
+    "createdAt": "2026-06-26T05:52:01.304646Z",
+    "startDate": "2026-06-26T06:01:54.313243Z",
+    "clobTokenIds": [
+     "106584478104831131219580944247222744838396797306759543547987426533459408187534",
+     "6157876674557494398484805420774772719833330684185295027195964220376726802691"
+    ],
+    "groupItemTitle": "June 30, 2027"
+   },
+   {
+    "id": "2690125",
+    "question": "Will Catena launch a token by September 30, 2027?",
+    "description": "This market will resolve to \"Yes\" if Catena officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Catena will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Catena (https://x.com/catena_labs), however a consensus of credible reporting will also be used.",
+    "resolutionSource": "https://x.com/catena_labs",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-10-01T03:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 3111.0609300000006,
+    "createdAt": "2026-06-26T05:52:01.549981Z",
+    "startDate": "2026-06-26T06:01:41.367197Z",
+    "clobTokenIds": [
+     "41242760752219764237860639005917026327251611405233559097754554270325979803201",
+     "92754614650164484024033359933511308361794348819332495051263136108158465087598"
+    ],
+    "groupItemTitle": "September 30, 2027"
+   },
+   {
+    "id": "2690126",
+    "question": "Will Catena launch a token by December 31, 2027?",
+    "description": "This market will resolve to \"Yes\" if Catena officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Catena will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Catena (https://x.com/catena_labs), however a consensus of credible reporting will also be used.",
+    "resolutionSource": "https://x.com/catena_labs",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2028-01-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 2247.2549139999996,
+    "createdAt": "2026-06-26T05:52:01.783491Z",
+    "startDate": "2026-06-26T06:02:27.590173Z",
+    "clobTokenIds": [
+     "106381599426767974796334471317828586644447774630278741721439199749924546355171",
+     "63947581250087199059784642107655408345556624071781591515330970637961750754107"
+    ],
+    "groupItemTitle": "December 31, 2027"
+   }
+  ]
+ },
+ "rejected": {
+  "id": "17858",
+  "negRisk": false,
+  "title": "Ukraine recognizes Russian sovereignty over its territory by...?",
+  "markets": [
+   {
+    "id": "5994301",
+    "question": "Ukraine recognizes Russian sovereignty over its territory by June 30, 2027?",
+    "description": "This market will resolve to \"Yes\" if a deal in which Ukraine agrees to formally recognize Russian sovereignty over any UN-recognized Ukrainian territory is reached between the Russian Federation and Ukraine by June 30, 2027, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nThe deal must be a publicly announced mutual agreement. \n\nIf such an agreement is officially reached before the resolution date, this market will resolve to \"Yes\", regardless of if/when the agreement goes into effect.\n\nAn agreement by Ukraine formally recognizing Russian sovereignty over any UN-recognized Ukrainian territory for any amount of time will count.\n\nAn agreement by Ukraine formally recognizing Russian sovereignty over any UN-recognized Ukrainian territory as a precondition of a more comprehensive peace process or deal will qualify, even if the agreement is not finalized or part of a formalized peace deal. The September 8, 1995, “Agreed Basic Principles” between Bosnia and Yugoslavia, which recognized the borders and sovereignty of Bosnia and Herzegovina, and was later formalized through the Dayton Peace Agreement, is an example of a qualifying agreement.\n\nAn official unilateral pledge by Ukraine formally recognizing Russian sovereignty over any UN-recognized Ukrainian territory will qualify for a “Yes” resolution even if not part of an agreement with Russia.\n\nThe April 19, 2013, Brussels Agreement between Serbia and Kosovo, in which Serbia recognized Kosovo’s de facto administration but did not formally grant de jure recognition, would not be considered a qualifying agreement under this market, as this market requires formal recognition of sovereignty rather than acknowledgment of administrative control.\n\nThe primary resolution source for this market will be an official announcement by Ukraine and/or the Russian Federation, however, an overwhelming consensus of credible reporting confirming an agreement has been reached will also qualify.\n",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-07-01T03:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 2320.467005,
+    "createdAt": "2026-10-20T21:48:38.605347Z",
+    "startDate": "2026-10-20T21:48:47Z",
+    "clobTokenIds": [
+     "81053170659929915154752554754707811812041787361504188724958672013581683314449",
+     "80964062394440334105982917966773507983933663833523528063177333649961636355094"
+    ],
+    "groupItemTitle": "June 30, 2027"
+   },
+   {
+    "id": "5994300",
+    "question": "Ukraine recognizes Russian sovereignty over its territory by December 31, 2027?",
+    "description": "This market will resolve to \"Yes\" if a deal in which Ukraine agrees to formally recognize Russian sovereignty over any UN-recognized Ukrainian territory is reached between the Russian Federation and Ukraine by December 31, 2027, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nThe deal must be a publicly announced mutual agreement. \n\nIf such an agreement is officially reached before the resolution date, this market will resolve to \"Yes\", regardless of if/when the agreement goes into effect.\n\nAn agreement by Ukraine formally recognizing Russian sovereignty over any UN-recognized Ukrainian territory for any amount of time will count.\n\nAn agreement by Ukraine formally recognizing Russian sovereignty over any UN-recognized Ukrainian territory as a precondition of a more comprehensive peace process or deal will qualify, even if the agreement is not finalized or part of a formalized peace deal. The September 8, 1995, “Agreed Basic Principles” between Bosnia and Yugoslavia, which recognized the borders and sovereignty of Bosnia and Herzegovina, and was later formalized through the Dayton Peace Agreement, is an example of a qualifying agreement.\n\nAn official unilateral pledge by Ukraine formally recognizing Russian sovereignty over any UN-recognized Ukrainian territory will qualify for a “Yes” resolution even if not part of an agreement with Russia.\n\nThe April 19, 2013, Brussels Agreement between Serbia and Kosovo, in which Serbia recognized Kosovo’s de facto administration but did not formally grant de jure recognition, would not be considered a qualifying agreement under this market, as this market requires formal recognition of sovereignty rather than acknowledgment of administrative control.\n\nThe primary resolution source for this market will be an official announcement by Ukraine and/or the Russian Federation, however, an overwhelming consensus of credible reporting confirming an agreement has been reached will also qualify.\n",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2028-01-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 1710.991772,
+    "createdAt": "2026-10-20T21:48:38.572658Z",
+    "startDate": "2026-10-20T21:48:49Z",
+    "clobTokenIds": [
+     "49814577341020931057246384061829091142848539396168781205791157273098027900149",
+     "104361965195059541694329625762654206668856369693612275469452517090300266531289"
+    ],
+    "groupItemTitle": "December 31, 2027"
+   },
+   {
+    "id": "1323364",
+    "question": "Ukraine recognizes Russian sovereignty over its territory by December 31, 2026?",
+    "description": "This market will resolve to \"Yes\" if a deal in which Ukraine agrees to formally recognize Russian sovereignty over any UN-recognized Ukrainian territory is reached between the Russian Federation and Ukraine by December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nThe deal must be a publicly announced mutual agreement. \n\nIf such an agreement is officially reached before the resolution date, this market will resolve to \"Yes\", regardless of if/when the agreement goes into effect.\n\nAn agreement by Ukraine formally recognizing Russian sovereignty over any UN-recognized Ukrainian territory for any amount of time will count.\n\nAn agreement by Ukraine formally recognizing Russian sovereignty over any UN-recognized Ukrainian territory as a precondition of a more comprehensive peace process or deal will qualify, even if the agreement is not finalized or part of a formalized peace deal. The September 8, 1995, “Agreed Basic Principles” between Bosnia and Yugoslavia, which recognized the borders and sovereignty of Bosnia and Herzegovina, and was later formalized through the Dayton Peace Agreement, is an example of a qualifying agreement.\n\nAn official unilateral pledge by Ukraine formally recognizing Russian sovereignty over any UN-recognized Ukrainian territory will qualify for a “Yes” resolution even if not part of an agreement with Russia.\n\nThe April 19, 2013, Brussels Agreement between Serbia and Kosovo, in which Serbia recognized Kosovo’s de facto administration but did not formally grant de jure recognition, would not be considered a qualifying agreement under this market, as this market requires formal recognition of sovereignty rather than acknowledgment of administrative control.\n\nThe primary resolution source for this market will be an official announcement by Ukraine and/or the Russian Federation, however, an overwhelming consensus of credible reporting confirming an agreement has been reached will also qualify.\n",
+    "resolutionSource": "",
+    "active": true,
+    "closed": false,
+    "acceptingOrders": true,
+    "endDate": "2027-01-01T04:59:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "volumeNum": 117050.568867,
+    "createdAt": "2026-02-03T00:49:21.271194Z",
+    "startDate": "2026-02-03T15:28:27.685198Z",
+    "clobTokenIds": [
+     "111407906413483830198481741547621131014289190946534570245645667771579973364067",
+     "112468620935063687606410022378078855998390735429551163191251582889945981781902"
+    ],
+    "groupItemTitle": "December 31, 2026"
+   }
+  ]
+ }
+}

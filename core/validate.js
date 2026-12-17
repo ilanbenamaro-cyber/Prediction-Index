@@ -15,6 +15,7 @@ import schemaJson from '../docs/api/v1/schema.json' with { type: 'json' };
 
 const BUCKET_SUM_EPSILON = 1e-6;
 const MONO_EPSILON = 1e-9;
+const TIMING_EPSILON = 1e-9;
 
 let _validateSchema = null;
 function schemaValidator() {
@@ -63,6 +64,30 @@ function bucketErrors(markets, label) {
   const sum = belowLowest + s.reduce((a, m) => a + (m.bucket_prob ?? 0), 0);
   if (Math.abs(sum - 1) > BUCKET_SUM_EPSILON) {
     errors.push(`${label}: bucket probabilities sum to ${sum} (expected 1.0)`);
+  }
+  return errors;
+}
+
+/**
+ * deadline_cdf invariants the schema can't express: the windows are a partition of the probability line
+ * (sum to 1 ± 1e-9, none negative) and the adjusted cumulative curve never falls as time advances.
+ */
+function timingErrors(d) {
+  const errors = [];
+  if (Array.isArray(d.windows)) {
+    const sum = d.windows.reduce((a, w) => a + w.probability, 0);
+    if (Math.abs(sum - 1) > TIMING_EPSILON) errors.push(`timing: windows sum to ${sum} (expected 1)`);
+    d.windows.forEach((w, i) => {
+      if (w.probability < -TIMING_EPSILON) errors.push(`timing: window ${i} probability ${w.probability} < 0`);
+    });
+  }
+  let prev = null;
+  for (const l of d.legs ?? []) {
+    if (l.adjusted_probability == null) continue;
+    if (prev != null && l.adjusted_probability < prev - TIMING_EPSILON) {
+      errors.push(`timing: adjusted probability falls at ${l.label} (${prev} -> ${l.adjusted_probability})`);
+    }
+    prev = l.adjusted_probability;
   }
   return errors;
 }
@@ -160,8 +185,9 @@ export function validateRecord(record) {
   const d = record?.snapshot?.derived;
   // Ladder-only invariant: binary, directional-touch, and categorical records have no
   // CDF/markets[] (the schema's allOf enforces each shape). Skip the bucket checks for those.
-  const NON_LADDER = new Set(['binary', 'directional_touch', 'categorical']);
+  const NON_LADDER = new Set(['binary', 'directional_touch', 'categorical', 'deadline_cdf']);
   if (d && !NON_LADDER.has(d.kind)) errors.push(...bucketErrors(d.markets, 'derived'));
+  if (d?.kind === 'deadline_cdf') errors.push(...timingErrors(d));
   errors.push(...firewallErrors(record));
   errors.push(...lifecycleErrors(record));
 

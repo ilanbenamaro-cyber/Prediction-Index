@@ -1,5 +1,5 @@
 {
-  "version": "1.14.0",
+  "version": "1.15.0",
   "asset": "spacex-ipo-market-cap",
   "summary": "Derived valuation metrics from Polymarket 'closing market cap above $X' YES prices. Each 'above $X' market is a separate order book, so raw midpoints are arbitrage-adjusted (volume-weighted isotonic regression) into a monotone CDF before any metric is computed. Raw values are preserved alongside the adjusted ones. Two output tiers are kept strictly separate: TIER 1 (derived.market) are pure market transforms with no assumptions; TIER 2 (derived.scenarios) require external inputs and each carries a sourced, dated, ranged assumption (see assumptions.json). A scenario with no usable assumption renders 'input_required', never a fabricated number.",
   "metrics": {
@@ -180,6 +180,11 @@
     }
   },
   "changelog": [
+    {
+      "version": "1.15.0",
+      "date": "2026-12-17",
+      "change": "NEW MARKET KIND deadline_cdf (additive). A nested 'X by date1..daten' ladder whose legs are proven to belong together (same rules form, created in one batch, parseable dates, gamma endDate agreeing within 2 days) is served as an implied timing curve instead of a raw nested_deadline board. derived carries legs (raw and volume-weighted isotonic-adjusted cumulative probability, forced non-decreasing in time), windows (the adjusted probability landing between consecutive deadlines, plus 'after the last date or never'; they sum to 1), median (first window where adjusted F reaches 0.50, else beyond_last; no interpolation or extrapolation), band (the same on isotonic best-bid and best-ask curves, only with a two-sided book on every live priced leg), order_breaks (adjacent raw later < earlier by more than 0.5 pp), happened, not_comparable and timing.basis (the stored proof). All new derived fields are omit-when-absent. Leg date = the question date at 11:59 PM ET. Schema 2.1.0 -> 2.2.0 (new conditional derived branch; validate.js adds the windows-sum-to-1 and non-decreasing-adjusted invariants). raw_inputs shape and hash recipe unchanged; SpaceX parity 4/4 byte-identical."
+    },
     {
       "version": "1.14.0",
       "date": "2026-08-03",

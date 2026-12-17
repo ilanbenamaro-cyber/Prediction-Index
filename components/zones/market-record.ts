@@ -67,7 +67,7 @@ export interface CategoricalOutcome {
 }
 
 export interface Derived {
-  kind?: 'binary' | 'threshold_ladder' | 'directional_touch' | 'categorical';
+  kind?: 'binary' | 'threshold_ladder' | 'directional_touch' | 'categorical' | 'deadline_cdf';
   probability?: number; // binary: YES midpoint (the headline)
   probability_no?: number | null;
   // categorical fields
@@ -105,6 +105,38 @@ export interface Derived {
   // before the feature; by_threshold keyed by derived ladder rung for the table's 24h column.
   liquidity?: { volume_24hr?: number | null; volume_1wk?: number | null; volume_all?: number | null; by_threshold?: Record<string, number> };
 }
+
+// deadline_cdf ("X by date1…daten"): a cumulative timing curve. Optional fields are omitted when absent (D15).
+// `median`/`band` are indices into `windows`; the last window (to: null) is "after <last date> or never".
+export interface DeadlineLeg {
+  id: string;
+  label: string;
+  deadline: string; // YYYY-MM-DD
+  raw_probability: number | null;
+  adjusted_probability?: number; // absent = no witnessed price
+  volume?: number | null;
+  midpoint_source?: string | null;
+  settled?: 'yes' | 'no';
+}
+
+export interface TimingWindow { from: string | null; to: string | null; probability: number; }
+
+export interface DeadlineCdfDerived extends Omit<Derived, 'median' | 'kind'> {
+  kind: 'deadline_cdf';
+  legs?: DeadlineLeg[];
+  windows?: TimingWindow[];
+  median?: { window_index: number } | { beyond_last: true };
+  band?: { low_index: number; high_index: number };
+  order_breaks?: { earlier: string; later: string; gap: number }[];
+  happened?: { by: string };
+  not_comparable?: { id: string; label: string; reason: string }[];
+}
+
+/** R12 per-leg movement (lib/market-history.mjs deriveLegMovement): per horizon, collecting or changes by deadline. */
+export type LegMovementHorizon =
+  | { status: 'collecting'; days_have: number; days_needed: number }
+  | { status: 'ok'; by_deadline: Record<string, number | null> };
+export interface LegMovement { d7: LegMovementHorizon; d30: LegMovementHorizon; }
 
 export interface ResolvedLeg {
   threshold: number;
