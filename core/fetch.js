@@ -17,7 +17,7 @@ import { settledYesStr } from './settlement.js';
 import { deriveUnit } from './money.js';
 // Cycle note: timing/proof.js (via edges/structure.js) imports this module back; safe because both sides use only
 // hoisted function declarations at call time, never at module evaluation.
-import { proveLadder, reproveLadder } from './timing/proof.js';
+import { proveLadder, reproveLadder, liveLegIds } from './timing/proof.js';
 
 const EVENT_SLUG = 'spacex-ipo-closing-market-cap-above';
 export const ENDPOINTS = {
@@ -487,11 +487,25 @@ export async function fetchEvent(slug) {
   return events[0];
 }
 
+/** Spec: a leg excluded for end_date_mismatch is logged loudly — one warn per excluded leg (the proof stays pure). */
+function logEndDateMismatches(event, proof) {
+  for (const nc of proof.not_comparable ?? []) {
+    if (nc.reason !== 'end_date_mismatch') continue;
+    const m = event.markets.find((x) => String(x.id) === String(nc.id));
+    console.warn('[timing-leg] end_date_mismatch', JSON.stringify({
+      ...(event.slug != null ? { slug: event.slug } : { eventId: event.id ?? null }),
+      marketId: String(nc.id), question: m?.question ?? null, endDate: m?.endDate ?? null,
+    }));
+  }
+}
+
 /**
  * Compute routing from the whole gamma event: { shape, proof? }. A proven deadline ladder is tried FIRST,
  * before touch/bucket/survival/categorical; anything else gets exactly marketShapeFromMarkets(event.markets).
- *   priorProof — the Proof stored in the prior record (sticky): re-proven, never proven afresh; a cleared
- *                re-proof drops the board to its old route with one loud `[timing-proof] cleared` warn.
+ *   priorProof — the Proof stored in the prior record (sticky): re-proven, not proven afresh — except (R13) when
+ *                no stored curve leg is live any more and >= 2 live legs trade: then a fresh proof is adopted if one
+ *                exists (one `[timing-proof] re-proved` warn), else the stored proof is kept. A cleared re-proof drops
+ *                the board to its old route with one loud `[timing-proof] cleared` warn.
  * A proof that throws (a code bug in the safety assertion) is logged loudly and treated as not proven, so one
  * board can never break compute. The proof is routing evidence only: it never enters raw_inputs (D2).
  */
@@ -500,13 +514,27 @@ export function marketShapeFromEvent(event, priorProof = null, now = Date.now())
   if (Array.isArray(markets) && markets.length >= 2) {
     const slug = event.slug ?? null;
     try {
+      let proof = null;
       if (priorProof) {
         const r = reproveLadder(event, priorProof, now);
-        if (r.proof) return { shape: 'deadline_cdf', proof: r.proof };
-        console.warn('[timing-proof] cleared', JSON.stringify({ slug, reason: r.cleared }));
+        if (r.proof) {
+          proof = r.proof;
+          // R13: every live curve leg has closed but a new batch trades → try a fresh proof; keep the stored one if it fails
+          const liveIds = liveLegIds(event);
+          if (liveIds.size >= 2 && !proof.curve_legs.some((c) => liveIds.has(String(c.id)))) {
+            const fresh = proveLadder(event, now);
+            if (fresh) {
+              console.warn('[timing-proof] re-proved', JSON.stringify({ slug, curve_legs: fresh.curve_legs.map((c) => c.id) }));
+              proof = fresh;
+            }
+          }
+        } else console.warn('[timing-proof] cleared', JSON.stringify({ slug, reason: r.cleared }));
       } else {
-        const proof = proveLadder(event, now);
-        if (proof) return { shape: 'deadline_cdf', proof };
+        proof = proveLadder(event, now);
+      }
+      if (proof) {
+        logEndDateMismatches(event, proof);
+        return { shape: 'deadline_cdf', proof };
       }
     } catch (err) {
       console.error('[timing-proof] error', JSON.stringify({ slug, error: err?.message ?? String(err) }));

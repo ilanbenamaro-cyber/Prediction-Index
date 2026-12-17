@@ -261,3 +261,15 @@ test('F4: a live curve leg whose stored creation range is missing -> cleared (fa
   const r = reproveLadder(FX.by_ladder, prior, NOW);
   assert.ok(r.cleared && r.cleared.includes('2690123'), JSON.stringify(r));
 });
+
+test('F3: with no live curve leg, a new live leg cannot be shown comparable -> created_apart, never unparsed', () => {
+  const p = proveLadder(FX.by_ladder, NOW);
+  const e = clone(FX.by_ladder);
+  for (const m of e.markets) { m.closed = true; m.acceptingOrders = false; }
+  const nl = legOn(byQ(e, 'September 30, 2027'), '880', 'March 31, 2028', '2028-04-01T03:59:00Z'); // DERIVED
+  nl.closed = false; nl.acceptingOrders = true; nl.active = true;
+  e.markets.push(nl);
+  const r = reproveLadder(e, p, NOW);
+  assert.deepEqual(r.proof.curve_legs, p.curve_legs);
+  assert.deepEqual(r.proof.not_comparable, [{ id: '880', reason: 'created_apart' }]);
+});

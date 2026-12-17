@@ -22,6 +22,8 @@ import { legDeadline } from './legs.js';
 const live = (m) => m && m.active !== false && m.closed !== true && m.acceptingOrders !== false;
 const liveMarkets = (event) => (Array.isArray(event?.markets) ? event.markets : [])
   .filter((m) => live(m) && parseClobTokenIds(m)?.length === 2);
+/** Ids of the event's live, tradeable (2-token) legs — the legs a proof can be checked against today. */
+export const liveLegIds = (event) => new Set(liveMarkets(event).map((m) => String(m.id)));
 const usable = (s) => s && s.family === 'deadline' && s.rulesWindow === true;
 const sub = (event, markets) => ({ id: event.id, negRisk: event.negRisk, markets });
 const both = (s, a, b) => deadlinePairVerified(s, a, b) && deadlinePairVerified(s, b, a);
@@ -90,7 +92,8 @@ export function proveLadder(event, now) {
  * closed ones stay as proven; a live curve leg with no stored creation range clears (fail closed). A new leg joins
  * only if its creation range verifies (deadlinePairVerified, both ways) with EVERY stored curve leg's range (stored
  * evidence, so closed legs gone from the event still count; a missing range never verifies), its deadline is new, and it
- * verifies both ways against every live curve leg. A leg the classifier cannot read is 'unparsed'.
+ * verifies both ways against every live curve leg. A leg the classifier cannot read is 'unparsed'; with no live
+ * curve leg left there is nothing to verify a new leg against, so it is 'created_apart'.
  */
 export function reproveLadder(event, prior, now) {
   const markets = Array.isArray(event?.markets) ? event.markets : [];
@@ -140,7 +143,9 @@ export function reproveLadder(event, prior, now) {
   cands.sort((a, b) => a.ms - b.ms);
   for (const c of cands) {
     const anchors = liveCurve.concat(added.map((a) => a.m));
-    const s = anchors.length ? classifyEventStructure(sub(event, [...anchors, c.m])) : null;
+    // no live anchor: the leg cannot be shown comparable (the router may re-prove the event afresh, R13)
+    if (!anchors.length) { notComparable.push({ id: c.id, reason: 'created_apart' }); continue; }
+    const s = classifyEventStructure(sub(event, [...anchors, c.m]));
     const leg = usable(s) && deadlineRulesForm(c.m.description) === prior.rules_form
       ? s.legs.find((l) => String(l.marketId) === c.id) : null;
     if (!leg || members.some((x) => x.deadline === c.iso)) { notComparable.push({ id: c.id, reason: 'unparsed' }); continue; }

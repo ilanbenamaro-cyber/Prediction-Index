@@ -237,3 +237,76 @@ test('a MIXED $/non-$ board never proves: it stays unsupported (422), so the old
   assert.deepEqual(marketShapeFromEvent(e, null, NOW), { shape: 'unsupported' });
   await assert.rejects(() => withNet(e, () => computeMarketRecord({ id: 'mixed', prior: null })), (err) => err.code === 422);
 });
+
+// ── final review F3: a rolling ladder whose proven batch has fully closed is re-proved ───────
+
+/** DERIVED from by_ladder: every original leg closed; new live legs (ids, dates) added, created at the given ISO times. */
+function rolledLadder(specs) {
+  const e = clone(FX.by_ladder);
+  e.slug = 'catena-token';
+  const src = e.markets.find((m) => m.id === '2690125');
+  for (const m of e.markets) { m.closed = true; m.acceptingOrders = false; }
+  for (const [id, dateText, endDate, created] of specs) {
+    const m = clone(src);
+    m.id = id; m.question = m.question.replace(/by [A-Z][a-z]+ \d{1,2}, \d{4}/, `by ${dateText}`); m.endDate = endDate;
+    m.createdAt = created; m.startDate = created; m.closed = false; m.acceptingOrders = true; m.active = true;
+    m.clobTokenIds = JSON.stringify([`${id}-yes`, `${id}-no`]);
+    e.markets.push(m);
+  }
+  return e;
+}
+
+test('F3: stored proof with no live curve leg + a fresh provable batch of >= 2 live legs → fresh proof adopted, logged once', async () => {
+  const prior = proveLadder(FX.by_ladder, NOW);
+  const e = rolledLadder([['901', 'March 31, 2028', '2028-04-01T03:59:00Z', '2027-12-01T10:00:00Z'],
+    ['902', 'June 30, 2028', '2028-07-01T03:59:00Z', '2027-12-01T10:02:00Z']]);
+  const { out, lines } = await capture('warn', () => marketShapeFromEvent(e, prior, NOW));
+  assert.equal(out.shape, 'deadline_cdf');
+  assert.deepEqual(out.proof.curve_legs.map((c) => c.id), ['901', '902']); // closed old batch drops out
+  assert.equal(out.proof.proven_at, new Date(NOW).toISOString());
+  assert.equal(lines.filter((l) => l.startsWith('[timing-proof] re-proved')).length, 1);
+  assert.match(lines.find((l) => l.startsWith('[timing-proof] re-proved')), /catena-token/);
+});
+
+test('F3: stored proof with no live curve leg + a fresh batch that does NOT prove → stored proof kept, new legs created_apart', async () => {
+  const prior = proveLadder(FX.by_ladder, NOW);
+  const e = rolledLadder([['901', 'March 31, 2028', '2028-04-01T03:59:00Z', '2027-12-01T10:00:00Z'],
+    ['902', 'June 30, 2028', '2028-07-01T03:59:00Z', '2027-12-09T10:00:00Z']]); // created 8 days apart: no proof
+  const { out, lines } = await capture('warn', () => marketShapeFromEvent(e, prior, NOW));
+  assert.equal(out.shape, 'deadline_cdf');
+  assert.deepEqual(out.proof.curve_legs, prior.curve_legs);
+  assert.deepEqual(out.proof.not_comparable, [{ id: '901', reason: 'created_apart' }, { id: '902', reason: 'created_apart' }]);
+  assert.equal(lines.filter((l) => l.startsWith('[timing-proof] re-proved')).length, 0);
+});
+
+test('F3: a stored proof that still has a live curve leg is never re-proved afresh', async () => {
+  const prior = proveLadder(FX.by_ladder, NOW);
+  const { out, lines } = await capture('warn', () => marketShapeFromEvent(FX.by_ladder, prior, NOW + 1000));
+  assert.deepEqual(out.proof, prior);
+  assert.equal(lines.length, 0);
+});
+
+// ── final review F7: an end_date_mismatch exclusion is logged loudly ─────────────────────────
+
+test('F7: proving a board with an end_date_mismatch leg warns once per excluded leg, naming it', async () => {
+  const e = clone(FX.window_mismatch);
+  e.slug = 'haiku-board';
+  const { out, lines } = await capture('warn', () => marketShapeFromEvent(e, null, NOW));
+  assert.equal(out.shape, 'deadline_cdf');
+  const w = lines.filter((l) => l.startsWith('[timing-leg] end_date_mismatch'));
+  assert.equal(w.length, 1);
+  const payload = JSON.parse(w[0].slice('[timing-leg] end_date_mismatch '.length));
+  const m = e.markets.find((x) => x.id === '5443474');
+  assert.deepEqual(payload, { slug: 'haiku-board', marketId: '5443474', question: m.question, endDate: m.endDate });
+});
+
+test('F7: re-proving warns once per excluded end_date_mismatch leg too', async () => {
+  const e = clone(FX.window_mismatch);
+  e.slug = 'haiku-board';
+  const prior = proveLadder(e, NOW);
+  const { out, lines } = await capture('warn', () => marketShapeFromEvent(e, prior, NOW));
+  assert.equal(out.shape, 'deadline_cdf');
+  const w = lines.filter((l) => l.startsWith('[timing-leg] end_date_mismatch'));
+  assert.equal(w.length, 1);
+  assert.match(w[0], /5443474/);
+});
