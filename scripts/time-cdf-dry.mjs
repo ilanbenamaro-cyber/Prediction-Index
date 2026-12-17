@@ -59,23 +59,29 @@ const noSlug = work.filter((e) => !slugOf(e));
 if (noSlug.length) die(`${noSlug.length} candidate events have no slug in the slim feed`);
 
 const NOW = Date.now();
-const rows = []; const fetchFailures = [];
+const rows = []; const fetchFailures = []; const codeErrors = [];
 let next = 0;
 async function worker() {
   while (next < work.length) {
     const e = work[next++];
+    let full;
+    try { full = await fetchEvent(slugOf(e)); } catch (err) {
+      fetchFailures.push({ slug: slugOf(e), error: String(err?.message ?? err) });
+      continue;
+    }
     try {
-      const full = await fetchEvent(slugOf(e));
       const oldShape = marketShapeFromMarkets(full.markets);
       const proof = proveLadder(full, NOW);
       const { shape: newShape } = marketShapeFromEvent(full, null, NOW);
       rows.push({ slug: slugOf(e), title: full.title ?? e.title ?? slugOf(e), legsFull: full.markets.length, oldShape, newShape, proof, full });
     } catch (err) {
-      fetchFailures.push({ slug: slugOf(e), error: String(err?.message ?? err) });
+      // not a network problem: a throw here is a code bug in the proof / router
+      codeErrors.push({ slug: slugOf(e), error: String(err?.message ?? err) });
     }
   }
 }
 await Promise.all(Array.from({ length: Math.min(concurrency, work.length) }, worker));
+if (codeErrors.length) { console.error(JSON.stringify({ codeErrors }, null, 1)); die(`${codeErrors.length} boards threw in proveLadder/marketShapeFromEvent (code bug, not a fetch failure)`); }
 if (fetchFailures.length) { console.error(JSON.stringify({ fetchFailures }, null, 1)); die(`${fetchFailures.length} full-event fetches failed (a partial walk is not reported as complete)`); }
 
 const proven = rows.filter((r) => r.proof);
@@ -128,4 +134,6 @@ const report = {
 const out = arg('--json');
 if (out) writeFileSync(out, JSON.stringify(report, null, 1));
 console.log(JSON.stringify(report, null, 1));
-if (violations.length) process.exit(1);
+for (const v of violations) console.error(`FAIL violation ${v.slug}: ${v.why}`);
+for (const f of sampleFailures) console.error(`FAIL sample ${f.slug}: ${f.error}`);
+if (violations.length || sampleFailures.length) process.exit(1);
