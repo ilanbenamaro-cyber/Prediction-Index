@@ -31,6 +31,8 @@ function parseDay(question) {
   if (!kw) return null;
   const before = kw[1] === 'before';
   const s = kw[2];
+  // "before the end of X" is ambiguous (which instant is excluded?): doubt rejects, never guesses.
+  if (before && /\bend of\b/.test(s)) return null;
   let y, m, d, exactDay = false, yearOnly = false;
   const eo = s.match(/end of (\d{4})/);
   const mo = s.match(new RegExp(`\\b(${MONTHS.join('|')})\\b\\s*(?:(\\d{1,2})(?:st|nd|rd|th)?(?!\\d))?\\s*,?\\s*(\\d{4})\\b`));

@@ -41,3 +41,9 @@ test('unparsable wording is excluded (abbreviated month, no date, invalid day, y
   assert.deepEqual(legDeadline('by February 30, 2027?', null), { excluded: 'unparsed' });
   assert.deepEqual(legDeadline('by March 31?', null), { excluded: 'unparsed' });
 });
+
+test('"before ... end of" wording is ambiguous and excluded, never guessed', () => {
+  for (const q of ['before the end of 2027?', 'before end of 2027?', 'before the end of March 2027?']) {
+    assert.deepEqual(legDeadline(q, null), { excluded: 'unparsed' }, q);
+  }
+});
