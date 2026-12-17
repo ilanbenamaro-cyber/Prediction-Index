@@ -3,7 +3,7 @@
 // median window, a bid/ask median band, and order breaks. Pure; labels/copy live elsewhere.
 import { pava } from '../stats.js';
 
-const ORDER_BREAK = 0.005; // 0.5 pp on raw probabilities of adjacent priced legs
+const ORDER_BREAK = 0.005; // more than 0.5 pp on raw probabilities of adjacent priced legs (1e-9 float slack at the edge)
 const MEDIAN_AT = 0.5;
 
 const weightOf = (v) => (v != null && v > 0 ? v : 1);
@@ -46,7 +46,7 @@ export function buildTiming(legs, _fetchedAtMs) {
   const breaks = [];
   for (let i = 1; i < priced.length; i++) {
     const gap = rawOf(priced[i - 1]) - rawOf(priced[i]);
-    if (gap > ORDER_BREAK) breaks.push({ earlier: priced[i - 1].id, later: priced[i].id, gap });
+    if (gap > ORDER_BREAK + 1e-9) breaks.push({ earlier: priced[i - 1].id, later: priced[i].id, gap });
   }
   if (breaks.length) out.order_breaks = breaks;
 

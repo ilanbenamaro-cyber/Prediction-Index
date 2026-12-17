@@ -121,3 +121,12 @@ test("two settled 'no' legs and no live priced leg -> legs only", () => {
   assert.equal(t.legs.length, 3);
   for (const k of ['windows', 'median', 'band', 'happened']) assert.equal(k in t, false);
 });
+
+test('F5: a gap of exactly 0.5 pp is not a break even when float puts it a hair above (0.115 - 0.11); 0.6 pp is', () => {
+  assert.ok(0.115 - 0.11 > 0.005); // 0.0050000000000000044: the float edge this guards
+  assert.equal('order_breaks' in buildTiming(ladder([0.115, 0.11]), NOW), false);
+  assert.equal('order_breaks' in buildTiming(ladder([0.105, 0.1]), NOW), false);
+  const t = buildTiming(ladder([0.106, 0.1]), NOW);
+  assert.equal(t.order_breaks.length, 1);
+  near(t.order_breaks[0].gap, 0.006);
+});
