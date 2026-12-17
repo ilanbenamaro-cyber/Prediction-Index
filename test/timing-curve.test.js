@@ -115,3 +115,9 @@ test('legs are returned sorted by deadline', () => {
   const t = buildTiming([leg(2, 0.5), leg(0, 0.1), leg(1, 0.3)], NOW);
   assert.deepEqual(t.legs.map((l) => l.id), ['L0', 'L1', 'L2']);
 });
+
+test("two settled 'no' legs and no live priced leg -> legs only", () => {
+  const t = buildTiming([leg(0, null, { settled: 'no' }), leg(1, null, { settled: 'no' }), leg(2, null)], NOW);
+  assert.equal(t.legs.length, 3);
+  for (const k of ['windows', 'median', 'band', 'happened']) assert.equal(k in t, false);
+});

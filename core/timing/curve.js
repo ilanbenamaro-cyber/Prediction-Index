@@ -55,6 +55,7 @@ export function buildTiming(legs, _fetchedAtMs) {
   priced.forEach((l, i) => { if (l.settled === 'no') start = i; });
   const live = priced.slice(start + 1);
   const F = adj.slice(start + 1);
+  if (live.length === 0) return out; // nothing live to place: legs only
   const windows = [];
   let prevF = 0;
   let prevIso = start >= 0 ? priced[start].deadline.iso : null;
@@ -69,7 +70,7 @@ export function buildTiming(legs, _fetchedAtMs) {
   const mi = medianIndex(F);
   out.median = mi >= F.length ? { beyond_last: true } : { window_index: mi };
 
-  // Median band: needs a bid and an ask on every priced leg (settled-'no' legs are 0/0).
+  // Median band: needs a bid and an ask on every live priced leg (settled-'no' legs are not in `live`).
   const bidOk = live.every((l) => l.bid != null && l.ask != null);
   if (bidOk) {
     const w = live.map((l) => weightOf(l.volume));
