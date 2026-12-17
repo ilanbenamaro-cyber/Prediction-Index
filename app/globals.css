@@ -653,7 +653,11 @@ a:hover { text-decoration: underline; }
   padding: 3px 9px; border-radius: var(--radius); cursor: pointer; letter-spacing: var(--track-label); }
 .cat-more:hover { color: var(--accent-blue); border-color: var(--border-strong); }
 
-/* ── deadline_cdf timing view: bars use the neutral data colour (never green/amber/red, D31) ── */
+/* ── deadline_cdf timing view: bars, movement and tag stay neutral — never green/amber/red (D31 meanings) ── */
+.tl-tag { display: inline-block; font-family: var(--font-mono); font-size: var(--fs-micro); font-weight: 700;
+  letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-muted);
+  border: 1px solid var(--text-muted); border-radius: var(--radius-sm); padding: 0 4px; }
+.tl-move { color: var(--text-muted); }
 .tl-hero { font-size: var(--fs-lg); line-height: var(--lh-tight); overflow-wrap: anywhere; }
 .tl-note { font-size: var(--fs-tiny); margin: var(--sp-2) 0 0; }
 .tl-bars { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-3);

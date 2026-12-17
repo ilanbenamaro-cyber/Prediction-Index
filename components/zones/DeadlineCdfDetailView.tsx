@@ -10,7 +10,7 @@
 // Server component (no client state); canonicalizes raw_inputs server-side for the in-browser verify.
 import Link from 'next/link';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
-import { fmtEastern, displayTitle, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
+import { fmtEastern, displayTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { fmtDay, windowLabel, medianText, bandText, notComparableText, orderBreakItems } from '@/lib/deadline-cdf-format.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
@@ -31,7 +31,8 @@ function MoveBit({ h, deadline, label }: { h: LegMovementHorizon | undefined; de
   if (!h) return null;
   if (h.status === 'collecting') return <span className="faint">{label} collecting ({h.days_have}/{h.days_needed} days)</span>;
   const v = h.by_deadline[deadline] ?? null;
-  return <span className={deltaSign(v)}>{label} {v == null ? '—' : `${fmtDeltaPp(v)} pp`}</span>;
+  // neutral on purpose: the sign is in the text; up/down colours are D31's green/red meanings
+  return <span className="tl-move">{label} {v == null ? '—' : `${fmtDeltaPp(v)} pp`}</span>;
 }
 
 export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges, addControl }: {
@@ -72,7 +73,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {!isFinal && daysToExpiryLabel(asset.resolves) && <span data-field="days-to-expiry"> · {daysToExpiryLabel(asset.resolves)}</span>}
             {asset.market_url && <> · <a href={asset.market_url} target="_blank" rel="noopener">view market ↗</a></>}
-            <> · <span className="cat-tag">TIMING</span></>
+            <> · <span className="tl-tag">TIMING</span></>
           </div>
         </div>
         <div className="detail-head-actions">
