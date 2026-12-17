@@ -9,15 +9,19 @@ been a hosted multi-market product with accounts, watchlists, history, and five 
 `ilanbenamaro-cyber/Prediction-Index` (PUBLIC; the old polymarket-tracker URL redirects). Folder moved into
 ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/polymarket-tracker …`.
 
-## Resume here (updated 2026-12-15)
+## Resume here (updated 2026-12-17)
 
-- **Last done:** **D36** deadline "by" rule merged (PR #37, `17f6c3f`, 2026-12-08 21:08 UTC): 1244/1244 tests, tsc clean,
-  dev gates PASS; snapshot dry scan verifies 287 of 428 live deadline boards (window 172 / by 115), up from 187.
-  `node scripts/verify-edges.mjs --prod` PASSES on 2026-12-15 (30 edges, 2133 anchors). Branches + worktrees cleaned up.
-- **Also live (2026-12-08):** signal record D35 (`verify-scores --prod` PASS) and `/track-record` (checked both sizes);
-  the hourly scorer reads only unscored signals (PR #34): first prod run 13.9 s vs 16.1–20.4 s before.
-- **Next step:** ask the owner which thread is next: the 141 still-gated deadline boards (largest classes in Known debt:
-  two-Yes-path, condition-first, state verbs, R-B date forms) or the time-CDF EPIC. Watch a later `[score]` run `ms` stays flat.
+- **Last done:** **D37 time-CDF phase 1** built on branch `feat/time-cdf` (worktree `.worktrees/time-cdf`, NOT pushed):
+  new market kind `deadline_cdf` for proven "X by date₁…dateₙ" ladders (design `docs/2026-12-time-cdf-design-active.md`,
+  plan + run log `docs/2026-12-time-cdf-plan-active.md`). 1355/1355 tests, tsc clean, `next build` ok; live dry run:
+  242 boards prove (688 curve legs), every shape change is categorical(233)/survival(9) → deadline_cdf.
+- **Next step (release gates, in order):** owner applies migration **0022** on dev → visual check of one proven ladder
+  at 1440×900 + 375×812 (0 console errors) and the order-break edge link (`edge->>eventSlug`) against dev → PR (owner OK)
+  → owner applies 0022 on **prod BEFORE the deploy** (else every proven board 500s on `markets_kind_check`) → check one
+  proven ladder on prod. Dev gates: `verify-edges` only stale-universe FAILs (dev has no cron), `verify-plausibility`
+  output identical to main.
+- **Then:** phase 2 = calibration on ladders (its own design). Earlier option: the 165 gated deadline boards (survey
+  2026-12-17: no edge ≥ $1 since 12-08).
 - **Blockers:** none technical. Owner decisions pending: alert channel for the gates; named outcomes (C7).
 
 ## Stack & deploy
@@ -37,6 +41,12 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 - **Signal record (phase 3, D35):** `/api/score` (`0 * * * *`, `lib/score-run.mjs`, scoring pure in `core/record/`) scores
   every logged edge/calibration signal once all its legs settle, into insert-once `signal_scores` (corrections = new rows
   via `supersedes`; `scripts/record-supersede.mjs`, dry by default); `/track-record` reads it (`lib/record-format.mjs`).
+- **Time-CDF (D37, branch feat/time-cdf):** `core/timing/legs.js` (leg dates, ET end of day) → `proof.js` (largest group
+  verified by `deadlinePairVerified` both ways; sticky proof stored in `derived.timing.basis`, re-proved from the prior
+  record; rolling ladders re-prove from the live batch) → `curve.js` (reverse PAVA, windows, median/band window indices,
+  order breaks > 0.5 pp) → `core/deadline-cdf.js` record (schema 2.2.0, methodology 1.15.0). Routed FIRST by
+  `marketShapeFromEvent` (core/fetch.js); page `components/zones/DeadlineCdfDetailView.tsx`; history headline = adjusted
+  chance by the last curve leg, series cut when the leg changes. Dry run: `node scripts/time-cdf-dry.mjs`.
 - **UI (D31):** `/` Opportunities (`lib/opportunities-format.mjs` pure, `lib/opportunities-read.mjs`,
   `components/opportunities/`), `/markets?m=<event slug>`, `/watchlist?m=`, `/how-it-works`, `/edge/[id]`,
   `/calibration/[marketId]`; `/screener*` and `/?m=` redirect. State lives in the URL (`?open=e:|c:<id>` drawer).
@@ -98,6 +108,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 | D34 | **Calibration direction guard (owner, 2026-12-07; design C8):** YES only in an `over` bin, NO only in an `under` bin, no direction → neither; enforced in `detectCalibration`, the `findCandidates` prefilter and `verify-calibration`'s `checkSignal` (PR #24). | The full-history candidate pass had 2 of 2 signals opposite their bin (asks above the bin's bound inside a wide band, not the bin's bias). |
 | D35 | **Signal record (owner, 2026-12-07; design O1–O8):** counted = tradable at open and ≥ $1; scored at the FIRST logged counted moment (else the anchor, shown as "not counted"), never a later better price; stored write-once; a leg is final when closed and UMA or the oracle (`resolutionStatus`) says resolved with a clean 1/0, else void; no dollar totals; buggy signals stay visible as excluded rows; page behind login. Ledger rulings R1–R14 in the plan. | A track record is only trusted if it can't be cherry-picked or rewritten. |
 | D36 | **Deadline "by" rule (owner, 2026-12-08; design `docs/2026-12-deadline-by-rule-design-review.md`; approach A).** The sentence splitter keeps initials; exactly one `resolve to "Yes" if` per description; a deadline leg also verifies in the `by` form (event verb from an allow-list; state / start / comparison / copula / persistence words in the primary sentence rejected; in every other sentence `on <date>` and persistence up to a date (`stays|keeps|until|through|during|while` … the specified/written date) rejected; "and" before the `by` phrase, persistence connectives and anything off the tail allow-list after `by <END>` rejected). For BOTH forms a "No" override in any non-primary sentence (or after "Yes if" in the primary one) rejects unless it is exactly the default `Otherwise, <this market\|the market\|it> will resolve to "No".`, as does any 50-50 / invalid / void / negatively / refund outcome (tightens D33). Structural R-A (owner, 2026-12-08: token arm only): any sentence naming resolution (`resolv*|resolution|outcome|settle*|void*|refund*|cancel*|annul*|payout`; the primary minus its "Yes if" phrase, both sides) rejects if it carries a non-Yes token (`no|50|fifty|%|void*|invalid*|refund*|cancel*|annul*|n/a|unknown|tie|equal*|split|negativ*`), the default line excepted; a conditional-word arm measured +68 boards lost, not adopted. R-B: `on|at the close/end/start of <date>` covers abbreviated, numeric and ISO dates (by form: every sentence; window form: only this check, on the primary paragraph); persistence to a date is by-form only. A quoted "No" or fifty-fifty rejects in any sentence, resolution word or not (round 3). "must be" paragraphs are event qualifiers; borderline verbs kept (owner). Live 2026-12-08 dry scan: verified boards 187 → 299 of 428 (window 184 / by 115 / none 129), pairs 522 → 900; 11 window boards lost to the No check (6 genuine, 5 "no"-word false positives), 123 gained; dry edges 0; dev gates PASS. R-A/R-B snapshot recount: window 172 / by 115 / none 141 (12 window boards lost to outcome tokens: data-center moratoria / MATCH Act "invalidation", airspace/flights "cancel*", F-35 "cancellation", S&P "%" in a URL). | Most "by <date>" rules prove nesting from the text; a false allow costs more than a gated board, so doubt rejects. |
+| D37 | **Time-CDF phase 1 (owner, 2026-12-17; design `docs/2026-12-time-cdf-design-active.md`, coverage option B).** A deadline ladder gets a timing curve only when nesting is PROVEN from text before any price: the largest group of legs whose every pair passes `deadlinePairVerified` both ways (≥ 2), sticky in the record and re-checked each compute (an edited live leg clears loudly; creation checks fail closed). Leg date = question date 11:59 PM ET (month → last day, year → Dec 31, "before X" → day before; endDate > 2 days off → excluded, logged). No interpolation/extrapolation; "after last date or never" is one lump; order break = raw later < earlier by > 0.5 pp, shown and linked, never hidden; neutral colours only. | A curve on unproven nesting fabricates a distribution (the 5.6 lesson); traders need the timing read the raw view can't give. |
 | D30 | **Two-speed scan with compact chunked universe (owner, after spike).** Universe ≤45 min old or the scan refuses; universe stored gzip+chunks+pointer, cached in memory by version. Edge tables deny-all RLS, service-role only; `edge_events`/`edge_anchors` append-only by REVOKE (0019); anchor = earliest `opened` event; resize baseline = last logged state. | Full scan doesn't fit a minute (≈115 s); one 39 MB row write failed (520). |
 
 ## Hard rules
@@ -180,9 +191,12 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
 - ⚠ Backfill `prices-history` swings: daily |Δ| up to 0.94 (cron max 0.34), e.g. the Senate board flipping
   0.5 ↔ 1.0 in May 2026. Investigate before pre-watch history feeds narration.
 - ⚠ Prod `cron_runs` #72 (2026-09-08 18:00) is a stale `status='started'` orphan from the September outage (history only).
-- ⚠ The time-CDF / competing-vs-cumulative EPIC is unbuilt. Deadline-nested ("hit $X by date₁…ₙ") and
-  threshold-nested boards have no honest serve-path shape (the screener DETECTS deadline-nested ones, gated);
-  `[shape-tripwire]` warns are the instrument. This is the biggest product opportunity found.
+- ⚠ Time-CDF (D37) debt: threshold-nested boards ("1450+/1470+") still have no shape; abbreviated-month / numeric /
+  quarter leg dates are `unparsed`; backfill still classifies with the old router (rows are cut by the reader, so
+  per-leg movement reads "collecting" until 7/30 days of deadline_cdf rows exist); boards resolved before their first
+  compute stay categorical; `resolved_outcome[].threshold` indexes all legs, `raw_inputs` proof legs; validator accepts
+  out-of-range median/band indices (UI guards them); search badge + probe still use the old shape; small copy debts
+  in the view ("sums to 100%" vs rounding, all-settled-No wording). Full list: the PR description.
 - ⚠ The INC 8 live proof (backfill fan-out through the new configured base) awaits its next natural subject.
 - ⚠ Parked: laso unit-collision rung order; `TOUCH_RE` `.some()`; BUCKET_RE requires the literal "between";
   touch `boundLabel` hardcodes `$`; `nullif(lower(email),'')` hook hardening at the next auth migration;
