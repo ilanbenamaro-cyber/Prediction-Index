@@ -67,30 +67,49 @@ these ladders, which needs the phase-1 curve.
 
 ### Routing
 
-`marketShapeFromMarkets` checks for a proven ladder **first**, before touch/bucket/survival:
-the event classifies as family `deadline` via `classifyEventStructure`, **and** every leg's description passes
-`deadlineRulesWindow` (D33 window or D36 by form), **and** every pair passes `deadlinePairVerified` (this carries
-the 10-minute creation rule for the window form). All three, or the board keeps its current route unchanged. This
-also moves proven "hit $X by date" boards off the degenerate survival path.
+The router checks for a proven ladder **first**, before touch/bucket/survival: the event classifies as family
+`deadline` via `classifyEventStructure` (which already requires every leg to pass the D33/D36 rules in one form,
+`structure.rulesWindow`), **and** the legs that form the curve pass `deadlinePairVerified` pairwise in both
+directions (this carries the 10-minute creation rule for the window form). Otherwise the board keeps its current
+route unchanged. Proven bare "hit $X by date" boards move off the degenerate survival path; "reach/dip to $X"
+boards are already `directional_touch` and are only affected if they prove as ladders first.
 
-Needed input: the router must see gamma `description`, `createdAt`, `startDate` per leg. `classifyMarketShape`
-already fetches the gamma event; pass it through. These fields are routing evidence only and do **not** enter
-`raw_inputs` (D2's recipe stays frozen); the record stores the verdict and form in `derived.timing.basis`.
+Which legs form the curve: **OPEN QUESTION for the owner (coverage)**, see the end of this doc.
+
+Signature change (builder-check finding): `marketShapeFromMarkets(markets)` sees only the markets array, but
+`classifyEventStructure` needs the whole gamma event (`id`, `negRisk`, `slug`, per-leg `description`,
+`createdAt`, `startDate`). The router takes the event; `classifyMarketShape`, `lib/compute.mjs` (routing at
+`:117` and the `buildMinimal*` switch at `:315`) and every other caller change with it. These fields are routing
+evidence only and do **not** enter `raw_inputs` (D2's recipe stays frozen).
+
+**Sticky proof (my call).** `classifyEventStructure` keeps only active, open, order-accepting legs, so a leg drops
+out of the proof once its date passes, and a board with < 2 live legs would fall back to another shape mid-life.
+So the proof is taken once, while ≥ 2 legs are live, and stored with the market (`markets` row metadata: the
+proven leg ids, rules form, proven-at time). Later fetches route by the stored proof, re-prove only the live legs
+(a live leg that now fails → the board drops to its old route and the stored proof is cleared, loudly), and keep
+closed/settled proven legs in the curve priced by the `priceLeg` chain (D6). This is what makes `settled`,
+`happened` and history continuity reachable. Legs added to the event after the proof are proven against the
+stored legs before they join.
+
+**Leg dates (my call).** A leg's `deadline` = the date in its question, at 11:59 PM ET; a month-only date means
+the last day of that month, a year-only date means Dec 31 (not `parseByDeadline`'s sort key, which uses day 28
+and is only an ordering key). Cross-check against gamma `endDate`: more than 2 days apart → that leg is left out
+of the curve and the mismatch is logged loudly. "Before <date>" means 11:59 PM ET the day before.
 
 ### Record (`derived`, kind `deadline_cdf`)
 
 - `legs[]` sorted by deadline: `label`, `deadline` (ISO date), `raw_probability`, `adjusted_probability`,
   `volume`, `midpoint_source`, `settled` (omit when false).
-- `adjusted_probability` = weighted PAVA (existing `pava` in `core/stats.js`, volume weights, same floor) forcing
-  F non-decreasing in time. Same machinery as survival, mirrored direction.
+- `adjusted_probability` = weighted PAVA (existing `pava` in `core/stats.js`; weight = volume, 1 when missing or
+  0; no floor) forcing F non-decreasing in time. Same machinery as survival, mirrored direction.
 - `windows[]`: `{ from, to, probability }` — first window from the record's `fetched_at` (or, if the first leg has
   settled, from that leg's date) to deadline 1, then between consecutive deadlines, then
   `{ from: last, to: null, probability: 1 − F(last) }` labelled "after <last date> or never".
 - `median`: `{ window_index }` of the window where adjusted F first reaches ≥ 0.50, or `{ beyond_last: true }`.
   Plus `band`: the same computation on the isotonic best-bid and best-ask curves (as `medianBand` does), each a
   window index; omitted without a two-sided book.
-- `order_breaks[]` (omit when none): adjacent legs where raw later < raw earlier by more than the existing
-  `FLOAT_EPS`; each `{ earlier, later, gap }`. The page links an order break to `/edge/<id>` when a current
+- `order_breaks[]` (omit when none): adjacent legs where raw later < raw earlier by more than **0.5 pp** (my call: below that it is quote noise;
+  `FLOAT_EPS` 1e-9 would flag every stale tick); each `{ earlier, later, gap }`. The page links an order break to `/edge/<id>` when a current
   screener edge exists for the event (lookup by event id, display-side).
 - `happened` (omit when false): any leg settled YES → all later legs are YES; the view says "happened by <date>"
   and shows no forward windows.
@@ -103,7 +122,9 @@ already fetches the gamma event; pass it through. These fields are routing evide
 
 The history entry for this kind stores `legs[]` (raw + adjusted) and `median`. Movement on the page = per-leg
 change in adjusted probability over 7d / 30d and the median window then vs now, read from existing history rows;
-"collecting" when there is not enough history (D16). Backfill (D18, `prices-history` fidelity 1440) works per leg
+"collecting" when there is not enough history (D16). **Watchlist / velocity number (my call):** the chance by
+the last date, adjusted, the same number today's `nested_deadline` headline uses (`lib/market-history.mjs:49`), so
+existing watchlist rows keep a continuous line. Backfill (D18, `prices-history` fidelity 1440) works per leg
 unchanged; confidence stays capped at MEDIUM for reconstructed rows.
 
 ### Page (`/markets?m=` for this kind)
@@ -131,6 +152,18 @@ curve uses the neutral data colour). A how-it-works entry explains the timing vi
   reading.
 - `verify-*` gates touched by records (`verify-plausibility`) still pass on dev; a visual check at 1440×900 and
   375×812 with 0 console errors.
+
+## Open question for the owner: which legs make the curve
+
+Live count 2026-12-17 (read-only): 297 ladders pass the rules text; 44 of them have ≥ $100k volume. The window form
+also needs legs created within 10 minutes of each other (a leg added later has a shorter window, so it is not
+strictly nested with the others).
+
+| Option | Boards | ≥ $100k | What the curve shows |
+|---|---|---|---|
+| A. Every leg must verify against every other | 217 | 11 | all dates, or no curve |
+| B. The largest group of legs that verify together (recommended) | 242 | 23 | most dates (743 of 860 legs); left-out dates listed as "not comparable" with the reason |
+| C. Rules text alone | 297 | 44 | all dates; late-added legs nest only approximately |
 
 ## Left to the builder
 
