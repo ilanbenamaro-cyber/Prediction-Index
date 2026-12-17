@@ -1,6 +1,6 @@
 # Time-CDF ("when will it happen") — design
 
-Status: review · 2026-12-17 · owner approved the approach ("Run with your design") and coverage option B
+Status: active · approved by the owner 2026-12-17 (approach "Run with your design", coverage option B, design "Approve")
 
 ## Intent and why
 
@@ -135,7 +135,7 @@ unchanged; confidence stays capped at MEDIUM for reconstructed rows.
 
 ```
 Ceasefire by…?                                   trust bar (as-of · methodology · sha256)
-Chance it happens by each date          Median: between Mar 31 and Jun 30 (range: Jan 31 – Jun 30)
+Chance it happens by each date          Median: between Jun 30 and Dec 31 (range: Mar 31 – after Dec 31)
   Jan 31  ██░░░░░░░░  8%   (+2 pp 30d)
   Mar 31  ████░░░░░░ 21%
   Jun 30  ███████░░░ 38%
