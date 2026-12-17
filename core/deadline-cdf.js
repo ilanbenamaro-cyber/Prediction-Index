@@ -15,6 +15,7 @@ import { daysUntil } from './confidence.js';
 import { scoreCategoricalConfidence } from './categorical.js';
 import { legDeadline, deadlineFromIso } from './timing/legs.js';
 import { buildTiming } from './timing/curve.js';
+import { fmtDay } from './timing/day.js';
 
 const num = (v) => {
   if (v == null || v === '') return null;
@@ -24,12 +25,12 @@ const num = (v) => {
 
 /** Deterministic one-liner — only claims backed by the computed curve. */
 function buildTimingNarrative(timing) {
-  if (timing.happened) return `Happened by ${timing.happened.by}.`;
+  if (timing.happened) return `Happened by ${fmtDay(timing.happened.by)}.`;
   const w = timing.windows;
   if (!w || !timing.median) return 'Fewer than two legs carry a price, so no timing curve is shown.';
-  if (timing.median.beyond_last) return `Markets price less than 50% by ${w[w.length - 1].from}.`;
+  if (timing.median.beyond_last) return `Markets price less than 50% by ${fmtDay(w[w.length - 1].from)}.`;
   const { from, to } = w[timing.median.window_index];
-  return from == null ? `Markets put the median before ${to}.` : `Markets put the median between ${from} and ${to}.`;
+  return from == null ? `Markets put the median before ${fmtDay(to)}.` : `Markets put the median between ${fmtDay(from)} and ${fmtDay(to)}.`;
 }
 
 export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecycle = null, proof, freshnessThresholdHours = undefined) {
