@@ -16,7 +16,7 @@ import { AddToWatchlist, type Membership } from './AddToWatchlist';
 import { ShapeNotice } from './ShapeNotice';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { after } from 'next/server';
-import { readHistoryLean, deriveLegMovement, headlineValue, deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves, deriveChartSeries, deriveTouchSeries, deriveCategoricalSeries, headlineChange, latestSnapshotWindow, deriveReliabilityTrend, readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
+import { readHistoryLean, deriveLegMovement, headlineValue, deadlineCdfSegment, deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves, deriveChartSeries, deriveTouchSeries, deriveCategoricalSeries, headlineChange, latestSnapshotWindow, deriveReliabilityTrend, readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
 import { triggerBackfill } from '@/lib/trigger-backfill.mjs';
 import { readDeadlineEdgesForEvent } from '@/lib/edge-read.mjs';
 import { unitFromLadder, fmtMoney, fmtRange, fmtEastern, impliedMedianLabel, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, synthesizeSignals, platformLabel } from '@/lib/format-detail.mjs';
@@ -117,7 +117,8 @@ export async function DetailData({ id }: { id: string }) {
   const hist: HistoryUI = {
     velocity: deriveVelocity(rows) as VelocityResult,
     dispersion: deriveDispersion(rows) as DispersionResult,
-    points: rows.map((r) => ({ date: r.snapshot_date, value: headlineValue(r) as number })).filter((p) => p.value != null),
+    // deadline_cdf: only the trailing comparable run (no survival $ rows, no flip onto another leg) — F1/F2.
+    points: (deadlineCdfSegment(rows) as HistoryRow[]).map((r) => ({ date: r.snapshot_date, value: headlineValue(r) as number })).filter((p) => p.value != null),
     kind: chartKind,
     // Multi-line chart series, built server-side from the lean rows; only {date,value}[] per line
     // ships to the client. Ladders: per-threshold P(>X) + median/mean (dual-axis, v1 ITEM 7) + the

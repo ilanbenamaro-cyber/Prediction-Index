@@ -3,7 +3,7 @@
 // categorical boards use (their longest-horizon RAW probability), so velocity stays one series across a kind flip.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHistoryRow, headlineValue, linregSlope, deriveVelocity } from '../lib/market-history.mjs';
+import { buildHistoryRow, headlineValue, linregSlope, deriveVelocity, detectJumps, headlineChange, deadlineCdfSegment, leanSelect, leanHistoryRow } from '../lib/market-history.mjs';
 import { headlineDisplay } from '../lib/market-scan.mjs';
 
 const leg = (label, deadline, raw, adj) => ({
@@ -65,6 +65,12 @@ test('kind flip: nested categorical then deadline_cdf is one continuous series',
   assert.deepEqual(rows.map((r) => r.dominant_prob), [0.50, 0.51, 0.52, 0.53, 0.54]);
   const pts = rows.map((r, i) => ({ x: i, y: headlineValue(r) }));
   assert.ok(Math.abs(linregSlope(pts) - 0.01) < 1e-9);
+  // F2: same last leg ('Dec 31') on both sides of the flip → one series end to end
+  assert.equal(deadlineCdfSegment(rows).length, 5);
+  assert.equal(detectJumps(rows).hasRecentJump, false);
+  const v = deriveVelocity([...rows, ...[0.55, 0.56].map((a, k) => rowOf(5 + k, cdfAt(a)))]);
+  assert.equal(v.status, 'ok');
+  assert.equal(v.days_have, 7);
 });
 
 test('kind flip deadline_cdf -> categorical -> deadline_cdf still yields one velocity series', () => {
@@ -78,4 +84,60 @@ test('kind flip deadline_cdf -> categorical -> deadline_cdf still yields one vel
   assert.equal(v.days_have, 7);           // all seven rows, none dropped at the flips
   assert.ok(Math.abs(v.slope - 0.01 / dayMs * dayMs) < 1e-9);
   assert.equal(v.trend, 'rising');
+});
+
+// ── final review F1/F2: only the comparable trailing run feeds a deadline_cdf page ───────────
+
+const survivalRow = (i, median) => ({ snapshot_date: dateAt(i), snapshot_hour: 0, source: 'backfill', kind: 'survival', implied_median: median });
+
+test('F1: N survival ($) rows then M deadline_cdf rows → only the M cdf rows are used (no $ values, no jump)', () => {
+  const rows = [...[150000, 151000, 152000, 153000].map((m, i) => survivalRow(i, m)),
+    ...[0.40, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46].map((a, k) => rowOf(4 + k, cdfAt(a)))];
+  const seg = deadlineCdfSegment(rows);
+  assert.deepEqual(seg.map((r) => r.kind), Array(7).fill('deadline_cdf'));
+  assert.ok(seg.every((r) => headlineValue(r) < 1));
+  assert.equal(detectJumps(rows).hasRecentJump, false);
+  const v = deriveVelocity(rows);
+  assert.equal(v.status, 'ok');
+  assert.equal(v.days_have, 7);
+  assert.equal(v.trend, 'rising');
+  assert.ok(Math.abs(v.change - 0.06) < 1e-9);
+  assert.ok(Math.abs(headlineChange(rows, 30) - 0.06) < 1e-9); // the nearest prior is the first cdf row, never a $ row
+});
+
+test('F1: N nested categorical rows then M deadline_cdf rows on the same last leg → N+M used', () => {
+  const rows = [nested(0.40), nested(0.41), nested(0.42), cdfAt(0.43), cdfAt(0.44), cdfAt(0.45), cdfAt(0.46)].map((r, i) => rowOf(i, r));
+  assert.equal(deadlineCdfSegment(rows).length, 7);
+  assert.equal(deriveVelocity(rows).days_have, 7);
+});
+
+test('F1: a non-nested (exclusive) categorical row before the cdf run is cut', () => {
+  const excl = { snapshot: { source: {}, derived: { kind: 'categorical', dominant_outcome: 'Dec 31', dominant_prob: 0.4 } } };
+  const rows = [excl, cdfAt(0.43), cdfAt(0.44)].map((r, i) => rowOf(i, r));
+  assert.equal(deadlineCdfSegment(rows).length, 2);
+});
+
+test('F1: a market whose latest row is not deadline_cdf is untouched', () => {
+  const rows = [...[0.4, 0.41].map((a, i) => rowOf(i, cdfAt(a))), survivalRow(2, 150000)];
+  assert.equal(deadlineCdfSegment(rows), rows);
+});
+
+test('F2: nested → cdf with a DIFFERENT last leg → a cut: no jump, velocity uses only the cdf run', () => {
+  // nested headline 'Dec 31' at 0.70; the cdf headline is a different (earlier) last curve leg at 0.30
+  const cdfOther = (adj) => cdfRecord([leg('A', '2027-04-01T03:59:00Z', 0.1, 0.1), leg('June 30', '2027-07-01T03:59:00Z', adj, adj)]);
+  const recs = [nested(0.70), nested(0.70), nested(0.70), nested(0.70), cdfOther(0.30), cdfOther(0.31), cdfOther(0.32)];
+  const rows = recs.map((r, i) => rowOf(i, r));
+  assert.equal(deadlineCdfSegment(rows).length, 3);
+  assert.equal(detectJumps(rows).hasRecentJump, false);
+  const v = deriveVelocity(rows);
+  assert.equal(v.status, 'collecting');
+  assert.equal(v.days_have, 3);
+});
+
+test('F1: the deadline_cdf lean read projects exclusivity, so nested categorical rows can join the run', () => {
+  assert.match(leanSelect('deadline_cdf'), /exclusivity:record->snapshot->derived->exclusivity/);
+  const r = leanHistoryRow({ snapshot_date: dateAt(0), kind: 'categorical', dominant_outcome: 'Dec 31', dominant_prob: 0.4,
+    exclusivity: { verdict: 'nested_deadline' }, legs: null });
+  const rows = [r, rowOf(1, cdfAt(0.41))];
+  assert.equal(deadlineCdfSegment(rows).length, 2);
 });
