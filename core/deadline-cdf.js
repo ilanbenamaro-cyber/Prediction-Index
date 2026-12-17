@@ -80,7 +80,12 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     ...(timing.order_breaks ? { order_breaks: timing.order_breaks } : {}),
     ...(timing.happened ? { happened: timing.happened } : {}),
     ...(notComparable.length ? { not_comparable: notComparable } : {}),
-    timing: { basis: { ...proof, legs_priced: legsPriced, legs_total: curveLegs.length } },
+    // The sticky proof read back by the next compute (lib/compute.mjs priorProofOf). not_comparable is NOT stored
+    // here: reproveLadder recomputes it, and derived.not_comparable is its one (labelled) copy.
+    timing: { basis: {
+      rules_form: proof.rules_form, proven_at: proof.proven_at, curve_legs: proof.curve_legs,
+      legs_priced: legsPriced, legs_total: curveLegs.length,
+    } },
     total_volume: live.total_volume ?? 0,
     confidence,
     narrative: buildTimingNarrative(timing),

@@ -579,9 +579,32 @@
                     "properties": {
                       "basis": {
                         "type": "object",
-                        "required": ["rules_form", "legs_priced", "legs_total"],
+                        "required": ["rules_form", "proven_at", "curve_legs", "legs_priced", "legs_total"],
                         "properties": {
                           "rules_form": { "type": "string", "enum": ["window", "by"] },
+                          "proven_at": { "type": "string", "minLength": 1 },
+                          "curve_legs": {
+                            "type": "array",
+                            "minItems": 2,
+                            "items": {
+                              "type": "object",
+                              "required": ["id", "deadline", "created"],
+                              "properties": {
+                                "id": { "type": "string" },
+                                "deadline": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                                "created": {
+                                  "oneOf": [
+                                    { "type": "null" },
+                                    {
+                                      "type": "object",
+                                      "required": ["lo", "hi"],
+                                      "properties": { "lo": { "type": "number" }, "hi": { "type": "number" } }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
                           "legs_priced": { "type": "integer", "minimum": 0 },
                           "legs_total": { "type": "integer", "minimum": 0 }
                         }

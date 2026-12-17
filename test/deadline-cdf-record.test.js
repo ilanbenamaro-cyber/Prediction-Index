@@ -60,7 +60,8 @@ test('record passes validateRecord and carries schema 2.2.0 / methodology 1.15.0
   assert.equal(d.legs[0].raw_probability, 0.08);
   assert.equal(typeof d.legs[0].adjusted_probability, 'number');
   assert.equal('settled' in d.legs[0], false);
-  assert.deepEqual(d.timing.basis, { ...proofFor(), legs_priced: 4, legs_total: 4 });
+  const { not_comparable: _nc, ...proofFields } = proofFor();
+  assert.deepEqual(d.timing.basis, { ...proofFields, legs_priced: 4, legs_total: 4 }); // not_comparable lives once, in derived
   assert.equal(d.assumptions_version, undefined);
   assert.equal(rec.assumptions_version, null);
 });
@@ -97,6 +98,7 @@ test('not_comparable: absent when empty, present with labels when the proof list
   const extra = [{ label: 'Odd leg', prob: 0.3, volume: 5, question: 'Will X happen in 2027?', market_id: 'z9', settled: null }];
   const rec = build(liveFixture({ extraOutcomes: extra }), proofFor(4, { not_comparable: [{ id: 'z9', reason: 'created_apart' }] }));
   assert.deepEqual(rec.snapshot.derived.not_comparable, [{ id: 'z9', label: 'Odd leg', reason: 'created_apart' }]);
+  assert.equal('not_comparable' in rec.snapshot.derived.timing.basis, false);
   assert.doesNotThrow(() => validateRecord(rec));
 });
 

@@ -15,6 +15,9 @@ import { parseBucketLeg, buildPmfLadder } from './bucket.js';
 import { parseTouchLeg, impliedRange } from './touch.js';
 import { settledYesStr } from './settlement.js';
 import { deriveUnit } from './money.js';
+// Cycle note: timing/proof.js (via edges/structure.js) imports this module back; safe because both sides use only
+// hoisted function declarations at call time, never at module evaluation.
+import { proveLadder, reproveLadder } from './timing/proof.js';
 
 const EVENT_SLUG = 'spacex-ipo-closing-market-cap-above';
 export const ENDPOINTS = {
@@ -473,9 +476,43 @@ export function marketShapeFromMarkets(markets) {
 
 /** Fine shape from a slug. One gamma GET, no threshold parsing. */
 export async function classifyMarketShape(slug) {
+  return marketShapeFromMarkets((await fetchEvent(slug)).markets);
+}
+
+/** The FULL gamma event for a slug (/events?slug=, closed legs included) — the input contract of
+ *  timing/proof.js. One gamma GET. */
+export async function fetchEvent(slug) {
   const events = await fetchJson(gammaUrl(slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
-  return marketShapeFromMarkets(events[0].markets);
+  return events[0];
+}
+
+/**
+ * Compute routing from the whole gamma event: { shape, proof? }. A proven deadline ladder is tried FIRST,
+ * before touch/bucket/survival/categorical; anything else gets exactly marketShapeFromMarkets(event.markets).
+ *   priorProof — the Proof stored in the prior record (sticky): re-proven, never proven afresh; a cleared
+ *                re-proof drops the board to its old route with one loud `[timing-proof] cleared` warn.
+ * A proof that throws (a code bug in the safety assertion) is logged loudly and treated as not proven, so one
+ * board can never break compute. The proof is routing evidence only: it never enters raw_inputs (D2).
+ */
+export function marketShapeFromEvent(event, priorProof = null, now = Date.now()) {
+  const markets = event?.markets;
+  if (Array.isArray(markets) && markets.length >= 2) {
+    const slug = event.slug ?? null;
+    try {
+      if (priorProof) {
+        const r = reproveLadder(event, priorProof, now);
+        if (r.proof) return { shape: 'deadline_cdf', proof: r.proof };
+        console.warn('[timing-proof] cleared', JSON.stringify({ slug, reason: r.cleared }));
+      } else {
+        const proof = proveLadder(event, now);
+        if (proof) return { shape: 'deadline_cdf', proof };
+      }
+    } catch (err) {
+      console.error('[timing-proof] error', JSON.stringify({ slug, error: err?.message ?? String(err) }));
+    }
+  }
+  return { shape: marketShapeFromMarkets(markets) };
 }
 
 /** The single Yes/No market's metadata — NO threshold parsing (the binary question
@@ -898,23 +935,26 @@ export async function fetchCategoricalMeta(config) {
   const ev = events[0];
   const all = Array.isArray(ev.markets) ? ev.markets : [];
   if (all.length < 2) throw new Error(`Categorical event ${config.event_slug} has <2 outcomes`);
-  const legs = all.map((m) => {
-    const ids = parseClobTokenIds(m);
-    if (!ids) return null; // untraded/placeholder outcome (no order book) — skip, don't crash on ids[0]
-    return {
-      label: (m.groupItemTitle != null && String(m.groupItemTitle).trim()) || m.question,
-      // question + per-leg endDate feed the EXCLUSIVITY assessment (core/categorical.js
-      // assessExclusivity — 5.6 guard). SUPPLEMENTARY: never in raw_inputs, never hashed.
-      question: m.question ?? null,
-      leg_end_date: m.endDate ?? null,
-      token_id: ids[0], // YES
-      volume: m.volume != null ? Number(m.volume) : null,
-      ...legWindowed(m), // windowed volume — supplementary, never hashed
-      closed: m.closed === true, active: m.active !== false, accepting_orders: m.acceptingOrders !== false,
-      uma_resolution_status: m.umaResolutionStatus ?? null, outcomes: m.outcomes ?? null, outcome_prices: m.outcomePrices ?? null,
-    };
-  }).filter(Boolean);
+  const legs = all.map(categoricalLeg).filter(Boolean);
   return { title: ev.title ?? config.event_slug, end_date: ev.endDate ?? null, legs };
+}
+
+/** One gamma market → a categorical leg (YES token + resolution signals), or null when it has no order book. */
+function categoricalLeg(m) {
+  const ids = parseClobTokenIds(m);
+  if (!ids) return null; // untraded/placeholder outcome (no order book) — skip, don't crash on ids[0]
+  return {
+    label: (m.groupItemTitle != null && String(m.groupItemTitle).trim()) || m.question,
+    // question + per-leg endDate feed the EXCLUSIVITY assessment (core/categorical.js
+    // assessExclusivity — 5.6 guard). SUPPLEMENTARY: never in raw_inputs, never hashed.
+    question: m.question ?? null,
+    leg_end_date: m.endDate ?? null,
+    token_id: ids[0], // YES
+    volume: m.volume != null ? Number(m.volume) : null,
+    ...legWindowed(m), // windowed volume — supplementary, never hashed
+    closed: m.closed === true, active: m.active !== false, accepting_orders: m.acceptingOrders !== false,
+    uma_resolution_status: m.umaResolutionStatus ?? null, outcomes: m.outcomes ?? null, outcome_prices: m.outcomePrices ?? null,
+  };
 }
 
 /** Gamma-only lifecycle signal for a categorical market (no CLOB; threshold = leg index). */
@@ -935,6 +975,13 @@ export async function fetchCategoricalStatus(config) {
 export async function fetchCategoricalSnapshot(config) {
   const fetchedAt = new Date().toISOString();
   const meta = await fetchCategoricalMeta(config);
+  return priceCategoricalMeta(meta, config.event_slug, fetchedAt);
+}
+
+/** The pricing half of fetchCategoricalSnapshot (CLOB only): meta legs → the snapshot shape.
+ *  minOutcomes: fewest priced outcomes before it throws (categorical needs 2; a deadline ladder keeps 1). */
+async function priceCategoricalMeta(meta, slug, fetchedAt, minOutcomes = 2) {
+  const config = { event_slug: slug };
   const tokens = meta.legs.map((l) => l.token_id);
 
   const midRaw = await fetchJson(ENDPOINTS.midpoints, {
@@ -970,7 +1017,7 @@ export async function fetchCategoricalSnapshot(config) {
     outcomes.push({ label: r.l.label, prob: parseFloat(midpoint), volume: r.l.volume, midpoint_source: source, best_bid, best_ask,
       question: r.l.question ?? null, leg_end_date: r.l.leg_end_date ?? null }); // 5.6 guard inputs (supplementary)
   });
-  if (outcomes.length < 2) throw new Error(`No usable prices for categorical event ${config.event_slug}`);
+  if (outcomes.length < minOutcomes) throw new Error(`No usable prices for categorical event ${config.event_slug}`);
 
   return {
     fetched_at: fetchedAt,
@@ -991,6 +1038,43 @@ export async function fetchCategoricalSnapshot(config) {
       skippedCount: skippedThresholds.length, skippedThresholds,
     },
   };
+}
+
+// ── DEADLINE LADDER (deadline_cdf) ───────────────────────────────────────────────────────────
+// Same legs, same priceLeg chain and raw_inputs recipe as categorical (D2, D4–D6); only the legs the proof
+// names (curve + not_comparable) are priced. Each outcome also carries supplementary market_id and settled
+// (R10) — never copied into raw_inputs.
+
+/** Pure: the full gamma event + its Proof → { title, end_date, legs (proof legs, each with market_id), all_legs,
+ *  proof }. all_legs = every event leg with an order book (the lifecycle classifier's input, as categorical). */
+export function deadlineCdfMetaFromEvent(event, proof) {
+  const markets = Array.isArray(event?.markets) ? event.markets : [];
+  const ids = new Set([...proof.curve_legs.map((c) => String(c.id)), ...(proof.not_comparable ?? []).map((n) => String(n.id))]);
+  const legOf = (m) => { const l = categoricalLeg(m); return l && { ...l, market_id: String(m.id) }; };
+  return {
+    title: event?.title ?? event?.slug ?? null,
+    end_date: event?.endDate ?? null,
+    legs: markets.filter((m) => ids.has(String(m.id))).map(legOf).filter(Boolean),
+    all_legs: markets.map(legOf).filter(Boolean),
+    proof,
+  };
+}
+
+/** A leg's settled side as priceLeg's chain sees it: settled price 1 → 'yes', 0 → 'no', else null. */
+export function settledSide(midpointSource, midpoint) {
+  if (midpointSource !== 'resolved_settlement') return null;
+  const p = Number(midpoint);
+  return p === 1 ? 'yes' : p === 0 ? 'no' : null;
+}
+
+/** Live snapshot for a proven ladder (fetchCategoricalSnapshot shape; outcomes carry market_id + settled). */
+export async function fetchDeadlineCdfSnapshot(meta, slug) {
+  const live = await priceCategoricalMeta(meta, slug, new Date().toISOString(), 1);
+  live.outcomes.forEach((o, k) => {
+    o.market_id = meta.legs[live.raw_inputs[k].threshold].market_id;
+    o.settled = settledSide(o.midpoint_source, live.raw_inputs[k].midpoint);
+  });
+  return live;
 }
 
 /**
