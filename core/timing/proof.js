@@ -6,11 +6,16 @@
 // The Proof is plain JSON: the record stores it (derived.timing.basis) and hands it back as `prior`, so a
 // proven board stays proven (sticky) until a live curve leg stops verifying — reproveLadder then says why.
 //
-//   Proof = { rules_form: 'window'|'by', proven_at: ISO, curve_legs: gamma market ids (deadline order),
+// Input contract: `event` is the FULL gamma event (/events?slug=, closed legs included), not the slim universe
+// feed. The stored per-leg evidence (deadline, created range) is what later joins are checked against, so a
+// closed leg that has dropped out of the event still constrains new legs.
+//
+//   Proof = { rules_form: 'window'|'by', proven_at: ISO,
+//             curve_legs: [{ id: gamma market id, deadline: 'YYYY-MM-DD', created: { lo, hi } | null }] (deadline order),
 //             not_comparable: [{ id, reason: 'created_apart'|'end_date_mismatch'|'unparsed' }] }
 
-import { classifyEventStructure, deadlineRulesForm, legCreatedRange } from '../edges/structure.js';
-import { deadlinePairVerified } from '../edges/detect.js';
+import { classifyEventStructure, deadlineRulesForm, deadlineWindowEnd, legCreatedRange } from '../edges/structure.js';
+import { deadlinePairVerified, DEADLINE_CREATION_TOLERANCE_MS as TOL } from '../edges/detect.js';
 import { parseClobTokenIds } from '../fetch.js';
 import { legDeadline } from './legs.js';
 
@@ -20,6 +25,15 @@ const liveMarkets = (event) => (Array.isArray(event?.markets) ? event.markets : 
 const usable = (s) => s && s.family === 'deadline' && s.rulesWindow === true;
 const sub = (event, markets) => ({ id: event.id, negRisk: event.negRisk, markets });
 const both = (s, a, b) => deadlinePairVerified(s, a, b) && deadlinePairVerified(s, b, a);
+const entry = (id, iso, range) => ({ id, deadline: iso, created: range ? { lo: range.lo, hi: range.hi } : null });
+const WRITTEN_END = /^[A-Za-z]+ \d{1,2}(?:st|nd|rd|th)?,? \d{4}$/;
+
+// classifyEventStructure's own yes/no outcome test (not exported): a curve leg that fails it is silently dropped there.
+function yesNo(m) {
+  let o = m.outcomes;
+  try { if (typeof o === 'string') o = JSON.parse(o); } catch { return false; }
+  return Array.isArray(o) && o.length === 2 && String(o[0]).toLowerCase() === 'yes' && String(o[1]).toLowerCase() === 'no';
+}
 
 /** The event's ladder proof, or null when no group of >= 2 verified legs exists. */
 export function proveLadder(event, now) {
@@ -35,28 +49,34 @@ export function proveLadder(event, now) {
     const id = String(leg.marketId);
     const dl = legDeadline(leg.question, leg.endDate);
     if (dl.excluded) { notComparable.push({ id, reason: dl.excluded }); continue; }
-    cands.push({ id, leg, ms: dl.ms, volume: Number(byId.get(id)?.volumeNum) || 0 });
+    cands.push({ id, leg, iso: dl.iso, ms: dl.ms, volume: Number(byId.get(id)?.volumeNum) || 0 });
   }
   cands.sort((a, b) => a.ms - b.ms);
 
+  // Exact search: per anchor (the group's earliest-created leg), every leg whose created range fits within the
+  // tolerance from the anchor's start; one maximal group per anchor. Legs without a creation range never verify.
   let best = null;
-  for (const seed of cands) {
-    const group = [seed];
-    for (const c of cands) if (c !== seed && group.every((g) => both(s, g.leg, c.leg))) group.push(c);
-    const score = { size: group.length, volume: group.reduce((t, g) => t + g.volume, 0),
-      created: Math.min(...group.map((g) => g.leg.createdLo)) };
+  for (const anchor of cands) {
+    if (!Number.isFinite(anchor.leg.createdLo)) continue;
+    const group = cands.filter((c) => Number.isFinite(c.leg.createdLo) && c.leg.createdLo >= anchor.leg.createdLo
+      && c.leg.createdHi <= anchor.leg.createdLo + TOL);
+    const score = { size: group.length, volume: group.reduce((t, g) => t + g.volume, 0), created: anchor.leg.createdLo };
     if (!best || score.size > best.score.size
       || (score.size === best.score.size && (score.volume > best.score.volume
         || (score.volume === best.score.volume && score.created < best.score.created)))) best = { group, score };
   }
   if (!best || best.group.length < 2) return null;
+  // tie the result to the audited check
+  for (let i = 0; i < best.group.length; i++) for (let j = i + 1; j < best.group.length; j++) {
+    if (!both(s, best.group[i].leg, best.group[j].leg)) throw new Error('proveLadder: chosen group failed deadlinePairVerified');
+  }
 
   const inCurve = new Set(best.group.map((g) => g.id));
   for (const c of cands) if (!inCurve.has(c.id)) notComparable.push({ id: c.id, reason: 'created_apart' });
   return {
     rules_form: form,
     proven_at: new Date(now).toISOString(),
-    curve_legs: best.group.sort((a, b) => a.ms - b.ms).map((g) => g.id),
+    curve_legs: best.group.map((g) => entry(g.id, g.iso, { lo: g.leg.createdLo, hi: g.leg.createdHi })),
     not_comparable: notComparable,
   };
 }
@@ -64,34 +84,45 @@ export function proveLadder(event, now) {
 /**
  * Re-check a stored proof against the live event: { proof } (curve kept, new legs joined or listed as
  * not_comparable) or { cleared: reason } when a live curve leg no longer verifies. Only live curve legs are
- * re-checked; closed ones stay as proven. A new leg joins only if it verifies against every curve leg we can
- * see (live or closed). A leg whose text/rules the classifier cannot read is 'unparsed'.
+ * re-checked (rules form and END, deadline, creation range unchanged from the stored evidence, still classified);
+ * closed ones stay as proven. A new leg joins only if its creation range fits the tolerance with EVERY stored
+ * curve leg (stored evidence, so closed legs gone from the event still count), its deadline is new, and it
+ * verifies both ways against every live curve leg. A leg the classifier cannot read is 'unparsed'.
  */
 export function reproveLadder(event, prior, now) {
   const markets = Array.isArray(event?.markets) ? event.markets : [];
-  const byId = new Map(markets.map((m) => [String(m.id), m]));
-  const curve = new Set(prior.curve_legs);
+  const curve = new Map(prior.curve_legs.map((c) => [c.id, c]));
   const liveAll = liveMarkets(event);
   const liveCurve = liveAll.filter((m) => curve.has(String(m.id)));
 
   for (const m of liveCurve) {
-    const id = String(m.id);
+    const id = String(m.id), stored = curve.get(id);
     if (deadlineRulesForm(m.description) !== prior.rules_form) return { cleared: `leg ${id} rules no longer verify` };
     const dl = legDeadline(m.question, m.endDate);
     if (dl.excluded) return { cleared: `leg ${id} ${dl.excluded}` };
+    if (dl.iso !== stored.deadline) return { cleared: `leg ${id} deadline changed ${stored.deadline} -> ${dl.iso}` };
+    const end = deadlineWindowEnd(m.description);
+    if (WRITTEN_END.test(end ?? '') && legDeadline(`by ${end}`, null).iso !== dl.iso) return { cleared: `leg ${id} rules end date is not its own deadline` };
+    if (!yesNo(m)) return { cleared: `leg ${id} is no longer a Yes/No market` };
+    const r = legCreatedRange(m);
+    if (stored.created && (!r || r.lo !== stored.created.lo || r.hi !== stored.created.hi)) return { cleared: `leg ${id} creation time changed` };
   }
+  let liveStructure = null;
   if (liveCurve.length >= 2) {
-    const s = classifyEventStructure(sub(event, liveCurve));
+    liveStructure = classifyEventStructure(sub(event, liveCurve));
     const ids = liveCurve.map((m) => String(m.id)).join(',');
-    if (!usable(s)) return { cleared: `legs ${ids} no longer classify as a verified ladder` };
-    for (let i = 0; i < s.legs.length; i++) for (let j = i + 1; j < s.legs.length; j++) {
-      if (!both(s, s.legs[i], s.legs[j])) return { cleared: `legs ${s.legs[i].marketId},${s.legs[j].marketId} no longer verify together` };
+    if (!usable(liveStructure)) return { cleared: `legs ${ids} no longer classify as a verified ladder` };
+    const kept = new Set(liveStructure.legs.map((l) => String(l.marketId)));
+    const dropped = liveCurve.map((m) => String(m.id)).filter((id) => !kept.has(id));
+    if (dropped.length) return { cleared: `leg ${dropped.join(',')} dropped by classification` };
+    const L = liveStructure.legs;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      if (!both(liveStructure, L[i], L[j])) return { cleared: `legs ${L[i].marketId},${L[j].marketId} no longer verify together` };
     }
   }
 
   // Candidates: live legs outside the curve, in deadline order so an added leg is checked against earlier additions.
-  const members = new Map(); // id -> created range, every curve leg we can see
-  for (const id of prior.curve_legs) { const r = legCreatedRange(byId.get(id)); if (r) members.set(id, r); }
+  const members = prior.curve_legs.map((c) => ({ ...c }));
   const notComparable = [];
   const added = [];
   const cands = [];
@@ -100,7 +131,7 @@ export function reproveLadder(event, prior, now) {
     if (curve.has(id)) continue;
     const dl = legDeadline(m.question, m.endDate);
     if (dl.excluded) notComparable.push({ id, reason: dl.excluded });
-    else cands.push({ m, id, ms: dl.ms });
+    else cands.push({ m, id, iso: dl.iso, ms: dl.ms });
   }
   cands.sort((a, b) => a.ms - b.ms);
   for (const c of cands) {
@@ -108,25 +139,21 @@ export function reproveLadder(event, prior, now) {
     const s = anchors.length ? classifyEventStructure(sub(event, [...anchors, c.m])) : null;
     const leg = usable(s) && deadlineRulesForm(c.m.description) === prior.rules_form
       ? s.legs.find((l) => String(l.marketId) === c.id) : null;
-    if (!leg) { notComparable.push({ id: c.id, reason: 'unparsed' }); continue; }
-    const ok = [...members.values()].every((r) => deadlinePairVerified(s, { createdLo: r.lo, createdHi: r.hi }, leg)
-      && deadlinePairVerified(s, leg, { createdLo: r.lo, createdHi: r.hi }));
-    if (!ok) { notComparable.push({ id: c.id, reason: 'created_apart' }); continue; }
+    if (!leg || members.some((x) => x.deadline === c.iso)) { notComparable.push({ id: c.id, reason: 'unparsed' }); continue; }
+    const r = legCreatedRange(c.m);
+    const fits = r && members.every((x) => !x.created
+      || Math.max(x.created.hi, r.hi) - Math.min(x.created.lo, r.lo) <= TOL);
+    const liveOk = s.legs.every((l) => l === leg || !anchors.some((a) => String(a.id) === String(l.marketId))
+      || both(s, l, leg));
+    if (!fits || !liveOk) { notComparable.push({ id: c.id, reason: 'created_apart' }); continue; }
     added.push(c);
-    members.set(c.id, { lo: leg.createdLo, hi: leg.createdHi });
+    members.push(entry(c.id, c.iso, r));
   }
 
-  // Insert additions by deadline among the stored order (closed legs may have no readable date; they keep place).
-  const msOf = (id) => { const m = byId.get(id); const d = m ? legDeadline(m.question, m.endDate) : null; return d?.ms ?? null; };
-  const curveLegs = [...prior.curve_legs];
-  for (const a of added) {
-    const at = curveLegs.findIndex((id) => { const t = msOf(id); return t != null && t > a.ms; });
-    if (at < 0) curveLegs.push(a.id); else curveLegs.splice(at, 0, a.id);
-  }
   return { proof: {
     rules_form: prior.rules_form,
     proven_at: added.length ? new Date(now).toISOString() : prior.proven_at,
-    curve_legs: curveLegs,
+    curve_legs: members.sort((a, b) => (a.deadline < b.deadline ? -1 : a.deadline > b.deadline ? 1 : 0)),
     not_comparable: notComparable,
   } };
 }
