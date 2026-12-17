@@ -11,18 +11,16 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 
 ## Resume here (updated 2026-12-17)
 
-- **Last done:** **D37 time-CDF phase 1** built on branch `feat/time-cdf` (worktree `.worktrees/time-cdf`, NOT pushed):
-  new market kind `deadline_cdf` for proven "X by date₁…dateₙ" ladders (design `docs/2026-12-time-cdf-design-active.md`,
-  plan + run log `docs/2026-12-time-cdf-plan-active.md`). 1355/1355 tests, tsc clean, `next build` ok; live dry run:
-  242 boards prove (688 curve legs), every shape change is categorical(233)/survival(9) → deadline_cdf.
-- **Next step (release gates, in order):** owner applies migration **0022** on dev → visual check of one proven ladder
-  at 1440×900 + 375×812 (0 console errors) and the order-break edge link (`edge->>eventSlug`) against dev → PR (owner OK)
-  → owner applies 0022 on **prod BEFORE the deploy** (else every proven board 500s on `markets_kind_check`) → check one
-  proven ladder on prod. Dev gates: `verify-edges` only stale-universe FAILs (dev has no cron), `verify-plausibility`
-  output identical to main.
-- **Then:** phase 2 = calibration on ladders (its own design). Earlier option: the 165 gated deadline boards (survey
-  2026-12-17: no edge ≥ $1 since 12-08).
+- **Last done:** **D37 time-CDF phase 1 is live on prod** (PR #39 merged `22d7185`, deployed 2026-12-17 23:36 UTC):
+  proven "X by date₁…dateₙ" ladders serve as kind `deadline_cdf` (design `docs/2026-12-time-cdf-design-active.md`,
+  plan + run/release log `docs/2026-12-time-cdf-plan-active.md`). Migration 0022 applied on dev AND prod (check query
+  lists `deadline_cdf`). Prod check: `/markets?m=will-noble-launch-a-token-by` renders the timing view, methodology
+  v1.15.0, 0 console errors, record saved. 1355/1355 tests; live dry run 242 boards prove (688 curve legs).
+- **Next step:** fix the two copy nits seen on prod in `components/zones/DeadlineCdfDetailView.tsx` / `core/deadline-cdf.js`
+  (range text "after X – after X or never" when both band ends are past the last date; narrative uses ISO dates
+  `2027-06-30` while the page uses "Jun 30, 2027"), then brainstorm **phase 2 = calibration on ladders** (its own design).
 - **Blockers:** none technical. Owner decisions pending: alert channel for the gates; named outcomes (C7).
+  ⚠ Supabase org is over its plan quota (egress); grace ends **2027-01-10**, after which projects may return 402.
 
 ## Stack & deploy
 
@@ -134,7 +132,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 2. `REVOKE … FROM PUBLIC` strips `authenticated`'s implicit EXECUTE, and Supabase also grants anon/authenticated directly: revoke from `public, anon, authenticated`. Dev and prod default privileges differ, so dev passing proves nothing.
 3. CLOB fabricates: `/midpoint` returns 0.5 over an empty book; `/last-trade-price` returns `{"price":"0.5","side":""}` for bookless tokens. The side and the book are the tells, never the price. `/books` asks arrive DESCENDING (best ask = last), as strings; 37% of books are empty; batch ≤ 500 tokens.
 4. Gamma: `outcomePrices` on an OPEN leg mirrors live prices; `endDate` is NOT resolution time (markets close early) and can be stale or tied; a leg with no `clobTokenIds` must be dropped. Some closed-events keyset pages 500 at `limit=100` every time but work at 20 → `walkResolvedMarkets` shrinks that page. `/markets?id=` returns closed markets ONLY with `closed=true` (absent = not closed); ~74% settle via the oracle (`resolutionStatus:'resolved'`, `umaResolutionStatus` null).
-5. Two `next dev` on one `.next` wedges every route (recover: `pkill -f "next dev"; pkill -f next-server; rm -rf .next; npm run dev`). Caching masquerades as a logic bug (stale `.next`, browser cache, `x-vercel-cache: HIT`): suspect caches first. Sibling sessions switch this checkout's branch → work in `git worktree add .worktrees/<name>` (in `.git/info/exclude`; symlink `node_modules`, copy `.env.local`); `preview_start` reads only the workspace-root `launch.json`, so API-only checks there use a background `npx next start -p <port>`.
+5. Two `next dev` on one `.next` wedges every route (recover: `pkill -f "next dev"; pkill -f next-server; rm -rf .next; npm run dev`). Caching masquerades as a logic bug (stale `.next`, browser cache, `x-vercel-cache: HIT`, and the 15-min Supabase record cache: right after a deploy a market viewed in the last 15 min still serves the OLD build's record → check one not viewed recently): suspect caches first. Sibling sessions switch this checkout's branch → work in `git worktree add .worktrees/<name>` (in `.git/info/exclude`; symlink `node_modules`, copy `.env.local`); `preview_start` reads only the workspace-root `launch.json`, so API-only checks there use a background `npx next start -p <port>`.
 6. A breaking `derived` reshape has THREE surfaces (code/fixtures, committed `docs/api/v1/`, stored DB records, above all RESOLVED rows no cron recomputes). Synthesized records never invent an enum value; `Number(null) === 0`; protect the frozen record by its event slug.
 7. Postgres/PostgREST write traps: `ignoreDuplicates` upserts silently no-op (re-read to confirm); a view's `select *` is frozen at create time (`CREATE OR REPLACE VIEW` + `notify pgrst`), views need `security_invoker = on`.
 8. Bearer-authed routes must be exempt from the session middleware (`lib/cron-route-status.mjs`, exact match) or they redirect to /login with a 200: snapshot, backfill, scan, universe, calibration-refresh, score.
