@@ -16,7 +16,7 @@ import { createClient } from '@supabase/supabase-js';
 import { resolveTarget } from '../operator-env.mjs';
 import { assertReadOnly, rowsFromContentRange, project, fmtBytes, toMiB, toGiB } from './egress-math.mjs';
 import { readCurrent } from '../../lib/edges-store.mjs';
-import { readCalCurrent, readLatestBins, readAggregates, countSamples, countMarketsWithSamples } from '../../lib/calibration-store.mjs';
+import { readCalCurrent, readLatestBins, readAggregates, readCalibrationCounts } from '../../lib/calibration-store.mjs';
 import { readLiveScores, readUnscoredSignalLogs, readSignalLogs } from '../../lib/record-store.mjs';
 import { readAllPages } from '../../lib/screener-format.mjs';
 
@@ -135,7 +135,7 @@ const CALLS = [
     ok(await client.from('calibration_markets').select('market_id').in('market_id', ids.map((r) => String(r.market_id))));
   }, 'ONE 200-id chunk with ledger ids (real ids come from gamma; chunk count varies)'],
   ['refresh.readAggregates', 'cron', 1, () => readAggregates(client)],
-  ['refresh.counts', 'cron', 1, () => Promise.all([countSamples(client), countMarketsWithSamples(client)])],
+  ['refresh.counts', 'cron', 1, () => readCalibrationCounts(client)],
   ['refresh.writeBinsConfirm', 'cron', 1, binsConfirm],
   // /api/snapshot, 2x daily (lib/market-history.mjs + lib/cache.mjs readCache per watched market)
   ['snapshot.watchlists', 'cron', 2, async () => {

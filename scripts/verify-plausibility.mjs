@@ -1,11 +1,12 @@
 // scripts/verify-plausibility.mjs — the plausibility monitor gate (READ-ONLY).
 //
 // Loads markets, market_latest, market_history, cron_runs and both watchlists, then runs the
-// approved rules R1–R15 (lib/plausibility.mjs; docs/2026-12-plausibility-monitor-rules-review.md).
+// approved rules R1–R16 (lib/plausibility.mjs; docs/2026-12-plausibility-monitor-rules-review.md; R16 = PR 1.6).
+// Prod also reads the latest calibration_bins.built_at and the newest calibration_markets.processed_at (R16).
 // SELECTs only — no insert/update/delete/rpc anywhere in this file.
 //
 //   node scripts/verify-plausibility.mjs --prod    # prod (.env.prod): all rules
-//   node scripts/verify-plausibility.mjs           # dev (.env.local): pipeline rules R1–R6 skipped (no cron on dev)
+//   node scripts/verify-plausibility.mjs           # dev (.env.local): pipeline rules R1–R6 and R16 skipped (no cron on dev)
 //   add --json for machine-readable findings.
 //
 // Exit (D19 gate contract): 0 = no RED finding · 1 = at least one RED · 2 = not run (env missing / query failed).
@@ -53,6 +54,17 @@ const [markets, latest, history, cronRuns, ow, pw] = await Promise.all([
   all('org_watchlist', 'market_id,created_at', 'market_id'),
   all('personal_watchlist', 'market_id,created_at', 'market_id'),
 ]);
+// R16 input (prod only): one row each, newest first
+let calibration;
+if (PROD) {
+  const one = async (table, col) => {
+    const { data, error } = await sb.from(table).select(col).order(col, { ascending: false }).limit(1);
+    if (error) notRun(`${table}: ${error.message}`);
+    return data?.[0]?.[col] ?? null;
+  };
+  const [binsBuiltAt, newestProcessedAt] = await Promise.all([one('calibration_bins', 'built_at'), one('calibration_markets', 'processed_at')]);
+  calibration = binsBuiltAt === null ? null : { binsBuiltAt, newestProcessedAt };
+}
 const watchedSince = {};
 for (const w of [...ow, ...pw]) {
   const t = Date.parse(w.created_at);
@@ -60,7 +72,7 @@ for (const w of [...ow, ...pw]) {
 }
 
 const now = Date.now();
-const findings = evaluatePlausibility({ env: PROD ? 'prod' : 'dev', now, markets, latest, history, cronRuns, watchedSince });
+const findings = evaluatePlausibility({ env: PROD ? 'prod' : 'dev', now, markets, latest, history, cronRuns, watchedSince, ...(PROD ? { calibration } : {}) });
 const red = findings.filter((f) => f.severity === 'RED');
 
 if (JSON_OUT) {
@@ -68,7 +80,7 @@ if (JSON_OUT) {
 } else {
   console.log(`Plausibility gate · Target: ${PROD ? 'PROD' : 'DEV'} ${REF} · ${new Date(now).toISOString()}`);
   console.log(`population: ${markets.length} markets · ${Object.keys(watchedSince).length} watched · ${history.length} history rows · ${cronRuns.length} ledger rows`);
-  if (!PROD) console.log('note: R1–R6 (pipeline + cron-clock) not evaluated on dev — dev has no cron.');
+  if (!PROD) console.log('note: R1–R6 (pipeline + cron-clock) and R16 (calibration refresh) not evaluated on dev — dev has no cron.');
   for (const sev of ['RED', 'AMBER', 'INFO']) {
     const fs = findings.filter((f) => f.severity === sev);
     console.log(`\n${sev} (${fs.length})`);

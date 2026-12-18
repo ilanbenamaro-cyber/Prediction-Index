@@ -77,11 +77,11 @@ export function walkSide({ ladder, side, band, bin, feeFn, maxLevels = CONFIG.ma
 /**
  * @param {object} candidate { marketId, eventId, question, endDate, category, volume, outcomes, yesToken, noToken, fee }
  * @param {Map<string, object>} books asset id -> raw CLOB book
- * @param {{liveBins: Record<string, object>, binsVersion: string, feeFnOf: (t:string)=>Function|null,
+ * @param {{liveBins: Record<string, object>, binsVersion: string, binsBuiltAt?: string|null, feeFnOf: (t:string)=>Function|null,
  *          feeInfoOf?: (t:string)=>object|null, now: number|Date}} opts
  * @returns {object[]} signals (0..2)
  */
-export function detectCalibration(candidate, books, { liveBins, binsVersion, feeFnOf, feeInfoOf = () => null, now } = {}, cfg = CONFIG) {
+export function detectCalibration(candidate, books, { liveBins, binsVersion, binsBuiltAt, feeFnOf, feeInfoOf = () => null, now } = {}, cfg = CONFIG) {
   if (typeof feeFnOf !== 'function') throw new TypeError('detectCalibration: feeFnOf is required');
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
   if (!Number.isFinite(nowMs)) throw new TypeError('detectCalibration: now is required');
@@ -129,6 +129,7 @@ export function detectCalibration(candidate, books, { liveBins, binsVersion, fee
       horizon,
       binKey: key,
       binsVersion,
+      ...(binsBuiltAt ? { binsBuiltAt } : {}), // when the rating bins were built (omitted when unknown); display only
       bin: { n: bin.n, k: bin.k, rate: bin.rate, lo: bin.lo, hi: bin.hi, meanPrice: bin.meanPrice, direction: bin.direction ?? null },
       ask,
       impliedYes,

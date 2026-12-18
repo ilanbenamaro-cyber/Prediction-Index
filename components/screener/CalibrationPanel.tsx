@@ -2,7 +2,7 @@
 // Only a live bin shows numbers; collecting / unconfirmed show status and n. The asks are DISPLAY ONLY (fetched at
 // render, labelled with their time, never written); no ask -> "no executable ask", never a number.
 import Link from 'next/link';
-import { BAND_LABELS, HORIZON_LABELS, LABEL, panelModel } from '@/lib/calibration-format.mjs';
+import { BAND_LABELS, HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel } from '@/lib/calibration-format.mjs';
 import { fmtCents, polymarketUrl } from '@/lib/screener-format.mjs';
 import { ScreenerStyles } from '@/components/screener/ScreenerTable';
 
@@ -12,7 +12,7 @@ export interface CalMarketData {
   eventSlug: string | null; eventTitle: string | null;
   category: string; yesNo: boolean; daysToEnd: number | null; horizon: string | null;
   sides: Side[]; booksAt: string | null; booksError: string | null;
-  binsMeta: { version: string; marketCount: number; splitDate: string | null } | null;
+  binsMeta: { version: string; marketCount: number; splitDate: string | null; builtAt?: string | null } | null;
   current: any[]; events: { seq: number; kind: string; reason: string | null; at: string; books_sha256: string | null }[];
 }
 
@@ -40,6 +40,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
       <div className="scr-label mono" data-field="calibration-label">CALIBRATION · {LABEL} · {d.category}
         {d.horizon ? ` · ${HORIZON_LABELS[d.horizon as keyof typeof HORIZON_LABELS]}` : ''}
         {d.binsMeta ? ` · bins v${d.binsMeta.version}` : ' · no bins yet'}</div>
+      {d.binsMeta ? <div className="faint mono scr-detail" data-field="bins-as-of">bins as of {fmtBinsAsOf(d.binsMeta.builtAt) ?? 'unknown'}</div> : null}
       {why ? <div className="scr-state mono">{why}</div> : (
         <table className="scr-table" data-field="calibration-panel">
           <thead><tr><th>Side</th><th className="r">Ask now</th><th title="Bins are by the YES price; a NO ask of p sits in the band of 1 − p">YES-price band</th><th>Bin status</th><th className="r">n</th><th className="r">Resolved</th><th>Ask vs bin</th></tr></thead>
@@ -67,7 +68,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
       <h2 className="label scr-note">On the list now</h2>
       {d.current.length === 0 ? <div className="faint mono">Not on the calibration list.</div> : (
         <ul className="mono">
-          {d.current.map((s) => <li key={s.id}>{s.side} at {s.ask.toFixed(3)} · EV {fmtCents(s.evPerShare)}/sh · {s.shares} sh · bins v{s.binsVersion}</li>)}
+          {d.current.map((s) => <li key={s.id}>{s.side} at {s.ask.toFixed(3)} · EV {fmtCents(s.evPerShare)}/sh · {s.shares} sh · bins v{s.binsVersion}{s.binsBuiltAt ? ` as of ${fmtBinsAsOf(s.binsBuiltAt)}` : ''}</li>)}
         </ul>
       )}
       <h2 className="label scr-note">Signal log</h2>
