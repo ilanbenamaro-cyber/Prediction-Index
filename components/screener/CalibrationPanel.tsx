@@ -11,7 +11,7 @@ export interface CalMarketData {
   market: { id: string; question: string | null; endDate: string | null; closed: boolean; volume: number; slug: string | null };
   eventSlug: string | null; eventTitle: string | null;
   category: string; yesNo: boolean; daysToEnd: number | null; horizon: string | null;
-  sides: Side[]; booksAt: string | null; booksError: string | null;
+  sides: Side[]; booksAt: string | null; booksError: string | null; /* a safeError ref, never error text */
   binsMeta: { version: string; marketCount: number; splitDate: string | null; builtAt?: string | null } | null;
   current: any[]; events: { seq: number; kind: string; reason: string | null; at: string; books_sha256: string | null }[];
 }
@@ -63,7 +63,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
         </table>
       )}
       <div className="faint mono scr-detail">
-        {d.booksError ? `Books unavailable: ${d.booksError}` : d.booksAt ? `Asks fetched ${d.booksAt.replace('T', ' ').slice(0, 19)} UTC — display only, not recorded.` : 'No books fetched.'}
+        {d.booksError ? `Live asks unavailable right now (ref ${d.booksError}).` : d.booksAt ? `Asks fetched ${d.booksAt.replace('T', ' ').slice(0, 19)} UTC — display only, not recorded.` : 'No books fetched.'}
       </div>
       <h2 className="label scr-note">On the list now</h2>
       {d.current.length === 0 ? <div className="faint mono">Not on the calibration list.</div> : (

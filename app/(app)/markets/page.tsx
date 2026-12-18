@@ -5,33 +5,27 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { DetailData, DetailSkeleton } from '@/components/zones/MarketDetailView';
 import { readOpportunities } from '@/lib/opportunities-read.mjs';
-import { buildOpportunities, parseOppParams, forEvent, sidebarLines } from '@/lib/opportunities-format.mjs';
+import { sidebarLines } from '@/lib/opportunities-format.mjs';
+import { loadOpportunities, landingState, sidebarState, MARKET_FILTERS, OPPS_ERROR_TITLE } from '@/lib/opportunities-view.mjs';
 import { polymarketUrl } from '@/lib/screener-format.mjs';
 import { Badge, type Item } from '@/components/opportunities/Opportunities';
+import { ErrorState } from '@/components/ui/ErrorState';
 
 export const dynamic = 'force-dynamic';
 
-async function opportunitiesView() {
-  // tradable only, small ones included: on a market page every real opportunity is worth listing
-  const data = await readOpportunities();
-  return buildOpportunities({ ...data, filters: parseOppParams({ small: '1' }) });
-}
+// The landing and every market sidebar filter the SAME cached list (lib/opportunities-read.mjs, 30 s): no
+// event-scoped second query path. A read error renders ErrorState with a ref, never "None right now".
+const marketView = (context: string) => loadOpportunities(readOpportunities, { filters: MARKET_FILTERS, context });
 
 async function MarketOpportunities({ slug }: { slug: string }) {
-  let items: Item[] = [];
-  let error: string | null = null;
-  try {
-    items = forEvent(await opportunitiesView(), slug);
-  } catch (e) {
-    error = e instanceof Error ? e.message : 'unknown error';
-  }
+  const st = sidebarState(await marketView(`market sidebar ${slug}`), slug);
   return (
     <aside className="mkt-side" data-field="market-opportunities">
       <div className="mkt-side-card">
         <div className="mkt-side-title">Opportunities in this market</div>
-        {error ? <div className="tone-r">{error}</div>
-          : items.length === 0 ? <div className="muted">None right now. Edges and calibration signals for this market appear here when they open.</div>
-          : (() => { const lines = sidebarLines(items); return items.map((it, i) => (
+        {st.state === 'error' ? <ErrorState title={OPPS_ERROR_TITLE} errorRef={st.ref} retryHref={`/markets?m=${encodeURIComponent(slug)}`} />
+          : st.state === 'empty' ? <div className="muted">None right now. Edges and calibration signals for this market appear here when they open.</div>
+          : (() => { const items = st.items as Item[]; const lines = sidebarLines(items); return items.map((it, i) => (
             <Link key={it.key} href={`/?open=${encodeURIComponent(it.key)}&small=1`} className="mkt-opp" data-field="market-opp">
               <Badge kind={it.kind} short />
               <span className="mkt-opp-trade num">{lines[i]}</span>
@@ -60,26 +54,17 @@ export default async function MarketsPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  let withOpps: Array<{ slug: string; title: string; n: number }> = [];
-  try {
-    const seen = new Map<string, { slug: string; title: string; n: number }>();
-    for (const it of (await opportunitiesView()).table as Item[]) {
-      if (!it.eventSlug) continue;
-      const cur = seen.get(it.eventSlug) ?? { slug: it.eventSlug, title: it.kind === 'statistical' ? (it.eventTitle ?? it.title) : it.title, n: 0 };
-      cur.n += 1;
-      seen.set(it.eventSlug, cur);
-    }
-    withOpps = [...seen.values()].sort((a, b) => b.n - a.n).slice(0, 30);
-  } catch { /* the landing still works without the list */ }
+  const st = landingState(await marketView('markets landing'));
 
   return (
     <div className="page-inner">
       <h1 className="page-title">Markets</h1>
       <p className="muted">Search any Polymarket market with the search box above (⌘K). Every market page shows verified prices, confidence, history and any opportunities in it.</p>
       <div className="opp-sec-head" style={{ marginTop: 'var(--sp-6)' }}><span>Markets with opportunities right now</span></div>
-      {withOpps.length === 0 ? <div className="opp-empty muted">None right now.</div> : (
+      {st.state === 'error' ? <ErrorState title={OPPS_ERROR_TITLE} errorRef={st.ref} retryHref="/markets" />
+        : st.state === 'empty' ? <div className="opp-empty muted">None right now.</div> : (
         <div className="mkt-list">
-          {withOpps.map((x) => (
+          {st.markets.map((x) => (
             <Link key={x.slug} href={`/markets?m=${encodeURIComponent(x.slug)}`} className="mkt-list-row">
               <span>{x.title}</span><span className="muted">{x.n} opportunit{x.n === 1 ? 'y' : 'ies'}</span>
             </Link>

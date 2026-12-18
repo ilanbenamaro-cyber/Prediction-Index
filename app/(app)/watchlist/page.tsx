@@ -20,7 +20,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
       <section className="detail" data-zone="detail">
         {m ? (
           <Suspense key={m} fallback={<DetailSkeleton />}>
-            <DetailData id={m} />
+            <DetailData id={m} retryHref={`/watchlist?m=${encodeURIComponent(m)}`} />
           </Suspense>
         ) : <DetailEmpty />}
       </section>
