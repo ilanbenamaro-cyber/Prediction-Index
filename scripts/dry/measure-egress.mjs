@@ -21,6 +21,7 @@ import { readLiveScores, readUnscoredSignalLogs, readSignalLogs } from '../../li
 import { readAllPages } from '../../lib/screener-format.mjs';
 import { keysetAll, readDisplays, readRecordCounts, planDisplayBackfill } from '../../lib/record-display-store.mjs';
 import { SCORE_LIGHT_COLS } from '../../lib/record-page-read.mjs';
+import { readOpportunitiesData, checkCacheEntrySize } from '../../lib/opportunities-list-read.mjs';
 
 // lib/calibration-store.mjs readAggregates and lib/record-display-store.mjs readRecordCounts — both `language sql stable`
 const ALLOWED_RPC = ['calibration_aggregates', 'record_counts'];
@@ -161,7 +162,16 @@ const CALLS = [
     }
   }, 'readCache for every watched market (cache-hit path; misses add Polymarket + writes)'],
   // pages, per view
+  // / (lib/opportunities-list-read.mjs, PR 1.4): edges_list / calibration_list (no booksUsed) + 24 h opened counts +
+  // bins summary + last event; one 30 s cached entry shared by /, /markets and every market sidebar, so this runs at
+  // most twice a minute per instance, not per view. Without migration 0023 it measures the loud fallback (old tables).
   ['page.home.opportunities', 'page', 0, async () => {
+    const d = await readOpportunitiesData(client, { log: (m) => console.error(`  ${m}`) });
+    const bytes = checkCacheEntrySize(d, (m) => console.error(`  ${m}`));
+    console.error(`  page.home.opportunities: source=${d.source} edges=${d.edgeRows.length} cal=${d.calRows.length} cache entry ≈ ${fmtBytes(bytes)} (limit 2 MiB)`);
+  }],
+  // the pre-PR-1.4 read (full edge/signal JSON with booksUsed), for before/after
+  ['page.homeOld.opportunities', 'page', 0, async () => {
     const since = new Date(Date.now() - 86_400_000).toISOString();
     await Promise.all([
       readAllPages((from, to) => client.from('edges_current').select('id, edge, first_seen_at, updated_at').order('id').range(from, to)),

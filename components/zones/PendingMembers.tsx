@@ -10,6 +10,16 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
+// Never show raw PostgREST / RPC text: the detail goes to the browser console, the panel shows plain copy.
+function loadFailed(detail: unknown): string {
+  console.error('[pending-members] load failed', detail);
+  return 'Couldn’t load pending members. Reload the page to try again.';
+}
+function mutationFailed(action: 'approve' | 'reject' | 'rotate', detail: unknown): string {
+  console.error(`[pending-members] ${action} failed`, detail);
+  return `${action} failed: not permitted, or a temporary error. Reload and try again.`;
+}
+
 interface PendingRow {
   user_id: string;
   created_at: string;
@@ -79,7 +89,7 @@ export function PendingMembers({ orgId }: { orgId: string }) {
           .maybeSingle();
         if (cancelled) return;
         if (ownError) {
-          setPanel({ kind: 'error', message: ownError.message });
+          setPanel({ kind: 'error', message: loadFailed(ownError) });
           return;
         }
         if (!own || own.role !== 'admin' || own.status !== 'active') {
@@ -101,11 +111,11 @@ export function PendingMembers({ orgId }: { orgId: string }) {
         ]);
         if (cancelled) return;
         if (pendingRes.error) {
-          setPanel({ kind: 'error', message: pendingRes.error.message });
+          setPanel({ kind: 'error', message: loadFailed(pendingRes.error) });
           return;
         }
         if (joinRes.error) {
-          setPanel({ kind: 'error', message: joinRes.error.message });
+          setPanel({ kind: 'error', message: loadFailed(joinRes.error) });
           return;
         }
 
@@ -124,11 +134,11 @@ export function PendingMembers({ orgId }: { orgId: string }) {
           ]);
           if (cancelled) return;
           if (profRes.error) {
-            setPanel({ kind: 'error', message: profRes.error.message });
+            setPanel({ kind: 'error', message: loadFailed(profRes.error) });
             return;
           }
           if (emailRes.error) {
-            setPanel({ kind: 'error', message: emailRes.error.message });
+            setPanel({ kind: 'error', message: loadFailed(emailRes.error) });
             return;
           }
           nameById = new Map((profRes.data ?? []).map((p) => [p.id, p.display_name]));
@@ -155,7 +165,7 @@ export function PendingMembers({ orgId }: { orgId: string }) {
         setPanel({ kind: 'ready' });
       } catch (e) {
         if (cancelled) return;
-        setPanel({ kind: 'error', message: e instanceof Error ? e.message : 'failed to load panel' });
+        setPanel({ kind: 'error', message: loadFailed(e) });
       }
     })();
 
@@ -184,7 +194,7 @@ export function PendingMembers({ orgId }: { orgId: string }) {
       }
       setPending((rows) => rows.filter((r) => r.user_id !== userId));
     } catch (e) {
-      setMutationError(e instanceof Error ? e.message : 'approve failed — not permitted?');
+      setMutationError(mutationFailed('approve', e));
       setPending((rows) => rows.map((r) => (r.user_id === userId ? { ...r, busy: false } : r)));
     }
   }
@@ -208,7 +218,7 @@ export function PendingMembers({ orgId }: { orgId: string }) {
       }
       setPending((rows) => rows.filter((r) => r.user_id !== userId));
     } catch (e) {
-      setMutationError(e instanceof Error ? e.message : 'reject failed — not permitted?');
+      setMutationError(mutationFailed('reject', e));
       setPending((rows) => rows.map((r) => (r.user_id === userId ? { ...r, busy: false } : r)));
     }
   }
@@ -234,14 +244,14 @@ export function PendingMembers({ orgId }: { orgId: string }) {
       const supabase = createClient();
       const { data, error } = await supabase.rpc('rotate_org_join_code', { p_org: orgId });
       if (error || !data) {
-        setMutationError(error?.message ?? 'rotate failed — not permitted?');
+        setMutationError(error ? mutationFailed('rotate', error) : 'rotate failed — not permitted?');
         return;
       }
       setHasJoinCode(true);
       setJoinCode({ code: data, expiresAt: null });
       setRotateHint(wasExisting ? 'previous code is dead' : null);
     } catch (e) {
-      setMutationError(e instanceof Error ? e.message : 'rotate failed — not permitted?');
+      setMutationError(mutationFailed('rotate', e));
     } finally {
       setRotateBusy(false);
     }

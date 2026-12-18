@@ -3,7 +3,10 @@
 // deep links (/?m=<slug>) redirect to the market page.
 import { redirect } from 'next/navigation';
 import { readOpportunities, readDrawer } from '@/lib/opportunities-read.mjs';
-import { parseOppParams, buildOpportunities, oppHref } from '@/lib/opportunities-format.mjs';
+import { parseOppParams, oppHref } from '@/lib/opportunities-format.mjs';
+import { loadOpportunities, OPPS_ERROR_TITLE } from '@/lib/opportunities-view.mjs';
+import { safeError } from '@/lib/safe-error.mjs';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { fmtAge } from '@/lib/screener-format.mjs';
 import { fmtUsd2 } from '@/lib/edge-format.mjs';
 import { canonicalJson } from '@/core/edges/detect.js';
@@ -22,32 +25,26 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   const f = parseOppParams(sp);
   const nowMs = Date.now();
 
-  let data: Awaited<ReturnType<typeof readOpportunities>> | null = null;
-  let error: string | null = null;
-  try {
-    data = await readOpportunities(nowMs);
-  } catch (e) {
-    error = e instanceof Error ? e.message : 'unknown error';
-  }
-  if (error || !data) {
+  const res = await loadOpportunities(readOpportunities, { filters: f, nowMs, context: 'opportunities home' });
+  if (!res.ok) {
     return (
       <div className="page-inner">
         <h1 className="page-title">Opportunities</h1>
-        <div className="opp-state" role="alert"><div className="tone-r">Opportunities unavailable</div><div className="muted">{error}</div></div>
+        <ErrorState title={OPPS_ERROR_TITLE} errorRef={res.ref} retryHref={oppHref(sp, {})} />
       </div>
     );
   }
-
-  const v = buildOpportunities({ ...data, filters: f, nowMs });
-  // a failing drawer read shows an error panel; it never takes the whole page down
+  const { data, view: v } = res;
+  // a failing drawer read shows an error panel with a ref; it never takes the whole page down
   let drawer: Awaited<ReturnType<typeof readDrawer>> = null;
-  let drawerError: string | null = null;
+  let drawerMissing = false;
+  let drawerErrorRef: string | null = null;
   if (f.open) {
     try {
       drawer = await readDrawer(f.open);
-      if (!drawer) drawerError = 'This opportunity is no longer on record.';
+      if (!drawer) drawerMissing = true;
     } catch (e) {
-      drawerError = e instanceof Error ? e.message : 'unknown error';
+      drawerErrorRef = safeError(e, `opportunities drawer ${f.open}`).ref;
     }
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,7 +54,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   const showS = f.type !== 'guaranteed';
 
   return (
-    <div className={`opp-layout ${drawer || drawerError ? 'has-drawer' : ''}`}>
+    <div className={`opp-layout ${drawer || drawerMissing || drawerErrorRef ? 'has-drawer' : ''}`}>
       <div className="page-inner opp-main">
         <div className="opp-head">
           <div>
@@ -116,11 +113,13 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
         </section>
       </div>
       {drawer && <OppDrawer d={drawer} it={v.openItem} sp={sp} canonical={canonical} />}
-      {!drawer && drawerError && (
+      {!drawer && (drawerMissing || drawerErrorRef) && (
         <aside className="opp-drawer" role="alert" data-field="drawer-error">
           <div className="opp-drawer-head"><div className="tone-r">Details unavailable</div>
             <a href={oppHref(sp, { open: undefined })} className="opp-close" aria-label="Close details">✕</a></div>
-          <div className="muted">{drawerError}</div>
+          {drawerErrorRef
+            ? <ErrorState title="Couldn’t load these details" errorRef={drawerErrorRef} retryHref={oppHref(sp, {})} />
+            : <div className="muted">This opportunity is no longer on record.</div>}
         </aside>
       )}
     </div>

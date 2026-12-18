@@ -9,6 +9,8 @@
 // history; analytics.velocity conveys movement. Tier-2 scenarios cut (locked 2c scope).
 // Defensive: optional-chaining + per-section fallbacks so a thin record degrades, never throws.
 import { serveMarket } from '@/lib/serve-market.mjs';
+import { safeError } from '@/lib/safe-error.mjs';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { DEPS } from '@/lib/market-deps.mjs';
 import { createClient } from '@/lib/supabase/server';
 import { listVisible } from '@/lib/watchlist.mjs';
@@ -71,10 +73,16 @@ function resolvedBand(outcome: ResolvedLeg[] | undefined, unit: string): string 
 }
 
 /* ── async data boundary: the authoritative serve for one market ── */
-export async function DetailData({ id }: { id: string }) {
+export async function DetailData({ id, retryHref }: { id: string; retryHref?: string }) {
   const { status, body } = (await serveMarket({ id, deps: DEPS })) as { status: number; body: ServeBody };
   if (status !== 200 || !body?.record) {
-    return <DetailError id={id} status={status} message={body?.error} />;
+    // 4xx bodies are caller-safe copy written by serveMarket/compute (unsupported shape, not a market, invalid id); a
+    // server or upstream failure (>= 500) is logged under a ref and never printed (raw DB / upstream text).
+    if (status >= 500 || !body?.error) {
+      const { ref } = safeError(new Error(body?.error ?? `status ${status} without a record`), `market detail ${id}`);
+      return <DetailError id={id} status={status} errorRef={ref} retryHref={retryHref ?? `/markets?m=${encodeURIComponent(id)}`} />;
+    }
+    return <DetailError id={id} status={status} message={body.error} />;
   }
   // History layer (Phase 1): read the stored daily series and derive trend analytics +
   // a LEAN chart series (the heavy record JSONB never ships to the client). Additive —
@@ -623,7 +631,7 @@ export function DetailSkeleton() {
   );
 }
 
-function DetailError({ id, status, message }: { id: string; status: number; message?: string }) {
+function DetailError({ id, status, message, errorRef, retryHref = '/markets' }: { id: string; status: number; message?: string; errorRef?: string; retryHref?: string }) {
   // 5.5: an UNSUPPORTED-shape board is a deliberate refusal, not a failure — render the
   // honest-structure notice (shared ShapeNotice primitive), not an apologetic error.
   if (message?.startsWith('UNSUPPORTED_SHAPE:')) {
@@ -632,6 +640,14 @@ function DetailError({ id, status, message }: { id: string; status: number; mess
         <ShapeNotice label="UNSUPPORTED STRUCTURE" field="unsupported-notice">
           {message.replace(/^UNSUPPORTED_SHAPE:\s*/, '')}
         </ShapeNotice>
+      </div>
+    );
+  }
+  if (errorRef) {
+    return (
+      <div data-zone="detail-error" data-status={status}>
+        <ErrorState title="Couldn’t load this market" errorRef={errorRef} retryHref={retryHref}
+          hint={status === 502 ? 'Polymarket did not answer in time. It is usually temporary.' : undefined} />
       </div>
     );
   }

@@ -2,11 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseOppParams, oppHref, buildOpportunities, edgeItem, calItem, forEvent, binsSummary, FLICKER_REOPENS } from '../lib/opportunities-format.mjs';
+import { edgeListRowFromCurrent } from '../lib/opportunities-list-read.mjs';
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
 const fresh = new Date(NOW - 30_000).toISOString();
 const hex = (c) => c.repeat(16);
-const edgeRow = (c, o = {}) => ({
+// an edges_current row; the page reads the edges_list shape (booksUsed reduced to leg_asks, migration 0023)
+const edgeCurRow = (c, o = {}) => ({
+  id: hex(c),
   first_seen_at: new Date(NOW - 3 * 3_600_000).toISOString(),
   edge: {
     id: hex(c), family: 'threshold', eventId: 'e1', eventSlug: 'btc-above', eventTitle: 'BTC above ___ on Dec 31?',
@@ -17,6 +20,7 @@ const edgeRow = (c, o = {}) => ({
     tradable: true, reason: null, computedAt: fresh, ...o,
   },
 });
+const edgeRow = (c, o = {}) => edgeListRowFromCurrent(edgeCurRow(c, o));
 const calRow = (c, o = {}) => ({
   first_seen_at: fresh,
   signal: {
