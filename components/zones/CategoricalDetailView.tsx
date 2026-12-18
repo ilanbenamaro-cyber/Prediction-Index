@@ -9,6 +9,7 @@
 // canonicalizes raw_inputs server-side for the in-browser verify.
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { isPlaceholderLeg } from '@/core/categorical.js';
+import { isUnprovenDateLadder, dateOrdered, dateLadderNarrative, UNPROVEN_DATES_LABEL, UNPROVEN_DATES_NOTICE } from '@/lib/categorical-dates.mjs';
 import { fmtEastern, displayTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
@@ -67,7 +68,11 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
   // Bug A: defensively drop placeholder/untraded legs in the display too (belt-and-suspenders for a
   // record cached BEFORE the core de-vig fix). For a freshly computed record this is a no-op — the
   // SAME isPlaceholderLeg predicate already filtered them before normalization in core/categorical.
-  const outcomes = allOutcomes.filter((o) => !isPlaceholderLeg({ label: o.label, prob: (o.raw_probability ?? o.probability) ?? undefined, volume: o.volume }));
+  const realOutcomes = allOutcomes.filter((o) => !isPlaceholderLeg({ label: o.label, prob: (o.raw_probability ?? o.probability) ?? undefined, volume: o.volume }));
+  // An unproven deadline ladder (the dates' rules could not be proven to nest, D37): shown as separate dated
+  // markets, in date order — display-side only (D15).
+  const dateLadder = guarded && isUnprovenDateLadder(excl?.verdict, realOutcomes);
+  const outcomes: CategoricalOutcome[] = dateLadder ? dateOrdered(realOutcomes) : realOutcomes;
   const dominant = outcomes[0] ?? null;
   const dominantProb = dominant?.probability ?? d.dominant_prob ?? 0;
   // Bug A item 4: with no leader above the consensus floor (10%) the field is genuinely wide open —
@@ -122,13 +127,13 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
         <div className="detail-metric detail-metric-wide">
           {guarded ? (
             <>
-              <span className="label">{nested ? 'Longest-horizon probability' : 'Outcomes'}</span>
+              <span className="label">{nested ? 'Longest-horizon probability' : dateLadder ? 'Dates' : 'Outcomes'}</span>
               <span className="detail-hero num" data-field="dominant">
                 {nested && excl?.headline
                   ? <>{excl.headline.label} <span className="faint">{pctStr(excl.headline.raw_probability)} raw</span></>
-                  : 'No single-winner distribution'}
+                  : dateLadder ? 'Separate dated markets' : 'No single-winner distribution'}
               </span>
-              <span className="detail-band faint">{nested ? 'cumulative deadline board — each row is P(by that date)' : 'independent outcomes at raw market prices'}</span>
+              <span className="detail-band faint">{nested ? 'cumulative deadline board — each row is P(by that date)' : dateLadder ? 'each date is its own market, at its raw price' : 'independent outcomes at raw market prices'}</span>
             </>
           ) : (
             <>
@@ -178,7 +183,12 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
       </div>
 
       {/* SHAPE NOTICE (5.6 guard) — right below trust: the structural honesty statement */}
-      {guarded && (
+      {dateLadder && (
+        <ShapeNotice label={UNPROVEN_DATES_LABEL} field="exclusivity-notice">
+          {`${UNPROVEN_DATES_NOTICE} Each probability is that market\u2019s raw price, in date order; no timing curve or single-winner reading is computed.`}
+        </ShapeNotice>
+      )}
+      {guarded && !dateLadder && (
         <ShapeNotice label={nested ? 'CUMULATIVE DEADLINES' : excl?.verdict === 'ambiguous' ? 'STRUCTURE AMBIGUOUS' : excl?.verdict === 'insufficient_outcomes' ? 'SINGLE PRICED OUTCOME' : 'INDEPENDENT OUTCOMES'} field="exclusivity-notice">
           {nested
             ? 'These outcomes are nested deadlines (each implies every later one). Probabilities are shown RAW, do not sum to 100%, and no single-winner distribution exists — normalizing them would fabricate numbers.'
@@ -219,13 +229,17 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
 
       {/* NARRATIVE (v1 ITEM 1) — display-side for exclusive boards; a GUARDED board uses the
           core's honest narrative verbatim (the display builder speaks PMF language). */}
-      <p className="detail-narrative" data-field="narrative">{guarded
+      <p className="detail-narrative" data-field="narrative">{dateLadder
+        ? `${dateLadderNarrative(outcomes, conf)}${hist?.synthesis ? ` ${hist.synthesis}` : ''}`
+        : guarded
         ? `${d.narrative ?? ''}${hist?.synthesis ? ` ${hist.synthesis}` : ''}`
         : `${categoricalNarrative({ dominantOutcome: dominant?.label ?? null, dominantProb, change30, change7, entropy: d.entropy ?? null, reliabilityTier: conf.reliability?.tier ?? null, liquidityTier: conf.liquidity?.tier ?? null, noConsensus, resolvedLabel: isFinal ? (winner ?? `resolved ${dominant?.label ?? 'settled'}`) : null }) || d.narrative || ''}${hist?.synthesis ? ` ${hist.synthesis}` : ''}`}</p>
 
       {/* OUTCOME DISTRIBUTION — the analytical centerpiece (top 10, "N more" expands) */}
       <section className="detail-section">
-        <h2 className="detail-h2">{guarded
+        <h2 className="detail-h2">{dateLadder
+          ? <>Dates <span className="faint">· raw market prices, in date order — separate markets, do not sum to 100%</span></>
+          : guarded
           ? <>Outcomes <span className="faint">· raw market prices — not mutually exclusive, do not sum to 100%</span></>
           : <>Outcome distribution <span className="faint">· de-vigged, sums to 100%</span></>}</h2>
         <CategoricalOutcomeBars outcomes={guarded ? outcomes.map((o) => ({ ...o, probability: o.raw_probability ?? 0 })) : outcomes} />
@@ -278,7 +292,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
         <summary>How these numbers are computed (methodology v{record.methodology_version ?? '—'})</summary>
         {guarded ? (
           <ul>
-            <li><b>Exclusivity guard</b>: this board&apos;s outcomes are {nested ? 'nested deadlines (each implies every later one — a cumulative curve in time)' : 'not mutually exclusive'}, so the standard de-vig (which presumes exactly one winner) would fabricate probabilities. Every number shown is the <b>raw</b> observed market price.</li>
+            <li><b>Exclusivity guard</b>: this board&apos;s outcomes are {dateLadder ? 'dated markets whose rules could not be proven to nest (no timing curve is drawn from them)' : nested ? 'nested deadlines (each implies every later one — a cumulative curve in time)' : 'not mutually exclusive'}, so the standard de-vig (which presumes exactly one winner) would fabricate probabilities. Every number shown is the <b>raw</b> observed market price.</li>
             <li><b>Suppressed</b>: consensus/entropy, dominant-outcome, and single-winner readings do not exist for this structure and are deliberately not computed.</li>
             <li><b>Confidence</b> = worst of {'{'}spread, volume, last-trade fallback{'}'} — unchanged. <b>Provenance</b>: re-verifiable sha256 (button above) — the hash is over the raw observations, exactly as shown.</li>
           </ul>

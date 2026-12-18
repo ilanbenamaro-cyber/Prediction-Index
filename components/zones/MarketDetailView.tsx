@@ -21,7 +21,7 @@ import { after } from 'next/server';
 import { readHistoryLean, deriveLegMovement, headlineValue, deadlineCdfSegment, deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves, deriveChartSeries, deriveTouchSeries, deriveCategoricalSeries, headlineChange, latestSnapshotWindow, deriveReliabilityTrend, readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
 import { triggerBackfill } from '@/lib/trigger-backfill.mjs';
 import { readDeadlineEdgesForEvent } from '@/lib/edge-read.mjs';
-import { unitFromLadder, fmtMoney, fmtRange, fmtEastern, impliedMedianLabel, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, synthesizeSignals, platformLabel } from '@/lib/format-detail.mjs';
+import { unitFromLadder, fmtMoney, fmtRange, fmtEastern, impliedMedianLabel, tailMeanNote, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, synthesizeSignals, platformLabel } from '@/lib/format-detail.mjs';
 import { DistributionSVG } from './DistributionSVG';
 import { SettlementConsensus } from './SettlementConsensus';
 import { TrendHistorySection, type HistoryUI, type VelocityResult, type DispersionResult } from './TrendHistory';
@@ -229,7 +229,7 @@ export async function DetailData({ id, retryHref }: { id: string; retryHref?: st
 
 interface NarrativeBits { change7: number | null; change30: number | null; bandDirection: 'narrowing' | 'widening' | 'steady' | null; }
 
-function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBits, addControl, legMovement = null, timingEdges = [] }:
+export function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBits, addControl, legMovement = null, timingEdges = [] }:
   { record: MarketRecord; envelope: ServeBody; hist: HistoryUI; deltas: ThresholdDelta[]; movers: BiggestMoves; narrativeBits: NarrativeBits; addControl?: React.ReactNode;
     legMovement?: LegMovement | null; timingEdges?: { id: string; legIds: string[] }[] }) {
   // Binary (Yes/No) markets get a distinct, simpler layout — no CDF/ladder/analytics.
@@ -318,7 +318,7 @@ function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBit
           <span className="label">Implied mean <span className="faint">(approx)</span></span>
           <span className="detail-sec num" data-field="mean">{fmtMoney(d.implied_mean, unit)}</span>
           {/* v1 ITEM 3: mean robustness at a glance from |mean − median| */}
-          <span className="detail-band faint" data-field="mean-band">{meanRobustnessLabel(d.implied_mean ?? null, d.implied_median ?? null, unit) || (fmtRange(d.mean, unit) ? `range ${fmtRange(d.mean, unit)} · tail` : '')}</span>
+          <span className="detail-band faint" data-field="mean-band">{tailMeanNote(d.markets, d.implied_mean ?? null, unit) || meanRobustnessLabel(d.implied_mean ?? null, d.implied_median ?? null, unit) || (fmtRange(d.mean, unit) ? `range ${fmtRange(d.mean, unit)} · tail` : '')}</span>
         </div>
         <div className="detail-metric">
           <span className="label">50% band</span>

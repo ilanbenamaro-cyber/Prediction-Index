@@ -19,6 +19,7 @@ import { buildScenarios } from './scenarios.js';
 import { buildFreshness } from './freshness.js';
 import { ASSET } from './fetch.js';
 import { labelLt, labelBetween, labelGt } from './market-config.js';
+import { tailMass, tailUnbounded } from './tail-mass.js';
 
 export const SCHEMA_VERSION = '2.2.0';
 
@@ -146,6 +147,43 @@ export function buildDerived({ markets, rawInputs = null, anomalies = null, conf
   if (_nearSettled) derived.near_settlement = true;
   if (_liquidity) derived.liquidity = _liquidity; // Increment 1: windowed volume, omit-when-absent
   return derived;
+}
+
+/**
+ * Tail-mass rule for a GENERIC survival ladder (1.17.0; config.threshold.parser === 'money' — pinned configs such as
+ * SpaceX never carry it, so their records are byte-identical): when an open tail below the lowest or above the
+ * highest rung holds more than TAIL_MASS_MAX of the probability, the mean is not published (implied_mean and the
+ * mean range null) and reliability is LOW with reason tail_mass_unbounded. The median is unaffected: it is null
+ * (shown as a bound) whenever it falls outside the rungs. Call BEFORE attachNarrative (it reads the tier).
+ */
+export function applyTailMassRule(record, config) {
+  if (config?.threshold?.parser !== 'money') return record;
+  const d = record?.snapshot?.derived;
+  if (!d || !tailUnbounded(tailMass(d.markets))) return record;
+  d.implied_mean = null;
+  d.mean = { central: null, low: null, high: null };
+  const rel = d.confidence?.reliability ?? {};
+  const reasons = (rel.reasons ?? []).filter((r) => r !== 'full threshold set, monotonic, tight spreads');
+  d.confidence = { ...d.confidence, reliability: { ...rel, tier: 'low', reasons: [...reasons, 'tail_mass_unbounded'] } };
+  return record;
+}
+
+/**
+ * Builder guard for a GENERIC survival ladder (1.17.0): strictly increasing parsed thresholds and a non-negative
+ * implied mean, else a typed 422 UNSUPPORTED_SHAPE (no write). A ladder that fails this is not a P(>X) curve
+ * (a unit was dropped, or the legs repeat one level); grading it would serve a plausible-but-wrong number.
+ * Called by the compute survival paths only (not the frozen SpaceX replay or the bucket shape).
+ */
+export function assertSurvivalLadder(record, id = null) {
+  const d = record?.snapshot?.derived ?? {};
+  const t = (d.markets ?? []).map((m) => m.threshold);
+  const increasing = t.every((x, i) => Number.isFinite(x) && (i === 0 || x > t[i - 1]));
+  const meanOk = d.implied_mean == null || d.implied_mean >= 0;
+  if (increasing && meanOk) return record;
+  const why = !increasing ? 'its parsed thresholds are not strictly increasing' : 'its implied mean is negative';
+  const e = new Error(`UNSUPPORTED_SHAPE: "${id ?? record?.asset?.id ?? 'market'}" can't be priced as a threshold ladder: ${why} — shown as unsupported rather than shown wrong`);
+  e.code = 422;
+  throw e;
 }
 
 /**

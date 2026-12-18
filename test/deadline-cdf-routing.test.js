@@ -56,7 +56,7 @@ function dollarLadder() {
 
 test('proven bare "hit $150k by" ladder routes deadline_cdf BEFORE survival', () => {
   const e = dollarLadder();
-  assert.equal(marketShapeFromMarkets(e.markets), 'survival'); // today's (degenerate) route
+  assert.equal(marketShapeFromMarkets(e.markets), 'categorical'); // the text-only route (1.17.0: a date-only $ ladder is never survival)
   const { shape, proof } = marketShapeFromEvent(e, null, NOW);
   assert.equal(shape, 'deadline_cdf');
   assert.deepEqual(proof.curve_legs.map((c) => c.id), CURVE);

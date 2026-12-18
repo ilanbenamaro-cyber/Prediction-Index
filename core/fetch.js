@@ -14,7 +14,8 @@ import { thresholdRegExp, labelGt } from './market-config.js';
 import { parseBucketLeg, buildPmfLadder } from './bucket.js';
 import { parseTouchLeg, impliedRange } from './touch.js';
 import { settledYesStr } from './settlement.js';
-import { deriveUnit } from './money.js';
+import { deriveUnit, parseMoney } from './money.js';
+import { thresholdTemplate, dateMask } from './text/templates.js';
 // Cycle note: timing/proof.js (via edges/structure.js) imports this module back; safe because both sides use only
 // hoisted function declarations at call time, never at module evaluation.
 import { proveLadder, reproveLadder, liveLegIds } from './timing/proof.js';
@@ -229,8 +230,6 @@ export async function fetchLastTradePrice(token) {
  */
 export async function fetchMarketMeta(config = null) {
   const url = config ? gammaUrl(config.event_slug) : ENDPOINTS.gamma;
-  const re = config ? thresholdRegExp(config) : THRESHOLD_RE;
-  const labelOf = config ? (t) => labelGt(config, t) : (t) => `>$${t}T`;
   const events = await fetchJson(url);
   if (!Array.isArray(events) || events.length === 0) {
     throw new Error('Gamma API returned no events');
@@ -239,16 +238,34 @@ export async function fetchMarketMeta(config = null) {
   if (!Array.isArray(markets) || markets.length === 0) {
     throw new Error('Gamma event contained no markets');
   }
+  // 1.17.0: a GENERIC ladder (config.threshold.parser === 'money') reads absolute dollars with parseMoney
+  // ("$1B" = 1e9, "$500M" = 5e8) and stores each threshold as a mantissa in the ladder's own unit
+  // (survivalUnitFromMarkets), like the bucket shape. Pinned configs (SpaceX) keep their parse_pattern (D2).
+  const money = config?.threshold?.parser === 'money';
+  const unitInfo = money ? survivalUnitFromMarkets(markets) : null;
+  const re = money ? null : config ? thresholdRegExp(config) : THRESHOLD_RE;
+  const labelOf = money
+    ? (t) => `>${config.threshold.unit_prefix ?? '$'}${t}${unitInfo.unit}`
+    : config ? (t) => labelGt(config, t) : (t) => `>$${t}T`;
+  const parseT = (q) => {
+    if (money) {
+      const v = parseMoney(q)?.value;
+      if (!Number.isFinite(v)) throw new Error(`Cannot parse threshold: ${q}`);
+      return toUnit(v, unitInfo.divisor);
+    }
+    const match = q.match(re);
+    if (!match) throw new Error(`Cannot parse threshold: ${q}`);
+    return parseFloat(match[1]);
+  };
   return markets
     .map((m) => {
-      const match = m.question.match(re);
-      if (!match) throw new Error(`Cannot parse threshold: ${m.question}`);
-      const threshold = parseFloat(match[1]);
+      const threshold = parseT(m.question);
       const ids = parseClobTokenIds(m);
       if (!ids) return null; // untraded/placeholder rung (no order book) — skip, don't crash on ids[0]
       return {
         threshold,
         label: labelOf(threshold),
+        ...(money ? { unit_suffix: unitInfo.unit } : {}), // meta only (never copied into raw_inputs)
         token_id: ids[0], // YES
         volume: m.volume != null ? Number(m.volume) : null,
         ...legWindowed(m), // windowed volume — supplementary, never hashed
@@ -451,10 +468,58 @@ export function ladderShapeFromMarkets(markets) {
   // routing it to categorical would DE-VIG non-exclusive outcomes into a fabricated PMF
   // (core/categorical.js has no exclusivity beyond the 5.6 guard's text signals here).
   // Honest-and-blank beats confident-and-wrong.
-  if (questions.every((qn) => THRESHOLD_RE.test(qn))) return 'survival';
+  // 1.17.0: an all-$ board is a survival curve only when it IS one (survivalLadder); a board whose legs differ only
+  // by date is a time ladder (deadline_cdf when proven, decided earlier by marketShapeFromEvent; else categorical,
+  // shown raw); anything else (repeated or conjoined thresholds, ranges, mixed wording) has no honest model.
+  if (questions.every((qn) => THRESHOLD_RE.test(qn))) {
+    if (survivalLadder(questions)) return 'survival';
+    if (dateOnlyLadder(questions)) return 'categorical';
+    return 'unsupported';
+  }
   if (questions.some((qn) => THRESHOLD_RE.test(qn))) return 'unsupported';
   return 'categorical';
 }
+
+// Comparator idioms are not conjunctions: "at or above/below" (the only and/or idiom on live all-$ boards, shape
+// scan 2026-12-18), the edge classifier's own direction words "or more / less / higher / lower" (D29) and the
+// bucket boards' "or above / below / greater". Do not add idioms that were not observed.
+const COMPARATOR_OR_RE = /\bat or (?:above|below)\b|\bor (?:more|less|higher|lower|above|below|greater)\b/gi;
+const CONJUNCTION_RE = /\b(?:and|or)\b/i;
+const SPACED_SUFFIX_RE = /\$\s?\d[\d,.]*\s+[kmbt]\b/i;
+/** True when a question joins two conditions with "and" / "or" ("X resigns and the cap is above $4T"). */
+export const hasConjunction = (q) => CONJUNCTION_RE.test(String(q ?? '').replace(COMPARATOR_OR_RE, ' '));
+
+/** A P(>X) curve: every leg has exactly ONE $ token, legs share one template once that token is masked
+ *  (thresholdTemplate), the parsed absolute-dollar thresholds (parseMoney) are strictly distinct, and no leg joins
+ *  two conditions. Pure, text-only. */
+export function survivalLadder(questions) {
+  if (!Array.isArray(questions) || questions.length < 2) return false;
+  const t = questions.map(thresholdTemplate);
+  if (t[0] == null || !t.every((x) => x === t[0])) return false;
+  const vals = questions.map((q) => parseMoney(q)?.value);
+  if (vals.some((v) => !Number.isFinite(v)) || new Set(vals).size !== vals.length) return false;
+  // a spaced suffix ("$900 B") is masked by the template but not read by parseMoney: the key would be wrong (D29)
+  if (questions.some((q) => SPACED_SUFFIX_RE.test(q))) return false;
+  return !questions.some(hasConjunction);
+}
+
+/** Legs that differ ONLY by date tokens (money and every other word identical): a time ladder, not a $ curve. */
+export function dateOnlyLadder(questions) {
+  if (!Array.isArray(questions) || questions.length < 2) return false;
+  const t = questions.map(dateMask);
+  if (!t[0].includes('§') || !t.every((x) => x === t[0])) return false;
+  return new Set(questions.map((q) => String(q).trim().toLowerCase())).size > 1;
+}
+
+/** Display scale of a generic survival ladder: deriveUnit over the absolute-dollar thresholds (parseMoney) of the
+ *  legs that have an order book — the same legs fetchMarketMeta parses. */
+export function survivalUnitFromMarkets(markets) {
+  const vals = (markets ?? []).filter((m) => parseClobTokenIds(m)).map((m) => parseMoney(m?.question)?.value).filter(Number.isFinite);
+  return deriveUnit(vals);
+}
+
+// mantissa in the ladder's unit, rounded to 12 significant digits (53.58 * 1e3 / 1e3 must stay 53.58)
+const toUnit = (value, divisor) => Number((value / divisor).toPrecision(12));
 
 /** 'binary' | 'ladder' | 'categorical'. One gamma GET, no threshold parsing. */
 export async function classifyMarketKind(slug) {

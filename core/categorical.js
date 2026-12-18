@@ -373,7 +373,10 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
   if (!config) throw new Error('buildCategoricalRecord: a MarketConfig is required');
 
   // ── 5.6 EXCLUSIVITY GUARD: classify BEFORE any normalization ──
-  const exclusivity = assessExclusivity(live.outcomes ?? []);
+  let exclusivity = assessExclusivity(live.outcomes ?? []);
+  // 1.17.0: an all-$ board whose legs differ only by date and that failed the D37 proof is a time ladder, never a
+  // single-winner board — it is shown raw ('ambiguous', the conservative raw verdict) even if its sum is in band.
+  if (live.unproven_date_ladder === true && exclusivity.verdict === 'exclusive') exclusivity = { verdict: 'ambiguous', basis: exclusivity.basis };
   const guarded = exclusivity.verdict !== 'exclusive';
 
   let derived;

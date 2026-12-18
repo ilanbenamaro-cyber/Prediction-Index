@@ -64,6 +64,8 @@ export interface CategoricalOutcome {
   raw_probability?: number | null; // observed YES midpoint, pre-normalization
   volume?: number | null;
   midpoint_source?: string | null;
+  deadline?: number | null; // guarded boards: the question's "by/before <date>" key (yyyymmdd), when the leg has a question
+  leg_end_date?: string; // guarded boards: the leg's gamma endDate, when present
 }
 
 export interface Derived {
