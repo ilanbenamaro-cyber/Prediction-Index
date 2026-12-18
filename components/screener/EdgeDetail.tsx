@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { polymarketUrl } from '@/lib/screener-format.mjs';
 import { fmtCents, fmtPct, fmtDays, fmtUsd, fmtShares, fmtDateTime, fmtRelative, fmtMinutes } from '@/lib/fmt.mjs';
 import {
-  mathsLine, levelRows, historyRows, historySpells, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
+  mathsLine, levelRows, historyRows, historySpells, legTitle, netClass, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
   gapsText, OLDER_OMITTED_TEXT, HISTORY_LIMIT, LOG_CADENCE_NOTE,
 } from '@/lib/edge-format.mjs';
 
@@ -34,8 +34,7 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
 }) {
   const m = mathsLine(edge);
   const st = edgeStatus(edge, { current, nowMs, absentScans });
-  const live = st.tone === 'up'; // green only for a current, fresh, tradable edge
-  const netCls = (v: number) => (m.feesUnknown ? '' : v > 0 ? (live ? 'is-up' : '') : 'is-down');
+  const netCls = (v: number) => netClass(v, { feesUnknown: m.feesUnknown, live: st.tone === 'up' }); // lib/edge-format.mjs
   const hist = historyRows(events);
   const spells = historySpells(events, { openGaps: gaps });
   return (

@@ -16,6 +16,7 @@ import { BoundOnlyList } from './BoundOnlyList';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { loadDetailData, type NarrativeBits } from '@/lib/detail-data.mjs';
 import { DETAIL_DEPS } from '@/lib/detail-deps';
+import { resolvedBand, settledRangeLabel, analyticsCards } from '@/lib/detail-format.mjs';
 import { unitFromLadder, fmtMoney, fmtRange, impliedMedianLabel, tailMeanNote, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { DistributionSVG } from './DistributionSVG';
 import { SettlementConsensus } from './SettlementConsensus';
@@ -31,38 +32,18 @@ import { TouchDetailView } from './TouchDetailView';
 import { CategoricalDetailView } from './CategoricalDetailView';
 import { DeadlineCdfDetailView } from './DeadlineCdfDetailView';
 import type { MarketRecord, ServeBody, Analytics, ResolvedLeg, LadderRow, ThresholdDelta, BiggestMoves, Mover, LegMovement } from './market-record';
-import { fmtDateTime, fmtRelative, fmtPct, fmtDec, fmtUnit } from '@/lib/fmt.mjs';
+import { fmtDateTime, fmtRelative, fmtPct } from '@/lib/fmt.mjs';
 
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
 
-/** The realized band from a RESOLVED outcome ladder: highest Yes → first No. */
-function resolvedBand(outcome: ResolvedLeg[] | undefined, unit: string): string | null {
-  if (!Array.isArray(outcome) || outcome.length === 0) return null;
-  const yes = outcome.filter((o) => o.outcome === 'Yes').map((o) => o.threshold);
-  const no = outcome.filter((o) => o.outcome === 'No').map((o) => o.threshold);
-  const lastYes = yes.length ? Math.max(...yes) : null;
-  const firstNo = no.length ? Math.min(...no) : null;
-  const p = unit === '%' ? '' : '$'; // percent buckets carry no '$' prefix
-  if (lastYes != null && firstNo != null) {
-    // UI twin of lib/compute.mjs's ladderSettlementLabel (~line 247): lastYes >= firstNo means the
-    // settled outcomes are NOT a simple ascending survival step (a two-sided structure the shape
-    // classifier missed) — asserting a specific range there would read backwards/confusing, so fall
-    // back to an honest non-specific statement instead of inventing a misleading range.
-    if (lastYes < firstNo) return `settled in ${p}${lastYes}–${firstNo}${unit}  (>${p}${lastYes}${unit} Yes · >${p}${firstNo}${unit} No)`;
-    return 'settled (see per-threshold outcomes for the exact settlement pattern)';
-  }
-  if (lastYes != null) return `settled above ${p}${lastYes}${unit}`;
-  if (firstNo != null) return `settled below ${p}${firstNo}${unit}`;
-  return null;
-}
 
 /* ── async data boundary: the authoritative serve for one market. All assembly lives in lib/detail-data.mjs
  *    (PR 3.6, CQ P2-6); this only renders its result. ── */
 export async function DetailData({ id, retryHref }: { id: string; retryHref?: string }) {
   const d = await loadDetailData(id, DETAIL_DEPS);
-  if (!d.ok) {
+  if (d.ok === false) {
     return d.errorRef
       ? <DetailError id={id} status={d.status} errorRef={d.errorRef} retryHref={retryHref ?? `/markets?m=${encodeURIComponent(id)}`} />
       : <DetailError id={id} status={d.status} message={d.message} />;
@@ -339,21 +320,6 @@ function KeyMetricsSection({ markets, totalVolume, deltas, unit, liquidity }:
   );
 }
 
-/** Bug C: a concise settled-range label for a RESOLVED ladder (the resolution card value).
- *  Mirrors resolvedBand but tighter — "Settled: $2.0–2.2T range" / "Settled above $X". */
-function settledRangeLabel(outcome: ResolvedLeg[] | undefined, unit: string): string {
-  if (!Array.isArray(outcome) || outcome.length === 0) return 'settled';
-  const yes = outcome.filter((o) => o.outcome === 'Yes').map((o) => o.threshold);
-  const no = outcome.filter((o) => o.outcome === 'No').map((o) => o.threshold);
-  const lastYes = yes.length ? Math.max(...yes) : null;
-  const firstNo = no.length ? Math.min(...no) : null;
-  const p = unit === '%' ? '' : '$'; // percent buckets carry no '$' prefix
-  if (lastYes != null && firstNo != null) return `Settled: ${p}${lastYes}–${firstNo}${unit} range`;
-  if (lastYes != null) return `Settled above ${p}${lastYes}${unit}`;
-  if (firstNo != null) return `Settled below ${p}${firstNo}${unit}`;
-  return 'settled';
-}
-
 /** Bug C: RESOLUTION STATE cards for a RESOLVED ladder — outcome, final implied median, and the
  *  resolution date — replacing the at-the-money/tail P(>X) cards (which read 0%/100% with a
  *  meaningless "30d Δ" once a market has settled). */
@@ -416,7 +382,7 @@ function BiggestMoversSection({ movers, unit, readError = false }: { movers: Big
 }
 
 function AnalyticsCards({ analytics, unit }: { analytics: Analytics | null; unit: string }) {
-  if (!analytics) {
+  if (!analyticsCards(analytics, unit)) {
     return (
       <section className="detail-section">
         <h2 className="detail-h2">Market analytics <span className="tier1-tag">Tier 1 · market-derived</span></h2>
@@ -424,28 +390,7 @@ function AnalyticsCards({ analytics, unit }: { analytics: Analytics | null; unit
       </section>
     );
   }
-  const sh = analytics.shape ?? {};
-  const di = analytics.dispersion ?? {};
-  const ve = analytics.velocity ?? {};
-  // v1 ITEM 8: each card carries a plain-English interpretation, and a synthesis line below ties
-  // the four together. Words shared between cards + synthesis so they read as one read.
-  const shapeWord = sh.skew_bowley == null ? null : sh.skew_bowley > 0.1 ? 'right-skewed' : sh.skew_bowley < -0.1 ? 'left-skewed' : '~symmetric';
-  const skew = shapeWord == null ? '—' : `${shapeWord === 'right-skewed' ? 'right (upside)' : shapeWord === 'left-skewed' ? 'left (downside)' : '~symmetric'} (${fmtDec(sh.skew_bowley)})`;
-  const consensusWord = sh.entropy == null ? null : sh.entropy < 0.5 ? 'tight consensus' : sh.entropy < 0.78 ? 'moderate consensus' : 'wide field';
-  const consensus = consensusWord == null ? '—' : `${sh.entropy! < 0.5 ? 'tight' : sh.entropy! < 0.78 ? 'moderate' : 'wide'} (${fmtDec(sh.entropy)})`;
-  const massLabel = sh.dominant_bucket?.label ?? null;
-  const disp = di.trend ? `${di.trend} · width ${fmtUnit(di.iqr_width, unit)}` : 'collecting'; // '%' buckets carry no '$'
-  const bandWord = di.trend === 'converging' ? 'narrowing' : di.trend === 'diverging' ? 'widening' : di.trend ? 'steady' : null;
-  const drift = ve.drift_30d_annualized != null ? `${fmtUnit(ve.drift_30d_annualized, unit, { sign: true })}/yr (30d)` : null;
-  const cards = [
-    { l: 'Distribution shape', v: skew, s: `Bowley skew → ${shapeWord ?? 'unknown'}${sh.fat_tail != null ? ` (${fmtDec(sh.fat_tail)}×)` : ''}` },
-    { l: 'Consensus (entropy)', v: consensus, s: `${sh.entropy != null && sh.entropy < 0.5 ? 'lo = market agrees' : 'hi = market uncertain'}${massLabel ? ` · mass ${massLabel}` : ''}` },
-    { l: 'Dispersion (25–75 band)', v: disp, s: di.trend === 'converging' ? 'narrowing → growing certainty' : di.trend === 'diverging' ? 'widening → growing uncertainty' : 'requires ≥30 days' },
-    { l: 'Velocity', v: ve.acceleration ?? 'collecting', s: drift ? `median drift ${drift}` : 'requires ≥7 days' },
-  ];
-  // synthesis (mirrors v1's summary line): "[consensus]; [shape]; mass centred on $A–$B; band […]."
-  const synth = [consensusWord, shapeWord, massLabel ? `mass centred on ${massLabel}` : null, bandWord ? `band ${bandWord}` : null]
-    .filter(Boolean).join('; ');
+  const { cards, synthesis: synth } = analyticsCards(analytics, unit)!;
   return (
     <section className="detail-section">
       <h2 className="detail-h2">Market analytics <span className="tier1-tag">Tier 1 · market-derived</span></h2>

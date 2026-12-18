@@ -8,8 +8,7 @@
 // itself is the only client island).
 
 import { HistoryChart, type HistoryPoint, type ChartSeries } from './HistoryChart';
-import { isProbKind } from '@/lib/deadline-cdf-format.mjs';
-import { fmtPp, fmtPct, fmtUnit } from '@/lib/fmt.mjs';
+import { velocityCard, dispersionCard } from '@/lib/detail-format.mjs';
 
 // `jump` (Increment 4): a recent single-day jump in the headline series. When present, the card
 // reports 'converged' (stabilized after the move) or 'volatile' instead of a misleading linreg trend.
@@ -32,34 +31,7 @@ export interface HistoryUI { velocity: VelocityResult; dispersion: DispersionRes
 /** Velocity card: rate/direction of the headline value over the last 7 days, or an explicit
  *  "Collecting" state below the minimum. */
 function VelocityCard({ v, unit }: { v: VelocityResult; unit: string }) {
-  const isProb = isProbKind(v.kind);
-  // percent-DENOMINATED value ladders carry no '$' (fmtUnit)
-  const mag = (m: number) => (isProb ? fmtPp(m) : fmtUnit(m, unit, { sign: true }));
-  let value = '—';
-  let sub = '';
-  if (v.status === 'collecting') {
-    value = 'Collecting';
-    sub = `${v.days_have ?? 0}/${v.days_needed ?? 7} days · populates at 7`;
-  } else if (v.status === 'ok' && v.jump?.hasRecentJump && v.jump.jumpMagnitude != null) {
-    // Increment 4: a recent jump — report convergence/volatility, not a misleading "rising fast".
-    const j = v.jump;
-    const jumpMag = v.jump.jumpMagnitude; // narrowed to number on this access path by the guard above
-    const sigma = isProb ? fmtPp(j.postJumpStdDev ?? 0, { sign: false }) : fmtUnit(j.postJumpStdDev ?? 0, unit);
-    value = j.stable ? 'converged' : 'volatile';
-    sub = j.stable
-      ? `jumped ${mag(jumpMag)} on ${j.jumpDate} · stable since (σ=${sigma})`
-      : `moved ${mag(jumpMag)} on ${j.jumpDate} · direction unclear`;
-  } else if (v.status === 'ok') {
-    value = v.trend ?? '—';
-    const ch = v.change ?? 0;
-    // FIX 6c: this card's trend WORD is the fitted regression slope's direction (distinct from a
-    // key-metrics "Momentum" card elsewhere, which reports the raw net move — the two can disagree
-    // in direction word on a noisy series) — the "fitted trend ·" prefix disambiguates which
-    // measurement produced this number.
-    sub = isProb
-      ? `fitted trend · ${fmtPp(ch)} over ${v.period ?? '7d'}`
-      : `fitted trend · ${fmtUnit(ch, unit, { sign: true })} over ${v.period ?? '7d'}`;
-  }
+  const { value, sub } = velocityCard(v, unit);
   return (
     <div className="acard" data-field="velocity-card">
       <div className="label">Velocity (7d)</div>
@@ -72,14 +44,7 @@ function VelocityCard({ v, unit }: { v: VelocityResult; unit: string }) {
 /** Dispersion card: how the 50% band has moved over ~30 days. Collecting below the minimum;
  *  not_applicable for binary/touch (no settlement distribution). */
 function DispersionCard({ d, unit }: { d: DispersionResult; unit: string }) {
-  let value = '—';
-  let sub = '';
-  if (d.status === 'not_applicable') { value = 'n/a'; sub = 'no settlement distribution'; }
-  else if (d.status === 'collecting') { value = 'Collecting'; sub = `${d.days_have ?? 0}/${d.days_needed ?? 30} days · populates at 30`; }
-  else if (d.status === 'ok') {
-    value = d.direction ?? '—';
-    sub = `IQR ${fmtPct(d.change_pct ?? 0, { sign: true, floor: false })} · width ${fmtUnit(d.current_width, unit)} (30d)`;
-  }
+  const { value, sub } = dispersionCard(d, unit);
   return (
     <div className="acard" data-field="dispersion-card">
       <div className="label">Dispersion (30d)</div>
