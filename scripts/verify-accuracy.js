@@ -26,7 +26,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-import { ENDPOINTS, ASSET } from '../core/fetch.js';
+import { ENDPOINTS, gammaUrl } from '../core/fetch.js';
+import { loadMarketConfig, assetOf, SURVIVAL_PARSE_RE } from '../core/market-config.js';
 import { adjustSnapshot } from '../core/stats.js';
 import { STALENESS_THRESHOLD_HOURS } from '../core/freshness.js';
 
@@ -77,7 +78,10 @@ export const TOL = Object.freeze({
   STALENESS_WINDOW_H: STALENESS_THRESHOLD_HOURS,
 });
 
-const THRESHOLD_RE = /\$(\d+\.?\d*)/;
+const THRESHOLD_RE = SURVIVAL_PARSE_RE;
+// The market this gate reconciles: the pinned record behind docs/api/v1/latest.json, passed explicitly (CQ P1-3).
+const CONFIG = loadMarketConfig('spacex');
+const ASSET = assetOf(CONFIG);
 const DEFAULT_GAP_MS = 10_000;
 
 // ── pure helpers (exported for unit tests; no I/O) ──
@@ -210,7 +214,7 @@ async function fetchJson(url, init) {
 
 /** Gamma event → per-YES-token metadata + the platform outcomePrice (YES). */
 async function fetchGamma() {
-  const events = await fetchJson(ENDPOINTS.gamma);
+  const events = await fetchJson(gammaUrl(CONFIG.event_slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma returned no events');
   const markets = events[0].markets;
   if (!Array.isArray(markets) || markets.length === 0) throw new Error('Gamma event has no markets');

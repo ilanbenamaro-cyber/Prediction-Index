@@ -17,15 +17,14 @@ import { buildNarrative } from './narrative.js';
 import { buildAnalytics } from './analytics.js';
 import { buildScenarios } from './scenarios.js';
 import { buildFreshness } from './freshness.js';
-import { ASSET } from './fetch.js';
-import { labelLt, labelBetween, labelGt } from './market-config.js';
+import { labelLt, labelBetween, labelGt, assetOf } from './market-config.js';
 import { tailMass, tailUnbounded } from './tail-mass.js';
 
 export const SCHEMA_VERSION = '2.4.0';
 
-// Config → derived-metric option slices. A null config means "legacy SpaceX
+// Config → derived-metric option slices. A null config means "legacy pinned-market
 // defaults" (the function-level defaults), keeping existing callers and the
-// SpaceX record byte-identical; a real config supplies the per-market values.
+// pinned record byte-identical; a real config supplies the per-market values.
 function floorOpts(config) {
   return config ? { liquidityFloor: config.liquidity_floor } : undefined;
 }
@@ -116,7 +115,7 @@ function buildDerivedCore({ markets, rawInputs = null, anomalies = null, config 
     midpointFallback,
     nearSettled,
     windowedVolume: liquidity, // Increment 1; null on frozen replay → byte-identical
-    daysToExpiry, // Increment 3: widens spread tolerance near expiry (SpaceX ~550d → ×1.0 → identical)
+    daysToExpiry, // Increment 3: widens spread tolerance near expiry (pinned market ~550d → ×1.0 → identical)
     ...confidenceOpts(config),
   });
   return {
@@ -143,7 +142,7 @@ export function buildDerived({ markets, rawInputs = null, anomalies = null, conf
   const mean = meanSensitivity(core.markets, sensitivityOpts(config));
   const { _adj, _nearSettled, _liquidity, ...clean } = core;
   const derived = { ...clean, median, mean };
-  // OMIT when false/absent so a normal ladder's derived block is byte-identical (SpaceX parity Gate 2).
+  // OMIT when false/absent so a normal ladder's derived block is byte-identical (pinned parity Gate 2).
   if (_nearSettled) derived.near_settlement = true;
   if (_liquidity) derived.liquidity = _liquidity; // Increment 1: windowed volume, omit-when-absent
   return derived;
@@ -151,7 +150,7 @@ export function buildDerived({ markets, rawInputs = null, anomalies = null, conf
 
 /**
  * Tail-mass rule for a GENERIC survival ladder (1.17.0; config.threshold.parser === 'money' — pinned configs such as
- * SpaceX never carry it, so their records are byte-identical): when an open tail below the lowest or above the
+ * the pinned market never carry it, so their records are byte-identical): when an open tail below the lowest or above the
  * highest rung holds more than TAIL_MASS_MAX of the probability, the mean is not published (implied_mean and the
  * mean range null) and reliability is LOW with reason tail_mass_unbounded. The median is unaffected: it is null
  * (shown as a bound) whenever it falls outside the rungs. Call BEFORE attachNarrative (it reads the tier).
@@ -172,7 +171,7 @@ export function applyTailMassRule(record, config) {
  * Builder guard for a GENERIC survival ladder (1.17.0): strictly increasing parsed thresholds and a non-negative
  * implied mean, else a typed 422 UNSUPPORTED_SHAPE (no write). A ladder that fails this is not a P(>X) curve
  * (a unit was dropped, or the legs repeat one level); grading it would serve a plausible-but-wrong number.
- * Called by the compute survival paths only (not the frozen SpaceX replay or the bucket shape).
+ * Called by the compute survival paths only (not the frozen pinned replay or the bucket shape).
  */
 export function assertSurvivalLadder(record, id = null) {
   const d = record?.snapshot?.derived ?? {};
@@ -192,9 +191,9 @@ export function assertSurvivalLadder(record, id = null) {
  *   anomalies: { stale, closedCount, liquidityDrop } (from orchestration)
  */
 export function buildSnapshotRecord(live, methodologyVersion, anomalies = null, config = null, lifecycle = null, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
-  if (!config) throw new Error('buildSnapshotRecord: a MarketConfig is required (no silent SpaceX defaults)');
+  if (!config) throw new Error('buildSnapshotRecord: a MarketConfig is required (no implicit default market)');
   // R8 (1.19.0): bound-only rungs (live.bound_only, survival fetcher only) stay out of the PAVA curve while >= 2
-  // point-priced rungs remain; they are listed in derived.bound_only. Absent → byte-identical (SpaceX parity).
+  // point-priced rungs remain; they are listed in derived.bound_only. Absent → byte-identical (pinned parity).
   const boundT = Array.isArray(live.bound_only) && live.bound_only.length ? new Set(live.bound_only.map((b) => b.threshold)) : null;
   const pointMarkets = boundT ? live.markets.filter((m) => !boundT.has(m.threshold)) : live.markets;
   const derived = buildDerived({
@@ -203,22 +202,20 @@ export function buildSnapshotRecord(live, methodologyVersion, anomalies = null, 
     anomalies,
     config,
     lifecycle,
-    midpointFallback: live.midpoint_fallback ?? null, // absent on history/frozen paths → no-op (SpaceX byte-identical)
-    daysToExpiry: daysUntil(config.resolves, live.fetched_at), // Bug 3 near-settlement (SpaceX ~18mo out → false)
+    midpointFallback: live.midpoint_fallback ?? null, // absent on history/frozen paths → no-op (pinned record byte-identical)
+    daysToExpiry: daysUntil(config.resolves, live.fetched_at), // Bug 3 near-settlement (pinned market ~18mo out → false)
     liquidity: live.liquidity ?? null, // Increment 1 windowed volume; absent on frozen replay → omitted
   });
   // Tier-1 freshness: pure function of this snapshot's own as-of timestamp + a
   // threshold. BOTH the cron path and the on-demand serverless path now pass nothing
-  // → the schedule-derived 17h default (SpaceX byte-identical). The on-demand path
+  // → the schedule-derived 17h default (pinned record byte-identical). The on-demand path
   // formerly passed the 15-min cache TTL here, which made the rail read STALE ~15min
   // after any cron/view — the cache-recompute horizon is NOT the trust-staleness
   // horizon (see core/freshness.js). A non-OPEN market is FINAL, not stale —
   // freshness records that so consumers don't show STALE.
   derived.freshness = buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule);
   if (boundT) derived.bound_only = live.bound_only;
-  const asset = config
-    ? { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves }
-    : { ...ASSET };
+  const asset = assetOf(config); // config is required above; the former hardcoded ASSET lives in the pinned JSON
   const snapshot = {
     snapshot_id: live.fetched_at,
     fetched_at: live.fetched_at,
@@ -231,7 +228,7 @@ export function buildSnapshotRecord(live, methodologyVersion, anomalies = null, 
     derived,
   };
   // lifecycle lives OUTSIDE derived (additive) so the derived block stays
-  // byte-identical for an OPEN market like SpaceX.
+  // byte-identical for an OPEN market like the pinned market.
   if (lifecycle) snapshot.lifecycle = lifecycle;
   return {
     schema_version: SCHEMA_VERSION,
@@ -247,7 +244,7 @@ export function buildSnapshotRecord(live, methodologyVersion, anomalies = null, 
  * median_30d, iqr_width_7d, iqr_width_30d }.
  */
 export function attachAnalytics(record, { priors = {}, config = null } = {}) {
-  if (!config) throw new Error('attachAnalytics: a MarketConfig is required (no silent SpaceX defaults)');
+  if (!config) throw new Error('attachAnalytics: a MarketConfig is required (no implicit default market)');
   const d = record.snapshot.derived;
   const analytics = buildAnalytics({
     markets: d.markets,
@@ -278,7 +275,7 @@ export function attachScenarios(record, registry) {
  * deltas + shape descriptor), so call AFTER attachAnalytics. Mutates and returns.
  */
 export function attachNarrative(record, { prior7d = null, prior30d = null, config = null } = {}) {
-  if (!config) throw new Error('attachNarrative: a MarketConfig is required (no silent SpaceX defaults)');
+  if (!config) throw new Error('attachNarrative: a MarketConfig is required (no implicit default market)');
   const d = record.snapshot.derived;
   const density = computeDensity(d.markets, densityLabels(config)).map((b) => ({ label: b.label, prob: b.prob }));
   const { narrative, narrative_components } = buildNarrative({
@@ -300,7 +297,7 @@ export function attachNarrative(record, { prior7d = null, prior30d = null, confi
  * sensitivity / narrative (those are "current" features).
  */
 export function buildHistoryEntry(date, markets, rawInputs = null, config = null) {
-  if (!config) throw new Error('buildHistoryEntry: a MarketConfig is required (no silent SpaceX defaults)');
+  if (!config) throw new Error('buildHistoryEntry: a MarketConfig is required (no implicit default market)');
   const core = buildDerivedCore({ markets, rawInputs, config });
   const entry = {
     date,
@@ -309,7 +306,7 @@ export function buildHistoryEntry(date, markets, rawInputs = null, config = null
     iqr: core.iqr,
   };
   // Tracked-threshold probabilities, keyed per the market config (default = the
-  // legacy SpaceX rungs prob_1_8t/2_0t/2_4t so existing history is byte-identical).
+  // legacy pinned rungs prob_1_8t/2_0t/2_4t so existing history is byte-identical).
   const tracked = config?.tracked_thresholds ?? [
     { key: 'prob_1_8t', threshold: 1.8 },
     { key: 'prob_2_0t', threshold: 2.0 },

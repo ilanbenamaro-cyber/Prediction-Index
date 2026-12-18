@@ -84,7 +84,7 @@ export function withBucketProbs(markets) {
 
 // Default bucket-label builders reproduce the historical "$…T" forms. A market
 // config supplies its own builders (core/market-config.js) for other units; the
-// defaults keep every existing caller (and SpaceX) byte-identical.
+// defaults keep every existing caller (and the pinned market) byte-identical.
 const DEFAULT_LABELS = {
   lt: (t) => `<$${t}T`,
   between: (a, b) => `$${a}–${b}T`,
