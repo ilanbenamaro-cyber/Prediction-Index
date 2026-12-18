@@ -17,10 +17,12 @@
 // Exit: 0 pass · 1 a check failed · 2 not run (missing creds). Fixtures are self-cleaning.
 
 import { createClient } from '@supabase/supabase-js';
+import { assertDevTarget } from './operator-env.mjs';
 import { spawnSync } from 'node:child_process';
 import { selectEligible, HARD_EXCLUDE, DEFAULT_DAYS } from './gc-browse-markets.mjs';
 
 const URL = process.env.SUPABASE_URL;
+assertDevTarget(URL, 'verify-gc-browse'); // dev-only: writes fixture rows; exit 2 on a prod target
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!URL || !SERVICE) {
   console.error('Set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (dev project), then re-run.');

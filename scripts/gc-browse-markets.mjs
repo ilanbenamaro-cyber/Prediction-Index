@@ -28,9 +28,8 @@
 // market in that instant. Airtight v2 = scan+delete in one transaction via a migration-defined
 // SQL function; not built — cost/benefit.
 
-import { createClient } from '@supabase/supabase-js';
 import { pathToFileURL } from 'node:url';
-import { resolveTarget } from './operator-env.mjs';
+import { operatorClients } from './operator-env.mjs';
 
 // The frozen SpaceX record's markets.id is the EVENT SLUG (dev + prod verified 2026-07-13);
 // the internal config id is kept alongside as belt-over-suspenders.
@@ -90,10 +89,10 @@ async function isWatched(svc, id) {
 }
 
 async function main() {
-  const APPLY = process.argv.includes('--apply');
-  let argv = process.argv.slice(2).filter((a) => a !== '--apply');
-  const target = resolveTarget(argv);
-  argv = target.rest;
+  // dry run = read-only client by construction; writes only with --apply (operator-env mode 'apply')
+  const target = operatorClients(process.argv.slice(2), { mode: 'apply', label: 'gc-browse' });
+  const APPLY = target.apply;
+  const argv = target.rest.filter((a) => a !== '--apply');
   const daysIdx = argv.indexOf('--days');
   const days = daysIdx >= 0 ? Number(argv[daysIdx + 1]) : DEFAULT_DAYS;
   if (!Number.isFinite(days) || days < 1) { console.error(`--days must be a number ≥ 1 (got "${argv[daysIdx + 1]}")`); process.exit(2); }
@@ -102,7 +101,7 @@ async function main() {
   if (idIdx >= 0 && !onlyId) { console.error('--id needs a market id'); process.exit(2); }
 
   console.log(`${target.banner} · ${APPLY ? 'APPLY' : 'DRY-RUN'} · retention ${days}d${onlyId ? ` · only ${onlyId}` : ''}`);
-  const svc = createClient(target.url, target.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const svc = target.sr;
 
   let markets;
   try { markets = await selectAll(svc, 'markets', 'id, kind, resolution_status, last_checked_at, config'); }

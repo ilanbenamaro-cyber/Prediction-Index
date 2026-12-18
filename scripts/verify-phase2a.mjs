@@ -82,6 +82,8 @@ console.log('\nC3: SpaceX served frozen RESOLVED (no live pull)');
 // ── C4 (creds-gated): a market that resolved AFTER caching is NOT served stale-live ──
 console.log('\nC4: cache×resolution — a since-resolved market is never served stale-live');
 if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  const { assertDevTarget } = await import('./operator-env.mjs');
+  assertDevTarget(process.env.SUPABASE_URL, 'verify-phase2a'); // dev-only: writes fixture rows; exit 2 on a prod target
   const { createClient } = await import('@supabase/supabase-js');
   const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   // Poison the cache: claim SpaceX is OPEN with a recent cached_at + a stale probe time.

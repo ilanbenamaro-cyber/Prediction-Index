@@ -12,17 +12,15 @@
 // The only request this script makes is that one rpc call, on dev and prod alike.
 // Exit (D19): 0 pass · 1 fail · 2 not run (env missing / 0025 not applied) + recipe.
 
-import { createClient } from '@supabase/supabase-js';
 import { pathToFileURL } from 'node:url';
-import { resolveTarget } from './operator-env.mjs';
+import { operatorClients } from './operator-env.mjs';
 import { evaluateGrants, classifyReportCall, EXPECTED } from '../lib/verify-grants-checks.mjs';
 
 const ROW_CAP = 1000; // PostgREST max-rows on Supabase; a full page could be a truncated report
 
 async function main() {
-  const { url, serviceKey, banner } = resolveTarget(process.argv.slice(2)); // exits 2 on missing env
+  const { url, banner, sr } = operatorClients(process.argv.slice(2), { label: 'verify-grants', allowRpc: ['grants_report'] }); // exits 2 on missing env
   console.log(`[grants] ${banner}`);
-  const sr = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data, error, status } = await sr.rpc('grants_report');
   const kind = classifyReportCall({ error, status });

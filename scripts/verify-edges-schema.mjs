@@ -15,8 +15,8 @@
 // the prod ref, or equals PROD_SUPABASE_URL in .env.prod) — see isProdTarget(); the reason is printed.
 // Read-only mode is STRICTLY READ-ONLY (owner instruction): no insert/update/upsert/delete/rpc on any table. Every
 // write probe and cleanup prints "skipped on prod (read-only)". Only the limit-0 existence probes, the anon
-// select checks and read-backs run. STRUCTURAL guard: in read-only mode both clients are wrapped by readOnlyGuard(),
-// which throws on any mutating call, so a future edit cannot add a prod write by accident.
+// select checks and read-backs run. STRUCTURAL guard: in read-only mode both clients come from operatorClients()
+// read-only (lib/read-only-client.mjs), which throws on any mutating call, so a future edit cannot add a prod write.
 // 0019 (dev only): a service-role DELETE on edge_events and edge_anchors must be DENIED (42501). The probe
 // filters on an id no real edge can have, so it deletes nothing even where it is allowed. If it is allowed,
 // 0019 is not applied: "0019 not applied", exit 2 (unless a real failure makes it exit 1). It cannot be proved
@@ -24,91 +24,28 @@
 // anon key: select on each table passes only on empty data with no error, or Postgres 42501.
 // Exit (D19): 0 pass · 1 fail · 2 not run (env missing / migration not applied) + recipe.
 
-import { createClient } from '@supabase/supabase-js';
-import { readFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { resolveTarget } from './operator-env.mjs';
+import { operatorClients } from './operator-env.mjs';
 import { classifyProbe, classifyDeleteProbe } from '../lib/verify-edges-checks.mjs';
 import { SCHEMA_PROBE_EDGE_ID } from '../lib/probe-fixtures.mjs';
 
 
-/** Prod project ref (CONTEXT.md: prod ref). */
-export const PROD_REF = 'pcmdavmstcwxjpmpmhce';
-
-const normUrl = (u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase();
-function hostOf(u) {
-  try { return new URL(String(u)).hostname.toLowerCase(); } catch { return ''; }
-}
-
-/**
- * Read-only decision (owner: "read-only on prod regardless"). ON when --prod is passed, OR the resolved URL's
- * host starts with the prod ref, OR the URL equals PROD_SUPABASE_URL from .env.prod. Pure.
- * @param {{argv?: string[], url?: string, prodUrl?: string | null}} a
- * @returns {{readOnly: boolean, reason: string | null}}
- */
-export function isProdTarget({ argv = [], url, prodUrl = null }) {
-  if (argv.includes('--prod')) return { readOnly: true, reason: '--prod flag' };
-  if (hostOf(url).startsWith(PROD_REF)) return { readOnly: true, reason: `URL host matches the prod ref ${PROD_REF}` };
-  if (prodUrl && url && normUrl(url) === normUrl(prodUrl)) return { readOnly: true, reason: 'URL equals PROD_SUPABASE_URL from .env.prod' };
-  return { readOnly: false, reason: null };
-}
-
-const MUTATING = new Set(['insert', 'update', 'upsert', 'delete']);
-
-/**
- * Structural read-only guard. isProd=false → the client unchanged. isProd=true → a wrapper whose rpc()
- * and every mutating query-builder call (insert/update/upsert/delete) THROW before any request is built;
- * select (and the filters chained on it) pass through. `allowRpc` names read-only (`stable`, no-write) functions
- * that rpc() may call; any other name throws. Pure: no I/O of its own.
- */
-export function readOnlyGuard(client, isProd, { allowRpc = [] } = {}) {
-  if (!isProd) return client;
-  const deny = (what) => () => { throw new Error(`verify-edges-schema: ${what} refused — --prod is read-only`); };
-  return {
-    rpc: (name, ...rest) => {
-      if (!allowRpc.includes(name)) return deny(`rpc ${name}`)();
-      return client.rpc(name, ...rest);
-    },
-    from(table) {
-      const builder = client.from(table);
-      return new Proxy(builder, {
-        get(target, prop, recv) {
-          if (typeof prop === 'string' && MUTATING.has(prop)) return deny(`${prop} on ${table}`);
-          const v = Reflect.get(target, prop, recv);
-          return typeof v === 'function' ? v.bind(target) : v;
-        },
-      });
-    },
-  };
-}
+// PROD_REF / isProdTarget live in scripts/operator-env.mjs and the guard in lib/read-only-client.mjs (one helper
+// for every gate); re-exported here for older callers.
+export { PROD_REF, isProdTarget } from './operator-env.mjs';
 
 async function main() {
-  const PROD = process.argv.includes('--prod');
   const RECIPE = 'recipe: apply supabase/migrations/0017_edges.sql, 0018_universe_chunks.sql, then 0019_edges_append_only.sql in the Supabase SQL editor for this project, then re-run.';
   const notRun = (m) => { console.error(`[edges-schema] NOT RUN: ${m}\n  ${RECIPE}`); process.exit(2); };
 
-  const { url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
+  // dev-write mode: raw clients on dev (write probes); a prod target (--prod, or a URL that IS the prod project —
+  // see isProdTarget) gets read-only clients by construction (lib/read-only-client.mjs: no insert/update/upsert/
+  // delete/rpc, client and transport layer), so a future edit cannot add a prod write by accident.
+  const { url, banner, sr, anon, readOnly: READ_ONLY, reason } = operatorClients(process.argv.slice(2),
+    { mode: 'dev-write', prodReadOnly: true, anon: true, label: 'edges-schema', options: { auth: { persistSession: false } } });
   console.log(`[edges-schema] ${banner}`);
-
-  let anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (PROD && existsSync('.env.prod')) {
-    const m = readFileSync('.env.prod', 'utf8').match(/^\s*(?:export\s+)?PROD_SUPABASE_ANON_KEY=(.*)$/m);
-    anonKey = m ? m[1].trim().replace(/^['"]|['"]$/g, '') : undefined;
-  }
-  // read-only whenever the TARGET is prod, not only when --prod is passed (a dev-mode shell can point at prod)
-  let prodUrl = null;
-  if (existsSync('.env.prod')) {
-    const m = readFileSync('.env.prod', 'utf8').match(/^\s*(?:export\s+)?PROD_SUPABASE_URL=(.*)$/m);
-    prodUrl = m ? m[1].trim().replace(/^['"]|['"]$/g, '') : null;
-  }
-  const target = isProdTarget({ argv: process.argv.slice(2), url, prodUrl });
-  const READ_ONLY = target.readOnly;
-  console.log(READ_ONLY ? `[edges-schema] read-only mode: ${target.reason}` : '[edges-schema] dev target: write probes enabled');
-  if (!anonKey) notRun('anon key missing (NEXT_PUBLIC_SUPABASE_ANON_KEY for dev, PROD_SUPABASE_ANON_KEY in .env.prod for --prod)');
-
-  // on --prod both clients are read-only by construction (readOnlyGuard throws on any mutating call)
-  const sr = readOnlyGuard(createClient(url, serviceKey, { auth: { persistSession: false } }), READ_ONLY);
-  const anon = readOnlyGuard(createClient(url, anonKey, { auth: { persistSession: false } }), READ_ONLY);
+  console.log(READ_ONLY ? `[edges-schema] read-only mode: ${reason}` : '[edges-schema] dev target: write probes enabled');
+  if (!anon) notRun('anon key missing (NEXT_PUBLIC_SUPABASE_ANON_KEY for dev, PROD_SUPABASE_ANON_KEY in .env.prod for --prod)');
   const skipProd = (what) => console.log(`  skip ${what}: skipped on prod (read-only)`);
   const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors', 'scan_universe_chunks'];
   const failures = [];

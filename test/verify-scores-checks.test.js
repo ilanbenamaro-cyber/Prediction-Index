@@ -302,8 +302,8 @@ test('M2: checkUnscored splits open by basis', () => {
 test('scripts/verify-scores.mjs: guarded client, no mutating calls, rpc only record_counts, D19 recipes name 0021 and 0024', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../scripts/verify-scores.mjs', import.meta.url), 'utf8');
-  assert.match(src, /const sr = readOnlyGuard\(createClient\(url, serviceKey, \{ auth: \{ persistSession: false \}, global: \{ fetch: metered \} \}\), true, \{ allowRpc: \['record_counts'\] \}\);/);
-  assert.equal((src.match(/createClient\(/g) ?? []).length, 1);
+  assert.match(src, /const \{ url, banner, sr \} = operatorClients\(process\.argv\.slice\(2\), \{ label: 'verify-scores', allowRpc: \['record_counts'\], fetch: metered \}\);/);
+  assert.equal((src.match(/createClient\(/g) ?? []).length, 0);
   assert.doesNotMatch(src, /\.(insert|update|upsert|delete|rpc)\(/);
   assert.doesNotMatch(src, /insertScores|insertDisplays|backfillDisplays/);
   assert.match(src, /0021_signal_scores\.sql/);
@@ -381,15 +381,4 @@ test('diffCounts: every count and the anchor key set must match; null JS fields 
   assert.equal(d.length, 2);
   assert.match(d[0], /edgeOpen: rpc 1 != js 2/);
   assert.match(d[1], /countedAnchorKeys/);
-});
-
-test('readOnlyGuard allowRpc: only the named read-only function reaches the client', async () => {
-  const { readOnlyGuard } = await import('../scripts/verify-edges-schema.mjs');
-  const calls = [];
-  const client = { from: () => ({}), rpc: (n) => { calls.push(n); return 'ok'; } };
-  const g = readOnlyGuard(client, true, { allowRpc: ['record_counts'] });
-  assert.equal(g.rpc('record_counts'), 'ok');
-  assert.throws(() => g.rpc('grants_report'), /rpc grants_report refused/);
-  assert.throws(() => readOnlyGuard(client, true).rpc('record_counts'), /refused/);
-  assert.deepEqual(calls, ['record_counts']);
 });

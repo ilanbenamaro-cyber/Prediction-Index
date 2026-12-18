@@ -15,10 +15,12 @@
 // Exit: 0 seeded · 1 error · 2 not run (missing creds / dev user not found).
 
 import { createClient } from '@supabase/supabase-js';
+import { assertDevTarget } from './operator-env.mjs';
 import { writeRecord } from '../lib/cache.mjs';
 import { hashRawInputs } from '../core/fetch.js';
 
 const URL = process.env.SUPABASE_URL;
+assertDevTarget(URL, 'seed-watchlist-dev'); // dev-only: writes fixture rows; exit 2 on a prod target
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const EMAIL = process.env.DEV_LOGIN_EMAIL;
 if (!EMAIL) {

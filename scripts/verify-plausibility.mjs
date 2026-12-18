@@ -3,7 +3,8 @@
 // Loads markets, market_latest, market_history, cron_runs and both watchlists, then runs the
 // approved rules R1–R16 (lib/plausibility.mjs; notes/2026-12-plausibility-monitor-rules-review.md; R16 = PR 1.6).
 // Prod also reads the latest calibration_bins.built_at and the newest calibration_markets.processed_at (R16).
-// SELECTs only — no insert/update/delete/rpc anywhere in this file.
+// SELECTs only — no insert/update/delete/rpc anywhere in this file; the client is read-only by construction
+// (lib/read-only-client.mjs: client + transport guard).
 //
 //   node scripts/verify-plausibility.mjs --prod    # prod (.env.prod): all rules
 //   node scripts/verify-plausibility.mjs           # dev (.env.local): pipeline rules R1–R6 and R16 skipped (no cron on dev)
@@ -12,6 +13,7 @@
 // Exit (D19 gate contract): 0 = no RED finding · 1 = at least one RED · 2 = not run (env missing / query failed).
 
 import { createClient } from '@supabase/supabase-js';
+import { createReadOnlyClient } from '../lib/read-only-client.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { evaluatePlausibility, T } from '../lib/plausibility.mjs';
 
@@ -34,7 +36,7 @@ const url = PROD ? env.PROD_SUPABASE_URL : env.SUPABASE_URL;
 const key = PROD ? env.PROD_SUPABASE_SERVICE_ROLE_KEY : env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) notRun('Supabase URL / service-role key missing for this target');
 const REF = new URL(url).hostname.split('.')[0];
-const sb = createClient(url, key, { auth: { persistSession: false } });
+const sb = createReadOnlyClient(createClient, url, key, { auth: { persistSession: false } }, { label: 'verify-plausibility' });
 
 async function all(table, cols, order) {
   const out = [];

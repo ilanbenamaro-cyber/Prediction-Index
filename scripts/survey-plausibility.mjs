@@ -11,6 +11,7 @@
 // Exit: 0 = survey ran (findings are data, not failures) · 1 = query error · 2 = env missing.
 
 import { createClient } from '@supabase/supabase-js';
+import { createReadOnlyClient } from '../lib/read-only-client.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 
 const PROD = process.argv.includes('--prod');
@@ -28,7 +29,7 @@ const url = PROD ? env.PROD_SUPABASE_URL : env.SUPABASE_URL;
 const key = PROD ? env.PROD_SUPABASE_SERVICE_ROLE_KEY : env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) { console.error('Supabase URL/service key missing for target'); process.exit(2); }
 const REF = new URL(url).hostname.split('.')[0];
-const sb = createClient(url, key, { auth: { persistSession: false } });
+const sb = createReadOnlyClient(createClient, url, key, { auth: { persistSession: false } }, { label: 'survey-plausibility' });
 const NOW = Date.now();
 const H = 3600e3;
 

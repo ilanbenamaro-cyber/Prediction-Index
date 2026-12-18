@@ -18,11 +18,13 @@
 // Exit: 0 pass · 1 a check failed · 2 not run (missing creds).
 
 import { createClient } from '@supabase/supabase-js';
+import { assertDevTarget } from './operator-env.mjs';
 import { addPersonal, removePersonal, listVisible, MarketNotInCatalogError } from '../lib/watchlist.mjs';
 import { serveMarket } from '../lib/serve-market.mjs';
 import { DEPS } from '../lib/market-deps.mjs';
 
 const URL = process.env.SUPABASE_URL;
+assertDevTarget(URL, 'verify-2c4-search-add'); // dev-only: writes fixture rows; exit 2 on a prod target
 const ANON = process.env.SUPABASE_ANON_KEY;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!URL || !ANON || !SERVICE) {

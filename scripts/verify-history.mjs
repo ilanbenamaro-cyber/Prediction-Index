@@ -23,6 +23,7 @@
 // Exits non-zero on any failure.
 
 import { createClient } from '@supabase/supabase-js';
+import { assertDevTarget } from './operator-env.mjs';
 import { hashRawInputs } from '../core/fetch.js';
 import { allWatchedMarketIds, readHistory, deriveVelocity } from '../lib/market-history.mjs';
 
@@ -31,6 +32,7 @@ const SECRET = process.env.CRON_SECRET;
 const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const SVC = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const URL = process.env.SUPABASE_URL;
+assertDevTarget(URL, 'verify-history'); // dev-only: writes fixture rows; exit 2 on a prod target
 const BYPASS = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 const baseHeaders = BYPASS ? { 'x-vercel-protection-bypass': BYPASS } : {};
 

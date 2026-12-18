@@ -12,8 +12,7 @@ import https from 'node:https';
 import http from 'node:http';
 import zlib from 'node:zlib';
 import { writeFileSync } from 'node:fs';
-import { createClient } from '@supabase/supabase-js';
-import { resolveTarget } from '../operator-env.mjs';
+import { resolveTarget, operatorClients } from '../operator-env.mjs';
 import { assertReadOnly, rowsFromContentRange, project, fmtBytes, toMiB, toGiB } from './egress-math.mjs';
 import { readCurrent } from '../../lib/edges-store.mjs';
 import { readCalCurrent, readLatestBins, readAggregates, readCalibrationCounts } from '../../lib/calibration-store.mjs';
@@ -27,7 +26,7 @@ import { readOpportunitiesData, checkCacheEntrySize } from '../../lib/opportunit
 // opened_counts / calibration_bins_summary (lib/opportunities-list-read.mjs, 0027) — all `language sql stable`
 const ALLOWED_RPC = ['calibration_aggregates', 'calibration_counts', 'record_counts', 'opened_counts', 'calibration_bins_summary'];
 
-const { rest, url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
+const { rest, banner } = resolveTarget(process.argv.slice(2));
 const opt = (k, d) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : d; };
 const ONLY = opt('--only', '');
 const JSON_OUT = opt('--json', null);
@@ -83,7 +82,7 @@ async function meteredFetch(input, init = {}) {
   return new Response(nullBody ? null : decode(res.raw, res.headers['content-encoding']), { status: res.status, headers: out });
 }
 
-const client = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: meteredFetch } });
+const { sr: client } = operatorClients(process.argv.slice(2), { label: 'measure-egress', allowRpc: ALLOWED_RPC, fetch: meteredFetch }); // read-only: client + transport guard
 const ok = ({ data, error, count }) => { if (error) throw Object.assign(new Error(error.message), { code: error.code }); return data ?? count; };
 const quiet = async (fn) => { const was = meter.on; meter.on = false; try { return await fn(); } finally { meter.on = was; } };
 

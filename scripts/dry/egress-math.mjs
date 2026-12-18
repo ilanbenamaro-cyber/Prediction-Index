@@ -1,22 +1,11 @@
 // scripts/dry/egress-math.mjs — pure helpers for scripts/dry/measure-egress.mjs (no I/O, no env), so the
 // read-only guard and the per-day projection are unit-tested hermetically (test/measure-egress.test.js).
+import { assertReadOnlyRequest } from '../../lib/read-only-client.mjs';
 
 const KIB = 1024, MIB = KIB * 1024, GIB = MIB * 1024;
 
-/**
- * Throws unless the request is a read: GET/HEAD to anything, or POST to /rest/v1/rpc/<fn> for an allow-listed
- * read-only function. Everything else (POST to a table = insert/upsert, PATCH, PUT, DELETE, ...) is refused.
- * @param {string} method @param {string} url @param {string[]} [allowedRpc]
- */
-export function assertReadOnly(method, url, allowedRpc = []) {
-  const m = String(method ?? 'GET').toUpperCase();
-  if (m === 'GET' || m === 'HEAD') return;
-  let path = '';
-  try { path = new URL(url).pathname; } catch { /* fall through to refuse */ }
-  const rpc = path.match(/^\/rest\/v1\/rpc\/([A-Za-z0-9_]+)$/);
-  if (m === 'POST' && rpc && allowedRpc.includes(rpc[1])) return;
-  throw new Error(`measure-egress READ-ONLY GUARD: refused ${m} ${path || url}`);
-}
+/** The transport guard, now lib/read-only-client.mjs assertReadOnlyRequest (one helper for every gate). */
+export const assertReadOnly = (method, url, allowedRpc = []) => assertReadOnlyRequest(method, url, allowedRpc, 'measure-egress');
 
 /** Rows in one PostgREST response from its Content-Range header ("0-999/*" -> 1000, "*\/0" -> 0). */
 export function rowsFromContentRange(h) {

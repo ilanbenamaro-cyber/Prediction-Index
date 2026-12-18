@@ -15,14 +15,13 @@
 // one open-end window (events that closed early), then the resolved legs of still-open events.
 // Exit (D19): 0 ok · 1 failure/aborted · 2 not run (bad args / env).
 
-import { createClient } from '@supabase/supabase-js';
 import { mkdirSync, existsSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs';
 import { createPoller } from '../lib/ingest/poller.mjs';
 import { runCalibrationRefresh } from '../lib/calibration-refresh-run.mjs';
 import * as store from '../lib/calibration-store.mjs';
 import { aggregateSamples, buildBins } from '../core/calibration/bins.js';
 import { categoryOfTags, ownerKnobs, CONFIG } from '../core/calibration/category.js';
-import { resolveTarget } from './operator-env.mjs';
+import { operatorClients } from './operator-env.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);
@@ -43,9 +42,11 @@ const target = PROD ? 'prod' : 'dev';
 const dryFile = opt('--dry-file', `.calibration-dry/${target}-${from ?? 'all'}-${to ?? 'now'}.jsonl`);
 
 function client() {
-  const { url, serviceKey, banner } = resolveTarget(PROD ? ['--prod'] : []);
+  // read-only unless --apply (operator-env mode 'apply'): a dry run cannot write by construction
+  const { banner, sr } = operatorClients([...(PROD ? ['--prod'] : []), ...(APPLY ? ['--apply'] : [])],
+    { mode: 'apply', label: 'calibration-backfill', allowRpc: ['calibration_aggregates'], options: { auth: { persistSession: false } } });
   console.log(`[calibration-backfill] ${banner}`);
-  return createClient(url, serviceKey, { auth: { persistSession: false } });
+  return sr;
 }
 const bind = (c) => ({
   filterUnprocessed: (ids) => store.filterUnprocessed(ids, c),

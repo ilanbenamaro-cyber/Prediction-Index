@@ -9,6 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
+import { createReadOnlyClient } from '../lib/read-only-client.mjs';
 
 function loadDotenvLocal() {
   let text;
@@ -31,7 +32,7 @@ const id = process.argv[2];
 if (!id) { console.error('usage: node scripts/check-backfill-status.mjs <market_id>'); process.exit(2); }
 const URL = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!URL || !KEY) { console.error('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set (.env.local).'); process.exit(2); }
-const db = createClient(URL, KEY, { auth: { persistSession: false } });
+const db = createReadOnlyClient(createClient, URL, KEY, { auth: { persistSession: false } }, { label: 'check-backfill-status' });
 
 const mkt = await db.from('markets').select('id, kind, backfill_status, backfilled_through, last_checked_at').eq('id', id).maybeSingle();
 if (mkt.error) { console.error('markets read:', mkt.error.message); process.exit(1); }
