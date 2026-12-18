@@ -24,7 +24,7 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
-import { createReadOnlyClient } from '../lib/read-only-client.mjs';
+import { createReadOnlyClient, readOnlyFetch } from '../lib/read-only-client.mjs';
 
 /** Minimal KEY=VALUE parser (comments/blank lines skipped, optional `export `/quotes). */
 function parseEnvFile(text) {
@@ -158,7 +158,8 @@ export function clientPolicy({ mode, apply, prodTarget, prodReadOnly = false }) 
  * @param {{ mode?: 'read'|'apply'|'dev-write', allowRpc?: string[], anon?: boolean, fetch?: typeof fetch,
  *           prodReadOnly?: boolean, label?: string, options?: object }} [o]
  * @returns {{ rest: string[], url: string, banner: string, apply: boolean, readOnly: boolean, reason: string,
- *             prod: boolean, sr: any, anon: any | null, anonKey: string | undefined }}
+ *             prod: boolean, sr: any, anon: any | null, anonKey: string | undefined,
+ *             restGet: (path: string) => Promise<Response> }}
  */
 export function operatorClients(argv, { mode = 'read', allowRpc = [], anon = false, fetch, prodReadOnly = false, label = 'gate', options = {} } = {}) {
   const apply = argv.includes('--apply');
@@ -174,7 +175,12 @@ export function operatorClients(argv, { mode = 'read', allowRpc = [], anon = fal
     ? createReadOnlyClient(createClient, target.url, key, base, { allowRpc, label })
     : createClient(target.url, key, base));
   const anonKey = anon ? anonKeyFor(prod) : undefined;
+  // a GET on the PostgREST root (/rest/v1/…) with the service key, through the read-only transport guard — e.g.
+  // the OpenAPI document, which lists exposed functions without calling them. Always guarded, every mode.
+  const restGet = (path) => readOnlyFetch(fetch ?? globalThis.fetch, { label })(`${target.url.replace(/\/+$/, '')}/rest/v1${path}`,
+    { method: 'GET', headers: { apikey: target.serviceKey, authorization: `Bearer ${target.serviceKey}` } });
   return {
+    restGet,
     rest: target.rest, url: target.url, apply, readOnly: policy.readOnly, reason, prod,
     banner: `${target.banner} · ${policy.readOnly ? `READ-ONLY (${reason}${allowRpc.length ? `; rpc: ${allowRpc.join(', ')}` : ''})` : reason}`,
     sr: make(target.serviceKey),

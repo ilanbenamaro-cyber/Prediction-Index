@@ -55,6 +55,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   `.env.local` points to dev. `.env.prod` (gitignored) is read only by operator scripts' `--prod` flag, and
   `scripts/operator-env.mjs` prints the target ref and refuses mismatches. Migrations `supabase/migrations/0001…0027`
   (+ `_down`) are applied by hand in the SQL editor: 0001–0022 on dev AND prod; 0023–0027 on dev only (2026-12-18).
+  Ledger 0031 `schema_migrations`; every later migration ENDS with its ledger insert (`verify-migrations --ledger-line`).
 - **CI:** `.github/workflows/ci.yml`, the `hermetic-tests` job (`node --test` + `tsc --noEmit`, zero env or
   secrets), is a REQUIRED check on `main`. Live `scripts/verify-*` gates stay operator-run.
 - **Legacy v1:** `update.yml` (GitHub Actions snapshot every 2h) + GitHub Pages `docs/api/v1/` serve the frozen
@@ -149,11 +150,9 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 ## Verification commands
 
 ```bash
-npm test                      # node --test, hermetic: 1625/1625 on enh/integration incl. SpaceX parity 4/4
-npx tsc --noEmit              # 0 errors
-rm -rf .next && npx next build && npx next start -p <fresh-port>   # there is no "start" npm script
-npm run dev                   # predev guard blocks a 2nd server (DEV_GUARD=off bypasses)
-# live gates (operator-run; exit 0 pass / 1 fail / 2 not-run + recipe), with dev env loaded:
+npm test && npx tsc --noEmit  # node --test, hermetic (1625 on enh/integration; +PR 2.5/2.6 tests), parity 4/4; tsc 0 errors
+rm -rf .next && npx next build && npx next start -p <fresh-port>   # no "start" script; `npm run dev` predev guard (DEV_GUARD=off)
+# live gates (exit 0 pass / 1 fail / 2 not-run + recipe; operator-env clients READ-ONLY unless --apply), dev env loaded:
 set -a; . <(sed 's/^export //' .env.local); set +a; export SUPABASE_ANON_KEY="$NEXT_PUBLIC_SUPABASE_ANON_KEY"
 node scripts/verify-phase2b-isolation.mjs   # THE RLS regression proof; red = P0, re-run after any auth change
 node scripts/verify-invite-flows.mjs        # 45 checks; also verify-phase2b-auth / -watchlist, verify-2c*, verify-gc-browse
@@ -165,6 +164,8 @@ node scripts/verify-calibration.mjs [--prod] [--crosscheck]  # bins/aggregates/s
 node scripts/calibration-backfill.mjs [--from YYYY-MM --to YYYY-MM]   # DRY (no DB); --apply [--from-file f] [--prod]
 node scripts/calibration-candidates-dry.mjs [--prod | --bins-file f]  # what the list would show; read-only
 node scripts/verify-scores.mjs [--prod]        # signal record: counts, every score re-hashed+replayed vs gamma, unscored > 24 h; READ-ONLY
+node scripts/verify-grants.mjs [--prod]        # anon/authenticated hold exactly lib/verify-grants-checks.mjs EXPECTED (0025); READ-ONLY
+node scripts/verify-migrations.mjs [--prod]    # files vs schema_migrations ledger (0031) vs one probe each; READ-ONLY; --ledger-line f
 node scripts/record-supersede.mjs --exclude kind:id --reason "…" [--prod] [--apply]   # or --correct; DRY by default
 node scripts/deadline-allowlist-dry.mjs [--json f]   # live deadline boards/pairs verified + edges; no env, no DB
 # PROD_SUPABASE_ANON_KEY in .env.prod is the sb_publishable_… key
