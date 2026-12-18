@@ -26,6 +26,9 @@ grant select, insert, update, delete on public.edges_current, public.calibration
 
 notify pgrst, 'reload schema';
 
+-- ledger (0031): the last statement
+insert into public.schema_migrations (version, name, checksum) values ('0028', '0028_scan_close_grace', '38a3503408bebc671bd24c3c6f1d104be489e2c1b0c8ec701bc5a2c54f047c05') on conflict (version) do nothing;
+
 -- ── verify (read-only; run after apply) ──────────────────────────────────────────────────────────────────────
 -- -- a) both columns on both tables: int, not null, default 0 (4 rows)
 -- select table_name, column_name, data_type, is_nullable, column_default from information_schema.columns

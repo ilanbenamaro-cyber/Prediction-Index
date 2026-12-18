@@ -8,26 +8,19 @@
 // (lib/close-grace-replay.mjs). Prints events/day recorded vs old replay vs new replay over the measured `hours`, and,
 // for every id whose FIRST EVER opened (its anchor) is inside the read range, whether the first counted moment
 // (qualifyingEvent: time + payload) is identical between old and new (and recorded vs old, the reconstruction check).
-// Only GET requests (a fetch guard throws on anything else). Exit 1 if any first counted moment differs old vs new.
+// Read-only client (operatorClients, read mode). Exit 1 if any first counted moment differs old vs new.
 import { writeFileSync } from 'node:fs';
-import { createClient } from '@supabase/supabase-js';
-import { resolveTarget } from '../operator-env.mjs';
+import { operatorClients } from '../operator-env.mjs';
 import { LOGGED_DIFF_FIELDS } from '../../lib/signal-log-store.mjs';
 import { proveKind } from '../../lib/close-grace-replay.mjs';
 
-const { rest, url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
+const { rest, banner, sr: db } = operatorClients(process.argv.slice(2), { label: 'close-grace-replay' });
 const opt = (k, d) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : d; };
 const HOURS = Number(opt('--hours', 48));
 const WARMUP = Number(opt('--warmup', 24));
 const JSON_OUT = opt('--json', null);
 console.log(`[close-grace-replay] ${banner.replace(/ · links → .*/, '')} · READ-ONLY · measured ${HOURS} h after ${WARMUP} h warm-up`);
 
-const readOnlyFetch = (input, init = {}) => {
-  const method = String(init.method ?? input?.method ?? 'GET').toUpperCase();
-  if (method !== 'GET' && method !== 'HEAD') throw new Error(`close-grace-replay is read-only: refused ${method}`);
-  return fetch(input, init);
-};
-const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: readOnlyFetch } });
 const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 
 const KINDS = [

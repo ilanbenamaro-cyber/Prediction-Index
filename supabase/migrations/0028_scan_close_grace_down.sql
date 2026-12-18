@@ -8,3 +8,5 @@ alter table public.edges_current drop column if exists absent_scans, drop column
 alter table public.calibration_current drop column if exists absent_scans, drop column if exists gaps;
 
 notify pgrst, 'reload schema';
+
+delete from public.schema_migrations where version = '0028';
