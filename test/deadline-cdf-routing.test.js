@@ -228,9 +228,8 @@ test('schema: basis must carry rules_form, proven_at and curve_legs (the sticky 
   }
 });
 
-// probeLifecycle still classifies by the OLD shape (no prior there) and picks that shape's status fetcher. Safe only
-// because a proven board's legs share one question template (dates masked, money exact), so its old shape is never
-// 'unsupported' (which would fall to the survival fetcher and throw). This guard pins that premise.
+// A mixed board never proves, so it stays 'unsupported' (typed 422) under the registry router that compute, the
+// lifecycle probe and backfill now share (PR 3.5) — it never reaches a proof-routed pipeline. This guard pins that.
 test('a MIXED $/non-$ board never proves: it stays unsupported (422), so the old-shape probe stays safe', async () => {
   const e = clone(FX.by_ladder); // DERIVED: two legs $-worded, three not
   for (const m of e.markets.slice(0, 2)) m.question = m.question.replace('Will Catena launch a token by', 'Will Catena hit $1b by');

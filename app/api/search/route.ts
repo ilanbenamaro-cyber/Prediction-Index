@@ -3,7 +3,7 @@
 // fragility, keeps the gamma URL/response shape out of the client, and normalizes the
 // heavy event payload down to the few fields the overlay needs. Read-only, public data,
 // no secrets, no auth — but it IS behind the app's middleware like every other route.
-import { marketShapeFromEvent } from '@/core/fetch.js';
+import { routeEvent } from '@/core/shapes/index.js';
 import { internalErrorBody } from '@/lib/safe-error.mjs';
 import { requestJson } from '@/lib/ingest/http.mjs';
 
@@ -36,13 +36,13 @@ export interface SearchResult {
 }
 
 /** Fine market shape of a search result, or null if unclassifiable. Uses the SAME router compute uses
- *  (marketShapeFromEvent: the D37 ladder proof first, then the text-only shapes) on the full event the search
+ *  (the shape registry, core/shapes/index.js: the D37 ladder proof first, then the text-only shapes) on the full event the search
  *  payload carries (closed legs, rules and creation times included) — so the badge matches the page. A fresh
  *  proof, never the stored sticky one: a badge, not a record. */
 function classify(e: GammaEvent): MarketType | null {
   if (!Array.isArray(e?.markets) || e.markets.length === 0) return null;
   try {
-    return marketShapeFromEvent(e, null, Date.now()).shape as MarketType;
+    return routeEvent(e, null, Date.now()).shape as MarketType;
   } catch {
     return null; // a leg with no parseable question etc. — don't guess
   }
