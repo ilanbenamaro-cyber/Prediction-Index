@@ -20,14 +20,16 @@ function fake(seed = {}, { onInsert = {}, missing = [], maxRows = 1000 } = {}) {
     return o;
   };
   const from = (t) => {
-    const q = { op: 'select', rows: null, filters: [], ord: null, rng: null, cols: '*' };
+    const q = { op: 'select', rows: null, filters: [], ord: null, rng: null, lim: null, cols: '*' };
     const b = {
       insert(rows) { q.op = 'insert'; q.rows = rows; return b; },
       select(cols = '*') { q.cols = cols; return b; },
       eq(c, v) { q.filters.push((r) => r[c] === v); return b; },
       in(c, v) { q.filters.push((r) => v.includes(r[c])); return b; },
+      gt(c, v) { q.filters.push((r) => r[c] > v); return b; },
       order(c, o) { q.ord = [c, o?.ascending !== false]; return b; },
       range(a, z) { q.rng = [a, z]; return b; },
+      limit(n) { q.lim = n; return b; },
       then(res, rej) { return Promise.resolve(run()).then(res, rej); },
     };
     function run() {
@@ -42,6 +44,7 @@ function fake(seed = {}, { onInsert = {}, missing = [], maxRows = 1000 } = {}) {
       let d = T[t].filter((r) => q.filters.every((f) => f(r)));
       if (q.ord) { const [c, asc] = q.ord; d = [...d].sort((x, y) => (x[c] < y[c] ? -1 : x[c] > y[c] ? 1 : 0) * (asc ? 1 : -1)); }
       if (q.rng) d = d.slice(q.rng[0], q.rng[1] + 1);
+      if (q.lim != null) d = d.slice(0, q.lim);
       d = d.slice(0, maxRows);
       if (q.cols.includes('->')) d = d.map((r) => project(q.cols, r));
       return { data: d, error: null };

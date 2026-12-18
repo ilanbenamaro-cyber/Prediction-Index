@@ -10,7 +10,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createPoller } from '@/lib/ingest/poller.mjs';
 import { runCalibrationRefresh } from '@/lib/calibration-refresh-run.mjs';
 import {
-  filterUnprocessed, upsertSamples, recordMarkets, readAggregates, countSamples, countMarketsWithSamples, writeBins, readLatestBins,
+  filterUnprocessed, upsertSamples, recordMarkets, readAggregates, countSamples, countMarketsWithSamples, writeBins, readLatestBinsHead,
 } from '@/lib/calibration-store.mjs';
 
 export const runtime = 'nodejs';
@@ -34,7 +34,7 @@ export async function GET(req: Request): Promise<Response> {
     return Response.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE });
   }
   try {
-    const latest = await readLatestBins();
+    const latest = await readLatestBinsHead();
     if (!latest?.watermark) {
       const summary = { status: 'aborted', reason: 'no_watermark (run scripts/calibration-backfill.mjs --apply first)' };
       return Response.json(summary, { status: 503, headers: NO_STORE });

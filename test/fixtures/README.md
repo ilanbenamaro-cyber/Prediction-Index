@@ -17,3 +17,8 @@ against them is a real behavior change to investigate, not something to paper ov
 AND each frozen history day re-derived through generalized `core/` must match
 `spacex-reference-history.json`. Verified at freeze time: current code reproduces the hash, the
 record validates, and all 183 history days validate.
+
+- `legacy/signal-log-store.legacy.mjs`, `legacy/record-store.legacy.mjs` — verbatim `lib/` modules from origin/main
+  `6c30c47`, before the scan/score projections (audit BE P0-2/P0-3). Oracles for
+  `test/scan-projection-equivalence.test.js` and `test/score-projection-equivalence.test.js`, which run old and new
+  code over the same fake tables and require byte-identical writes / identical candidate selection.
