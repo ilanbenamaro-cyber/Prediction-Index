@@ -1,6 +1,6 @@
 // scripts/dry/close-grace-replay.mjs — READ-ONLY proof + estimate for the close grace (plan R2, PR 2.1).
 //
-//   node scripts/dry/close-grace-replay.mjs [--prod] [--hours 48] [--warmup 24] [--json <file>] [--dump <file>]
+//   node scripts/dry/close-grace-replay.mjs [--prod] [--hours 48] [--warmup 24] [--cooldown-min 0,5,15,30,60] [--json f] [--dump f]
 //
 // Reads the last (warmup + hours) of edge_events and calibration_events (seq, id, kind, at and only the diff fields of
 // the payload, via JSON paths: never booksUsed) plus the anchors, rebuilds each id's per-scan presence and replays it
@@ -19,6 +19,7 @@ const opt = (k, d) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] :
 const HOURS = Number(opt('--hours', 48));
 const WARMUP = Number(opt('--warmup', 24));
 const JSON_OUT = opt('--json', null);
+const COOLDOWNS = String(opt('--cooldown-min', '0,5,15,30,60')).split(',').map(Number); // one replay each (shipped: 60)
 console.log(`[close-grace-replay] ${banner.replace(/ · links → .*/, '')} · READ-ONLY · measured ${HOURS} h after ${WARMUP} h warm-up`);
 
 const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
@@ -74,32 +75,39 @@ const nowMs = Date.now();
 const sinceIso = new Date(nowMs - (HOURS + WARMUP) * 3_600_000).toISOString();
 const measureFromMs = nowMs - HOURS * 3_600_000;
 const perDay = (n) => Math.round((n * 24) / HOURS);
-const out = {};
-let bad = 0;
 const DUMP = opt('--dump', null); // write the raw read (diff fields only) for offline analysis
-const dump = {};
-for (const k of KINDS) {
-  const { events, anchored } = await readKind(k, sinceIso);
-  if (DUMP) dump[k.kind] = { events, anchored: [...anchored] };
-  const r = proveKind({ events, kind: k.kind, measureFromMs, anchoredIds: anchored });
-  out[k.kind] = { ...r, readEvents: events.length };
-  const fc = r.firstCounted;
-  bad += fc.diffOldNew.length;
-  console.log(`\n${k.kind}: ${events.length} events read (${r.scans} scans reconstructed), ${anchored.size} ids anchored in range`);
-  for (const [name, c] of [['recorded', r.recorded], ['old replay', r.old], ['new replay', r.new]]) {
-    console.log(`  ${name.padEnd(11)} ${String(c.total).padStart(6)} in ${HOURS} h = ${String(perDay(c.total)).padStart(6)}/day  (opened ${c.opened}, resized ${c.resized}, closed ${c.closed})`);
+const read = {};
+for (const k of KINDS) read[k.kind] = await readKind(k, sinceIso);
+if (DUMP) writeFileSync(DUMP, JSON.stringify({ measureFromMs, ...Object.fromEntries(Object.entries(read).map(([k, v]) => [k, { events: v.events, anchored: [...v.anchored] }])) }));
+let bad = 0;
+const curve = [];
+const report = {};
+for (const min of COOLDOWNS) {
+  const out = {};
+  console.log(`\n══ resize cooldown ${min} min ══`);
+  for (const k of KINDS) {
+    const { events, anchored } = read[k.kind];
+    const r = proveKind({ events, kind: k.kind, measureFromMs, anchoredIds: anchored, cooldownMs: min * 60_000 });
+    out[k.kind] = { ...r, readEvents: events.length };
+    const fc = r.firstCounted;
+    bad += fc.diffOldNew.length;
+    console.log(`${k.kind}: ${events.length} events read (${r.scans} scans reconstructed), ${anchored.size} ids anchored in range`);
+    for (const [name, c] of [['recorded', r.recorded], ['old replay', r.old], ['new replay', r.new]]) {
+      console.log(`  ${name.padEnd(11)} ${String(c.total).padStart(6)} in ${HOURS} h = ${String(perDay(c.total)).padStart(6)}/day  (opened ${c.opened}, resized ${c.resized}, closed ${c.closed})`);
+    }
+    console.log(`  first counted moment, anchored ids: ${fc.ids} ids, ${fc.counted} counted · old = new: ${fc.sameOldNew}/${fc.ids}`
+      + ` · recorded = old (reconstruction): ${fc.sameRecordedOld}/${fc.ids}`);
+    for (const d of fc.diffOldNew.slice(0, 10)) console.log(`    DIFF old/new ${d.id}: old ${d.old} new ${d.new}`);
+    for (const d of fc.diffRecordedOld.slice(0, 5)) console.log(`    note recorded/old ${d.id}: recorded ${d.recorded} old ${d.old}`);
   }
-  console.log(`  first counted moment, anchored ids: ${fc.ids} ids, ${fc.counted} counted · old = new: ${fc.sameOldNew}/${fc.ids}`
-    + ` · recorded = old (reconstruction): ${fc.sameRecordedOld}/${fc.ids}`);
-  for (const d of fc.diffOldNew.slice(0, 10)) console.log(`    DIFF old/new ${d.id}: old ${d.old} new ${d.new}`);
-  for (const d of fc.diffRecordedOld.slice(0, 5)) console.log(`    note recorded/old ${d.id}: recorded ${d.recorded} old ${d.old}`);
+  const tot = (w) => perDay((out.edge?.[w]?.total ?? 0) + (out.calibration?.[w]?.total ?? 0));
+  const diffs = (out.edge?.firstCounted.diffOldNew.length ?? 0) + (out.calibration?.firstCounted.diffOldNew.length ?? 0);
+  curve.push({ min, perDay: tot('new'), recorded: tot('recorded'), firstCountedDiffs: diffs });
+  console.log(`edge + calibration events/day: recorded ${tot('recorded')} · old replay ${tot('old')} · new replay ${tot('new')} (target ≤ 2,000)`);
+  report[min] = Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ...v, firstCounted: { ...v.firstCounted, diffRecordedOld: v.firstCounted.diffRecordedOld.slice(0, 50) } }]));
 }
-if (DUMP) writeFileSync(DUMP, JSON.stringify({ measureFromMs, ...dump }));
-const tot = (w) => perDay((out.edge?.[w]?.total ?? 0) + (out.calibration?.[w]?.total ?? 0));
-console.log(`\nedge + calibration events/day: recorded ${tot('recorded')} · old replay ${tot('old')} · new replay ${tot('new')} (target ≤ 2,000)`);
-console.log(bad ? `FAIL: ${bad} first counted moment(s) differ old vs new` : 'PASS: every anchored id has the same first counted moment (time + payload) old vs new');
-if (JSON_OUT) {
-  const slim = Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ...v, firstCounted: { ...v.firstCounted, diffRecordedOld: v.firstCounted.diffRecordedOld.slice(0, 50) } }]));
-  writeFileSync(JSON_OUT, `${JSON.stringify({ target: banner, at: new Date(nowMs).toISOString(), hours: HOURS, warmup: WARMUP, ...slim }, null, 2)}\n`);
-}
+console.log('\ncurve (cooldown min -> new events/day, first counted diffs):');
+for (const c of curve) console.log(`  ${String(c.min).padStart(4)} min  ${String(c.perDay).padStart(6)}/day  ${c.perDay <= 2000 ? 'meets' : 'misses'} ≤ 2,000  first-counted diffs ${c.firstCountedDiffs}`);
+console.log(bad ? `FAIL: ${bad} first counted moment(s) differ old vs new` : 'PASS: every anchored id has the same first counted moment (time + payload) old vs new, every cooldown');
+if (JSON_OUT) writeFileSync(JSON_OUT, `${JSON.stringify({ target: banner, at: new Date(nowMs).toISOString(), hours: HOURS, warmup: WARMUP, curve, report }, null, 2)}\n`);
 process.exit(bad ? 1 : 0);

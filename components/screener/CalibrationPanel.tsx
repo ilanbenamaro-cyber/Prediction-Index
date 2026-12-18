@@ -2,6 +2,7 @@
 // Only a live bin shows numbers; collecting / unconfirmed show status and n. The asks are DISPLAY ONLY (fetched at
 // render, labelled with their time, never written); no ask -> "no executable ask", never a number.
 import Link from 'next/link';
+import { LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import { BAND_LABELS, HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel } from '@/lib/calibration-format.mjs';
 import { fmtCents, polymarketUrl } from '@/lib/screener-format.mjs';
 import { ScreenerStyles } from '@/components/screener/ScreenerTable';
@@ -81,6 +82,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
         </tbody></table>
       )}
       {d.olderOmitted && <div className="faint mono scr-detail" data-field="older-omitted">Latest 200 events shown; older events omitted.</div>}
+      {d.events.length > 0 && <div className="faint mono scr-detail" data-field="log-cadence">{LOG_CADENCE_NOTE}</div>}
       <div className="faint mono scr-detail"><Link href="/how-it-works" className="scr-link">How calibration works</Link></div>
     </section>
   );
