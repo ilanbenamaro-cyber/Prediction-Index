@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeScan, readCurrent } from '../lib/edges-store.mjs';
 import { fakeDb } from './helpers/fake-postgrest.mjs';
@@ -50,8 +50,12 @@ function fake(seed = {}, { hooks = {}, maxRows = 1000 } = {}) {
     }
     return b;
   };
-  return { from, T, log };
+  // this file pins the JS writer: log_scan (0029) is "not applied" here, so writeScan falls back to it (the RPC path is
+  // test/log-scan-rpc.test.js); the fallback's loud log is silenced
+  const rpc = (name) => { log.push({ t: `rpc:${name}`, op: 'rpc' }); return Promise.resolve({ data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name}` } }); };
+  return { from, T, log, rpc };
 }
+mock.method(console, 'error', () => {});
 
 const edge = (id, extra = {}) => ({ id, shares: 10, perShareCost: 0.9, netPerShare: 0.1, booksSha256: 'h', booksUsed: [{ t: 1 }], ...extra });
 const diff = (o = [], r = [], c = []) => ({ opened: o, resized: r, closed: c });
