@@ -18,9 +18,10 @@ import { settledYesStr } from './settlement.js';
 import { deriveUnit, parseMoney } from './money.js';
 import { isBoundSource, boundSide } from './confidence.js';
 import { thresholdTemplate, dateMask } from './text/templates.js';
-// Cycle note: timing/proof.js (via edges/structure.js) imports this module back; safe because both sides use only
-// hoisted function declarations at call time, never at module evaluation.
-import { proveLadder, reproveLadder, liveLegIds } from './timing/proof.js';
+// Cycle note: the shape registry (and, through core/shapes/deadline-cdf.js, timing/proof.js via edges/structure.js)
+// imports this module back; safe because every side uses only hoisted function declarations and call-time reads,
+// never another module's bindings at module evaluation.
+import { routeEvent, routeMarkets } from './shapes/index.js';
 
 // No default market (D3, CQ P1-3): the gamma URL is always built from the caller's config (gammaUrl).
 export const ENDPOINTS = {
@@ -429,64 +430,12 @@ export function kindFromMarkets(markets) {
   return THRESHOLD_RE.test(markets[0]?.question ?? '') ? 'ladder' : 'categorical';
 }
 
-// A "(LOW)"/"(HIGH)" qualifier marks a directional TOUCH leg (P(price touches a level
-// before expiry), not a settlement value). A "between X and Y" leg marks a bucket PMF
-// (disjoint intervals). Neither is a survival curve, so both must route away from the
-// ladder math (see MARKET-TYPES-PLAN.md).
-const TOUCH_RE = /\((?:LOW|HIGH)\)/;
-// Marker-less touch wording (gamma survey 2026-07-13, operator-approved rule): the crypto
-// "what price will X hit" family words its legs "reach $N" (upside) / "dip to $N"
-// (downside) with NO (HIGH)/(LOW) marker — 15 of 48 live multi-leg numeric events, all
-// previously mis-shaped as survival. EXACTLY these two verb families; each must govern a
-// money amount ($-adjacency: kills "reach the semifinals" / "launches reach space"), and
-// classification additionally requires a ≥2-LEG QUORUM (kills one stray "hit $1m before
-// GTA VI" leg flipping a categorical event — ladderShapeFromMarkets runs on EVERY
-// multi-leg event). Bare "hit" is deliberately NOT a trigger: direction-ambiguous, and
-// the live bare-hit events are same-level/multi-DEADLINE boards the touch math cannot
-// express (see gotchas "deadline-ladder shape gap"). Do not add verbs not observed live.
-const TOUCH_VERB_RE = /\b(?:reach|dip to)\s*\$\s*\d/i;
-const BUCKET_RE = /\bbetween\b/i;
-
-/** Finer shape of a MULTI-LEG event, classified from question text only (no CLOB):
- *   'directional_touch' — any leg is a "(LOW)/(HIGH) hit $X" touch market (WTI, Silver);
- *   'bucket_pmf'        — any leg is a "between $X and $Y" interval bucket (Bitcoin,
- *                         Anthropic IPO) — a PMF, possibly with one categorical leg;
- *   'survival'          — nested "above $X" legs that ARE a P(>X) curve (the pinned market);
- *   'categorical'       — multi-leg with no numeric $ threshold at all.
- * Detection order matters: touch and bucket are checked before survival because their
- * legs also contain a `$`. */
+/** Finer shape of a MULTI-LEG event, classified from question text only (no CLOB, no proof):
+ *  'directional_touch' | 'bucket_pmf' | 'survival' | 'unsupported' | 'categorical'. The rules and their order live
+ *  in the shape registry (core/shapes/index.js, the text entries minus the single-leg binary one); this is the
+ *  multi-leg text router the edge classifier (core/edges/structure.js) and the routing tests call. */
 export function ladderShapeFromMarkets(markets) {
-  if (!Array.isArray(markets) || markets.length === 0) throw new Error('Gamma event contained no markets');
-  const questions = markets.map((m) => m?.question ?? '');
-  if (questions.some((qn) => TOUCH_RE.test(qn))) return 'directional_touch';
-  // verb-worded touch needs the QUORUM (≥2 legs, the pipeline's own usable-leg minimum) —
-  // some() would let one stray leg reclassify a whole categorical/survival event
-  if (questions.filter((qn) => TOUCH_VERB_RE.test(qn)).length >= 2) return 'directional_touch';
-  // bucket needs the same ≥2 quorum as the touch-verb check above — one stray "between"
-  // leg must not reclassify a whole board — and BOTH witnesses per leg: the "between"
-  // wording marker AND a successful structural parse. Keyword alone is not a witness
-  // (a categorical board can idly say "between" without meaning a $/% interval); parse
-  // alone is a TRAP — parseBucketLeg's single-bound fallback parses ANY leg carrying a
-  // money/percent amount ("hit $104" → {lo:104,hi:∞}), so a parse-only quorum would
-  // swallow every survival ladder into bucket_pmf (see the widening-control test).
-  if (questions.filter((qn) => BUCKET_RE.test(qn) && parseBucketLeg(qn) != null).length >= 2) return 'bucket_pmf';
-  // 5.5 (operator-approved): survival requires EVERY leg to carry a $ threshold — the
-  // observed separator (21/21 live + 5/5 stored genuine ladders are 100% $-legs). A MIXED
-  // board (some-but-not-all $-legs, e.g. one stray "hit $1m" leg in a categorical event)
-  // is 'unsupported': routing it to survival throws on the first unparseable leg, and
-  // routing it to categorical would DE-VIG non-exclusive outcomes into a fabricated PMF
-  // (core/categorical.js has no exclusivity beyond the 5.6 guard's text signals here).
-  // Honest-and-blank beats confident-and-wrong.
-  // 1.17.0: an all-$ board is a survival curve only when it IS one (survivalLadder); a board whose legs differ only
-  // by date is a time ladder (deadline_cdf when proven, decided earlier by marketShapeFromEvent; else categorical,
-  // shown raw); anything else (repeated or conjoined thresholds, ranges, mixed wording) has no honest model.
-  if (questions.every((qn) => THRESHOLD_RE.test(qn))) {
-    if (survivalLadder(questions)) return 'survival';
-    if (dateOnlyLadder(questions)) return 'categorical';
-    return 'unsupported';
-  }
-  if (questions.some((qn) => THRESHOLD_RE.test(qn))) return 'unsupported';
-  return 'categorical';
+  return routeMarkets(markets, { ladderOnly: true });
 }
 
 // Comparator idioms are not conjunctions: "at or above/below" (the only and/or idiom on live all-$ boards, shape
@@ -537,20 +486,18 @@ export async function classifyMarketKind(slug) {
   return kindFromMarkets(events[0].markets);
 }
 
-/** The FINE market shape used for compute routing (computeMarketRecord):
- *   'binary' | 'survival' | 'bucket_pmf' | 'directional_touch' | 'categorical'.
- *  kindFromMarkets/classifyMarketKind keep the coarse binary|ladder|categorical contract
- *  (binary gate + existing tests); this refines the 'ladder' bucket into the three real
- *  multi-leg structures so each routes to its own pipeline. */
+/** The text-only fine shape (no proof): 'binary' | 'survival' | 'bucket_pmf' | 'directional_touch' |
+ *  'categorical' | 'unsupported' — the registry's text entries in order (core/shapes/index.js).
+ *  kindFromMarkets/classifyMarketKind keep the coarse binary|ladder|categorical contract. */
 export function marketShapeFromMarkets(markets) {
-  if (!Array.isArray(markets) || markets.length === 0) throw new Error('Gamma event contained no markets');
-  if (markets.length === 1) return 'binary';
-  return ladderShapeFromMarkets(markets);
+  return routeMarkets(markets);
 }
 
-/** Fine shape from a slug. One gamma GET, no threshold parsing. */
+/** Fine shape from a slug through the FULL registry router (the same one compute uses: a proven deadline ladder
+ *  first, no stored proof here — a fresh one). One gamma GET, no threshold parsing. Used by the lifecycle probe and
+ *  backfill (PR 3.5: before it they routed by the text-only shape, the D37 "old router" debt). */
 export async function classifyMarketShape(slug) {
-  return marketShapeFromMarkets((await fetchEvent(slug)).markets);
+  return routeEvent(await fetchEvent(slug), null, Date.now()).shape;
 }
 
 /** The FULL gamma event for a slug (/events?slug=, closed legs included) — the input contract of
@@ -561,60 +508,14 @@ export async function fetchEvent(slug) {
   return events[0];
 }
 
-/** Spec: a leg excluded for end_date_mismatch is logged loudly — one warn per excluded leg (the proof stays pure). */
-function logEndDateMismatches(event, proof) {
-  for (const nc of proof.not_comparable ?? []) {
-    if (nc.reason !== 'end_date_mismatch') continue;
-    const m = event.markets.find((x) => String(x.id) === String(nc.id));
-    console.warn('[timing-leg] end_date_mismatch', JSON.stringify({
-      ...(event.slug != null ? { slug: event.slug } : { eventId: event.id ?? null }),
-      marketId: String(nc.id), question: m?.question ?? null, endDate: m?.endDate ?? null,
-    }));
-  }
-}
-
 /**
- * Compute routing from the whole gamma event: { shape, proof? }. A proven deadline ladder is tried FIRST,
- * before touch/bucket/survival/categorical; anything else gets exactly marketShapeFromMarkets(event.markets).
- *   priorProof — the Proof stored in the prior record (sticky): re-proven, not proven afresh — except (R13) when
- *                no stored curve leg is live any more and >= 2 live legs trade: then a fresh proof is adopted if one
- *                exists (one `[timing-proof] re-proved` warn), else the stored proof is kept. A cleared re-proof drops
- *                the board to its old route with one loud `[timing-proof] cleared` warn.
- * A proof that throws (a code bug in the safety assertion) is logged loudly and treated as not proven, so one
- * board can never break compute. The proof is routing evidence only: it never enters raw_inputs (D2).
+ * Compute routing from the whole gamma event: { shape, proof? } — the shape registry (core/shapes/index.js). A proven
+ * deadline ladder is tried FIRST (sticky priorProof re-proven; R13 fresh re-proof; a throwing proof is logged and
+ * treated as not proven — core/shapes/deadline-cdf.js), before touch/bucket/survival/categorical; anything else gets
+ * exactly marketShapeFromMarkets(event.markets). The proof is routing evidence only: it never enters raw_inputs (D2).
  */
 export function marketShapeFromEvent(event, priorProof = null, now = Date.now()) {
-  const markets = event?.markets;
-  if (Array.isArray(markets) && markets.length >= 2) {
-    const slug = event.slug ?? null;
-    try {
-      let proof = null;
-      if (priorProof) {
-        const r = reproveLadder(event, priorProof, now);
-        if (r.proof) {
-          proof = r.proof;
-          // R13: every live curve leg has closed but a new batch trades → try a fresh proof; keep the stored one if it fails
-          const liveIds = liveLegIds(event);
-          if (liveIds.size >= 2 && !proof.curve_legs.some((c) => liveIds.has(String(c.id)))) {
-            const fresh = proveLadder(event, now);
-            if (fresh) {
-              console.warn('[timing-proof] re-proved', JSON.stringify({ slug, curve_legs: fresh.curve_legs.map((c) => c.id) }));
-              proof = fresh;
-            }
-          }
-        } else console.warn('[timing-proof] cleared', JSON.stringify({ slug, reason: r.cleared }));
-      } else {
-        proof = proveLadder(event, now);
-      }
-      if (proof) {
-        logEndDateMismatches(event, proof);
-        return { shape: 'deadline_cdf', proof };
-      }
-    } catch (err) {
-      console.error('[timing-proof] error', JSON.stringify({ slug, error: err?.message ?? String(err) }));
-    }
-  }
-  return { shape: marketShapeFromMarkets(markets) };
+  return routeEvent(event, priorProof, now);
 }
 
 /** The single Yes/No market's metadata — NO threshold parsing (the binary question
