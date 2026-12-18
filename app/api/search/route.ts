@@ -5,6 +5,7 @@
 // no secrets, no auth — but it IS behind the app's middleware like every other route.
 import { marketShapeFromEvent } from '@/core/fetch.js';
 import { internalErrorBody } from '@/lib/safe-error.mjs';
+import { requestJson } from '@/lib/ingest/http.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -61,16 +62,13 @@ export async function GET(req: Request): Promise<Response> {
 
   let events: GammaEvent[] = [];
   try {
-    const res = await fetch(`${GAMMA_SEARCH}?q=${encodeURIComponent(q)}&limit_per_type=${LIMIT}`, {
-      signal: AbortSignal.timeout(6000),
-      headers: { accept: 'application/json' },
-    });
-    if (!res.ok) return json({ results: [], ...internalErrorBody(new Error(`gamma ${res.status}`), 'search') }, 502);
-    const data: unknown = await res.json();
+    // the shared client (one User-Agent, gzip); interactive, so a shorter timeout and no retry
+    const data: unknown = await requestJson((u: string, init: RequestInit) => fetch(u, init), 'gamma /public-search',
+      `${GAMMA_SEARCH}?q=${encodeURIComponent(q)}&limit_per_type=${LIMIT}`, {}, { timeoutMs: 6000 });
     const ev = (data as { events?: unknown })?.events;
     events = Array.isArray(ev) ? (ev as GammaEvent[]) : [];
   } catch (e) {
-    // upstream timeout / network — surface, don't pretend success
+    // upstream non-2xx / timeout / network / bad JSON — surface, don't pretend success
     return json({ results: [], ...internalErrorBody(e, 'search') }, 502);
   }
 

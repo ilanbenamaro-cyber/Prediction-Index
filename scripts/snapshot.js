@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+import '../lib/ingest/core-transport.mjs'; // core/'s fetchers use the shared ingest HTTP client
 import { fetchLiveSnapshot, fetchEventStatus, countClosed } from '../core/fetch.js';
 import {
   buildSnapshotRecord, buildHistoryEntry,

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPoller, GAMMA_IDS_PER_CALL } from '../lib/ingest/poller.mjs';
 import { feeFnFromSchedule } from '../lib/ingest/fees.mjs';
+import { USER_AGENT } from '../lib/ingest/http.mjs';
 
 const mk = (id, tok, extra = {}) => ({
   id, question: `q${id}`, groupItemTitle: `g${id}`, description: 'd', resolutionSource: 'r',
@@ -71,7 +72,8 @@ test('listUniverse keeps single-open-leg events slim (calibration), drops closed
 test('sends User-Agent (default and overridden)', async () => {
   const f = fakeFetch(() => res({ events: [] }));
   await createPoller({ fetchImpl: f }).listUniverse();
-  assert.equal(f.calls[0].init.headers['User-Agent'], 'prediction-index/1.0 (edge-screener)');
+  assert.equal(f.calls[0].init.headers['User-Agent'], USER_AGENT); // the ONE shared UA
+  assert.equal(f.calls[0].init.headers['Accept-Encoding'], 'gzip');
   const g = fakeFetch(() => res([]));
   await createPoller({ fetchImpl: g, userAgent: 'custom/2' }).getBooks(['x']);
   assert.equal(g.calls[0].init.headers['User-Agent'], 'custom/2');
@@ -100,13 +102,29 @@ test('getBooks batches at 500, POSTs token_id bodies, max 4 in flight, token abs
   assert.deepEqual(m.get('t0').asks, [{ price: '0.9', size: '1' }, { price: '0.5', size: '2' }]);
 });
 
+const okBooks = (init) => res(JSON.parse(init.body).map((b) => ({ asset_id: b.token_id, asks: [] })));
+const isBatch2 = (init) => JSON.parse(init.body)[0].token_id === 't500';
+
 for (const status of [429, 500, 503, 400]) {
-  test(`getBooks rejects loudly on ${status} (no partial map)`, async () => {
+  test(`getBooks rejects loudly on a persistent ${status} (no partial map; 429/5xx retried once, 4xx not)`, async () => {
     const tokens = Array.from({ length: 600 }, (_, i) => `t${i}`);
-    const f = fakeFetch((url, init, n) => (n === 2 ? res({}, status) : res(JSON.parse(init.body).map((b) => ({ asset_id: b.token_id, asks: [] })))));
-    await assert.rejects(createPoller({ fetchImpl: f }).getBooks(tokens), (e) => e instanceof Error && /\/books/.test(e.message) && e.message.includes(String(status)));
+    const f = fakeFetch((url, init) => (isBatch2(init) ? res({}, status) : okBooks(init)));
+    await assert.rejects(createPoller({ fetchImpl: f, booksRetryDelayMs: 0 }).getBooks(tokens), (e) => e instanceof Error && /\/books/.test(e.message) && e.message.includes(String(status)));
+    assert.equal(f.calls.filter((c) => isBatch2(c.init)).length, status === 400 ? 1 : 2);
   });
 }
+
+test('getBooks: one transient 5xx on a batch is retried once and the map is complete', async () => {
+  const tokens = Array.from({ length: 600 }, (_, i) => `t${i}`);
+  let failed = false;
+  const f = fakeFetch((url, init) => {
+    if (isBatch2(init) && !failed) { failed = true; return res({}, 502); }
+    return okBooks(init);
+  });
+  const m = await createPoller({ fetchImpl: f, booksRetryDelayMs: 0 }).getBooks(tokens);
+  assert.equal(m.size, 600);
+  assert.equal(f.calls.length, 3);
+});
 
 test('listUniverse rejects on 429, 5xx, network error and malformed JSON, naming the endpoint', async () => {
   for (const status of [429, 502]) {

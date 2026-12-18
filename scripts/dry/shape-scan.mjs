@@ -12,6 +12,7 @@ import { createReadStream, createWriteStream, readFileSync, writeFileSync } from
 import { createGzip, createGunzip } from 'node:zlib';
 import { createInterface } from 'node:readline';
 import { marketShapeFromEvent } from '../../core/fetch.js';
+import { requestJson, withRetry } from '../../lib/ingest/http.mjs';
 
 const UA = 'prediction-index/1.0 (shape scan, read-only)';
 const GAMMA = 'https://gamma-api.polymarket.com';
@@ -60,12 +61,10 @@ async function* walkLive() {
     if (cursor) qs.set('after_cursor', cursor);
     const url = `${GAMMA}/events/keyset?${qs}`;
     let body;
-    for (let attempt = 0; ; attempt++) {
-      const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json', 'Accept-Encoding': 'gzip' } });
-      if (res.ok) { body = await res.json(); break; }
-      if (attempt >= 2 || !(res.status === 429 || res.status >= 500)) die(`gamma keyset page ${page} → HTTP ${res.status}`);
-      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
-    }
+    try {
+      // the shared client: 3 tries on 429/5xx/network, linear 1.5 s backoff
+      body = await withRetry(() => requestJson(fetch, 'gamma /events/keyset', url, { headers: { 'User-Agent': UA } }), { tries: 3, delayMs: 1500 });
+    } catch (e) { die(`gamma keyset page ${page}: ${e.message}`); }
     if (!body || !Array.isArray(body.events)) die('gamma /events/keyset returned no events array');
     for (const ev of body.events) yield slim(ev);
     cursor = body.next_cursor || null;

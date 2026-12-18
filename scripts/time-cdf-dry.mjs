@@ -8,7 +8,8 @@
 import { writeFileSync } from 'node:fs';
 import { createPoller } from '../lib/ingest/poller.mjs';
 import { classifyEventStructure } from '../core/edges/structure.js';
-import { fetchEvent, marketShapeFromEvent, marketShapeFromMarkets, deadlineCdfMetaFromEvent, fetchDeadlineCdfSnapshot } from '../core/fetch.js';
+import { fetchEvent, marketShapeFromEvent, marketShapeFromMarkets, deadlineCdfMetaFromEvent, fetchDeadlineCdfSnapshot, setHttpTransport } from '../core/fetch.js';
+import { createHttpTransport } from '../lib/ingest/http.mjs';
 import { proveLadder } from '../core/timing/proof.js';
 import { buildDeadlineCdfRecord } from '../core/deadline-cdf.js';
 import { HOSTED_VERCEL } from '../lib/freshness-schedule.mjs';
@@ -32,9 +33,8 @@ const samples = intArg('--samples', 10);
 const concurrency = Math.min(intArg('--concurrency', 4), 5);
 const limit = intArg('--limit', Infinity);
 
-// core/fetch.js has no User-Agent of its own: add ours to every outgoing request of this script.
-const realFetch = globalThis.fetch;
-globalThis.fetch = (url, init = {}) => realFetch(url, { ...init, headers: { 'User-Agent': UA, Accept: 'application/json', ...(init.headers ?? {}) } });
+// core/'s fetchers go through the shared ingest client; this script identifies itself with its own UA.
+setHttpTransport(createHttpTransport({ userAgent: UA }));
 
 const t0 = Date.now();
 const poller = createPoller({ userAgent: UA });

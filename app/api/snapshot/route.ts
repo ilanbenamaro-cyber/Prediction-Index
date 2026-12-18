@@ -33,8 +33,9 @@ import { internalErrorBody } from '@/lib/safe-error.mjs';
 export const runtime = 'nodejs';
 // Never statically optimize — this is a side-effecting job, run only when invoked.
 export const dynamic = 'force-dynamic';
-// The batch fans out one verified serve per watched market; give it room (raise with the
-// Vercel plan limit as the watchlist grows — 60s is the Hobby cap).
+// The batch fans out one verified serve per watched market. 60 s is this route's own choice, not a
+// plan cap: the project is on Vercel Pro (functions may run up to 800 s), so raise it (and the soft
+// budget below follows) when the watchlist outgrows it.
 export const maxDuration = 60;
 
 const NO_STORE = { 'cache-control': 'no-store' } as const;

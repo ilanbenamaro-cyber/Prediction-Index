@@ -150,10 +150,25 @@ export function aggregateLiquidity(legs, keyOf = null) {
   return liq;
 }
 
-async function fetchJson(url, init) {
-  const res = await fetch(url, init);
-  if (!res.ok) throw new Error(`${url} → ${res.status} ${res.statusText}`);
-  return res.json();
+// ── HTTP transport (injected; D3: core/ owns no network I/O) ──
+// core/ parses and assembles; the bytes come from a { getJson(url), postJson(url, body) } transport installed by the
+// server layer (lib/ingest/core-transport.mjs → lib/ingest/http.mjs: 10 s timeout, one User-Agent, gzip, one retry on
+// 5xx/429). An HTTP failure must throw "<url> → <status> <statusText>" (lib/serve-market.statusFor maps it to 502).
+let transport = null;
+
+/** Install the transport every fetcher below uses; returns the previous one (tests restore it). */
+export function setHttpTransport(t) {
+  if (t != null && (typeof t.getJson !== 'function' || typeof t.postJson !== 'function')) {
+    throw new TypeError('setHttpTransport: transport needs getJson(url) and postJson(url, body)');
+  }
+  const prev = transport;
+  transport = t ?? null;
+  return prev;
+}
+
+function http() {
+  if (!transport) throw new Error('core/fetch: no HTTP transport installed (import lib/ingest/core-transport.mjs or call setHttpTransport)');
+  return transport;
 }
 
 export const gammaUrl = (slug) => `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(slug)}`;
@@ -212,7 +227,7 @@ export function priceLeg(resolution, mid, book) {
 export async function fetchLastTradePrice(token) {
   let lt;
   try {
-    lt = await fetchJson(lastTradeUrl(token));
+    lt = await http().getJson(lastTradeUrl(token));
   } catch {
     return null; // fetch error / no body: existing silent-null path, unchanged
   }
@@ -232,7 +247,7 @@ export async function fetchLastTradePrice(token) {
  */
 export async function fetchMarketMeta(config = null) {
   const url = config ? gammaUrl(config.event_slug) : ENDPOINTS.gamma;
-  const events = await fetchJson(url);
+  const events = await http().getJson(url);
   if (!Array.isArray(events) || events.length === 0) {
     throw new Error('Gamma API returned no events');
   }
@@ -296,11 +311,7 @@ export async function fetchLiveSnapshot(config = null) {
   const tokenIds = meta.map((m) => m.token_id);
 
   // Batch midpoints (POST [{token_id}] → { id: "0.x" }).
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokenIds.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokenIds.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
 
   // Batch best bid/ask (POST [{token_id,side}] → { id: {BUY, SELL} }).
@@ -308,11 +319,7 @@ export async function fetchLiveSnapshot(config = null) {
     { token_id: t, side: 'BUY' },
     { token_id: t, side: 'SELL' },
   ]);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(priceBody),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, priceBody);
 
   // Resolve a midpoint per rung with a documented fallback chain — an illiquid /
   // near-settled rung often has NO live midpoint AND an empty book (no bid/ask),
@@ -531,7 +538,7 @@ const toUnit = (value, divisor) => Number((value / divisor).toPrecision(12));
 
 /** 'binary' | 'ladder' | 'categorical'. One gamma GET, no threshold parsing. */
 export async function classifyMarketKind(slug) {
-  const events = await fetchJson(gammaUrl(slug));
+  const events = await http().getJson(gammaUrl(slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   return kindFromMarkets(events[0].markets);
 }
@@ -555,7 +562,7 @@ export async function classifyMarketShape(slug) {
 /** The FULL gamma event for a slug (/events?slug=, closed legs included) — the input contract of
  *  timing/proof.js. One gamma GET. */
 export async function fetchEvent(slug) {
-  const events = await fetchJson(gammaUrl(slug));
+  const events = await http().getJson(gammaUrl(slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   return events[0];
 }
@@ -620,7 +627,7 @@ export function marketShapeFromEvent(event, priorProof = null, now = Date.now())
  *  has none). Returns the YES/NO token ids + resolution signals + display fields. */
 export async function fetchBinaryMeta(config = null) {
   const url = config ? gammaUrl(config.event_slug) : ENDPOINTS.gamma;
-  const events = await fetchJson(url);
+  const events = await http().getJson(url);
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   const ev = events[0];
   const m = (ev.markets || [])[0];
@@ -676,15 +683,9 @@ export async function fetchBinarySnapshot(config = null) {
   const meta = await fetchBinaryMeta(config);
   const tokens = [meta.yes_token, meta.no_token];
 
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokens.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }])),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }]));
 
   // threshold 1 = YES, 0 = NO — synthetic, only a stable canonical sort key.
   const sides = [
@@ -752,7 +753,7 @@ export async function fetchBinarySnapshot(config = null) {
 /** Gamma event → { title, end_date, unit, legs[] } where each leg is a parseable bucket
  *  (lo/hi absolute $, YES token, volume, resolution signals). Non-$ legs are excluded. */
 export async function fetchBucketMeta(config) {
-  const events = await fetchJson(gammaUrl(config.event_slug));
+  const events = await http().getJson(gammaUrl(config.event_slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   const ev = events[0];
   const all = Array.isArray(ev.markets) ? ev.markets : [];
@@ -821,15 +822,9 @@ export async function fetchBucketPmfSnapshot(config) {
   const syntheticFloor = minFiniteLo - medianWidth;
   const loKey = (lo) => (Number.isFinite(lo) ? lo : syntheticFloor) / divisor;
 
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokens.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }])),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }]));
 
   // Resolve each bucket's YES price with the shared fallback chain (last-trade for a dead book).
   const resolved = meta.legs.map((l) => ({ l, ...priceLeg(l, midRaw[l.token_id], priceRaw[l.token_id] || {}) }));
@@ -947,7 +942,7 @@ export function dedupTouchLegs(legs) {
 
 /** Gamma event → { title, end_date, unitInfo, legs[] } of parseable touch legs. */
 export async function fetchTouchMeta(config) {
-  const events = await fetchJson(gammaUrl(config.event_slug));
+  const events = await http().getJson(gammaUrl(config.event_slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   const ev = events[0];
   const all = Array.isArray(ev.markets) ? ev.markets : [];
@@ -1001,15 +996,9 @@ export async function fetchTouchSnapshot(config) {
   const { divisor, unit } = meta.unitInfo;
   const tokens = meta.legs.map((l) => l.token_id);
 
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokens.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }])),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }]));
 
   const resolved = meta.legs.map((l) => ({ l, ...priceLeg(l, midRaw[l.token_id], priceRaw[l.token_id] || {}) }));
   const needers = resolved.filter((r) => r.needsLastTrade);
@@ -1067,7 +1056,7 @@ export async function fetchTouchSnapshot(config) {
 /** Gamma event → { title, end_date, legs[] } where each leg = a named outcome (label from
  *  groupItemTitle, else the question) with its YES token + resolution signals. */
 export async function fetchCategoricalMeta(config) {
-  const events = await fetchJson(gammaUrl(config.event_slug));
+  const events = await http().getJson(gammaUrl(config.event_slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   const ev = events[0];
   const all = Array.isArray(ev.markets) ? ev.markets : [];
@@ -1121,15 +1110,9 @@ async function priceCategoricalMeta(meta, slug, fetchedAt, minOutcomes = 2) {
   const config = { event_slug: slug };
   const tokens = meta.legs.map((l) => l.token_id);
 
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokens.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }])),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }]));
 
   const resolved = meta.legs.map((l) => ({ l, ...priceLeg(l, midRaw[l.token_id], priceRaw[l.token_id] || {}) }));
   const needers = resolved.filter((r) => r.needsLastTrade);

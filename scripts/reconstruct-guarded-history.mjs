@@ -18,6 +18,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { resolveTarget } from './operator-env.mjs';
+import { requestJson, HttpError } from '../lib/ingest/http.mjs';
 import { assessExclusivity, buildCategoricalRecord } from '../core/categorical.js';
 import { HOSTED_VERCEL } from '../lib/freshness-schedule.mjs';
 
@@ -29,8 +30,10 @@ const svc = createClient(target.url, target.serviceKey, { auth: { persistSession
 
 /** label → { question, leg_end_date } from current gamma (labels are stable across a board's life). */
 async function legMap(slug) {
-  const res = await fetch(`https://gamma-api.polymarket.com/events?slug=${slug}`);
-  const ev = res.ok ? (await res.json())[0] : null;
+  let ev = null; // a non-2xx answer reads as "no event" (as before); a network/JSON failure still throws
+  try {
+    ev = (await requestJson(fetch, 'gamma /events', `https://gamma-api.polymarket.com/events?slug=${slug}`))[0];
+  } catch (e) { if (!(e instanceof HttpError)) throw e; }
   const map = new Map();
   for (const m of ev?.markets ?? []) {
     const label = (m.groupItemTitle != null && String(m.groupItemTitle).trim()) || m.question;
