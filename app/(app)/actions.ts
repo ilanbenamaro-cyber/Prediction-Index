@@ -16,7 +16,7 @@ import { DEPS } from '@/lib/market-deps.mjs';
 import { readCache, writeRecord } from '@/lib/cache.mjs';
 import { computeMarketRecord } from '@/lib/compute.mjs';
 import { addPersonal, addOrg, removePersonal, removeOrg, MarketNotInCatalogError, NotAuthenticatedError, NotPermittedError } from '@/lib/watchlist.mjs';
-import { readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
+import { readBackfillStatus, needsBackfill } from '@/lib/history-store.mjs';
 import { triggerBackfill } from '@/lib/trigger-backfill.mjs';
 import { safeError } from '@/lib/safe-error.mjs';
 
