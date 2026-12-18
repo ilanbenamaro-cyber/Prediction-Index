@@ -36,6 +36,7 @@ create table migration_state.acl_baseline_0025 (
   acl      aclitem[],       -- null = the built-in default ACL
   taken_at timestamptz not null default now()
 );
+alter table migration_state.acl_baseline_0025 enable row level security;
 revoke all on migration_state.acl_baseline_0025 from public, anon, authenticated;
 
 insert into migration_state.acl_baseline_0025 (kind, name, attname, acl)
