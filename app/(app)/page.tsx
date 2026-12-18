@@ -7,8 +7,7 @@ import { parseOppParams, oppHref } from '@/lib/opportunities-format.mjs';
 import { loadOpportunities, OPPS_ERROR_TITLE } from '@/lib/opportunities-view.mjs';
 import { safeError } from '@/lib/safe-error.mjs';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { fmtAge } from '@/lib/screener-format.mjs';
-import { fmtUsd2 } from '@/lib/edge-format.mjs';
+import { fmtAge, fmtUsd } from '@/lib/fmt.mjs';
 import { canonicalJson } from '@/core/edges/detect.js';
 import { OppCard, OppChips, OppTable, OppDrawer, type Item } from '@/components/opportunities/Opportunities';
 
@@ -60,7 +59,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
         <div className="opp-head">
           <div>
             <h1 className="page-title" data-field="headline">
-              {v.best ? <>Best: <span className="num tone-g">+{fmtUsd2(v.best.valueUsd)}</span> locked in</> : 'Nothing worth trading right now'}
+              {v.best ? <>Best: <span className="num tone-g">{fmtUsd(v.best.valueUsd, { sign: true })}</span> locked in</> : 'Nothing worth trading right now'}
             </h1>
             <div className="muted opp-head-sub">
               {v.counts.guaranteed} guaranteed · {v.counts.statistical} statistical · after fees, at today&apos;s asks

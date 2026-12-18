@@ -9,13 +9,12 @@
 //     to 0% into a single "N levels at 0%" row, so the active band stays legible.
 // The toggle is the only client state, hence 'use client'.
 import { useState } from 'react';
+import { fmtPct, fmtUsd, fmtUnit } from '@/lib/fmt.mjs';
 
 export interface TouchRow { level: number; high?: number; low?: number; vol?: number }
 
 const ACTIVE_THRESHOLD = 0.01;  // > 1% on either side = an active level (Bug B near-settlement filter)
 const ZERO_THRESHOLD = 0.005;   // rounds to 0% on both sides = a settled/dead level
-const pctStr = (p: number | null | undefined) => (p == null ? '—' : `${Math.round(p * 100)}%`);
-const fmtVol = (v: number | null | undefined) => (v == null ? '—' : `$${Math.round(v).toLocaleString('en-US')}`);
 
 const isActive = (r: TouchRow) => (r.high ?? 0) > ACTIVE_THRESHOLD || (r.low ?? 0) > ACTIVE_THRESHOLD;
 const isZero = (r: TouchRow) => (r.high ?? 0) < ZERO_THRESHOLD && (r.low ?? 0) < ZERO_THRESHOLD;
@@ -36,10 +35,10 @@ function collapseZeroRuns(rows: TouchRow[]): (TouchRow | { collapsed: number })[
 function DataRow({ r, unit }: { r: TouchRow; unit: string }) {
   return (
     <tr>
-      <td className="tl">{`$${r.level.toFixed(2)}${unit}`}</td>
-      <td className={r.high != null && r.high >= 0.5 ? 'touch-hot' : ''}>{pctStr(r.high)}</td>
-      <td className={r.low != null && r.low >= 0.5 ? 'touch-hot' : ''}>{pctStr(r.low)}</td>
-      <td>{fmtVol(r.vol)}</td>
+      <td className="tl">{fmtUnit(r.level, unit)}</td>
+      <td className={r.high != null && r.high >= 0.5 ? 'touch-hot' : ''}>{fmtPct(r.high)}</td>
+      <td className={r.low != null && r.low >= 0.5 ? 'touch-hot' : ''}>{fmtPct(r.low)}</td>
+      <td>{fmtUsd(r.vol, { digits: 0 })}</td>
     </tr>
   );
 }

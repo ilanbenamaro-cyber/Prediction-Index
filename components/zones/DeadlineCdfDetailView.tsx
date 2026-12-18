@@ -11,8 +11,8 @@
 import Link from 'next/link';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { boundText } from '@/lib/bounds-format.mjs';
-import { fmtEastern, displayTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
-import { fmtDay, windowLabel, medianText, bandText, notComparableText, orderBreakItems } from '@/lib/deadline-cdf-format.mjs';
+import { displayTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
+import { windowLabel, medianText, bandText, notComparableText, orderBreakItems } from '@/lib/deadline-cdf-format.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { ShapeNotice } from './ShapeNotice';
@@ -21,11 +21,11 @@ import { DetailFreshness } from './DetailFreshness';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, DeadlineCdfDerived, DeadlineLeg, LegMovement, LegMovementHorizon } from './market-record';
+import { fmtDateTime, fmtRelative, fmtDay, fmtPct } from '@/lib/fmt.mjs';
 
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
-const pctStr = (p: number | null | undefined) => (p == null ? '—' : `${Math.round(p * 100)}%`);
 
 /** One horizon's change for one leg: "+1.2 pp", "—" (no matching day), or "collecting (n/N days)". */
 function MoveBit({ h, deadline, label }: { h: LegMovementHorizon | undefined; deadline: string; label: string }) {
@@ -119,7 +119,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
         </div>
         <div className="detail-metric">
           <span className="label">{hasCurve && lastCurveLeg ? `By ${lastCurveLeg.label}` : 'Priced dates'}</span>
-          <span className="detail-conf num" data-field="last-date-chance">{hasCurve && lastCurveLeg ? pctStr(lastCurveLeg.adjusted_probability) : `${priced} of ${legs.length}`}</span>
+          <span className="detail-conf num" data-field="last-date-chance">{hasCurve && lastCurveLeg ? fmtPct(lastCurveLeg.adjusted_probability) : `${priced} of ${legs.length}`}</span>
           <span className="detail-band faint">{hasCurve ? 'chance by the last priced date' : 'dates with a price'}</span>
         </div>
         <div className="detail-metric">
@@ -133,7 +133,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
         <ConfidenceBasisGroup confidence={conf} />
         <div className="trust-prov">
           <span className="label">As of</span>
-          <span className="num" data-field="as-of">{fmtEastern(s.fetched_at)}</span>
+          <span className="num" data-field="as-of" title={fmtRelative(s.fetched_at)}>{fmtDateTime(s.fetched_at)}</span>
           <DetailFreshness asOf={fresh.as_of ?? null} staleAfter={fresh.stale_after ?? null} fetchedAt={s.fetched_at ?? null} isFinal={isFinal} />
           <span className="trust-sep">·</span>
           <span className="label">methodology</span><span className="num">v{record.methodology_version ?? '—'}</span>
@@ -188,11 +188,11 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
                 <div className="tl-track" aria-hidden="true">
                   {v != null && <div className="tl-fill" style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} />}
                 </div>
-                <div className="tl-value num">{l.bound_only ? boundText(l.bound_only, l.raw_probability) : v == null ? <span className="faint">no price</span> : pctStr(v)}</div>
+                <div className="tl-value num">{l.bound_only ? boundText(l.bound_only, l.raw_probability) : v == null ? <span className="faint">no price</span> : fmtPct(v)}</div>
                 <div className="tl-meta num">
                   {l.settled === 'yes' && <span>settled Yes · </span>}
                   {l.settled === 'no' && <span>settled No · </span>}
-                  {hasCurve && l.raw_probability != null && <span className="faint">raw {pctStr(l.raw_probability)} · </span>}
+                  {hasCurve && l.raw_probability != null && <span className="faint">raw {fmtPct(l.raw_probability)} · </span>}
                   {hasCurve && l.adjusted_probability != null && movement
                     ? <><MoveBit h={movement.d7} deadline={l.deadline} label="7d" /> · <MoveBit h={movement.d30} deadline={l.deadline} label="30d" /></>
                     : null}
@@ -210,7 +210,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
             {windows.map((w, i) => (
               <li key={i} className={`tl-win${i === medianIdx ? ' is-median' : ''}`}>
                 <span className="tl-win-label">{windowLabel(w)}</span>
-                <span className="tl-win-p num">{pctStr(w.probability)}</span>
+                <span className="tl-win-p num">{fmtPct(w.probability)}</span>
                 {i === medianIdx && <span className="tl-win-tag faint">median</span>}
               </li>
             ))}

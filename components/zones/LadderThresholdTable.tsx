@@ -10,11 +10,9 @@
 import { useState } from 'react';
 import { fmtDeltaPp, deltaSign, classifyLadderZones } from '@/lib/format-detail.mjs';
 import type { LadderRow, ThresholdDelta } from './market-record';
+import { fmtPct, fmtUsd } from '@/lib/fmt.mjs';
 
 const CONTEXT = 2; // settled rows kept nearest the active zone for context
-const pct = (p: number | null | undefined) => (p == null ? '—' : `${Math.round(p * 100)}%`);
-const pct1 = (p: number | null | undefined) => (p == null ? '—' : `${(p * 100).toFixed(1)}%`);
-const fmtVol = (v: number | null | undefined) => (v == null ? '—' : `$${Math.round(v).toLocaleString('en-US')}`);
 
 function DeltaCell({ delta, muted }: { delta: number | null; muted?: boolean }) {
   const cls = deltaSign(delta);
@@ -31,14 +29,14 @@ function DataRow({ m, settled, dl, tracked, v24, hasVol24 }:
   const adj = m.raw_prob != null && Math.abs(m.raw_prob - m.adjusted_prob) > 0.005;
   return (
     <tr className={`${tracked ? 'tracked ' : ''}${settled ? 'settled ' : ''}${m.volume_tier === 'low' ? 'thin' : ''}`.trim()}>
-      <td className="tl">{tracked && <span className="track-dot" aria-hidden="true">● </span>}{m.label}{adj && <span className="adjmark" title={`isotonic-adjusted from raw ${pct(m.raw_prob)}`}> △</span>}</td>
-      <td>{pct(m.prob)}</td>
-      <td>{pct1(m.bucket_prob)}</td>
+      <td className="tl">{tracked && <span className="track-dot" aria-hidden="true">● </span>}{m.label}{adj && <span className="adjmark" title={`isotonic-adjusted from raw ${fmtPct(m.raw_prob)}`}> △</span>}</td>
+      <td>{fmtPct(m.prob)}</td>
+      <td>{fmtPct(m.bucket_prob, { digits: 1 })}</td>
       <DeltaCell delta={dl?.d1 ?? null} muted={settled} />
       <DeltaCell delta={dl?.d7 ?? null} muted={settled} />
       <DeltaCell delta={dl?.d30 ?? null} muted={settled} />
-      {hasVol24 && <td>{v24 != null ? fmtVol(v24) : <span className="faint">—</span>}</td>}
-      <td><span className={`vdot v-${m.volume_tier ?? 'na'}`} />{fmtVol(m.volume)}</td>
+      {hasVol24 && <td>{v24 != null ? fmtUsd(v24, { digits: 0 }) : <span className="faint">—</span>}</td>}
+      <td><span className={`vdot v-${m.volume_tier ?? 'na'}`} />{fmtUsd(m.volume, { digits: 0 })}</td>
     </tr>
   );
 }

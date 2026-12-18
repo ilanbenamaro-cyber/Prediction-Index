@@ -7,7 +7,7 @@
 import { readTrackRecordPage } from '@/lib/record-read.mjs';
 import { RECORD_SUB_LEAD, NOT_COUNTED_NOTE, TABLE_MISSING_NOTE, asOfUtc } from '@/lib/record-format.mjs';
 import type { TrackRecordPage as Model } from '@/lib/record-format.mjs';
-import { fmtUtc } from '@/lib/edge-format.mjs';
+import { fmtDateTime } from '@/lib/fmt.mjs';
 import { safeError } from '@/lib/safe-error.mjs';
 import { RecordCard, BinsHeld, RecordTable, Pager } from '@/components/record/TrackRecord';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -55,7 +55,7 @@ export default async function TrackRecordPage({ searchParams }: { searchParams: 
     <div className="page-inner">
       <h1 className="page-title">Track record</h1>
       <div className="muted rec-sub" data-field="record-sub">
-        {RECORD_SUB_LEAD} Scored hourly · last {v.lastScoredAt ? fmtUtc(v.lastScoredAt) : '—'}
+        {RECORD_SUB_LEAD} Scored hourly · last {fmtDateTime(v.lastScoredAt)}
         {' · '}<span data-field="record-as-of">as of {asOfUtc(v.asOf) ?? '—'}</span>
       </div>
       {v.missingDisplay > 0 && (

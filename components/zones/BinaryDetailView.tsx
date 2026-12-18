@@ -6,7 +6,7 @@
 // ladder detail (reusing HashVerify + DetailFreshness), and the RESOLVED banner shows the
 // settled Yes/No outcome. Server component; canonicalizes raw_inputs server-side for verify.
 import { canonicalizeRawInputs } from '@/core/fetch.js';
-import { fmtEastern, displayTitle, pointChange, binaryNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, noProbLabel, platformLabel } from '@/lib/format-detail.mjs';
+import { displayTitle, pointChange, binaryNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, noProbLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { HashVerify } from './HashVerify';
@@ -14,12 +14,11 @@ import { DetailFreshness } from './DetailFreshness';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, ResolvedLeg } from './market-record';
+import { fmtDateTime, fmtRelative, fmtPct, fmtPp, fmtUsd } from '@/lib/fmt.mjs';
 
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
-const pctStr = (p: number | null | undefined) => (p == null ? '—' : `${Math.round(p * 100)}%`);
-const fmtVol = (v: number | null | undefined) => (v == null ? '—' : `$${Math.round(v).toLocaleString('en-US')}`);
 
 /** Settled Yes/No from the single resolved leg (threshold 1 = YES). */
 function binaryOutcome(outcome: ResolvedLeg[] | undefined): string | null {
@@ -51,7 +50,7 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
   // FIX 2: independent rounding of YES/NO can fabricate a false 101%/99% sum on quotes that were
   // actually consistent — complement off the rounded YES when the two agree; show the true
   // rounded NO (a genuine overround) when they don't. Falls back to pctStr's own dash on absence.
-  const noLabel = noProbLabel(d.probability ?? null, d.probability_no ?? null) ?? pctStr(d.probability_no);
+  const noLabel = noProbLabel(d.probability ?? null, d.probability_no ?? null) ?? fmtPct(d.probability_no);
   const consensus = p == null ? null
     : p >= 0.8 ? { label: 'STRONG · YES', cls: 'conf-high' }
     : p <= 0.2 ? { label: 'STRONG · NO', cls: 'conf-high' }
@@ -100,7 +99,7 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
       <div className="detail-headline" style={signalBarStyle(conf, isFinal)}>
         <div className="detail-metric">
           <span className="label">Implied probability · YES</span>
-          <span className="detail-hero num" data-field="probability">{pctStr(d.probability)}</span>
+          <span className="detail-hero num" data-field="probability">{fmtPct(d.probability)}</span>
           <span className="detail-band faint">NO {noLabel}</span>
         </div>
         <div className="detail-metric">
@@ -109,12 +108,12 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
         </div>
         <div className="detail-metric">
           <span className="label">Volume</span>
-          <span className="detail-sec num" data-field="volume">{fmtVol(d.total_volume)}</span>
+          <span className="detail-sec num" data-field="volume">{fmtUsd(d.total_volume, { digits: 0 })}</span>
           <span className="detail-band faint">cumulative, all-time</span>
         </div>
         <div className="detail-metric">
           <span className="label">Spread</span>
-          <span className="detail-sec num" data-field="spread">{spread != null ? `${(spread * 100).toFixed(1)}pp` : '—'}</span>
+          <span className="detail-sec num" data-field="spread">{fmtPp(spread, { sign: false })}</span>
           <span className="detail-band faint">{spread == null ? 'no live book' : spread < 0.04 ? 'tight' : spread <= 0.08 ? 'moderate' : 'wide'}</span>
         </div>
         <div className="detail-metric">
@@ -126,11 +125,11 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
 
       {/* Enh 4: probability meter — the YES/NO split at a glance + a consensus read */}
       <div className="bin-meter" data-field="prob-meter">
-        <div className="bin-meter-track" role="img" aria-label={`YES ${pctStr(d.probability)}`}>
+        <div className="bin-meter-track" role="img" aria-label={`YES ${fmtPct(d.probability)}`}>
           <div className="bin-meter-fill" style={{ width: `${Math.round((d.probability ?? 0) * 100)}%` }} />
         </div>
         <div className="bin-meter-legend">
-          <span className="faint">YES {pctStr(d.probability)}</span>
+          <span className="faint">YES {fmtPct(d.probability)}</span>
           {consensus && <span className={`bin-consensus ${consensus.cls}`} data-field="consensus">{consensus.label}</span>}
           <span className="faint">NO {noLabel}</span>
         </div>
@@ -141,7 +140,7 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
         <ConfidenceBasisGroup confidence={conf} />
         <div className="trust-prov">
           <span className="label">As of</span>
-          <span className="num" data-field="as-of">{fmtEastern(s.fetched_at)}</span>
+          <span className="num" data-field="as-of" title={fmtRelative(s.fetched_at)}>{fmtDateTime(s.fetched_at)}</span>
           <DetailFreshness asOf={fresh.as_of ?? null} staleAfter={fresh.stale_after ?? null} fetchedAt={s.fetched_at ?? null} isFinal={isFinal} />
           <span className="trust-sep">·</span>
           <span className="label">methodology</span><span className="num">v{record.methodology_version ?? '—'}</span>
@@ -160,7 +159,7 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
         <div className="detail-analytics">
           <div className="acard" data-field="pcard-yes">
             <div className="label">P(YES)</div>
-            <div className="acard-v">{pctStr(p)}</div>
+            <div className="acard-v">{fmtPct(p)}</div>
             <div className={`acard-s ${deltaSign(change30)}`}>{change30 == null ? <span className="faint">no 30d history</span> : <>{fmtDeltaPp(change30)} pp · 30d</>}</div>
           </div>
           <div className="acard" data-field="pcard-momentum">

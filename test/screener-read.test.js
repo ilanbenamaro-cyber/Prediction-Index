@@ -154,7 +154,7 @@ test('size note: rows can share legs', () => {
 });
 
 test('readAllPages: pages 1000 at a time until a short page, nothing cut off', async () => {
-  const { readAllPages } = await import('../lib/screener-format.mjs');
+  const { readAllPages } = await import('../lib/db/postgrest.mjs');
   const all = Array.from({ length: 2345 }, (_, i) => ({ id: String(i).padStart(5, '0') }));
   const calls = [];
   const got = await readAllPages(async (from, to) => { calls.push([from, to]); return { data: all.slice(from, to + 1), error: null }; });

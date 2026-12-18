@@ -4,9 +4,9 @@
 // names the condition and its market price. Formats stored values only (D3, D15).
 import { ShapeNotice } from './ShapeNotice';
 import type { BucketGuard, RawBucket } from './market-record';
+import { fmtPct } from '@/lib/fmt.mjs';
 
-const pct = (p: number | null | undefined, digits = 1) => (p == null || !Number.isFinite(p) ? '—' : `${(p * 100).toFixed(digits)}%`);
-const condPct = (p: number) => pct(p, p < 0.1 ? 2 : 1);
+const condPct = (p: number) => fmtPct(p, { digits: p < 0.1 ? 2 : 1 });
 const notText = (g: BucketGuard) => (g.condition?.excluded ?? []).map((e) => `“${e.label}”`).join(' or ');
 
 const LABEL: Record<string, string> = {
@@ -22,13 +22,13 @@ export function BucketGuardNotice({ guard }: { guard: BucketGuard }) {
   let body: string;
   if (guard.verdict === 'conditional' && guard.condition) {
     // the condition's price comes from the excluded leg(s): stored and validated in derived, but not in the hashed raw_inputs
-    body = `This distribution is conditional on not ${notText(guard)} (market: ${condPct(guard.condition.probability)}, from the live price of that leg, which is not part of the hashed inputs). The buckets are normalized among themselves; their prices sum to ${pct(guard.bucket_mass)}.`;
+    body = `This distribution is conditional on not ${notText(guard)} (market: ${condPct(guard.condition.probability)}, from the live price of that leg, which is not part of the hashed inputs). The buckets are normalized among themselves; their prices sum to ${fmtPct(guard.bucket_mass, { digits: 1 })}.`;
   } else if (guard.verdict === 'condition_below_floor' && guard.condition) {
     body = `The market prices everything except ${notText(guard)} at ${condPct(guard.condition.probability)}; no distribution to show. Each bucket is listed at its raw price.`;
   } else if (guard.verdict === 'shape_uninformative') {
     body = 'Every bucket is priced at the minimum tick or from one side of the book only, so the prices carry no shape; no distribution to show. Each bucket is listed at its raw price.';
   } else {
-    body = `The bucket prices sum to ${pct(guard.total_mass ?? guard.bucket_mass)}, outside the 80–125% a single-outcome board needs, so no distribution is shown. Each bucket is listed at its raw price.`;
+    body = `The bucket prices sum to ${fmtPct(guard.total_mass ?? guard.bucket_mass, { digits: 1 })}, outside the 80–125% a single-outcome board needs, so no distribution is shown. Each bucket is listed at its raw price.`;
   }
   return <ShapeNotice label={label} field="bucket-guard-notice">{body}</ShapeNotice>;
 }
@@ -43,7 +43,7 @@ export function RawBucketTable({ buckets }: { buckets: RawBucket[] }) {
           {buckets.map((b, i) => (
             <tr key={i}>
               <td className="tl">{b.label}</td>
-              <td>{pct(b.raw_probability, 2)}</td>
+              <td>{fmtPct(b.raw_probability, { digits: 2 })}</td>
               <td className="faint">{b.midpoint_source === 'best_bid' ? 'bid only' : b.midpoint_source === 'best_ask' ? 'ask only' : b.midpoint_source === 'last_trade' ? 'last trade' : 'mid'}</td>
             </tr>
           ))}

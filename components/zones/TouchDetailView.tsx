@@ -7,7 +7,7 @@
 // 50% crossovers) as a horizontal range bar, plus a touch-probability table. The TRUST layer
 // (confidence, freshness, provenance + hash-verify) is identical to every other detail.
 import { canonicalizeRawInputs } from '@/core/fetch.js';
-import { fmtEastern, displayTitle, pointChange, touchNarrative, daysToExpiryLabel, barrierPathUncertainty, platformLabel } from '@/lib/format-detail.mjs';
+import { displayTitle, pointChange, touchNarrative, daysToExpiryLabel, barrierPathUncertainty, platformLabel } from '@/lib/format-detail.mjs';
 import { rangeBarLayout, niceTicks, buildAxisSamples, resolveBound } from '@/lib/touch-rangebar.mjs';
 import { ChartCrosshair, type InterpConfig, type InterpChannel } from './ChartCrosshair';
 import { interpSeriesAtLevel } from '@/lib/chart-hover.mjs';
@@ -19,11 +19,11 @@ import { DetailFreshness } from './DetailFreshness';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, TouchPoint } from './market-record';
+import { fmtDateTime, fmtRelative, fmtUsd, fmtUnit } from '@/lib/fmt.mjs';
 
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
-const fmtVol = (v: number | null | undefined) => (v == null ? '—' : `$${Math.round(v).toLocaleString('en-US')}`);
 
 /** FIX 1b: the settled touch label for a RESOLVED market — mirrors lib/compute.mjs's
  *  touchSettlementLabel exactly (same threshold, same join, same fallback phrase) so the banner
@@ -210,7 +210,6 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
   const daysHave = hist?.velocity?.days_have ?? 0;
   const midChange30 = daysHave >= 28 ? pointChange(pts, 30) : null;
   const midChange7 = daysHave >= 7 ? pointChange(pts, 7) : null;
-  const fmtSigned = (c: number | null) => c == null ? null : `${c >= 0 ? '+' : '−'}$${Math.abs(c).toFixed(2)}${unit}`;
   const signCls = (c: number | null) => c == null ? '' : c > 0 ? 'is-up' : c < 0 ? 'is-down' : '';
   // FIX 1: a RESOLVED touch market's settlement label — which levels were actually touched —
   // derived from the same high/low series the table renders (mirrors compute.mjs 1:1).
@@ -275,7 +274,7 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
         </div>
         <div className="detail-metric">
           <span className="label">Volume</span>
-          <span className="detail-sec num" data-field="volume">{fmtVol(d.total_volume)}</span>
+          <span className="detail-sec num" data-field="volume">{fmtUsd(d.total_volume, { digits: 0 })}</span>
           <span className="detail-band faint">cumulative, all-time</span>
         </div>
       </div>
@@ -288,7 +287,7 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
         <ConfidenceBasisGroup confidence={conf} />
         <div className="trust-prov">
           <span className="label">As of</span>
-          <span className="num" data-field="as-of">{fmtEastern(s.fetched_at)}</span>
+          <span className="num" data-field="as-of" title={fmtRelative(s.fetched_at)}>{fmtDateTime(s.fetched_at)}</span>
           <DetailFreshness asOf={fresh.as_of ?? null} staleAfter={fresh.stale_after ?? null} fetchedAt={s.fetched_at ?? null} isFinal={isFinal} />
           <span className="trust-sep">·</span>
           <span className="label">methodology</span><span className="num">v{record.methodology_version ?? '—'}</span>
@@ -313,14 +312,14 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
         <div className="detail-analytics">
           <div className="acard" data-field="pcard-midpoint">
             <div className="label">Range midpoint</div>
-            <div className="acard-v">{mid != null ? `$${mid.toFixed(2)}${unit}` : '—'}</div>
-            <div className={`acard-s ${signCls(midChange30)}`}>{midChange30 == null ? <span className="faint">no 30d history</span> : <>{fmtSigned(midChange30)} · 30d</>}</div>
+            <div className="acard-v">{fmtUnit(mid, unit)}</div>
+            <div className={`acard-s ${signCls(midChange30)}`}>{midChange30 == null ? <span className="faint">no 30d history</span> : <>{fmtUnit(midChange30, unit, { sign: true })} · 30d</>}</div>
           </div>
           <div className="acard" data-field="pcard-width">
             <div className="label">Range width <span className="faint">· path uncertainty</span></div>
             {/* A one-sided range (an open "> $X" / "< $X" bound) has no finite width — say so honestly
                 instead of a bare dash (the product's never-dashes principle). */}
-            <div className="acard-v">{width != null ? `$${width.toFixed(2)}${unit}` : 'n/a'}</div>
+            <div className="acard-v">{width != null ? fmtUnit(width, unit) : 'n/a'}</div>
             <div className="acard-s faint" data-field="range-width-interp">{
               width != null
                 ? (pathUncertainty ? `${pathUncertainty.label} — ${pathUncertainty.detail}` : 'upper − lower bound')

@@ -9,7 +9,7 @@
 // LIVE row for a (kind, signal_id, basis) key = the chain tail: the row no other row supersedes.
 
 import { createClient } from '@supabase/supabase-js';
-import { readAllPages } from '../../../lib/screener-format.mjs';
+import { readAllPages } from '../../../lib/db/postgrest.mjs';
 
 let _client = null;
 function db() {

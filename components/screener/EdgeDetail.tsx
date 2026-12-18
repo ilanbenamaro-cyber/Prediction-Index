@@ -1,9 +1,10 @@
 // components/screener/EdgeDetail.tsx — LEDGER-style edge detail (0 radius, mono numbers, colour =
 // meaning, no blue on data). Server component; only EdgeBooksVerify is client.
 import Link from 'next/link';
-import { fmtCents, fmtPct, fmtDays, polymarketUrl } from '@/lib/screener-format.mjs';
+import { polymarketUrl } from '@/lib/screener-format.mjs';
+import { fmtCents, fmtPct, fmtDays, fmtUsd, fmtShares, fmtDateTime, fmtRelative, fmtMinutes } from '@/lib/fmt.mjs';
 import {
-  mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, historySpells, fmtMinutes, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
+  mathsLine, levelRows, historyRows, historySpells, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
   gapsText, OLDER_OMITTED_TEXT, HISTORY_LIMIT, LOG_CADENCE_NOTE,
 } from '@/lib/edge-format.mjs';
 
@@ -77,13 +78,13 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
       </div>
       <dl className="ed-kv mono">
         <div><dt className="label">{m.feesUnknown ? 'Net before fees / share' : 'Net / share'}</dt><dd className={netCls(edge.netPerShare)}>{fmtCents(edge.netPerShare)}</dd></div>
-        <div><dt className="label">{m.feesUnknown ? 'Net before fees' : 'Net total'}</dt><dd className={netCls(edge.net)}>{fmtUsd2(edge.net)}</dd></div>
-        <div><dt className="label">Size</dt><dd>{fmtUsd2(edge.shares * edge.perShareCost)} · {fmtShares(edge.shares)} sh</dd></div>
+        <div><dt className="label">{m.feesUnknown ? 'Net before fees' : 'Net total'}</dt><dd className={netCls(edge.net)}>{fmtUsd(edge.net)}</dd></div>
+        <div><dt className="label">Size</dt><dd>{fmtUsd(edge.shares * edge.perShareCost)} · {fmtShares(edge.shares)} sh</dd></div>
         <div><dt className="label">Annualized</dt><dd>{fmtPct(edge.annualized)}</dd></div>
         <div><dt className="label">Min order</dt><dd>{edge.minOrderShares == null ? '—' : `${fmtShares(edge.minOrderShares)} sh`}</dd></div>
         <div><dt className="label">Days to resolution</dt><dd>{fmtDays(edge.daysToResolution)}</dd></div>
-        <div><dt className="label">First seen</dt><dd data-field="first-seen">{fmtUtc(firstSeenAt)}</dd></div>
-        <div><dt className="label">{current ? 'Last scan' : 'Last seen'}</dt><dd>{fmtUtc(updatedAt)}</dd></div>
+        <div><dt className="label">First seen</dt><dd data-field="first-seen" title={fmtRelative(firstSeenAt)}>{fmtDateTime(firstSeenAt)}</dd></div>
+        <div><dt className="label">{current ? 'Last scan' : 'Last seen'}</dt><dd title={fmtRelative(updatedAt)}>{fmtDateTime(updatedAt)}</dd></div>
       </dl>
 
       <h2 className="ed-s label">Book levels touched (full displayed depth — the hashed evidence)</h2>
@@ -126,7 +127,7 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
                   <td className="mono">{s.truncated ? '… ' : ''}{s.from}</td>
                   <td className="mono">{s.open ? (absentScans > 0 ? <span className="faint">still open · missing at last scan</span> : <span className="is-up">still open</span>) : <>{s.to} <span className="faint">({fmtMinutes(s.minutes)})</span></>}</td>
                   <td className="r mono">{range(s.netMin, s.netMax, fmtCents)}{s.feesUnknown && <span className="conf-med"> fees unknown</span>}</td>
-                  <td className="r mono">{range(s.sizeMin, s.sizeMax, fmtUsd2)}</td>
+                  <td className="r mono">{range(s.sizeMin, s.sizeMax, fmtUsd)}</td>
                   <td className="mono faint">{[s.reopens ? `reopened ${s.reopens}×` : null, s.resizes ? `${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : null, gapsText(s.gaps)].filter(Boolean).join(' · ') || '—'}</td>
                 </tr>
               ))}
@@ -143,7 +144,7 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
                   <td className="mono">{h.at}</td>
                   <td className="mono">{h.kind}</td>
                   <td className="r mono">{h.netPerShare == null ? '—' : fmtCents(h.netPerShare)}{h.feesUnknown && <span className="conf-med"> fees unknown</span>}</td>
-                  <td className="r mono">{h.sizeUsd == null ? '—' : fmtUsd2(h.sizeUsd)}</td>
+                  <td className="r mono">{h.sizeUsd == null ? '—' : fmtUsd(h.sizeUsd)}</td>
                 </tr>
               ))}
             </tbody>

@@ -13,7 +13,7 @@
 
 import { operatorClients } from '../operator-env.mjs';
 import { readSignalLogs, chainTails, insertScores, toRow, scoreKey } from '../../lib/record-store.mjs';
-import { readAllPages } from '../../lib/screener-format.mjs';
+import { readAllPages } from '../../lib/db/postgrest.mjs';
 import { createPoller } from '../../lib/ingest/poller.mjs';
 import { qualifyingEvent, scoreSignal } from '../../core/record/score.js';
 import { parseSupersedeArgs, buildSupersede, planExclusion } from '../../lib/record-supersede.mjs';

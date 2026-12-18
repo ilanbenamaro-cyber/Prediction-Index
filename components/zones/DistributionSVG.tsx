@@ -10,6 +10,7 @@
 // The implied-median marker has an explicit text label.
 
 import type { LadderRow as LadderPoint } from './market-record';
+import { fmtPct, fmtUsd, fmtUnit } from '@/lib/fmt.mjs';
 import { ChartCrosshair, type SnapAnchor, type InterpConfig, type NumFmt, type TooltipRow } from './ChartCrosshair';
 
 const VB_W = 480;
@@ -72,7 +73,7 @@ function CdfPanel({ markets, impliedMedian, unit }: { markets: LadderPoint[]; im
       <polyline className="dist-cdf-line" points={pts} fill="none" />
       {markets.map((m, i) => ( // index key: an arbitrary market's parsed thresholds aren't guaranteed unique
         <circle key={i} className="dist-cdf-dot" cx={xScale(m.threshold, lo, hi)} cy={yScalePct(m.prob * 100)} r={1.8}>
-          <title>{`${tickLabel(m.label)} · P(>) ${(m.prob * 100).toFixed(1)}%${m.volume != null ? ` · vol $${Math.round(m.volume).toLocaleString('en-US')}` : ''}`}</title>
+          <title>{`${tickLabel(m.label)} · P(>) ${fmtPct(m.prob, { digits: 1 })}${m.volume != null ? ` · vol ${fmtUsd(m.volume, { digits: 0 })}` : ''}`}</title>
         </circle>
       ))}
       {/* X threshold tick label at every rung, rotated to avoid overlap */}
@@ -86,7 +87,7 @@ function CdfPanel({ markets, impliedMedian, unit }: { markets: LadderPoint[]; im
         <g data-field="cdf-median-marker">
           <line className="dist-median" x1={medX} x2={medX} y1={PAD.t} y2={VB_H - PAD.b} />
           <circle className="dist-median-dot" cx={medX} cy={yScalePct(50)} r={2.4} /> {/* Enh 1: marker on the 50% crossing */}
-          <text className="dist-median-lbl" x={Math.min(medX + 4, VB_W - PAD.r - 60)} y={PAD.t + 9}>{`median ${unit === '%' ? '' : '$'}${impliedMedian?.toFixed(2)}${unit}`}</text>
+          <text className="dist-median-lbl" x={Math.min(medX + 4, VB_W - PAD.r - 60)} y={PAD.t + 9}>{`median ${fmtUnit(impliedMedian, unit)}`}</text>
         </g>
       )}
     </svg>
@@ -117,8 +118,8 @@ function DensityPanel({ markets, impliedMedian, unit }: { markets: LadderPoint[]
   const anchors: SnapAnchor[] = bars.map((b, i) => {
     const h = (b.v / maxV) * (VB_H - PAD.t - PAD.b);
     const cx = PAD.l + i * bw + bw * 0.12 + bw * 0.38;
-    const rows: TooltipRow[] = [{ label: 'P(in bucket)', swatch: b.isMedian ? 'var(--accent-amber)' : BUCKET_COLOR, value: `${(b.v * 100).toFixed(1)}%` }];
-    if (b.vol != null) rows.push({ label: 'volume', value: `$${Math.round(b.vol).toLocaleString('en-US')}` });
+    const rows: TooltipRow[] = [{ label: 'P(in bucket)', swatch: b.isMedian ? 'var(--accent-amber)' : BUCKET_COLOR, value: fmtPct(b.v, { digits: 1 }) }];
+    if (b.vol != null) rows.push({ label: 'volume', value: fmtUsd(b.vol, { digits: 0 }) });
     return { x: cx, payload: { title: b.label, rows }, dots: [{ y: VB_H - PAD.b - h, color: b.isMedian ? 'var(--accent-amber)' : BUCKET_COLOR }] };
   });
   return (
@@ -129,7 +130,7 @@ function DensityPanel({ markets, impliedMedian, unit }: { markets: LadderPoint[]
       {[0, maxV / 2, maxV].map((g, gi) => (
         <g key={gi}>
           <line className="dist-grid" x1={PAD.l} x2={VB_W - PAD.r} y1={yScalePct((g / maxV) * 100)} y2={yScalePct((g / maxV) * 100)} />
-          <text className="dist-axis" x={PAD.l - 5} y={yScalePct((g / maxV) * 100) + 3} textAnchor="end">{`${Math.round(g * 100)}%`}</text>
+          <text className="dist-axis" x={PAD.l - 5} y={yScalePct((g / maxV) * 100) + 3} textAnchor="end">{fmtPct(g, { floor: false })}</text>
         </g>
       ))}
       <g data-field="density-x-labels">
@@ -140,7 +141,7 @@ function DensityPanel({ markets, impliedMedian, unit }: { markets: LadderPoint[]
           return (
             <g key={i}>
               <rect className={`dist-bar${b.isMedian ? ' dist-bar-median' : ''}`} x={x} y={VB_H - PAD.b - h} width={bw * 0.76} height={Math.max(0, h)}>
-                <title>{`${b.label} · ${(b.v * 100).toFixed(1)}%${b.vol != null ? ` · vol $${Math.round(b.vol).toLocaleString('en-US')}` : ''}`}</title>
+                <title>{`${b.label} · ${fmtPct(b.v, { digits: 1 })}${b.vol != null ? ` · vol ${fmtUsd(b.vol, { digits: 0 })}` : ''}`}</title>
               </rect>
               <text className="dist-tick" transform={`rotate(-45 ${cx.toFixed(1)} ${tickY})`} x={cx.toFixed(1)} y={tickY} textAnchor="end">{b.label}</text>
             </g>

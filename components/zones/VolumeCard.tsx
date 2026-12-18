@@ -4,7 +4,7 @@
 // active one), so the card leads with 24h volume — the primary recent-liquidity signal — and keeps
 // 7d + all-time in the sub-line: "24h $X" over "7d $Y · all-time $Z". When a record predates the
 // windowed feature (derived.liquidity absent), it degrades to the all-time total. Server component.
-import { fmtVolHuman } from '@/lib/format-detail.mjs';
+import { fmtUsdCompact as fmtVolHuman } from '@/lib/fmt.mjs';
 
 interface Liquidity { volume_24hr?: number | null; volume_1wk?: number | null; volume_all?: number | null; book_depth?: number | null }
 

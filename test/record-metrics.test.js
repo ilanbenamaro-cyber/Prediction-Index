@@ -267,7 +267,7 @@ test('render: the real /track-record page shows the metrics and no summed dollar
   assert.match(html, /Won 44% \(95% Wilson interval 30%–60%\)/);
   assert.match(html, /Paid ≥ promised 100% \(95% Wilson interval 44%–100%\)/);
   assert.match(html, /data-field="alpha-statistical">Alpha per share [−+]?\d+\.\d pp \(95% CI [−+]?\d+\.\d pp to [−+]?\d+\.\d pp\)/);
-  assert.match(html, /mean ask paid \d+%/);
+  assert.match(html, /mean ask paid \d+\.\d{1,2}%/); // explicit precision (fmtRate), never "<1%"
 
   // the summary (cards + bins, before the scored table) carries no dollar figure at all
   const summary = html.slice(html.indexOf('data-field="card-guaranteed"'), html.indexOf('data-field="scored-table"'));
