@@ -87,10 +87,10 @@ test('a falling adjusted curve fails validation', () => {
 });
 
 test('narrative: median window and beyond_last wording', () => {
-  assert.equal(build(liveFixture()).snapshot.derived.narrative, 'Markets put the median between 2027-09-30 and 2027-12-31.');
+  assert.equal(build(liveFixture()).snapshot.derived.narrative, 'Markets put the median between Sep 30, 2027 and Dec 31, 2027.');
   const low = build(liveFixture({ probs: [0.05, 0.1, 0.15, 0.2] })).snapshot.derived;
   assert.deepEqual(low.median, { beyond_last: true });
-  assert.equal(low.narrative, 'Markets price less than 50% by 2027-12-31.');
+  assert.equal(low.narrative, 'Markets price less than 50% by Dec 31, 2027.');
 });
 
 test('not_comparable: absent when empty, present with labels when the proof lists them', () => {
@@ -128,7 +128,7 @@ test('a settled-yes leg: happened, no windows', () => {
   assert.deepEqual(d.happened, { by: '2027-06-30' });
   assert.equal('windows' in d, false);
   assert.equal(d.legs[1].settled, 'yes');
-  assert.match(d.narrative, /2027-06-30/);
+  assert.equal(d.narrative, 'Happened by Jun 30, 2027.');
 });
 
 test('F4: schema requires every stored curve leg to carry a {lo, hi} creation range (null rejected)', () => {

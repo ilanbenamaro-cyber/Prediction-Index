@@ -43,6 +43,9 @@ test('bandText: start of the low window to the end of the high window, shown as 
   assert.equal(bandText({ low_index: 3, high_index: 3 }, W), 'Jun 30, 2027 – Dec 31, 2027');
   // a band that does not bracket the median (last-trade outside bid/ask) is NOT adjusted
   assert.equal(bandText({ low_index: 4, high_index: 1 }, W), 'after Dec 31, 2027 – Mar 31, 2027');
+  // both ends past the last date: one window, said once (not "after X – after X or never")
+  assert.equal(bandText({ low_index: 4, high_index: 4 }, W), 'after Dec 31, 2027 or never');
+  assert.equal(bandText({ low_index: 0, high_index: 0 }, W), 'now – Jan 31, 2027');
   assert.equal(bandText(undefined, W), null);
   assert.equal(bandText({ low_index: 0, high_index: 7 }, W), null);
 });
