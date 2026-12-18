@@ -153,7 +153,7 @@ async function fetchJson(url, init) {
   return res.json();
 }
 
-const gammaUrl = (slug) => `https://gamma-api.polymarket.com/events?slug=${slug}`;
+export const gammaUrl = (slug) => `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(slug)}`;
 
 // ── shared midpoint resolution (Phase 1) — used by BOTH the ladder and binary
 // fetchers so the fallback chain lives in one place. Pure of I/O except

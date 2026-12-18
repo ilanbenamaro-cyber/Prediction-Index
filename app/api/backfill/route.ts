@@ -15,9 +15,11 @@
 // fetch returns fast and THIS invocation owns the work). `?wait=1` = synchronous — await the
 // backfill and return its summary (used by the operator live gate + a future cron retry).
 
-import { timingSafeEqual } from 'node:crypto';
 import { after } from 'next/server';
 import { backfillMarket, DEPS_BACKFILL } from '@/lib/backfill.mjs';
+import { isCronBearer } from '@/lib/cron-auth.mjs';
+import { isValidMarketId } from '@/lib/serve-market.mjs';
+import { internalErrorBody } from '@/lib/safe-error.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,11 +31,7 @@ const NO_STORE = { 'cache-control': 'no-store' } as const;
 
 /** Timing-safe `Authorization: Bearer <CRON_SECRET>`; fails CLOSED when the secret is unset. */
 function authorized(req: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const got = Buffer.from(req.headers.get('authorization') ?? '');
-  const want = Buffer.from(`Bearer ${secret}`);
-  return got.length === want.length && timingSafeEqual(got, want);
+  return isCronBearer(req.headers.get('authorization'), process.env.CRON_SECRET);
 }
 
 async function handle(req: Request): Promise<Response> {
@@ -45,12 +43,19 @@ async function handle(req: Request): Promise<Response> {
   if (!id) {
     return Response.json({ error: 'missing ?id=<event_slug>' }, { status: 400, headers: NO_STORE });
   }
+  if (!isValidMarketId(id)) {
+    return Response.json({ error: 'invalid market id' }, { status: 400, headers: NO_STORE });
+  }
   const wait = url.searchParams.get('wait') === '1';
 
   if (wait) {
-    const summary = await backfillMarket({ slug: id, deps: DEPS_BACKFILL });
-    console.log('[backfill]', JSON.stringify({ id, ...summary }));
-    return Response.json({ ok: true, id, ...summary }, { status: 200, headers: NO_STORE });
+    try {
+      const summary = await backfillMarket({ slug: id, deps: DEPS_BACKFILL });
+      console.log('[backfill]', JSON.stringify({ id, ...summary }));
+      return Response.json({ ok: true, id, ...summary }, { status: 200, headers: NO_STORE });
+    } catch (e) {
+      return Response.json(internalErrorBody(e, `backfill ${id}`), { status: 500, headers: NO_STORE });
+    }
   }
 
   // Async: ACK now, do the work in this invocation's after() (its own budget; caller unblocked).

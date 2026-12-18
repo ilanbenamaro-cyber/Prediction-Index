@@ -9,6 +9,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createPoller } from '@/lib/ingest/poller.mjs';
 import { httpStatusForScore } from '@/lib/cron-route-status.mjs';
+import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
 import { runScore } from '@/lib/score-run.mjs';
 import { readUnscoredSignalLogs, readLiveScores, insertScores } from '@/lib/record-store.mjs';
 
@@ -37,9 +38,9 @@ export async function GET(req: Request): Promise<Response> {
       { ingest: createPoller(), store: { readUnscoredSignalLogs, readLiveScores, insertScores }, log: console.log },
       { budgetMs: BUDGET_MS, now: Date.now() },
     );
-    return Response.json(summary, { status: httpStatusForScore(summary), headers: NO_STORE });
+    const status = httpStatusForScore(summary);
+    return Response.json(status >= 500 ? redactRunSummary(summary, 'score') : summary, { status, headers: NO_STORE });
   } catch (e) {
-    console.error('[score] failed', (e as Error).message);
-    return Response.json({ error: `score failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });
+    return Response.json(internalErrorBody(e, 'score'), { status: 500, headers: NO_STORE });
   }
 }

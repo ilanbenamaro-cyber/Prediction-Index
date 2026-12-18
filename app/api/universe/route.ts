@@ -8,6 +8,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createPoller } from '@/lib/ingest/poller.mjs';
 import { httpStatusForRun } from '@/lib/cron-route-status.mjs';
+import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
 import { runUniverseRefresh } from '@/lib/universe-run.mjs';
 import { writeUniverse } from '@/lib/edges-store.mjs';
 import { readLatestBins } from '@/lib/calibration-store.mjs';
@@ -41,9 +42,9 @@ export async function GET(req: Request): Promise<Response> {
       { budgetMs: BUDGET_MS },
     );
     // fail loud: an aborted run is 503 (body = the summary), so the cron dashboard shows red
-    return Response.json(summary, { status: httpStatusForRun(summary), headers: NO_STORE });
+    const status = httpStatusForRun(summary);
+    return Response.json(status >= 500 ? redactRunSummary(summary, 'universe') : summary, { status, headers: NO_STORE });
   } catch (e) {
-    console.error('[universe] failed', (e as Error).message);
-    return Response.json({ error: `universe failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });
+    return Response.json(internalErrorBody(e, 'universe'), { status: 500, headers: NO_STORE });
   }
 }

@@ -2,9 +2,10 @@
 //
 // Run AFTER deploy + seed, with the Vercel URL (and, for the resolution-trap
 // check, the service-role creds) in env:
-//   BASE_URL=https://your.vercel.app \
+//   BASE_URL=https://your.vercel.app CRON_SECRET=… \
 //   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… \
 //   node scripts/verify-phase2a.mjs
+// /api/market requires a session or the CRON_SECRET bearer; this script sends the bearer.
 //
 // Proves, against the real function + cache:
 //   1. an OPEN ladder returns a core/-validated, re-hash-verified record;
@@ -23,7 +24,9 @@ const SPACEX = 'spacex-ipo-closing-market-cap-above';
 // present, send the header so a PROTECTED preview is reachable WITHOUT disabling
 // the wall for humans. No-op (no header) when absent — behavior is unchanged.
 const BYPASS = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-const FETCH_OPTS = BYPASS ? { headers: { 'x-vercel-protection-bypass': BYPASS } } : {};
+const CRON_BEARER = process.env.CRON_SECRET;
+if (!CRON_BEARER) { console.error('Set CRON_SECRET (must match the server env).'); process.exit(2); }
+const FETCH_OPTS = { headers: { authorization: `Bearer ${CRON_BEARER}`, ...(BYPASS ? { 'x-vercel-protection-bypass': BYPASS } : {}) } };
 
 let failures = 0;
 const ok = (c, m) => { console.log(`${c ? '  ✓' : '  ✗'} ${m}`); if (!c) failures++; };

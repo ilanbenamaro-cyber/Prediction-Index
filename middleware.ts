@@ -6,9 +6,9 @@
 //   no session + a protected route  → 307 redirect to /login (renders no dashboard).
 //   session + /login                → redirect to /  (already in).
 // Non-session API exceptions (the middleware must NOT redirect these to /login —
-// each governs its own auth): /api/market (public verified data, no-store) and
-// /api/snapshot (the daily cron, authenticated by its CRON_SECRET bearer, not a
-// session cookie — see app/api/snapshot/route.ts).
+// each governs its own auth, exact paths only): /api/market (session or CRON_SECRET
+// bearer, checked in the handler) and the CRON_SECRET-bearer cron routes — see
+// lib/cron-route-status.mjs.
 // Uses the ANON key only; never the service-role key.
 //
 // RUNTIME: Node.js (not Edge). Edge middleware did not materialize NEXT_PUBLIC_*
@@ -73,6 +73,9 @@ export const config = {
   // NEXT_PUBLIC_* resolves at runtime (Edge did not materialize it). Gate logic
   // is unchanged — only the runtime + env-reading mechanism.
   runtime: 'nodejs',
-  // Run on everything except Next internals + static assets.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|favicon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  // Run on everything except Next's static output and the listed static files. Exclusions are anchored
+  // (a trailing `/` or `$`), never a generic file-extension pattern, so dynamic routes always pass the gate.
+  // There is no public/ directory; favicon.ico is the browser's automatic request (no route serves it).
+  // A new public/ file gets its own anchored entry here.
+  matcher: ['/((?!_next/static/|_next/image$|favicon\\.ico$).*)'],
 };
