@@ -9,6 +9,7 @@
 // mutate anything: RLS returns zero rows / 42501 regardless of what the UI thinks.
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { fmtDay } from '@/lib/fmt.mjs';
 
 // Never show raw PostgREST / RPC text: the detail goes to the browser console, the panel shows plain copy.
 function loadFailed(detail: unknown): string {
@@ -33,10 +34,6 @@ type PanelState =
   | { kind: 'not-admin' }
   | { kind: 'error'; message: string }
   | { kind: 'ready' };
-
-function fmtDate(iso: string): string {
-  return iso.slice(0, 10); // YYYY-MM-DD — the timestamp is already ISO 8601 from Postgres
-}
 
 function dashed(code: string): string {
   return code.replace(/(.{4})(?=.)/g, '$1-');
@@ -272,7 +269,7 @@ export function PendingMembers({ orgId }: { orgId: string }) {
               <>
                 <span data-field="join-code">
                   {dashed(joinCode.code)}
-                  {joinCode.expiresAt ? ` · expires ${fmtDate(joinCode.expiresAt)}` : ''}
+                  {joinCode.expiresAt ? ` · expires ${fmtDay(joinCode.expiresAt)}` : ''}
                 </span>
                 <button
                   type="button"
@@ -312,7 +309,7 @@ export function PendingMembers({ orgId }: { orgId: string }) {
                 <div className="pm-row" data-field="pending-row" key={r.user_id}>
                   <span className="pm-name">{r.display_name ?? '—'}</span>
                   <span className="pm-email faint">{r.email ?? '—'}</span>
-                  <span className="pm-date">{fmtDate(r.created_at)}</span>
+                  <span className="pm-date">{fmtDay(r.created_at)}</span>
                   <button
                     type="button"
                     className="pm-act"

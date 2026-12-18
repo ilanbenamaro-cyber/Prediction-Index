@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { KBD } from './kbd';
-import { fmtVolHuman } from '@/lib/format-detail.mjs';
+import { fmtUsdCompact } from '@/lib/fmt.mjs';
 import type { SearchResult, MarketType } from '@/app/api/search/route';
 
 const DEBOUNCE_MS = 250;
@@ -152,7 +152,7 @@ export function MarketSearch() {
                 </span>
               )}
               {r.category && <span className="search-cat faint">{r.category}</span>}
-              {r.volume != null && <span className="search-vol faint num">{fmtVolHuman(r.volume)}</span>}
+              {r.volume != null && <span className="search-vol faint num">{fmtUsdCompact(r.volume)}</span>}
             </button>
           ))}
         </div>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import CONFIG from '@/core/calibration/config.json';
 import { LABEL } from '@/lib/calibration-format.mjs';
+import { fmtUsd } from '@/lib/fmt.mjs';
 
 export default function HowItWorksPage() {
   const split = String(CONFIG.splitDate).slice(0, 10);
@@ -25,11 +26,11 @@ export default function HowItWorksPage() {
 
       <section className="how-card">
         <h2><span className="opp-badge is-s">Statistical</span> Calibration: how similar markets resolved</h2>
-        <p>{LABEL[0].toUpperCase() + LABEL.slice(1)}. We sample every resolved Polymarket Yes/No market since {start} that traded at least ${CONFIG.historyMinVolume.toLocaleString('en-US')} and resolved cleanly, at the price {CONFIG.horizons.map((h) => h.anchorDays).join(', ')} days before its end date (only if it was still open then, so no hindsight).</p>
+        <p>{LABEL[0].toUpperCase() + LABEL.slice(1)}. We sample every resolved Polymarket Yes/No market since {start} that traded at least {fmtUsd(CONFIG.historyMinVolume, { digits: 0 })} and resolved cleanly, at the price {CONFIG.horizons.map((h) => h.anchorDays).join(', ')} days before its end date (only if it was still open then, so no hindsight).</p>
         <ul>
           <li>Markets are grouped into bins by category (from event tags) × price band × time to end.</li>
           <li>A bin needs {CONFIG.minN} markets before and {CONFIG.minN} after {split}, and only goes <b>live</b> if both halves show the same bias. Otherwise it shows &ldquo;collecting&rdquo; or &ldquo;unconfirmed&rdquo; and no rate.</li>
-          <li>A signal appears only when even the pessimistic end of the bin&apos;s 95% interval beats the ask plus the fee, at least {CONFIG.minHoursToEnd} hours before the end, on a market that has traded ${CONFIG.openMinVolume.toLocaleString('en-US')}.</li>
+          <li>A signal appears only when even the pessimistic end of the bin&apos;s 95% interval beats the ask plus the fee, at least {CONFIG.minHoursToEnd} hours before the end, on a market that has traded {fmtUsd(CONFIG.openMinVolume, { digits: 0 })}.</li>
           <li>The value shown is the <b>expected</b> profit at the bin&apos;s observed rate. Past calibration does not guarantee future resolution.</li>
         </ul>
       </section>

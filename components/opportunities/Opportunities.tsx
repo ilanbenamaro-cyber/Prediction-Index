@@ -4,8 +4,8 @@
 // back button and shared links work. Guaranteed and statistical items are rendered in separate sections and never
 // summed or ranked together (lib/opportunities-format.mjs).
 import Link from 'next/link';
-import { fmtCents, fmtDays, fmtPct, fmtAge } from '@/lib/screener-format.mjs';
-import { fmtUsd2, fmtMinutes, historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
+import { fmtCents, fmtDays, fmtPct, fmtAge, fmtUsd, fmtDec, fmtNum, fmtShares, fmtMinutes } from '@/lib/fmt.mjs';
+import { historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import { oppHref, MISSING_TEXT } from '@/lib/opportunities-format.mjs';
 import { LABEL } from '@/lib/calibration-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
@@ -15,9 +15,6 @@ import { LiveQuote } from './LiveQuote';
 type SP = Record<string, string | undefined>;
 export type Item = any;
 
-const money = (v: number) => (v > 0 && v < 0.01 ? '<$0.01' : fmtUsd2(v));
-const signed = (v: number) => (v > 0 ? `+${money(v)}` : money(v));
-const ask = (v: number | null) => (v == null ? '—' : Number(v).toFixed(3));
 const openFor = (m: number | null) => (m == null ? null : `open ${fmtMinutes(m)}`);
 // kind colour (green guaranteed / amber statistical) only while the item is not missing from the last scan (R2, R3)
 const kindTone = (it: Item) => (it.missing ? '' : it.kind === 'guaranteed' ? 'tone-g' : 'tone-s');
@@ -53,18 +50,18 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
         <Badge kind={it.kind} />
       </div>
       <div className={`opp-value num ${kindTone(it)}`}>
-        {signed(it.valueUsd)}{!g && <span className="opp-value-note">expected</span>}
+        {fmtUsd(it.valueUsd, { sign: true, floor: true })}{!g && <span className="opp-value-note">expected</span>}
       </div>
       <div className="opp-sub num muted">
-        {fmtCents(it.perShare)}/sh · {money(it.sizeUsd)} · {fmtDays(it.days)}d{it.annualized != null ? ` · ${fmtPct(it.annualized)} ann.` : ''}
+        {fmtCents(it.perShare)}/sh · {fmtUsd(it.sizeUsd, { floor: true })} · {fmtDays(it.days)}d{it.annualized != null ? ` · ${fmtPct(it.annualized)} ann.` : ''}
       </div>
       <div className="opp-legs num">
         {it.legs.map((l: any, i: number) => (
-          <span key={i}>{i > 0 && ' + '}{l.side} {g ? l.label : ''} @ {ask(l.ask)}</span>
+          <span key={i}>{i > 0 && ' + '}{l.side} {g ? l.label : ''} @ {fmtDec(l.ask, 3)}</span>
         ))}
       </div>
       {g ? <Stability it={it} /> : (
-        <div className="opp-stab muted">similar markets: {fmtPct(it.bin.rate)} [{fmtPct(it.bin.lo)}–{fmtPct(it.bin.hi)}], n = {it.bin.n?.toLocaleString('en-US')}</div>
+        <div className="opp-stab muted">similar markets: {fmtPct(it.bin.rate)} [{fmtPct(it.bin.lo)}–{fmtPct(it.bin.hi)}], n = {fmtNum(it.bin.n)}</div>
       )}
       {!it.tradable && <div className={`opp-stab ${untradableLine(it).cls}`} data-field={it.missing ? 'missing' : undefined}>{untradableLine(it).text}</div>}
       <div className="opp-actions">
@@ -120,9 +117,9 @@ export function OppTable({ items, sp }: { items: Item[]; sp: SP }) {
                 <Link href={oppHref(sp, { open: it.key })} scroll={false} className="opp-row-title">{it.title}</Link>
                 <div className="muted num opp-row-trade">{it.trade}</div>
               </td>
-              <td className={`r num ${kindTone(it)}`}>{money(it.valueUsd)}{it.kind === 'statistical' ? ' exp.' : ''}</td>
+              <td className={`r num ${kindTone(it)}`}>{fmtUsd(it.valueUsd, { floor: true })}{it.kind === 'statistical' ? ' exp.' : ''}</td>
               <td className="r num">{fmtCents(it.perShare)}</td>
-              <td className="r num">{money(it.sizeUsd)}</td>
+              <td className="r num">{fmtUsd(it.sizeUsd, { floor: true })}</td>
               <td className="r num">{fmtDays(it.days)}</td>
               <td>{it.missing ? <span className="muted" data-field="missing">{MISSING_TEXT}</span> : it.kind === 'guaranteed' ? <span className={it.stability.label === 'flickering' ? 'tone-s' : 'tone-g'}>{it.stability.label}</span> : <span className="muted">—</span>}</td>
               <td className="r">{it.url ? <LiveQuote href={it.url} kind={it.kind} tradable={it.tradable} stale={it.stale} computedAt={it.computedAt} variant="ext" field="row-trade" /> : null}</td>
@@ -159,7 +156,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
         {legs.map((l: any, i: number) => (
           <div key={i} className="opp-drawer-leg num">
             <span>{i + 1} · {l.side} {l.label}</span>
-            <span className="muted"> ask {ask(l.ask)}</span>
+            <span className="muted"> ask {fmtDec(l.ask, 3)}</span>
             {l.url && <> <LiveQuote href={l.url} kind={g ? 'guaranteed' : 'statistical'} tradable={tradable} stale={it?.stale ?? true} computedAt={it?.computedAt ?? null} variant="ext" field="leg-trade" /></>}
           </div>
         ))}
@@ -169,12 +166,12 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
         {g ? (
           <>
             <div>{m!.text.perShare} <span className="muted">per share</span></div>
-            <div>{m!.text.total} <span className="muted">× {rec.shares} sh</span></div>
+            <div>{m!.text.total} <span className="muted">× {fmtShares(rec.shares)} sh</span></div>
           </>
         ) : (
           <>
             <div>similar markets resolved {rec.side === 'NO' ? 'NO' : 'YES'} {fmtPct(it?.bin?.rate ?? null)} [{fmtPct(it?.bin?.lo ?? null)}–{fmtPct(it?.bin?.hi ?? null)}] · n = {rec.bin?.n}</div>
-            <div>expected {fmtCents(rec.evPerShare)}/sh × {rec.shares} sh = <span className={it?.missing ? '' : 'tone-s'}>{money(rec.evPerShare * rec.shares)}</span></div>
+            <div>expected {fmtCents(rec.evPerShare)}/sh × {fmtShares(rec.shares)} sh = <span className={it?.missing ? '' : 'tone-s'}>{fmtUsd(rec.evPerShare * rec.shares, { floor: true })}</span></div>
             <div className="muted">pessimistic bound still beats ask + fee by {fmtCents(rec.edgeAtBound)}/sh · bins v{rec.binsVersion}</div>
           </>
         )}
@@ -184,7 +181,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
         <div className="label">History</div>
         {spells.length === 0 ? <div className="muted">No logged events.</div> : spells.slice(0, 4).map((s: any, i: number) => (
           <div key={i} className="num muted opp-spell">
-            {s.truncated ? '… ' : ''}{s.from.slice(5, 16)} → {s.open ? (d.absentScans > 0 ? <span className="muted">still open · {MISSING_TEXT}</span> : <span className="tone-g">still open</span>) : `${s.to!.slice(5, 16)} (${fmtMinutes(s.minutes)})`}
+            {s.truncated ? '… ' : ''}{s.from} → {s.open ? (d.absentScans > 0 ? <span className="muted">still open · {MISSING_TEXT}</span> : <span className="tone-g">still open</span>) : `${s.to} (${fmtMinutes(s.minutes)})`}
             {s.reopens ? ` · reopened ${s.reopens}×` : ''}{s.resizes ? ` · ${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : ''}{gapsText(s.gaps) ? ` · ${gapsText(s.gaps)}` : ''}
           </div>
         ))}

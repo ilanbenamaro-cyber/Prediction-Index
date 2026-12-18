@@ -23,7 +23,7 @@ import { after } from 'next/server';
 import { readHistoryLean, deriveLegMovement, headlineValue, deadlineCdfSegment, deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves, deriveChartSeries, deriveTouchSeries, deriveCategoricalSeries, headlineChange, latestSnapshotWindow, deriveReliabilityTrend, readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
 import { triggerBackfill } from '@/lib/trigger-backfill.mjs';
 import { readDeadlineEdgesForEvent } from '@/lib/edge-read.mjs';
-import { unitFromLadder, fmtMoney, fmtRange, fmtEastern, impliedMedianLabel, tailMeanNote, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, synthesizeSignals, platformLabel } from '@/lib/format-detail.mjs';
+import { unitFromLadder, fmtMoney, fmtRange, impliedMedianLabel, tailMeanNote, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, synthesizeSignals, platformLabel } from '@/lib/format-detail.mjs';
 import { DistributionSVG } from './DistributionSVG';
 import { SettlementConsensus } from './SettlementConsensus';
 import { TrendHistorySection, type HistoryUI, type VelocityResult, type DispersionResult } from './TrendHistory';
@@ -38,6 +38,7 @@ import { TouchDetailView } from './TouchDetailView';
 import { CategoricalDetailView } from './CategoricalDetailView';
 import { DeadlineCdfDetailView } from './DeadlineCdfDetailView';
 import type { MarketRecord, ServeBody, Analytics, ResolvedLeg, LadderRow, ThresholdDelta, BiggestMoves, Mover, LegMovement } from './market-record';
+import { fmtDateTime, fmtRelative, fmtPct, fmtDec, fmtUnit } from '@/lib/fmt.mjs';
 
 // Shape for the Phase 1 history rows (lib/market-history.mjs is untyped JS; this types the
 // boundary readHistory returns). The derived velocity/dispersion/UI types live in TrendHistory.
@@ -51,7 +52,6 @@ interface HistoryRow {
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
-const pct = (p: number | null | undefined) => (p == null ? '—' : `${Math.round(p * 100)}%`);
 
 /** The realized band from a RESOLVED outcome ladder: highest Yes → first No. */
 function resolvedBand(outcome: ResolvedLeg[] | undefined, unit: string): string | null {
@@ -350,7 +350,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
         <ConfidenceBasisGroup confidence={conf} />
         <div className="trust-prov">
           <span className="label">As of</span>
-          <span className="num" data-field="as-of">{fmtEastern(s.fetched_at)}</span>
+          <span className="num" data-field="as-of" title={fmtRelative(s.fetched_at)}>{fmtDateTime(s.fetched_at)}</span>
           <DetailFreshness asOf={fresh.as_of ?? null} staleAfter={fresh.stale_after ?? null} fetchedAt={s.fetched_at ?? null} isFinal={isFinal} />
           <span className="trust-sep">·</span>
           <span className="label">methodology</span><span className="num">v{record.methodology_version ?? '—'}</span>
@@ -481,7 +481,7 @@ function KeyMetricsSection({ markets, totalVolume, deltas, unit, liquidity }:
     return (
       <div className="acard" key={tag} data-field={`pcard-${tag}`}>
         <div className="label">P(&gt;{uPfx}{m.threshold}{unit}) <span className="faint">· {tag}</span></div>
-        <div className="acard-v">{pct(m.prob)}</div>
+        <div className="acard-v">{fmtPct(m.prob)}</div>
         <div className={`acard-s ${deltaSign(d30)}`}>{d30 == null ? <span className="faint">no 30d history</span> : <>{fmtDeltaPp(d30)} pp · 30d</>}</div>
       </div>
     );
@@ -534,7 +534,7 @@ function ResolvedMetricsSection({ outcome, medianLabel, resolvedAt, unit }:
         </div>
         <div className="acard" data-field="rcard-date">
           <div className="label">Resolution date</div>
-          <div className="acard-v">{resolvedAt ? fmtEastern(resolvedAt) : '—'}</div>
+          <div className="acard-v">{resolvedAt ? fmtDateTime(resolvedAt) : '—'}</div>
           <div className="acard-s faint">captured at settlement</div>
         </div>
       </div>
@@ -563,7 +563,7 @@ function BiggestMoversSection({ movers, unit, readError = false }: { movers: Big
               <div key={`${mv.threshold}-${i}`} className="acard mover-card">
                 <div className="label">&gt;{uPfx}{mv.threshold}{unit}</div>
                 {/* v1 ITEM 10: start → end → delta — where it was, where it is, how much it moved. */}
-                <div className={`acard-v ${cls}`} data-field="mover-change">{arrow} {pct(mv.start)} → {pct(mv.end)}</div>
+                <div className={`acard-v ${cls}`} data-field="mover-change">{arrow} {fmtPct(mv.start)} → {fmtPct(mv.end)}</div>
                 <div className="acard-s faint">{fmtDeltaPp(mv.change)} pp · {movers?.period ?? '30d'}</div>
               </div>
             );
@@ -589,16 +589,15 @@ function AnalyticsCards({ analytics, unit }: { analytics: Analytics | null; unit
   // v1 ITEM 8: each card carries a plain-English interpretation, and a synthesis line below ties
   // the four together. Words shared between cards + synthesis so they read as one read.
   const shapeWord = sh.skew_bowley == null ? null : sh.skew_bowley > 0.1 ? 'right-skewed' : sh.skew_bowley < -0.1 ? 'left-skewed' : '~symmetric';
-  const skew = shapeWord == null ? '—' : `${shapeWord === 'right-skewed' ? 'right (upside)' : shapeWord === 'left-skewed' ? 'left (downside)' : '~symmetric'} (${sh.skew_bowley!.toFixed(2)})`;
+  const skew = shapeWord == null ? '—' : `${shapeWord === 'right-skewed' ? 'right (upside)' : shapeWord === 'left-skewed' ? 'left (downside)' : '~symmetric'} (${fmtDec(sh.skew_bowley)})`;
   const consensusWord = sh.entropy == null ? null : sh.entropy < 0.5 ? 'tight consensus' : sh.entropy < 0.78 ? 'moderate consensus' : 'wide field';
-  const consensus = consensusWord == null ? '—' : `${sh.entropy! < 0.5 ? 'tight' : sh.entropy! < 0.78 ? 'moderate' : 'wide'} (${sh.entropy!.toFixed(2)})`;
+  const consensus = consensusWord == null ? '—' : `${sh.entropy! < 0.5 ? 'tight' : sh.entropy! < 0.78 ? 'moderate' : 'wide'} (${fmtDec(sh.entropy)})`;
   const massLabel = sh.dominant_bucket?.label ?? null;
-  const uPfx = unit === '%' ? '' : '$'; // percentage-denominated buckets carry no '$' prefix
-  const disp = di.trend ? `${di.trend} · width ${di.iqr_width != null ? `${uPfx}${di.iqr_width.toFixed(2)}${unit}` : '—'}` : 'collecting';
+  const disp = di.trend ? `${di.trend} · width ${fmtUnit(di.iqr_width, unit)}` : 'collecting'; // '%' buckets carry no '$'
   const bandWord = di.trend === 'converging' ? 'narrowing' : di.trend === 'diverging' ? 'widening' : di.trend ? 'steady' : null;
-  const drift = ve.drift_30d_annualized != null ? `${ve.drift_30d_annualized > 0 ? '+' : ''}${ve.drift_30d_annualized.toFixed(2)} ${uPfx}${unit}/yr (30d)` : null;
+  const drift = ve.drift_30d_annualized != null ? `${fmtUnit(ve.drift_30d_annualized, unit, { sign: true })}/yr (30d)` : null;
   const cards = [
-    { l: 'Distribution shape', v: skew, s: `Bowley skew → ${shapeWord ?? 'unknown'}${sh.fat_tail != null ? ` (${sh.fat_tail.toFixed(2)}×)` : ''}` },
+    { l: 'Distribution shape', v: skew, s: `Bowley skew → ${shapeWord ?? 'unknown'}${sh.fat_tail != null ? ` (${fmtDec(sh.fat_tail)}×)` : ''}` },
     { l: 'Consensus (entropy)', v: consensus, s: `${sh.entropy != null && sh.entropy < 0.5 ? 'lo = market agrees' : 'hi = market uncertain'}${massLabel ? ` · mass ${massLabel}` : ''}` },
     { l: 'Dispersion (25–75 band)', v: disp, s: di.trend === 'converging' ? 'narrowing → growing certainty' : di.trend === 'diverging' ? 'widening → growing uncertainty' : 'requires ≥30 days' },
     { l: 'Velocity', v: ve.acceleration ?? 'collecting', s: drift ? `median drift ${drift}` : 'requires ≥7 days' },

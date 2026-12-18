@@ -4,7 +4,8 @@
 import Link from 'next/link';
 import { LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import { BAND_LABELS, HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel } from '@/lib/calibration-format.mjs';
-import { fmtCents, polymarketUrl } from '@/lib/screener-format.mjs';
+import { polymarketUrl } from '@/lib/screener-format.mjs';
+import { fmtCents, fmtDateTime, fmtDec, fmtNum, fmtShares } from '@/lib/fmt.mjs';
 import { ScreenerStyles } from '@/components/screener/ScreenerStyles';
 
 type Side = { side: 'YES' | 'NO'; ask: number | null; band: number | null; binKey: string | null; bin: any };
@@ -18,7 +19,6 @@ export interface CalMarketData {
   olderOmitted?: boolean;
 }
 
-const p3 = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(3));
 const POS: Record<string, string> = {
   below_interval: 'ask below the interval', above_interval: 'ask above the interval', inside_interval: 'ask inside the interval',
 };
@@ -52,11 +52,11 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
               return (
                 <tr key={s.side}>
                   <td className="mono">{s.side}</td>
-                  <td className="r mono">{s.ask == null ? 'no executable ask' : s.ask.toFixed(3)}</td>
+                  <td className="r mono">{s.ask == null ? 'no executable ask' : fmtDec(s.ask, 3)}</td>
                   <td className="mono">{s.band == null ? '—' : BAND_LABELS[s.band]}</td>
                   <td className="mono" data-field="bin-status">{STATUS[pm.status] ?? pm.status}</td>
-                  <td className="r mono">{pm.n?.toLocaleString('en-US') ?? '—'}</td>
-                  <td className="r mono">{pm.rate == null ? '—' : `${p3(pm.rate)} [${p3(pm.lo)}–${p3(pm.hi)}]`}</td>
+                  <td className="r mono">{fmtNum(pm.n)}</td>
+                  <td className="r mono">{pm.rate == null ? '—' : `${fmtDec(pm.rate, 3)} [${fmtDec(pm.lo, 3)}–${fmtDec(pm.hi, 3)}]`}</td>
                   <td className="mono">{pm.position ? POS[pm.position] : '—'}</td>
                 </tr>
               );
@@ -65,19 +65,19 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
         </table>
       )}
       <div className="faint mono scr-detail">
-        {d.booksError ? `Live asks unavailable right now (ref ${d.booksError}).` : d.booksAt ? `Asks fetched ${d.booksAt.replace('T', ' ').slice(0, 19)} UTC — display only, not recorded.` : 'No books fetched.'}
+        {d.booksError ? `Live asks unavailable right now (ref ${d.booksError}).` : d.booksAt ? `Asks fetched ${fmtDateTime(d.booksAt)} — display only, not recorded.` : 'No books fetched.'}
       </div>
       <h2 className="label scr-note">On the list now</h2>
       {d.current.length === 0 ? <div className="faint mono">Not on the calibration list.</div> : (
         <ul className="mono">
-          {d.current.map((s) => <li key={s.id}>{s.side} at {s.ask.toFixed(3)} · EV {fmtCents(s.evPerShare)}/sh · {s.shares} sh · bins v{s.binsVersion}{s.binsBuiltAt ? ` as of ${fmtBinsAsOf(s.binsBuiltAt)}` : ''}{s.missingAtLastScan ? <span className="faint" data-field="missing"> · missing at last scan: not tradable now</span> : null}</li>)}
+          {d.current.map((s) => <li key={s.id}>{s.side} at {fmtDec(s.ask, 3)} · EV {fmtCents(s.evPerShare)}/sh · {fmtShares(s.shares)} sh · bins v{s.binsVersion}{s.binsBuiltAt ? ` as of ${fmtBinsAsOf(s.binsBuiltAt)}` : ''}{s.missingAtLastScan ? <span className="faint" data-field="missing"> · missing at last scan: not tradable now</span> : null}</li>)}
         </ul>
       )}
       <h2 className="label scr-note">Signal log</h2>
       {d.events.length === 0 ? <div className="faint mono">No recorded signals for this market.</div> : (
         <table className="scr-table"><tbody>
           {d.events.map((e) => (
-            <tr key={e.seq}><td className="mono">{e.at.replace('T', ' ').slice(0, 19)}</td><td className="mono">{e.kind}{e.reason ? ` (${e.reason})` : ''}</td><td className="faint mono">books {e.books_sha256?.slice(0, 12) ?? '—'}</td></tr>
+            <tr key={e.seq}><td className="mono">{fmtDateTime(e.at)}</td><td className="mono">{e.kind}{e.reason ? ` (${e.reason})` : ''}</td><td className="faint mono">books {e.books_sha256?.slice(0, 12) ?? '—'}</td></tr>
           ))}
         </tbody></table>
       )}

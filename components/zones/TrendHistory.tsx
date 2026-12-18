@@ -9,6 +9,7 @@
 
 import { HistoryChart, type HistoryPoint, type ChartSeries } from './HistoryChart';
 import { isProbKind } from '@/lib/deadline-cdf-format.mjs';
+import { fmtPp, fmtPct, fmtUnit } from '@/lib/fmt.mjs';
 
 // `jump` (Increment 4): a recent single-day jump in the headline series. When present, the card
 // reports 'converged' (stabilized after the move) or 'volatile' instead of a misleading linreg trend.
@@ -32,10 +33,8 @@ export interface HistoryUI { velocity: VelocityResult; dispersion: DispersionRes
  *  "Collecting" state below the minimum. */
 function VelocityCard({ v, unit }: { v: VelocityResult; unit: string }) {
   const isProb = isProbKind(v.kind);
-  const pfx = unit === '%' ? '' : '$'; // percent-DENOMINATED value ladders carry no '$'
-  const fmtMag = (m: number) => isProb
-    ? `${m >= 0 ? '+' : '−'}${Math.abs(m * 100).toFixed(1)}pp`
-    : `${m >= 0 ? '+' : '−'}${pfx}${Math.abs(m).toFixed(2)}${unit}`;
+  // percent-DENOMINATED value ladders carry no '$' (fmtUnit)
+  const mag = (m: number) => (isProb ? fmtPp(m) : fmtUnit(m, unit, { sign: true }));
   let value = '—';
   let sub = '';
   if (v.status === 'collecting') {
@@ -44,12 +43,12 @@ function VelocityCard({ v, unit }: { v: VelocityResult; unit: string }) {
   } else if (v.status === 'ok' && v.jump?.hasRecentJump && v.jump.jumpMagnitude != null) {
     // Increment 4: a recent jump — report convergence/volatility, not a misleading "rising fast".
     const j = v.jump;
-    const mag = v.jump.jumpMagnitude; // narrowed to number on this access path by the guard above
-    const sigma = isProb ? `${((j.postJumpStdDev ?? 0) * 100).toFixed(1)}pp` : `${pfx}${(j.postJumpStdDev ?? 0).toFixed(2)}${unit}`;
+    const jumpMag = v.jump.jumpMagnitude; // narrowed to number on this access path by the guard above
+    const sigma = isProb ? fmtPp(j.postJumpStdDev ?? 0, { sign: false }) : fmtUnit(j.postJumpStdDev ?? 0, unit);
     value = j.stable ? 'converged' : 'volatile';
     sub = j.stable
-      ? `jumped ${fmtMag(mag)} on ${j.jumpDate} · stable since (σ=${sigma})`
-      : `moved ${fmtMag(mag)} on ${j.jumpDate} · direction unclear`;
+      ? `jumped ${mag(jumpMag)} on ${j.jumpDate} · stable since (σ=${sigma})`
+      : `moved ${mag(jumpMag)} on ${j.jumpDate} · direction unclear`;
   } else if (v.status === 'ok') {
     value = v.trend ?? '—';
     const ch = v.change ?? 0;
@@ -58,8 +57,8 @@ function VelocityCard({ v, unit }: { v: VelocityResult; unit: string }) {
     // in direction word on a noisy series) — the "fitted trend ·" prefix disambiguates which
     // measurement produced this number.
     sub = isProb
-      ? `fitted trend · ${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(1)}pp over ${v.period ?? '7d'}`
-      : `fitted trend · ${ch >= 0 ? '+' : ''}${ch.toFixed(2)} ${pfx}${unit} over ${v.period ?? '7d'}`;
+      ? `fitted trend · ${fmtPp(ch)} over ${v.period ?? '7d'}`
+      : `fitted trend · ${fmtUnit(ch, unit, { sign: true })} over ${v.period ?? '7d'}`;
   }
   return (
     <div className="acard" data-field="velocity-card">
@@ -79,9 +78,7 @@ function DispersionCard({ d, unit }: { d: DispersionResult; unit: string }) {
   else if (d.status === 'collecting') { value = 'Collecting'; sub = `${d.days_have ?? 0}/${d.days_needed ?? 30} days · populates at 30`; }
   else if (d.status === 'ok') {
     value = d.direction ?? '—';
-    const p = (d.change_pct ?? 0) * 100;
-    const pfx = unit === '%' ? '' : '$'; // percent-DENOMINATED ladders carry no '$'
-    sub = `IQR ${p >= 0 ? '+' : ''}${p.toFixed(0)}% · width ${d.current_width != null ? `${pfx}${d.current_width.toFixed(2)}${unit}` : '—'} (30d)`;
+    sub = `IQR ${fmtPct(d.change_pct ?? 0, { sign: true, floor: false })} · width ${fmtUnit(d.current_width, unit)} (30d)`;
   }
   return (
     <div className="acard" data-field="dispersion-card">

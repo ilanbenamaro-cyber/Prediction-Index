@@ -11,7 +11,7 @@ import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { isPlaceholderLeg } from '@/core/categorical.js';
 import { boundText } from '@/lib/bounds-format.mjs';
 import { isUnprovenDateLadder, dateOrdered, dateLadderNarrative, UNPROVEN_DATES_LABEL, UNPROVEN_DATES_NOTICE } from '@/lib/categorical-dates.mjs';
-import { fmtEastern, displayTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
+import { displayTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { CategoricalOutcomeBars } from './CategoricalOutcomeBars';
@@ -21,13 +21,11 @@ import { DetailFreshness } from './DetailFreshness';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, CategoricalOutcome } from './market-record';
+import { fmtDateTime, fmtRelative, fmtDec, fmtPct, fmtUsd } from '@/lib/fmt.mjs';
 
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
-const pctStr = (p: number | null | undefined) => (p == null ? '—' : `${Math.round(p * 100)}%`);
-const pct1 = (p: number | null | undefined) => (p == null ? '—' : `${(p * 100).toFixed(1)}%`);
-const fmtVol = (v: number | null | undefined) => (v == null ? '—' : `$${Math.round(v).toLocaleString('en-US')}`);
 const NO_CONSENSUS_FLOOR = 0.10; // Bug A item 4: below this the leader is too weak to name
 
 /** Consensus descriptor from normalized Shannon entropy (0 = certain, 1 = wide open). */
@@ -131,7 +129,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
               <span className="label">{nested ? 'Longest-horizon probability' : dateLadder ? 'Dates' : 'Outcomes'}</span>
               <span className="detail-hero num" data-field="dominant">
                 {nested && excl?.headline
-                  ? <>{excl.headline.label} <span className="faint">{pctStr(excl.headline.raw_probability)} raw</span></>
+                  ? <>{excl.headline.label} <span className="faint">{fmtPct(excl.headline.raw_probability)} raw</span></>
                   : dateLadder ? 'Separate dated markets' : 'No single-winner distribution'}
               </span>
               <span className="detail-band faint">{nested ? 'cumulative deadline board — each row is P(by that date)' : dateLadder ? 'each date is its own market, at its raw price' : 'independent outcomes at raw market prices'}</span>
@@ -142,7 +140,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
               <span className="detail-hero num" data-field="dominant">
                 {wideOpen
                   ? 'No consensus — field is wide open'
-                  : <>{dominant?.label ?? '—'} <span className="faint">{pctStr(dominantProb)}</span></>}
+                  : <>{dominant?.label ?? '—'} <span className="faint">{fmtPct(dominantProb)}</span></>}
               </span>
               <span className="detail-band faint">{wideOpen ? 'no outcome above 10% — wide-open field' : (d.implied_winner === 'no consensus' ? 'no single outcome above 50% — no consensus' : 'market consensus leader')}</span>
             </>
@@ -158,7 +156,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
           ) : (
             <>
               <span className={`detail-conf ${consensus.cls}`} data-field="consensus">{consensus.label}</span>
-              <span className="detail-band faint">{d.entropy != null ? `entropy ${d.entropy.toFixed(2)}` : ''}</span>
+              <span className="detail-band faint">{d.entropy != null ? `entropy ${fmtDec(d.entropy)}` : ''}</span>
             </>
           )}
         </div>
@@ -173,7 +171,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
         <ConfidenceBasisGroup confidence={conf} />
         <div className="trust-prov">
           <span className="label">As of</span>
-          <span className="num" data-field="as-of">{fmtEastern(s.fetched_at)}</span>
+          <span className="num" data-field="as-of" title={fmtRelative(s.fetched_at)}>{fmtDateTime(s.fetched_at)}</span>
           <DetailFreshness asOf={fresh.as_of ?? null} staleAfter={fresh.stale_after ?? null} fetchedAt={s.fetched_at ?? null} isFinal={isFinal} />
           <span className="trust-sep">·</span>
           <span className="label">methodology</span><span className="num">v{record.methodology_version ?? '—'}</span>
@@ -195,7 +193,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
             ? 'These outcomes are nested deadlines (each implies every later one). Probabilities are shown RAW, do not sum to 100%, and no single-winner distribution exists — normalizing them would fabricate numbers.'
             : excl?.verdict === 'insufficient_outcomes'
               ? 'Only one real outcome carries a price — a single outcome cannot form a distribution. Shown at its raw market price; no winner probability exists.'
-              : `These outcomes are not mutually exclusive (raw sum ≈ ${(excl?.basis?.filtered_sum ?? 0).toFixed(2)}, not 1). Probabilities are shown RAW; consensus, entropy, and single-winner readings do not apply.`}
+              : `These outcomes are not mutually exclusive (raw sum ≈ ${fmtDec(excl?.basis?.filtered_sum ?? 0)}, not 1). Probabilities are shown RAW; consensus, entropy, and single-winner readings do not apply.`}
         </ShapeNotice>
       )}
 
@@ -207,20 +205,20 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
           {guarded ? (
             <div className="acard" data-field="pcard-leader">
               <div className="label">{nested ? 'Longest-horizon (raw)' : 'Highest raw price'}</div>
-              <div className="acard-v">{pctStr(nested ? excl?.headline?.raw_probability : (outcomes[0]?.raw_probability ?? null))}</div>
+              <div className="acard-v">{fmtPct(nested ? excl?.headline?.raw_probability : (outcomes[0]?.raw_probability ?? null))}</div>
               <div className={`acard-s ${deltaSign(change30)}`}>{change30 == null ? <span className="faint">no 30d history</span> : <>{fmtDeltaPp(change30)} pp · 30d</>}</div>
             </div>
           ) : (
             <>
               <div className="acard" data-field="pcard-leader">
                 <div className="label">Leading outcome</div>
-                <div className="acard-v">{pctStr(dominantProb)}</div>
+                <div className="acard-v">{fmtPct(dominantProb)}</div>
                 <div className={`acard-s ${deltaSign(change30)}`}>{change30 == null ? <span className="faint">no 30d history</span> : <>{fmtDeltaPp(change30)} pp · 30d</>}</div>
               </div>
               <div className="acard" data-field="pcard-consensus">
                 <div className="label">Consensus (entropy)</div>
                 <div className={`acard-v ${consensus.cls}`}>{consensus.label}</div>
-                <div className="acard-s faint">{d.entropy != null ? `entropy ${d.entropy.toFixed(2)} · ${d.entropy < 0.5 ? 'lo = agrees' : 'hi = uncertain'}` : '—'}</div>
+                <div className="acard-s faint">{d.entropy != null ? `entropy ${fmtDec(d.entropy)} · ${d.entropy < 0.5 ? 'lo = agrees' : 'hi = uncertain'}` : '—'}</div>
               </div>
             </>
           )}
@@ -259,8 +257,8 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
                     {outcomes.map((o, i) => (
                       <tr key={i}>
                         <td className="tl">{o.label}</td>
-                        <td>{o.bound_only ? boundText(o.bound_only, o.raw_probability) : pct1(o.raw_probability)}</td>
-                        <td>{fmtVol(o.volume)}</td>
+                        <td>{o.bound_only ? boundText(o.bound_only, o.raw_probability) : fmtPct(o.raw_probability, { digits: 1 })}</td>
+                        <td>{fmtUsd(o.volume, { digits: 0 })}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -272,9 +270,9 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
                     {outcomes.map((o, i) => (
                       <tr key={i} className={i === 0 ? 'cat-row-top' : ''}>
                         <td className="tl">{o.label}</td>
-                        <td>{o.bound_only ? boundText(o.bound_only, o.raw_probability) : pct1(o.probability)}</td>
-                        <td className="faint">{o.bound_only ? 'one side only' : pct1(o.raw_probability)}</td>
-                        <td>{fmtVol(o.volume)}</td>
+                        <td>{o.bound_only ? boundText(o.bound_only, o.raw_probability) : fmtPct(o.probability, { digits: 1 })}</td>
+                        <td className="faint">{o.bound_only ? 'one side only' : fmtPct(o.raw_probability, { digits: 1 })}</td>
+                        <td>{fmtUsd(o.volume, { digits: 0 })}</td>
                       </tr>
                     ))}
                   </tbody>

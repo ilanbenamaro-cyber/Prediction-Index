@@ -3,19 +3,13 @@
 // a median return; dollar amounts appear only per row. Every value comes from a stored score row (lib/record-format.mjs).
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { fmtUsd2 } from '@/lib/edge-format.mjs';
+import { fmtUsd, fmtPct, fmtPp, fmtShares, fmtDay } from '@/lib/fmt.mjs';
 import type { Card, BinRow, TableRow } from '@/lib/record-format.mjs';
 import { binInterval } from '@/lib/record-format.mjs';
 
-const money = (v: number) => (v > 0 && v < 0.01 ? '<$0.01' : fmtUsd2(v));
-const signedUsd = (v: number) => (v > 0 ? `+${money(v)}` : money(v));
-const signedPct = (v: number) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-const pct0 = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(0)}%`);
 const tone = (v: number | null) => (v == null ? 'muted' : v > 0 ? 'tone-g' : v < 0 ? 'tone-r' : 'muted');
-const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
-const shares = (v: number | null) => (v == null ? '—' : Number.isInteger(v) ? String(v) : v.toFixed(2));
-// per-share means are shown in percentage points of the $1 payout (a mean, never a dollar total)
-const pp = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)} pp`;
+// per-share means are shown in percentage points of the $1 payout (a mean, never a dollar total): fmtPp, spaced
+const pp = (v: number) => fmtPp(v, { space: true });
 
 /** Hit rate with its Wilson interval, the per-share alpha with its t-interval, and the small-n verdict (PR 4.5). */
 function Stats({ kind, c }: { kind: 'guaranteed' | 'statistical'; c: Card }) {
@@ -32,7 +26,7 @@ function Stats({ kind, c }: { kind: 'guaranteed' | 'statistical'; c: Card }) {
       )}
       {h && (
         <div className="rec-note num" data-field={`hit-rate-${kind}`}>
-          {g ? 'Paid ≥ promised' : 'Won'} {pct0(h.rate)} (95% Wilson interval {pct0(h.lo)}–{pct0(h.hi)})
+          {g ? 'Paid ≥ promised' : 'Won'} {fmtPct(h.rate)} (95% Wilson interval {fmtPct(h.lo)}–{fmtPct(h.hi)})
         </div>
       )}
       {a && (
@@ -71,7 +65,7 @@ export function RecordCard({ kind, c }: { kind: 'guaranteed' | 'statistical'; c:
           {none ? <span className="rec-faint">—</span> : <span className={hit === n ? 'tone-g' : undefined}>{hit} / {n}</span>}
         </Kpi>
         <Kpi label="Median return">
-          {c.medianReturn == null ? <span className="rec-faint">—</span> : <span className={tone(c.medianReturn)}>{signedPct(c.medianReturn)}</span>}
+          {c.medianReturn == null ? <span className="rec-faint">—</span> : <span className={tone(c.medianReturn)}>{fmtPct(c.medianReturn, { digits: 1, sign: true, floor: false })}</span>}
         </Kpi>
         <Kpi label="Open · void">{c.open} · <span className={c.void > 0 ? 'tone-s' : undefined}>{c.void}</span></Kpi>
       </div>
@@ -109,9 +103,9 @@ export function BinsHeld({ bins }: { bins: BinRow[] }) {
                 <div className="rec-bin-line num">
                   <span>{b.binKey} <span className="rec-faint">· bins {b.binsVersion}</span></span>
                   <span>
-                    observed {b.observed.k}/{b.observed.n} = {pct0(b.observed.rate)} ({pct0(b.observed.lo)}–{pct0(b.observed.hi)})
-                    {' · '}mean ask paid {pct0(b.meanAsk)}
-                    <span className="rec-faint"> · bin predicted {pct0(b.predicted.rate)} ({pct0(b.predicted.lo)}–{pct0(b.predicted.hi)})</span>
+                    observed {b.observed.k}/{b.observed.n} = {fmtPct(b.observed.rate)} ({fmtPct(b.observed.lo)}–{fmtPct(b.observed.hi)})
+                    {' · '}mean ask paid {fmtPct(b.meanAsk)}
+                    <span className="rec-faint"> · bin predicted {fmtPct(b.predicted.rate)} ({fmtPct(b.predicted.lo)}–{fmtPct(b.predicted.hi)})</span>
                   </span>
                 </div>
                 <div className="rec-calbar" aria-hidden="true">
@@ -148,7 +142,7 @@ export function RecordTable({ rows, hypothetical = false }: { rows: TableRow[]; 
             const muted = r.status !== 'scored';
             return (
               <tr key={r.key} className={muted ? 'is-untradable' : undefined}>
-                <td className="num">{day(r.resolvedAt)}</td>
+                <td className="num">{fmtDay(r.resolvedAt)}</td>
                 <td>
                   {r.href ? <Link href={r.href} className="opp-row-title">{r.label}</Link> : <span className="opp-row-title">{r.label}</span>}
                   {r.reason && <div className="opp-row-trade muted">{r.status === 'excluded' ? 'excluded: ' : ''}{r.reason}</div>}
@@ -156,11 +150,11 @@ export function RecordTable({ rows, hypothetical = false }: { rows: TableRow[]; 
                   {hypothetical && <div className="opp-row-trade muted">hypothetical</div>}
                 </td>
                 <td><TypeBadge r={r} /></td>
-                <td className="r num">{shares(r.shares)}</td>
-                <td className="r num">{r.cost == null ? '—' : money(r.cost)}</td>
-                <td className="r num">{r.status === 'void' || r.paid == null ? '—' : money(r.paid)}</td>
-                <td className={`r num ${muted ? '' : tone(r.pnl)}`}>{r.pnl == null ? '—' : signedUsd(r.pnl)}</td>
-                <td className={`r num ${muted ? '' : tone(r.ret)}`}>{r.ret == null ? '—' : signedPct(r.ret)}</td>
+                <td className="r num">{fmtShares(r.shares)}</td>
+                <td className="r num">{r.cost == null ? '—' : fmtUsd(r.cost, { floor: true })}</td>
+                <td className="r num">{r.status === 'void' || r.paid == null ? '—' : fmtUsd(r.paid, { floor: true })}</td>
+                <td className={`r num ${muted ? '' : tone(r.pnl)}`}>{r.pnl == null ? '—' : fmtUsd(r.pnl, { sign: true, floor: true })}</td>
+                <td className={`r num ${muted ? '' : tone(r.ret)}`}>{r.ret == null ? '—' : fmtPct(r.ret, { digits: 1, sign: true, floor: false })}</td>
                 <td className="num">
                   {r.sha && r.href ? <Link href={r.href} title={r.verifyTitle ?? undefined}>verify {r.shaShort}</Link>
                     : r.sha ? <span title={r.verifyTitle ?? undefined}>{r.shaShort}</span> : '—'}

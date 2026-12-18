@@ -20,7 +20,8 @@
 
 import { useState } from 'react';
 import { ChartCrosshair, type SnapAnchor, type TooltipRow } from './ChartCrosshair';
-import { pickTicks, probDomain, fmtDateShort } from '@/lib/chart-hover.mjs';
+import { pickTicks, probDomain } from '@/lib/chart-hover.mjs';
+import { fmtDayShort as fmtDateShort, fmtPct, fmtUnit } from '@/lib/fmt.mjs';
 import { niceTicks } from '@/lib/touch-rangebar.mjs';
 import { isProbKind } from '@/lib/deadline-cdf-format.mjs';
 
@@ -53,10 +54,7 @@ const isPctKind = (kind: string) => isProbKind(kind);
 
 /** Axis-label formatter by kind: probability kinds → %, otherwise value + unit.
  *  A percent-DENOMINATED value ladder (UK GDP, unit '%') carries no '$' prefix. */
-function fmtVal(v: number, kind: string, unit: string): string {
-  if (isPctKind(kind)) return `${Math.round(v * 100)}%`;
-  return `${unit === '%' ? '' : '$'}${v.toFixed(2)}${unit}`;
-}
+const valueText = (v: number, kind: string, unit: string): string => (isPctKind(kind) ? fmtPct(v) : fmtUnit(v, unit));
 /** The ladder unit's money prefix ('' for percent-denominated, '$' otherwise). */
 const unitPfx = (unit: string) => (unit === '%' ? '' : '$');
 
@@ -181,7 +179,7 @@ function Plot({ points, kind, unit, label }: { points: HistoryPoint[]; kind: str
   // Hover (snap): the headline value on that date.
   const anchors: SnapAnchor[] = points.map((p, i) => ({
     x: xScale(xs[i]),
-    payload: { title: fmtDateShort(p.date, { year: true }), rows: [{ label, swatch: 'var(--accent-blue)', value: fmtVal(p.value, kind, unit) }] },
+    payload: { title: fmtDateShort(p.date, { year: true }), rows: [{ label, swatch: 'var(--accent-blue)', value: valueText(p.value, kind, unit) }] },
     dots: [{ y: yScale(p.value), color: 'var(--accent-blue)' }],
   }));
 
@@ -192,13 +190,13 @@ function Plot({ points, kind, unit, label }: { points: HistoryPoint[]; kind: str
       {yTicks.map((v, i) => (
         <g key={i}>
           <line className="dist-grid" x1={PAD.l} x2={VB_W - PAD.r} y1={yScale(v)} y2={yScale(v)} />
-          <text className="dist-axis" x={PAD.l - 5} y={yScale(v) + 3} textAnchor="end">{fmtVal(v, kind, unit)}</text>
+          <text className="dist-axis" x={PAD.l - 5} y={yScale(v) + 3} textAnchor="end">{valueText(v, kind, unit)}</text>
         </g>
       ))}
       <polyline className="dist-cdf-line" points={line} fill="none" />
       {points.map((p, i) => (
         <circle key={i} className="dist-cdf-dot" cx={xScale(xs[i])} cy={yScale(p.value)} r={1.6}>
-          <title>{`${fmtDateShort(p.date, { year: true })} · ${fmtVal(p.value, kind, unit)}`}</title>
+          <title>{`${fmtDateShort(p.date, { year: true })} · ${valueText(p.value, kind, unit)}`}</title>
         </circle>
       ))}
       <g data-field="hist-x-labels">
@@ -271,18 +269,18 @@ function DualPlot({ probLines, valueLines, lowDays, unit, band = null }:
       const pt = l.points.find((p) => p.date === date);
       if (!pt) return;
       const color = swatchColor(PROB_CLASSES[i] ?? 'hist-line-p2');
-      rows.push({ label: `P(>${unitPfx(unit)}${l.threshold}${unit})`, swatch: color, value: `${(pt.value * 100).toFixed(1)}%` });
+      rows.push({ label: `P(>${unitPfx(unit)}${l.threshold}${unit})`, swatch: color, value: fmtPct(pt.value, { digits: 1 }) });
       dots.push({ y: yP(pt.value), color });
     });
     valueLines.forEach((l) => {
       const pt = l.points.find((p) => p.date === date);
       if (!pt) return;
       const color = swatchColor(l.key === 'median' ? 'hist-line-median' : 'hist-line-mean');
-      rows.push({ label: l.label ?? l.key, swatch: color, value: `${unitPfx(unit)}${pt.value.toFixed(2)}${unit}` });
+      rows.push({ label: l.label ?? l.key, swatch: color, value: fmtUnit(pt.value, unit) });
       dots.push({ y: yV(pt.value), color });
     });
     const b = bandByDate.get(date);
-    if (b) rows.push({ label: 'IQR (P25–P75)', swatch: 'var(--tier1)', value: `${unitPfx(unit)}${b.lo.toFixed(2)}–${unitPfx(unit)}${b.hi.toFixed(2)}${unit}` });
+    if (b) rows.push({ label: 'IQR (P25–P75)', swatch: 'var(--tier1)', value: `${fmtUnit(b.lo, unit)}–${fmtUnit(b.hi, unit)}` });
     return { x: xScale(ms(date)), payload: { title: fmtDateShort(date, { year: true }), rows }, dots };
   });
 
@@ -303,12 +301,12 @@ function DualPlot({ probLines, valueLines, lowDays, unit, band = null }:
       {probTicks.map((v, i) => (
         <g key={`p${i}`}>
           <line className="dist-grid" x1={P.l} x2={VB_W - P.r} y1={yP(v)} y2={yP(v)} />
-          <text className="dist-axis" x={P.l - 5} y={yP(v) + 3} textAnchor="end">{`${Math.round(v * 100)}%`}</text>
+          <text className="dist-axis" x={P.l - 5} y={yP(v) + 3} textAnchor="end">{fmtPct(v, { floor: false })}</text>
         </g>
       ))}
       {/* right value axis ticks (no grid lines — they belong to the left axis) */}
       {valueLines.length > 0 && valTicks.map((v, i) => (
-        <text key={`v${i}`} className="hist-axis-r" x={VB_W - P.r + 5} y={yV(v) + 3} textAnchor="start">{`${unitPfx(unit)}${v.toFixed(2)}${unit}`}</text>
+        <text key={`v${i}`} className="hist-axis-r" x={VB_W - P.r + 5} y={yV(v) + 3} textAnchor="start">{fmtUnit(v, unit)}</text>
       ))}
       {/* P25–P75 IQR band (value axis) BEHIND every line — dispersion of the settlement distribution */}
       {bandPath && <path className="hist-band" d={bandPath} data-field="hist-iqr-band" />}
@@ -387,7 +385,7 @@ function MultiProbPlot({ lines, lowDays }: { lines: ChartLine[]; lowDays: string
       const pt = l.points.find((p) => p.date === date);
       if (!pt) return;
       const color = lineColor(l, i);
-      rows.push({ label: l.label ?? l.key, swatch: color, value: `${(pt.value * 100).toFixed(1)}%` });
+      rows.push({ label: l.label ?? l.key, swatch: color, value: fmtPct(pt.value, { digits: 1 }) });
       dots.push({ y: yP(pt.value), color });
     });
     return { x: xScale(ms(date)), payload: { title: fmtDateShort(date, { year: true }), rows }, dots };
@@ -400,7 +398,7 @@ function MultiProbPlot({ lines, lowDays }: { lines: ChartLine[]; lowDays: string
       {probTicks.map((v, i) => (
         <g key={i}>
           <line className="dist-grid" x1={P.l} x2={VB_W - P.r} y1={yP(v)} y2={yP(v)} />
-          <text className="dist-axis" x={P.l - 5} y={yP(v) + 3} textAnchor="end">{`${Math.round(v * 100)}%`}</text>
+          <text className="dist-axis" x={P.l - 5} y={yP(v) + 3} textAnchor="end">{fmtPct(v, { floor: false })}</text>
         </g>
       ))}
       {lines.map((l, li) =>
@@ -437,7 +435,7 @@ function MultiProbLegend({ lines }: { lines: ChartLine[] }) {
         return (
           <span key={l.key} className="hist-leg">
             <span className="hist-swatch" style={{ borderTopColor: lineColor(l, i) }} />
-            {`${l.label ?? l.key}${last ? ` · ${(last.value * 100).toFixed(0)}%` : ''}`}
+            {`${l.label ?? l.key}${last ? ` · ${fmtPct(last.value)}` : ''}`}
           </span>
         );
       })}

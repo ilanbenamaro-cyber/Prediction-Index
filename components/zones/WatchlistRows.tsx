@@ -16,6 +16,7 @@ import { removeMarket } from '@/app/(app)/actions';
 import { KBD } from './kbd';
 import { PendingMembers } from './PendingMembers';
 import { PendingNotice } from './PendingNotice';
+import { fmtUsdCompact } from '@/lib/fmt.mjs';
 
 export interface ScanRow {
   market_id: string;
@@ -44,13 +45,6 @@ export interface ScanRow {
 
 const CONF_LABEL: Record<string, string> = { high: 'HIGH', medium: 'MED', low: 'LOW' };
 
-/** Compact 24h volume for the rail liquidity chip ($52K / $1.2M / $478). */
-function fmtVol24(v: number | null): string | null {
-  if (v == null) return null;
-  if (v >= 1e6) return `$${(v / 1e6).toFixed(1)}M`;
-  if (v >= 1e3) return `$${Math.round(v / 1e3)}K`;
-  return `$${Math.round(v)}`;
-}
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 
 function ageLabel(hours: number): string {
@@ -271,8 +265,8 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
                 <span className="wl-median" data-field="median">{r.median_display}</span>
                 <span className={`wl-delta is-${r.delta_dir}`} data-field="delta">{r.delta_display ?? '—'}</span>
                 {/* Increment 1: 24h volume — the primary liquidity signal (recent, not all-time). */}
-                {fmtVol24(r.volume_24hr) && (
-                  <span className="wl-vol24 faint" data-field="volume-24h" title="24h volume (recent liquidity)">{fmtVol24(r.volume_24hr)}/24h</span>
+                {r.volume_24hr != null && (
+                  <span className="wl-vol24 faint" data-field="volume-24h" title="24h volume (recent liquidity)">{fmtUsdCompact(r.volume_24hr)}/24h</span>
                 )}
                 <Freshness now={now} staleAfter={r.stale_after} fetchedAt={r.fetched_at} isFinal={r.is_final} lifecycleState={r.lifecycle_state} />
               </div>

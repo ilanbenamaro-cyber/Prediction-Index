@@ -9,10 +9,9 @@
 import { useState } from 'react';
 import type { CategoricalOutcome } from './market-record';
 import { boundText } from '@/lib/bounds-format.mjs';
+import { fmtPct, fmtUsd } from '@/lib/fmt.mjs';
 
 const MAX_BARS = 10;
-const pct1 = (p: number | null | undefined) => (p == null ? '—' : `${(p * 100).toFixed(1)}%`);
-const fmtVol = (v: number | null | undefined) => (v == null ? '—' : `$${Math.round(v).toLocaleString('en-US')}`);
 
 export function CategoricalOutcomeBars({ outcomes }: { outcomes: CategoricalOutcome[] }) {
   const [expanded, setExpanded] = useState(false);
@@ -26,7 +25,7 @@ export function CategoricalOutcomeBars({ outcomes }: { outcomes: CategoricalOutc
   const hidden = outcomes.length - shown.length;
   const max = Math.max(0.01, ...outcomes.map((o) => o.probability ?? 0)); // fixed scale (leader)
   // R8: a one-sided quote reads as its bound ("≤ 0.1¢" / "≥ 40¢"), never as a point percentage
-  const valueText = (o: CategoricalOutcome) => (o.bound_only ? boundText(o.bound_only, o.raw_probability ?? o.probability) : pct1(o.probability));
+  const valueText = (o: CategoricalOutcome) => (o.bound_only ? boundText(o.bound_only, o.raw_probability ?? o.probability) : fmtPct(o.probability, { digits: 1 }));
   // LEDGER chart recalibration: the 480-wide viewBox renders ~2.4x, so viewBox rows must be
   // tighter than they look here — 17 (≈40px rendered) reads terminal-dense; 26 read toy-scaled.
   const rowH = 17;
@@ -68,7 +67,7 @@ export function CategoricalOutcomeBars({ outcomes }: { outcomes: CategoricalOutc
           style={{ left: `${hover.xFrac * 100}%`, top: `${hover.yFrac * 100}%`, transform: flip ? 'translate(calc(-100% - 8px), 8px)' : 'translate(8px, 8px)' }}>
           <div className="chart-tip-title">{hovered.label}</div>
           <div className="chart-tip-row"><span className="chart-tip-label">probability</span><span className="chart-tip-value">{valueText(hovered)}</span></div>
-          <div className="chart-tip-row"><span className="chart-tip-label">volume</span><span className="chart-tip-value">{fmtVol(hovered.volume)}</span></div>
+          <div className="chart-tip-row"><span className="chart-tip-label">volume</span><span className="chart-tip-value">{fmtUsd(hovered.volume, { digits: 0 })}</span></div>
         </div>
       )}
       {outcomes.length > MAX_BARS && (

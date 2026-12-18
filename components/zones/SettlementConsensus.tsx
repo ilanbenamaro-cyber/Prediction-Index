@@ -7,6 +7,7 @@
 // with the implied median. Server component (static SVG); reuses the touch-* track styling.
 import { settlementZone, settlementZoneLabel } from '@/lib/format-detail.mjs';
 import type { LadderRow } from './market-record';
+import { fmtPct } from '@/lib/fmt.mjs';
 
 export function SettlementConsensus({ markets, impliedMedian, unit }:
   { markets: LadderRow[] | undefined; impliedMedian: number | null; unit: string }) {
@@ -30,7 +31,7 @@ export function SettlementConsensus({ markets, impliedMedian, unit }:
     <div className="settle-view" data-field="settlement-consensus">
       <div className="settle-headline">
         <span className="settle-zone num" data-field="settlement-zone">{label}</span>
-        <span className="settle-prob faint">{prob != null ? `${Math.round(prob * 100)}% of the implied probability mass` : ''}</span>
+        <span className="settle-prob faint">{prob != null ? `${fmtPct(prob)} of the implied probability mass` : ''}</span>
       </div>
       <svg className="settle-bar" viewBox="0 0 1000 80" preserveAspectRatio="none" role="img" aria-label="settlement consensus zone" data-field="settlement-bar">
         <line x1={0} y1={40} x2={W} y2={40} className="touch-track" />
