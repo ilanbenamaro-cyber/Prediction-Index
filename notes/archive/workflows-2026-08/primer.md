@@ -243,7 +243,7 @@ can turn it red for reasons unrelated to our code. Hermetic recorded fixtures: p
 - **What it is:** invite codes + org join codes beside the operator-only allowlist (unchanged, beats
   codes). Single-use code → solo account; org code → PENDING membership with an RLS-enforced admin
   approve/reject state machine + rail approval panel. Architecture + constraints in [[decisions]]
-  "Self-service invites"; design doc `docs/design/self-service-invites-design.md`; two Opus
+  "Self-service invites"; design doc `notes/design/self-service-invites-design.md`; two Opus
   adversarial reviews, all findings dispositioned.
 - **BOTH environments are migrated (0012/0013/0014) and fully verified:** dev AND prod green on
   auth 11/11 + invite-flows 45/45 (prod run proved approve/reject/pending-profile end-to-end after
@@ -1356,7 +1356,7 @@ can turn it red for reasons unrelated to our code. Hermetic recorded fixtures: p
   All 3 migrations applied (`0001_phase2a` + `0002_phase2b` + `0003_phase2b_auth`); **Before-User-Created
   hook ENABLED**; **Confirm-email OFF** (dev only); **SpaceX seeded** (frozen RESOLVED, `raw_sha256`
   `c1be52e4…`) via `scripts/seed-spacex.mjs`.
-- **Dev login (allowlisted):** **`ilanbenamaro@gmail.com`** — `admin` in org **"Dev Org"** (`allowed_emails`
+- **Dev login (allowlisted):** the `DEV_LOGIN_EMAIL` account (address kept out of the repo) — `admin` in org **"Dev Org"** (`allowed_emails`
   seeded). Account exists (signed up out-of-band; there is no UI signup form yet).
 - **Vercel env:** the 4 vars (`NEXT_PUBLIC_SUPABASE_URL`/`_ANON_KEY` + `SUPABASE_URL`/`_SERVICE_ROLE_KEY`)
   are set in **Preview** scope with **dev values**. **Production scope is EMPTY** (deliberate → the prod 500).
@@ -1380,7 +1380,7 @@ can turn it red for reasons unrelated to our code. Hermetic recorded fixtures: p
 - **CUT entirely (do NOT build):** related-markets / "market relates to other aspects" analysis; **scenario
   analysis (Tier-2)**; anything **trading / positions / P&L**.
 - **DEFERRED to 2d:** email / notifications.
-- **ABANDONED:** the **news area** — `docs/ARCHITECTURE.md §8` designed a firewall to "build later"; that is
+- **ABANDONED:** the **news area** — `notes/ARCHITECTURE.md §8` designed a firewall to "build later"; that is
   now **dropped**, not merely deferred. (ARCHITECTURE.md §8 is superseded on this point.)
 - **Deferred fast-follow:** the signup / invite-acceptance form (2c.1 is **login-only**).
 
@@ -1471,7 +1471,7 @@ can turn it red for reasons unrelated to our code. Hermetic recorded fixtures: p
 
 ## ⮕ DIRECTION (2026-06-17): multi-market hosted product — Phase 1 SHIPPED
 - **Pivot:** generalizing from the single SpaceX market into a **hosted multi-market** product on
-  **Vercel + Supabase** (Polymarket unchanged). Design: `docs/ARCHITECTURE.md` (read before rebuild
+  **Vercel + Supabase** (Polymarket unchanged). Design: `notes/ARCHITECTURE.md` (read before rebuild
   work). Governing principle: the verified pipeline runs on the backend, on demand + cached. See
   [[decisions]] "PIVOT".
 - **Phase 1 DONE (core/ generalization + resolution guard, no infra):** `core/` now processes ANY

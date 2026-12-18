@@ -1,7 +1,7 @@
 // scripts/seed-watchlist-dev.mjs — DEV-ONLY: stand up a representative watchlist for
 // the dev login so the 2c.2 rail can be eyeballed / Playwright-checked.
 //
-// Seeds, for the dev user (DEV_LOGIN_EMAIL, default ilanbenamaro@gmail.com):
+// Seeds, for the dev user (DEV_LOGIN_EMAIL, required):
 //   • PERSONAL: the real frozen SpaceX market (RESOLVED → exercises the resolved dot +
 //     "final" freshness, real computed record), plus a synthetic OPEN/fresh market
 //     (medium confidence, +delta) — both via the user's personal_watchlist.
@@ -11,7 +11,7 @@
 // (same write the verified pipeline uses), namespaced `dev-rail-*` and re-seeded
 // idempotently. NOT for production — synthetic rows are dev fixtures.
 //
-//   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… node scripts/seed-watchlist-dev.mjs
+//   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… DEV_LOGIN_EMAIL=… node scripts/seed-watchlist-dev.mjs
 // Exit: 0 seeded · 1 error · 2 not run (missing creds / dev user not found).
 
 import { createClient } from '@supabase/supabase-js';
@@ -20,7 +20,11 @@ import { hashRawInputs } from '../core/fetch.js';
 
 const URL = process.env.SUPABASE_URL;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const EMAIL = process.env.DEV_LOGIN_EMAIL || 'ilanbenamaro@gmail.com';
+const EMAIL = process.env.DEV_LOGIN_EMAIL;
+if (!EMAIL) {
+  console.error('Set DEV_LOGIN_EMAIL to the email of the allowlisted dev login to seed.');
+  process.exit(2);
+}
 if (!URL || !SERVICE) {
   console.error('Set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (dev project).');
   process.exit(2);

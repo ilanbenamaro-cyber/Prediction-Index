@@ -5,7 +5,7 @@ work goes TDD on a branch, as the hard rules require (survey → prose rule → 
 
 **Why this report exists.** The original July report (8 signatures, distributions and thresholds) was lost
 before the folder move. Only S5 (cron-clock) and S8 (stuck transition) survive by name, in
-`docs/archive/workflows-2026-08/primer.md`. This report rebuilds the list from a fresh **read-only**
+`notes/archive/workflows-2026-08/primer.md`. This report rebuilds the list from a fresh **read-only**
 survey run on 2026-12-01:
 `node scripts/survey-plausibility.mjs [--prod] [--json]` (SELECT only, exit 0/1/2).
 

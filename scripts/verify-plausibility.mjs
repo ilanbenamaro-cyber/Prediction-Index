@@ -1,7 +1,7 @@
 // scripts/verify-plausibility.mjs — the plausibility monitor gate (READ-ONLY).
 //
 // Loads markets, market_latest, market_history, cron_runs and both watchlists, then runs the
-// approved rules R1–R16 (lib/plausibility.mjs; docs/2026-12-plausibility-monitor-rules-review.md; R16 = PR 1.6).
+// approved rules R1–R16 (lib/plausibility.mjs; notes/2026-12-plausibility-monitor-rules-review.md; R16 = PR 1.6).
 // Prod also reads the latest calibration_bins.built_at and the newest calibration_markets.processed_at (R16).
 // SELECTs only — no insert/update/delete/rpc anywhere in this file.
 //

@@ -1,4 +1,4 @@
-// Deadline allow-list (design docs/2026-12-deadline-allowlist-design-review.md): the text-only rules-window
+// Deadline allow-list (design notes/2026-12-deadline-allowlist-design-review.md): the text-only rules-window
 // check and leg creation ranges. Fixtures are LIVE gamma descriptions (survey 2026-12-07), never invented.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -166,7 +166,7 @@ test('review repro: a written END date that differs from the leg\'s own question
   assert.equal(classifyEventStructure(ok).rulesWindow, true);
 });
 
-// ── splitter fix + whole-description "Yes if" count (design docs/2026-12-deadline-by-rule-design-review.md, Step 0) ──
+// ── splitter fix + whole-description "Yes if" count (design notes/2026-12-deadline-by-rule-design-review.md, Step 0) ──
 test('splitter keeps "U.S." / "J.D." / "H.W." inside the sentence', () => {
   for (const d of [LIVE.window.rubioSecState, LIVE.splitter.vanceAnnounces, LIVE.splitter.bushDeparts]) {
     assert.match(primaryYesSentence(d.description), /11:59 PM ET\.$/);
@@ -189,7 +189,7 @@ test('odd quote pair counts once (live Trump-impeached): sentence found, verdict
   assert.equal(deadlineRulesWindow(d), false);
 });
 
-// ── D36 "by" form (design docs/2026-12-deadline-by-rule-design-review.md, "The rule", owner-approved 2026-12-08) ──
+// ── D36 "by" form (design notes/2026-12-deadline-by-rule-design-review.md, "The rule", owner-approved 2026-12-08) ──
 for (const [name, b] of Object.entries(LIVE.by)) {
   test(`live "by" rules verify: ${name}`, () => {
     assert.equal(deadlineRulesForm(b.description), 'by', primaryYesSentence(b.description) ?? '(no primary sentence)');

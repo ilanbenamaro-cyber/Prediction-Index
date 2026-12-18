@@ -1,5 +1,5 @@
 {
-  "_note": "Calibration methodology constants (design docs/2026-12-calibration-design-active.md). startDate, splitDate, minN, historyMinVolume, openMinVolume, minHoursToEnd, maxGapFromBinMean and the signal rule are OWNER-ONLY knobs: changing one needs owner approval and a core/methodology.json bump (D22). Tag lists: case-insensitive exact label match; categories are listed in precedence order; unmatched -> other. maxGapFromBinMean (PR 1.11 stopgap, DQ P0-3): a book level is rated only when its implied YES price is within this of the bin mean price; it is hashed into the bins version but does not change how bins are built.",
+  "_note": "Calibration methodology constants (design notes/2026-12-calibration-design-active.md). startDate, splitDate, minN, historyMinVolume, openMinVolume, minHoursToEnd, maxGapFromBinMean and the signal rule are OWNER-ONLY knobs: changing one needs owner approval and a core/methodology.json bump (D22). Tag lists: case-insensitive exact label match; categories are listed in precedence order; unmatched -> other. maxGapFromBinMean (PR 1.11 stopgap, DQ P0-3): a book level is rated only when its implied YES price is within this of the bin mean price; it is hashed into the bins version but does not change how bins are built.",
   "startDate": "2023-01-01T00:00:00Z",
   "splitDate": "2025-07-01T00:00:00Z",
   "minN": 200,

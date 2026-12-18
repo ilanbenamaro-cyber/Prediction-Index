@@ -2,7 +2,7 @@
 // Live gamma walk -> text-only classifier -> live /books -> detectEdges, then reports what the allow-list verifies.
 // Usage: node scripts/deadline-allowlist-dry.mjs [--json out.json] [--baseline prev.json] [--samples N]
 // --json also writes verdicts {eventId: 'window'|'by'|null}; --baseline adds lost (verified there, not now) and gained.
-// Design: docs/2026-12-deadline-allowlist-design-review.md
+// Design: notes/2026-12-deadline-allowlist-design-review.md
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createPoller } from '../lib/ingest/poller.mjs';
 import { classifyEventStructure, primaryYesSentence, deadlineRulesForm } from '../core/edges/structure.js';

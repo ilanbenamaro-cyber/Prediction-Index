@@ -17,7 +17,7 @@ pattern as edges.
 **Tech Stack:** Next.js 15 App Router + TypeScript, Node ESM (`.mjs` + `.d.mts`), `node:test`, Supabase
 (supabase-js, PostgREST, SQL migrations applied by hand), ajv 2020.
 
-**Spec:** `docs/2026-12-calibration-design-active.md` (approved 2026-12-01). Context: `CONTEXT.md` D1–D30, gotchas 1–15.
+**Spec:** `notes/2026-12-calibration-design-active.md` (approved 2026-12-01). Context: `CONTEXT.md` D1–D30, gotchas 1–15.
 
 ## Global Constraints
 

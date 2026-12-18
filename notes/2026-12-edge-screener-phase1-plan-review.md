@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 15 App Router + TypeScript, Node ESM (`.js`/`.mjs`), `node --test`, ajv 2020, Supabase (Postgres + RLS), Vercel cron.
 
-**Spec:** `docs/2026-12-edge-screener-design-active.md` (approved 2026-12-01). Read it first, and also read `CONTEXT.md` (D1–D26, Hard rules, Gotchas).
+**Spec:** `notes/2026-12-edge-screener-design-active.md` (approved 2026-12-01). Read it first, and also read `CONTEXT.md` (D1–D26, Hard rules, Gotchas).
 
 ## Global Constraints
 
@@ -41,7 +41,7 @@
 
 **Files:**
 - Create: `scripts/spike-edge-feasibility.mjs` (read-only; deleted or kept as an operator tool after review)
-- Create: `docs/2026-12-edge-spike-findings-review.md`
+- Create: `notes/2026-12-edge-spike-findings-review.md`
 
 This task produces measurements, not product code. **Gate:** the owner reads the findings before Task 4 starts. Tasks 1–3 are pure and may proceed in parallel.
 
@@ -54,9 +54,9 @@ This task produces measurements, not product code. **Gate:** the owner reads the
   6. Same-rules guard yield: apply the masking rule to each candidate deadline/threshold board and report what share pass.
   7. Vercel (Context7 / docs): does the Pro plan allow `* * * * *` crons, and what is the max `maxDuration`?
 - [ ] **Step 2: Run it.** `node scripts/spike-edge-feasibility.mjs > /tmp/spike.json` (any temp path). Expected: it exits 0 and prints all 7 sections, with no section marked `unknown`; if a section is `unknown`, say why in the findings.
-- [ ] **Step 3: Write the findings** in `docs/2026-12-edge-spike-findings-review.md`: one short paragraph per question with the measured numbers, and then a verdict: **fits in ~1 minute: yes/no**. If no, list the trade-off for the owner (scan less often vs build the streaming worker now) and STOP; do not choose.
+- [ ] **Step 3: Write the findings** in `notes/2026-12-edge-spike-findings-review.md`: one short paragraph per question with the measured numbers, and then a verdict: **fits in ~1 minute: yes/no**. If no, list the trade-off for the owner (scan less often vs build the streaming worker now) and STOP; do not choose.
 - [ ] **Step 4: Fill in the poller spec.** Write the exact endpoints, paging params, batch size and fee field into the Task 4 section of this plan (replacing the bracketed placeholders there).
-- [ ] **Step 5: Commit** `git add scripts/spike-edge-feasibility.mjs docs/2026-12-edge-spike-findings-review.md docs/2026-12-edge-screener-phase1-plan-review.md && git commit -m "spike(edges): feasibility measurements for phase 1"`
+- [ ] **Step 5: Commit** `git add scripts/spike-edge-feasibility.mjs notes/2026-12-edge-spike-findings-review.md notes/2026-12-edge-screener-phase1-plan-review.md && git commit -m "spike(edges): feasibility measurements for phase 1"`
 
 ---
 
@@ -170,7 +170,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
   - `createPoller({ fetchImpl = fetch, userAgent }) → { listUniverse, getBooks, feeFnOf }`.
   - `lib/ingest/fees.mjs`: `feeFnFromSchedule({ feesEnabled, feeSchedule }) → ((price:number)=>number) | null` (the rule below). `feeFnOf` uses it, and so does the edge cron on fee data read back from storage.
   - `listUniverse` keeps only the fields `classifyEventStructure` needs plus `feesEnabled`/`feeSchedule` per market, discarding each page after trimming (a full walk decodes ~1.27 GB of JSON; never hold whole pages).
-- Endpoint details from Task 0 (measured 2026-12-01, see `docs/2026-12-edge-spike-findings-review.md`):
+- Endpoint details from Task 0 (measured 2026-12-01, see `notes/2026-12-edge-spike-findings-review.md`):
   - **Gamma paging:** `GET https://gamma-api.polymarket.com/events/keyset?closed=false&active=true&limit=100&after_cursor=<next_cursor>` → `{ events, next_cursor }`; stop when `next_cursor` is absent (do not stop on a short page). `limit` is capped at 100. Send `Accept-Encoding: gzip` (required above `limit=50`; Node `fetch` does it). Do not use the deprecated `/events?offset=`. Keep a leg only when `active && !closed && acceptingOrders !== false` and `parseClobTokenIds` yields tokens.
   - **Books:** `POST https://clob.polymarket.com/books`, JSON body `[{"token_id":"…"}, …]`, **batch size 500** (1,000 returns 400 `Payload exceeds the limit`; sizes between were not probed). Run up to 4 requests in flight. Each book's `asks` is sorted **descending** by price, so the best ask is the last element; a book may have empty `asks`, and a requested token may be missing from the response (leave it absent from the map).
   - **Fee field:** gamma market `feesEnabled` + `feeSchedule {rate, exponent, takerOnly}`; ignore the legacy `takerBaseFee`/`makerBaseFee` and `GET /fee-rate`. `feeFnOf(token)` returns `(p) => rate * p * (1 - p)` (per share, taker only) when `feesEnabled === true && feeSchedule.takerOnly === true && feeSchedule.exponent === 1`; returns `null` for any other exponent (formula unknown) and `(p) => 0` when `feesEnabled === false`.
