@@ -19,6 +19,7 @@ import { buildScenarios } from './scenarios.js';
 import { buildFreshness } from './freshness.js';
 import { ASSET } from './fetch.js';
 import { labelLt, labelBetween, labelGt } from './market-config.js';
+import { tailMass, tailUnbounded } from './tail-mass.js';
 
 export const SCHEMA_VERSION = '2.2.0';
 
@@ -146,6 +147,25 @@ export function buildDerived({ markets, rawInputs = null, anomalies = null, conf
   if (_nearSettled) derived.near_settlement = true;
   if (_liquidity) derived.liquidity = _liquidity; // Increment 1: windowed volume, omit-when-absent
   return derived;
+}
+
+/**
+ * Tail-mass rule for a GENERIC survival ladder (1.17.0; config.threshold.parser === 'money' — pinned configs such as
+ * SpaceX never carry it, so their records are byte-identical): when an open tail below the lowest or above the
+ * highest rung holds more than TAIL_MASS_MAX of the probability, the mean is not published (implied_mean and the
+ * mean range null) and reliability is LOW with reason tail_mass_unbounded. The median is unaffected: it is null
+ * (shown as a bound) whenever it falls outside the rungs. Call BEFORE attachNarrative (it reads the tier).
+ */
+export function applyTailMassRule(record, config) {
+  if (config?.threshold?.parser !== 'money') return record;
+  const d = record?.snapshot?.derived;
+  if (!d || !tailUnbounded(tailMass(d.markets))) return record;
+  d.implied_mean = null;
+  d.mean = { central: null, low: null, high: null };
+  const rel = d.confidence?.reliability ?? {};
+  const reasons = (rel.reasons ?? []).filter((r) => r !== 'full threshold set, monotonic, tight spreads');
+  d.confidence = { ...d.confidence, reliability: { ...rel, tier: 'low', reasons: [...reasons, 'tail_mass_unbounded'] } };
+  return record;
 }
 
 /**

@@ -170,9 +170,10 @@ secondary-market (Forge, Caplight, EquityZen) data.
   curve only if every leg has one `$` token, the legs share one template once it is masked, the
   thresholds are distinct and no leg joins two conditions. Date-only ladders go to the timing view
   when proven, else to a raw categorical; other all-`$` boards are unsupported (typed 422).
-  Unpinned ladders read `$1B`/`$500M` as absolute dollars (SpaceX keeps its pinned parser). A
-  dollar ladder's below-lowest tail point stays at or above $0. A ladder with repeated thresholds
-  or a negative mean is refused. No schema change.
+  Unpinned ladders read `$1B`/`$500M` as absolute dollars (SpaceX keeps its pinned parser). When
+  more than 20% of an unpinned ladder's probability sits below its lowest or above its highest rung,
+  no mean is published and reliability is LOW (`tail_mass_unbounded`). A ladder with repeated
+  thresholds or a negative mean is refused. No schema change.
 - **1.16.0** (2026-12-18) — Freshness text per producing pipeline, **no formula change**. Hosted
   records' `expected_cadence` and `policy` now name the real hosted cron (02:00 and 18:00 UTC; 16h
   max gap + 1h jitter = 17h) instead of the retired v1 Actions cron. The v1 SpaceX record keeps its

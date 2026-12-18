@@ -10,11 +10,12 @@ import {
   survivalUnitFromMarkets, fetchMarketMeta, parseClobTokenIds,
 } from '../core/fetch.js';
 import { computeMarketRecord, survivalBootstrap } from '../lib/compute.mjs';
-import { assertSurvivalLadder } from '../core/snapshot.js';
-import { defaultConfigForLadder } from '../core/market-config.js';
+import { assertSurvivalLadder, applyTailMassRule, buildSnapshotRecord } from '../core/snapshot.js';
+import { defaultConfigForLadder, loadMarketConfig, labelGt } from '../core/market-config.js';
+import { tailMass, TAIL_MASS_MAX } from '../core/tail-mass.js';
 import { buildCategoricalRecord } from '../core/categorical.js';
 import { validateRecord } from '../core/validate.js';
-import { impliedMedianLabel, unitFromLadder } from '../lib/format-detail.mjs';
+import { impliedMedianLabel, unitFromLadder, tailMeanNote } from '../lib/format-detail.mjs';
 import { thresholdTemplate, dateMask } from '../core/edges/structure.js';
 import * as templates from '../core/text/templates.js';
 
@@ -115,13 +116,18 @@ test('pinned SpaceX keeps its own parse_pattern (D2); every other slug gets the 
   assert.equal(survivalBootstrap(INK).threshold.parser, 'money');
 });
 
-test('Ink end to end: survival record, mean > 0, median label in $B (never "< $1"), valid', async () => {
+test('Ink end to end: survival record, ~99% below the lowest rung → no mean, reliability LOW, median as a $B bound', async () => {
   const { record } = await withNet(INK, () => computeMarketRecord({ id: INK, prior: null }));
   validateRecord(record);
   const d = record.snapshot.derived;
   assert.deepEqual(d.markets.map((m) => m.threshold), [0.1, 0.25, 0.5, 1, 2, 3]);
-  assert.ok(d.implied_mean > 0, `mean ${d.implied_mean}`);
-  assert.ok(d.mean.low >= 0, `mean low ${d.mean.low}`);
+  assert.ok(tailMass(d.markets).below > TAIL_MASS_MAX);
+  assert.equal(d.implied_mean, null);
+  assert.deepEqual(d.mean, { central: null, low: null, high: null });
+  assert.equal(d.confidence.reliability.tier, 'low');
+  assert.ok(d.confidence.reliability.reasons.includes('tail_mass_unbounded'));
+  assert.doesNotMatch(d.narrative, /Confidence is high/);
+  assert.equal(tailMeanNote(d.markets, d.implied_mean, unitFromLadder(d.markets)), "can't estimate a mean: 99% of the market's probability is below $0.1B");
   const unit = unitFromLadder(d.markets);
   assert.equal(unit, 'B');
   const label = impliedMedianLabel(d.markets, d.implied_median ?? null, unit);
@@ -169,14 +175,32 @@ test('assertSurvivalLadder: repeated thresholds or a negative mean → 422; a sa
   assert.doesNotThrow(() => assertSurvivalLadder(rec([1, 2], null)));
 });
 
-test('defaultConfigForLadder nonnegative: the below-lowest tail point stays in [0, lowest]; otherwise unchanged', () => {
-  const ink = defaultConfigForLadder([0.1, 0.25, 0.5, 1, 2, 3], { nonnegative: true });
-  assert.equal(ink.mean.below_offset, 0.05);
-  assert.deepEqual(ink.mean.grid_below, [0.25 * 0.1, 0.5 * 0.1, 0.75 * 0.1]);
-  const plain = defaultConfigForLadder([0.1, 0.25, 0.5, 1, 2, 3]);
-  assert.equal(plain.mean.below_offset, 0.375); // no flag → the old gap-scaled offset
-  const h200 = defaultConfigForLadder([5, 5.25, 5.5], { nonnegative: true });
-  assert.equal(h200.mean.below_offset, 0.75 * 0.25); // lowest far above the gap → unchanged
+test('tail-mass rule: generic ladders only; tails <= 20% keep their mean; the pinned SpaceX record is untouched', () => {
+  const mk = (probs) => ({ snapshot: { derived: {
+    markets: probs.map((p, i) => ({ threshold: i + 1, adjusted_prob: p })), implied_mean: 2, mean: { central: 2, low: 1, high: 3 },
+    confidence: { reliability: { tier: 'high', score: 0.9, reasons: ['full threshold set, monotonic, tight spreads'] } } } } });
+  const generic = { threshold: { parser: 'money' } };
+  const wide = applyTailMassRule(mk([0.5, 0.3, 0.1]), generic).snapshot.derived; // 50% below the lowest rung
+  assert.equal(wide.implied_mean, null);
+  assert.deepEqual(wide.confidence.reliability.reasons, ['tail_mass_unbounded']);
+  assert.equal(applyTailMassRule(mk([0.5, 0.3, 0.1]), { threshold: { parse_pattern: 'x' } }).snapshot.derived.implied_mean, 2); // pinned: never
+  assert.equal(applyTailMassRule(mk([0.9, 0.5, 0.25]), generic).snapshot.derived.implied_mean, null); // 25% above the top
+  const ok = applyTailMassRule(mk([0.85, 0.5, 0.15]), generic).snapshot.derived;
+  assert.equal(ok.implied_mean, 2);
+  assert.equal(ok.confidence.reliability.tier, 'high');
+  // SpaceX (pinned, parity-frozen): the rule is a no-op, and its tails are tiny anyway
+  const fx = JSON.parse(readFileSync(new URL('./fixtures/spacex-reference-latest.json', import.meta.url), 'utf8'));
+  const CFG = loadMarketConfig('spacex');
+  const live = { fetched_at: fx.snapshot.fetched_at, endpoints: fx.snapshot.source.endpoints, raw_inputs: fx.snapshot.raw_inputs,
+    raw_sha256: fx.snapshot.source.raw_sha256,
+    markets: fx.snapshot.raw_inputs.map((r) => ({ label: labelGt(CFG, r.threshold), threshold: r.threshold, prob: parseFloat(r.midpoint), volume: r.volume })) };
+  const rec = buildSnapshotRecord(live, fx.methodology_version, { stale: false, closedCount: 0, liquidityDrop: null }, CFG, null);
+  const before = JSON.stringify(rec.snapshot.derived);
+  applyTailMassRule(rec, CFG);
+  assert.equal(JSON.stringify(rec.snapshot.derived), before);
+  assert.equal(CFG.threshold.parser, undefined);
+  const t = tailMass(rec.snapshot.derived.markets);
+  assert.ok(t.below <= TAIL_MASS_MAX && t.above <= TAIL_MASS_MAX);
 });
 
 test('an unproven all-$ date ladder is never de-vigged, even with an in-band sum', () => {
