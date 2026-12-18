@@ -1,0 +1,1175 @@
+{
+ "_note": "Live gamma /events?slug= + CLOB /midpoints and /prices (YES tokens of every leg) captured 2026-12-18 for the bucket mass guard (PR 1.9). Only the fields the bucket fetcher reads are kept (descriptions dropped: bucket routing and pricing never read them). last = /last-trade-price for tokens with no bid and no ask.",
+ "capturedAt": {
+  "openai": "2026-12-18T17:19:53.521Z",
+  "others": "2026-12-18T17:38:44.957Z"
+ },
+ "events": {
+  "openai-ipo-closing-market-cap": {
+   "id": "48292",
+   "slug": "openai-ipo-closing-market-cap",
+   "title": "OpenAI IPO Closing Market Cap",
+   "negRisk": true,
+   "endDate": "2027-01-01T04:59:00Z",
+   "markets": [
+    {
+     "id": "608362",
+     "slug": "will-openais-market-cap-be-less-than-500b-at-market-close-on-ipo-day",
+     "question": "Will OpenAI’s market cap be less than $500B at market close on IPO day?",
+     "groupItemTitle": "<500B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0005\", \"0.9995\"]",
+     "clobTokenIds": "[\"6122912536415539457721068960901205060237919057489564846781206253065694717085\", \"48451126471681390564675828610810240762308720916091458567360242927144088567337\"]",
+     "volume": "330577.624048",
+     "volumeNum": 330577.624048,
+     "liquidity": "22970.6977",
+     "createdAt": "2025-09-22T19:20:02.922123Z",
+     "startDate": "2025-09-23T00:22:55.9892Z"
+    },
+    {
+     "id": "608363",
+     "slug": "will-openais-market-cap-be-between-500b-and-750b-at-market-close-on-ipo-day",
+     "question": "Will OpenAI’s market cap be between $500B and $750B at market close on IPO day?",
+     "groupItemTitle": "500–750B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0015\", \"0.9985\"]",
+     "clobTokenIds": "[\"36088399593046466421453063228085042771351246231742717370399696243183381174466\", \"11947171408899503371980811142475369274013053223377767646204433492871687017998\"]",
+     "volume": "182372.066915",
+     "volumeNum": 182372.066915,
+     "liquidity": "20274.22476",
+     "createdAt": "2025-09-22T19:20:03.868249Z",
+     "startDate": "2025-09-23T00:22:55.736268Z"
+    },
+    {
+     "id": "608364",
+     "slug": "will-openais-market-cap-be-between-750b-and-1t-at-market-close-on-ipo-day",
+     "question": "Will OpenAI’s market cap be between $750B and $1T at market close on IPO day?",
+     "groupItemTitle": "750B–1T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0005\", \"0.9995\"]",
+     "clobTokenIds": "[\"86904220753614324927759730619985568200215013704321476651673438801320577270597\", \"74987521271361072746264224488245891269775371028979674431826416209897741154003\"]",
+     "volume": "191419.034801",
+     "volumeNum": 191419.034801,
+     "volume24hr": 139.33,
+     "volume1wk": 244.58,
+     "liquidity": "27950.30071",
+     "createdAt": "2025-09-22T19:20:04.541972Z",
+     "startDate": "2025-09-23T00:22:56.831364Z"
+    },
+    {
+     "id": "608365",
+     "slug": "will-openais-market-cap-be-between-1t-and-1pt25t-at-market-close-on-ipo-day",
+     "question": "Will OpenAI’s market cap be between $1T and $1.25T at market close on IPO day?",
+     "groupItemTitle": "1T–1.25T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0005\", \"0.9995\"]",
+     "clobTokenIds": "[\"88770632741686298370270294037614812817595949782311984579833554458717957886356\", \"18399565751068676179945656979762090460558422925963909399757895217338947077684\"]",
+     "volume": "235730.855652",
+     "volumeNum": 235730.855652,
+     "volume24hr": 142.04,
+     "volume1wk": 285.17,
+     "liquidity": "28498.56558",
+     "createdAt": "2025-09-22T19:20:05.272244Z",
+     "startDate": "2025-09-23T00:22:57.084005Z"
+    },
+    {
+     "id": "608366",
+     "slug": "will-openais-market-cap-be-between-1pt25t-and-1pt5t-at-market-close-on-ipo-day",
+     "question": "Will OpenAI’s market cap be between $1.25T and $1.5T at market close on IPO day?",
+     "groupItemTitle": "1.25T–1.5T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0005\", \"0.9995\"]",
+     "clobTokenIds": "[\"19470872781622450446330627562106312915240544924539183504885686468325701819521\", \"19224712151342060925250675326667957156597084749312967133447388236247487979547\"]",
+     "volume": "546717.32033",
+     "volumeNum": 546717.32033,
+     "volume24hr": 136.51,
+     "volume1wk": 241.76,
+     "liquidity": "25723.99811",
+     "createdAt": "2025-09-22T19:20:06.022633Z",
+     "startDate": "2025-09-23T00:22:59.852989Z"
+    },
+    {
+     "id": "608367",
+     "slug": "will-openais-market-cap-be-greater-than-1pt5t-at-market-close-on-ipo-day",
+     "question": "Will OpenAI’s market cap be $1.5T or greater at market close on IPO day?",
+     "groupItemTitle": "1.5T+",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0015\", \"0.9985\"]",
+     "clobTokenIds": "[\"42493289531592820306292191064557160874552640520793925047778017979799601355649\", \"57920006811393570084962107679227395634282382525602277724728836928684998641754\"]",
+     "volume": "174715.266766",
+     "volumeNum": 174715.266766,
+     "liquidity": "29205.46034",
+     "createdAt": "2025-09-22T19:20:06.787276Z",
+     "startDate": "2025-09-23T00:23:00.193597Z"
+    },
+    {
+     "id": "608368",
+     "slug": "will-openai-not-ipo-by-december-31-2026",
+     "question": "Will OpenAI not IPO by December 31, 2026?",
+     "groupItemTitle": "No IPO by December 31, 2026",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.9965\", \"0.0035\"]",
+     "clobTokenIds": "[\"56615676606297588259337956203332341775475048285080710344367729433788967812170\", \"8070607953656787024050950499598687532281829563384949938603247089607814583142\"]",
+     "volume": "1002809.52683",
+     "volumeNum": 1002809.52683,
+     "volume24hr": 2212.27,
+     "volume1wk": 19530.559809,
+     "liquidity": "26469.412892003",
+     "createdAt": "2025-09-22T19:20:07.403715Z",
+     "startDate": "2025-09-23T00:23:00.852614Z"
+    }
+   ]
+  },
+  "perplexity-ipo-closing-market-cap": {
+   "id": "145689",
+   "slug": "perplexity-ipo-closing-market-cap",
+   "title": "Perplexity IPO Closing Market Cap",
+   "negRisk": true,
+   "endDate": "2028-01-01T04:59:00Z",
+   "markets": [
+    {
+     "id": "1115929",
+     "slug": "will-perplexitys-market-cap-be-less-than-20b-at-market-close-on-ipo-day",
+     "question": "Will Perplexity’s market cap be less than $20B at market close on IPO day?",
+     "groupItemTitle": "<20B",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.3015\", \"0.6985\"]",
+     "clobTokenIds": "[\"58360024083756944234480437852703408714573380815448384754463895025583167604048\", \"63374719962899029942822204647484064192482096202162606629767982146410562219092\"]",
+     "volume": "5359.234376999999",
+     "volumeNum": 5359.234376999999,
+     "liquidity": "192.40791",
+     "createdAt": "2026-01-05T19:46:19.559503Z",
+     "startDate": "2026-01-05T23:08:59.677767Z"
+    },
+    {
+     "id": "1115930",
+     "slug": "will-perplexitys-market-cap-be-between-20b-and-40b-at-market-close-on-ipo-day",
+     "question": "Will Perplexity’s market cap be between $20B and $30B at market close on IPO day?",
+     "groupItemTitle": "20B–30B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.029\", \"0.971\"]",
+     "clobTokenIds": "[\"107402821793305151529529667256418244316668317163364567659023123151649566158782\", \"2516401460542825227911990110308102196879753247765127593809220462963454126993\"]",
+     "volume": "9055.742262999998",
+     "volumeNum": 9055.742262999998,
+     "liquidity": "631.1263",
+     "createdAt": "2026-01-05T19:46:20.077012Z",
+     "startDate": "2026-01-05T23:09:04.015475Z"
+    },
+    {
+     "id": "1115931",
+     "slug": "will-perplexitys-market-cap-be-between-40b-and-60b-at-market-close-on-ipo-day",
+     "question": "Will Perplexity’s market cap be between $30B and $40B at market close on IPO day?",
+     "groupItemTitle": "30B–40B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0165\", \"0.9835\"]",
+     "clobTokenIds": "[\"57676308574650423485762293295992643109373008417604980403243019715890405715287\", \"5426001297299959202359445796834046005657323457447571451023637642697327137102\"]",
+     "volume": "5381.971649000001",
+     "volumeNum": 5381.971649000001,
+     "liquidity": "420.31563",
+     "createdAt": "2026-01-05T19:46:20.606578Z",
+     "startDate": "2026-01-05T23:09:04.521997Z"
+    },
+    {
+     "id": "1115932",
+     "slug": "will-perplexitys-market-cap-be-between-60b-and-80b-at-market-close-on-ipo-day",
+     "question": "Will Perplexity’s market cap be between $40B and $50B at market close on IPO day?",
+     "groupItemTitle": "40B–50B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0095\", \"0.9905\"]",
+     "clobTokenIds": "[\"51083499786727028830240736885844658421321081162199179545378808120007075233262\", \"99055286818553419185312071134549265558110019212689284139173689210985195714177\"]",
+     "volume": "4866.163153",
+     "volumeNum": 4866.163153,
+     "liquidity": "425.58383",
+     "createdAt": "2026-01-05T19:46:21.13719Z",
+     "startDate": "2026-01-05T23:09:03.761555Z"
+    },
+    {
+     "id": "1115933",
+     "slug": "will-perplexitys-market-cap-be-between-80b-and-100b-at-market-close-on-ipo-day",
+     "question": "Will Perplexity’s market cap be between $50B and $75B at market close on IPO day?",
+     "groupItemTitle": "50B–75B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0035\", \"0.9965\"]",
+     "clobTokenIds": "[\"38674431900626042983951188153061307026256264637184801448995957354635554537125\", \"111173537879433810328559832246783351948882432211741663417951630388254211821770\"]",
+     "volume": "7296.353531000001",
+     "volumeNum": 7296.353531000001,
+     "liquidity": "445.49163",
+     "createdAt": "2026-01-05T19:46:21.586825Z",
+     "startDate": "2026-01-05T23:09:04.268756Z"
+    },
+    {
+     "id": "1115934",
+     "slug": "will-perplexitys-market-cap-be-between-100b-and-150b-at-market-close-on-ipo-day",
+     "question": "Will Perplexity’s market cap be between $75B and $100B at market close on IPO day?",
+     "groupItemTitle": "75B–100B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0095\", \"0.9905\"]",
+     "clobTokenIds": "[\"100971649700566406276686537082173700210546327712253984166579512673158639152584\", \"44164113619494383112106143000427498938770048948380720564037165288693677180864\"]",
+     "volume": "4719.360999",
+     "volumeNum": 4719.360999,
+     "liquidity": "380.23438",
+     "createdAt": "2026-01-05T19:46:22.067354Z",
+     "startDate": "2026-01-05T23:09:05.029236Z"
+    },
+    {
+     "id": "1115935",
+     "slug": "will-perplexitys-market-cap-be-greater-than-150b-at-market-close-on-ipo-day",
+     "question": "Will Perplexity’s market cap be greater than $100B at market close on IPO day?",
+     "groupItemTitle": "100B+",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0195\", \"0.9805\"]",
+     "clobTokenIds": "[\"10392096229022026520781595394691417328748282125941707500586936380766000942216\", \"77151241240922795894909795745529196100285859537107040650903653930001224982687\"]",
+     "volume": "5732.990398000001",
+     "volumeNum": 5732.990398000001,
+     "liquidity": "334.08952",
+     "createdAt": "2026-01-05T19:46:22.528361Z",
+     "startDate": "2026-01-05T23:09:04.775966Z"
+    },
+    {
+     "id": "1115936",
+     "slug": "will-perplexity-not-ipo-by-december-31-2027",
+     "question": "Will Perplexity not IPO by December 31, 2027?",
+     "groupItemTitle": "No IPO before 2028",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.45\", \"0.55\"]",
+     "clobTokenIds": "[\"99304167880927641403329192356418127914431885347175669160469860015962724229493\", \"39829295382292956791188321649264363593165255608712519489510250236720613452187\"]",
+     "volume": "109865.473191",
+     "volumeNum": 109865.473191,
+     "liquidity": "134.8674",
+     "createdAt": "2026-01-05T19:46:23.001987Z",
+     "startDate": "2026-01-05T23:09:05.648218Z"
+    }
+   ]
+  },
+  "jensen-huang-net-worth-on-december-31-2026": {
+   "id": "1492196",
+   "slug": "jensen-huang-net-worth-on-december-31-2026",
+   "title": "Jensen Huang Net Worth on December 31, 2026?",
+   "negRisk": true,
+   "endDate": "2027-01-01T04:59:00Z",
+   "markets": [
+    {
+     "id": "7518812",
+     "slug": "will-jensen-huangs-net-worth-less-than-120b-on-december-31-2026",
+     "question": "Will Jensen Huang’s net worth be less than $120B on December 31, 2026?",
+     "groupItemTitle": "<$120B",
+     "resolutionSource": "https://www.bloomberg.com/billionaires/profiles/jenhsun-huang/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.535\", \"0.465\"]",
+     "clobTokenIds": "[\"1258327524436562255215760998107277139469500050627089166579521725398570237952\", \"1258327524436562255215760998107277139469500050627089166579521725398570237953\"]",
+     "volume": "14.0609",
+     "volumeNum": 14.0609,
+     "liquidity": "30.229",
+     "createdAt": "2026-12-01T22:49:31.869805Z",
+     "startDate": "2026-12-01T22:49:50Z"
+    },
+    {
+     "id": "7518813",
+     "slug": "will-jensen-huangs-net-worth-between-120b-and-125b-on-december-31-2026",
+     "question": "Will Jensen Huang’s net worth be between $120B and $125B on December 31, 2026?",
+     "groupItemTitle": "$120-$125B",
+     "resolutionSource": "https://www.bloomberg.com/billionaires/profiles/jenhsun-huang/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.335\", \"0.665\"]",
+     "clobTokenIds": "[\"1258327524436562255215760998107277139469500050627089166579521725398570238208\", \"1258327524436562255215760998107277139469500050627089166579521725398570238209\"]",
+     "volume": "6.6672660000000015",
+     "volumeNum": 6.6672660000000015,
+     "liquidity": "43.926",
+     "createdAt": "2026-12-01T22:49:32.517804Z",
+     "startDate": "2026-12-01T22:49:50Z"
+    },
+    {
+     "id": "7518814",
+     "slug": "will-jensen-huangs-net-worth-between-125b-and-130b-on-december-31-2026",
+     "question": "Will Jensen Huang’s net worth be between $125B and $130B on December 31, 2026?",
+     "groupItemTitle": "$125-$130B",
+     "resolutionSource": "https://www.bloomberg.com/billionaires/profiles/jenhsun-huang/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.345\", \"0.655\"]",
+     "clobTokenIds": "[\"1258327524436562255215760998107277139469500050627089166579521725398570238464\", \"1258327524436562255215760998107277139469500050627089166579521725398570238465\"]",
+     "volume": "5",
+     "volumeNum": 5,
+     "liquidity": "41.4239",
+     "createdAt": "2026-12-01T22:49:33.151418Z",
+     "startDate": "2026-12-01T22:49:50Z"
+    },
+    {
+     "id": "7518815",
+     "slug": "will-jensen-huangs-net-worth-between-130b-and-135b-on-december-31-2026",
+     "question": "Will Jensen Huang’s net worth be between $130B and $135B on December 31, 2026?",
+     "groupItemTitle": "$130-$135B",
+     "resolutionSource": "https://www.bloomberg.com/billionaires/profiles/jenhsun-huang/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.405\", \"0.595\"]",
+     "clobTokenIds": "[\"1258327524436562255215760998107277139469500050627089166579521725398570238720\", \"1258327524436562255215760998107277139469500050627089166579521725398570238721\"]",
+     "volume": "5",
+     "volumeNum": 5,
+     "liquidity": "32.0702",
+     "createdAt": "2026-12-01T22:49:33.947014Z",
+     "startDate": "2026-12-01T22:49:50Z"
+    },
+    {
+     "id": "7518816",
+     "slug": "will-jensen-huangs-net-worth-between-135b-and-140b-on-december-31-2026",
+     "question": "Will Jensen Huang’s net worth be between $135B and $140B on December 31, 2026?",
+     "groupItemTitle": "$135-$140B",
+     "resolutionSource": "https://www.bloomberg.com/billionaires/profiles/jenhsun-huang/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.39\", \"0.61\"]",
+     "clobTokenIds": "[\"1258327524436562255215760998107277139469500050627089166579521725398570238976\", \"1258327524436562255215760998107277139469500050627089166579521725398570238977\"]",
+     "liquidity": "50.5523",
+     "createdAt": "2026-12-01T22:49:34.713588Z",
+     "startDate": "2026-12-01T22:49:50Z"
+    },
+    {
+     "id": "7518817",
+     "slug": "will-jensen-huangs-net-worth-between-140b-and-145b-on-december-31-2026",
+     "question": "Will Jensen Huang’s net worth be between $140B and $145B on December 31, 2026?",
+     "groupItemTitle": "$140-$145B",
+     "resolutionSource": "https://www.bloomberg.com/billionaires/profiles/jenhsun-huang/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.345\", \"0.655\"]",
+     "clobTokenIds": "[\"1258327524436562255215760998107277139469500050627089166579521725398570239232\", \"1258327524436562255215760998107277139469500050627089166579521725398570239233\"]",
+     "volume": "5",
+     "volumeNum": 5,
+     "liquidity": "46.7956",
+     "createdAt": "2026-12-01T22:49:35.546611Z",
+     "startDate": "2026-12-01T22:49:50Z"
+    },
+    {
+     "id": "7518818",
+     "slug": "will-jensen-huangs-net-worth-at-least-145b-on-december-31-2026",
+     "question": "Will Jensen Huang’s net worth be at least $145B on December 31, 2026?",
+     "groupItemTitle": "$145B+",
+     "resolutionSource": "https://www.bloomberg.com/billionaires/profiles/jenhsun-huang/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.359\", \"0.641\"]",
+     "clobTokenIds": "[\"1258327524436562255215760998107277139469500050627089166579521725398570239488\", \"1258327524436562255215760998107277139469500050627089166579521725398570239489\"]",
+     "volume": "110.422589",
+     "volumeNum": 110.422589,
+     "volume24hr": 15.002589,
+     "volume1wk": 50.322589,
+     "liquidity": "21.73171",
+     "createdAt": "2026-12-01T22:49:36.795582Z",
+     "startDate": "2026-12-01T22:49:50Z"
+    }
+   ]
+  },
+  "amazons-market-cap-end-of-2026": {
+   "id": "800876",
+   "slug": "amazons-market-cap-end-of-2026",
+   "title": "Amazon’s Market Cap end of 2026?",
+   "negRisk": true,
+   "endDate": "2026-12-31T23:59:00Z",
+   "markets": [
+    {
+     "id": "3358958",
+     "slug": "will-amazons-market-capitalization-be-less-than-1pt50t-at-the-end-of-2026-1785882876095",
+     "question": "Will Amazon’s market capitalization be less than $2.00T at the end of 2026?",
+     "groupItemTitle": "<$2.00T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.019\", \"0.981\"]",
+     "clobTokenIds": "[\"20482399156450411670822937121261687627920832135670966869708082417123049888854\", \"62817891147305371604568720823145564516342797489945319132403890852252668753552\"]",
+     "volume": "5353.098262",
+     "volumeNum": 5353.098262,
+     "liquidity": "2611.5267",
+     "createdAt": "2026-08-05T11:50:05.677349Z",
+     "startDate": "2026-08-05T11:56:39.625156Z"
+    },
+    {
+     "id": "3358959",
+     "slug": "will-amazons-market-capitalization-be-between-1pt50t-and-2pt00t-at-the-end-of-2026-1785882876096",
+     "question": "Will Amazon’s market capitalization be between $2.00T and $2.50T at the end of 2026?",
+     "groupItemTitle": "$2.00-$2.50T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.027\", \"0.973\"]",
+     "clobTokenIds": "[\"100667395250484268236237090982374448835610690768821364059552774435105059248580\", \"74112138142752360845294327896288060287618231854366888633583080544358325045529\"]",
+     "volume": "14775.511916",
+     "volumeNum": 14775.511916,
+     "liquidity": "3156.00981",
+     "createdAt": "2026-08-05T11:50:06.026701Z",
+     "startDate": "2026-08-05T11:56:45.527273Z"
+    },
+    {
+     "id": "3358960",
+     "slug": "will-amazons-market-capitalization-be-between-2pt00t-and-2pt50t-at-the-end-of-2026-1785882876097",
+     "question": "Will Amazon’s market capitalization be between $2.50T and $3.00T at the end of 2026?",
+     "groupItemTitle": "$2.50-$3.00T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.735\", \"0.265\"]",
+     "clobTokenIds": "[\"24211141763169938243169482118240964116488395289684070608088052007950524619463\", \"63041926624262787198057746462682213508255973514843776712229881243802550704210\"]",
+     "volume": "30428.313931",
+     "volumeNum": 30428.313931,
+     "liquidity": "875.5371",
+     "createdAt": "2026-08-05T11:50:06.19664Z",
+     "startDate": "2026-08-05T11:56:46.533289Z"
+    },
+    {
+     "id": "3358961",
+     "slug": "will-amazons-market-capitalization-be-between-2pt50t-and-3pt00t-at-the-end-of-2026-1785882876098",
+     "question": "Will Amazon’s market capitalization be between $3.00T and $3.50T at the end of 2026?",
+     "groupItemTitle": "$3.00-$3.50T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.21\", \"0.79\"]",
+     "clobTokenIds": "[\"55153079074202179752800269531294911990177965455759580707316228806051690158632\", \"35963945730670049538452347577694731321250334597406757925351087413948417942673\"]",
+     "volume": "24535.007591",
+     "volumeNum": 24535.007591,
+     "volume24hr": 49.247273,
+     "volume1wk": 422.796384,
+     "liquidity": "3697.48785",
+     "createdAt": "2026-08-05T11:50:06.3863Z",
+     "startDate": "2026-08-05T11:56:49.752223Z"
+    },
+    {
+     "id": "3358962",
+     "slug": "will-amazons-market-capitalization-be-between-3pt00t-and-3pt50t-at-the-end-of-2026-1785882876099",
+     "question": "Will Amazon’s market capitalization be between $3.50T and $4.00T at the end of 2026?",
+     "groupItemTitle": "$3.50-$4.00T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.006\", \"0.994\"]",
+     "clobTokenIds": "[\"179677877250757550314706957479307177404953818109859548800772243765871848800\", \"41553520533968982610737840895133660509465521846141135473010425257881725129758\"]",
+     "volume": "2671.191843",
+     "volumeNum": 2671.191843,
+     "liquidity": "2574.422928",
+     "createdAt": "2026-08-05T11:50:06.566266Z",
+     "startDate": "2026-08-05T11:56:54.574769Z"
+    },
+    {
+     "id": "3358963",
+     "slug": "will-amazons-market-capitalization-be-between-3pt50t-and-4pt00t-at-the-end-of-2026-1785882876100",
+     "question": "Will Amazon’s market capitalization be between $4.00T and $4.50T at the end of 2026?",
+     "groupItemTitle": "$4.00-$4.50T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0015\", \"0.9985\"]",
+     "clobTokenIds": "[\"24061378249978383991370852017322981277058207083601265159097659610458127008852\", \"59885769255634196852307592854347046907074568667068660086560506771578738366403\"]",
+     "volume": "1514.133283",
+     "volumeNum": 1514.133283,
+     "liquidity": "4960.971527",
+     "createdAt": "2026-08-05T11:50:06.754552Z",
+     "startDate": "2026-08-05T11:56:57.735508Z"
+    },
+    {
+     "id": "3358964",
+     "slug": "will-amazons-market-capitalization-be-at-least-4pt00t-at-the-end-of-2026-1785882876101",
+     "question": "Will Amazon’s market capitalization be at least $4.50T at the end of 2026?",
+     "groupItemTitle": "$4.50T+",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0015\", \"0.9985\"]",
+     "clobTokenIds": "[\"4211855694016771358457335697357140221229704663295329671909358738087050985981\", \"25147937083292250172562898379479437474041847225794172629633032804201761191834\"]",
+     "volume": "2204.638481",
+     "volumeNum": 2204.638481,
+     "liquidity": "3056.554337",
+     "createdAt": "2026-08-05T11:50:06.929161Z",
+     "startDate": "2026-08-05T11:57:03.587521Z"
+    }
+   ]
+  },
+  "nvidias-market-cap-end-of-2026": {
+   "id": "800884",
+   "slug": "nvidias-market-cap-end-of-2026",
+   "title": "Nvidia’s Market Cap end of 2026?",
+   "negRisk": true,
+   "endDate": "2026-12-31T23:59:00Z",
+   "markets": [
+    {
+     "id": "3358974",
+     "slug": "will-nvidias-market-capitalization-be-less-than-3pt50t-at-the-end-of-2026-1785882876109",
+     "question": "Will Nvidia’s market capitalization be less than $4.00T at the end of 2026?",
+     "groupItemTitle": "<$4.00T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.9155\", \"0.0845\"]",
+     "clobTokenIds": "[\"75184185460235875385343932552601861806273235321353622101075745551195596449064\", \"34018603004196992445593398920516394351314045267655138524671675534959894093072\"]",
+     "volume": "375521.733786",
+     "volumeNum": 375521.733786,
+     "volume24hr": 12995.889259,
+     "volume1wk": 29583.172309,
+     "liquidity": "24554.808131254",
+     "createdAt": "2026-08-05T11:52:17.456144Z",
+     "startDate": "2026-08-05T11:56:05.598304Z"
+    },
+    {
+     "id": "3358975",
+     "slug": "will-nvidias-market-capitalization-be-between-3pt50t-and-4pt00t-at-the-end-of-2026-1785882876110",
+     "question": "Will Nvidia’s market capitalization be between $4.00T and $4.50T at the end of 2026?",
+     "groupItemTitle": "$4.00-$4.50T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0675\", \"0.9325\"]",
+     "clobTokenIds": "[\"102041721886250777497532572418729346305872600976251455605172500614649944174917\", \"30056408839489014846327024738941540369564784712531745548453621983598963775688\"]",
+     "volume": "157708.097647",
+     "volumeNum": 157708.097647,
+     "volume24hr": 22460.081792,
+     "volume1wk": 35545.237944,
+     "liquidity": "20654.68290236",
+     "createdAt": "2026-08-05T11:52:17.611529Z",
+     "startDate": "2026-08-05T11:56:09.269878Z"
+    },
+    {
+     "id": "3358976",
+     "slug": "will-nvidias-market-capitalization-be-between-4pt00t-and-4pt50t-at-the-end-of-2026-1785882876111",
+     "question": "Will Nvidia’s market capitalization be between $4.50T and $5.00T at the end of 2026?",
+     "groupItemTitle": "$4.50-$5.00T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0065\", \"0.9935\"]",
+     "clobTokenIds": "[\"14934983926418640689136901071814378074495122651676721041809827149815326961240\", \"109728744807509248392393761267304559357159901899160943829766333729309658145951\"]",
+     "volume": "103688.308964",
+     "volumeNum": 103688.308964,
+     "volume24hr": 9728.196076,
+     "volume1wk": 14896.481075,
+     "liquidity": "21858.774333",
+     "createdAt": "2026-08-05T11:52:17.753162Z",
+     "startDate": "2026-08-05T11:56:14.587824Z"
+    },
+    {
+     "id": "3358977",
+     "slug": "will-nvidias-market-capitalization-be-between-4pt50t-and-5pt00t-at-the-end-of-2026-1785882876112",
+     "question": "Will Nvidia’s market capitalization be between $5.00T and $5.50T at the end of 2026?",
+     "groupItemTitle": "$5.00-$5.50T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0015\", \"0.9985\"]",
+     "clobTokenIds": "[\"32896989318913183324153793954869930155267157089711789688567429586839554119404\", \"94999309675150782197360875347364494946666490116845224820822380283298799799668\"]",
+     "volume": "91463.453909",
+     "volumeNum": 91463.453909,
+     "volume24hr": 8107.3055,
+     "volume1wk": 13705.6575,
+     "liquidity": "18951.670275",
+     "createdAt": "2026-08-05T11:52:17.919111Z",
+     "startDate": "2026-08-05T11:56:18.478799Z"
+    },
+    {
+     "id": "3358978",
+     "slug": "will-nvidias-market-capitalization-be-between-5pt00t-and-5pt50t-at-the-end-of-2026-1785882876113",
+     "question": "Will Nvidia’s market capitalization be between $5.50T and $6.00T at the end of 2026?",
+     "groupItemTitle": "$5.50-$6.00T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0005\", \"0.9995\"]",
+     "clobTokenIds": "[\"113009634434159078071934610303798849630708950253281961068313022735692811020617\", \"25018477607741915261031580765320448797077973792415898911759051216501271404999\"]",
+     "volume": "104359.111214",
+     "volumeNum": 104359.111214,
+     "volume24hr": 3480,
+     "volume1wk": 23681.462046,
+     "liquidity": "13732.786624006",
+     "createdAt": "2026-08-05T11:52:18.07105Z",
+     "startDate": "2026-08-05T11:56:21.811561Z"
+    },
+    {
+     "id": "3358979",
+     "slug": "will-nvidias-market-capitalization-be-between-5pt50t-and-6pt00t-at-the-end-of-2026-1785882876114",
+     "question": "Will Nvidia’s market capitalization be between $6.00T and $6.50T at the end of 2026?",
+     "groupItemTitle": "$6.00-$6.50T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0005\", \"0.9995\"]",
+     "clobTokenIds": "[\"75132648917556034456405542147310705139381370723687109089379609879636538296024\", \"100769234126545616638791975938957601104151240428335929617405487948002163951189\"]",
+     "volume": "36449.578351",
+     "volumeNum": 36449.578351,
+     "volume24hr": 65,
+     "volume1wk": 125,
+     "liquidity": "22359.519",
+     "createdAt": "2026-08-05T11:52:18.236828Z",
+     "startDate": "2026-08-05T11:56:27.665955Z"
+    },
+    {
+     "id": "3358980",
+     "slug": "will-nvidias-market-capitalization-be-at-least-6pt00t-at-the-end-of-2026-1785882876115",
+     "question": "Will Nvidia’s market capitalization be at least $6.50T at the end of 2026?",
+     "groupItemTitle": "$6.50T+",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-31T23:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0005\", \"0.9995\"]",
+     "clobTokenIds": "[\"1761579904159051621894166954544541653109537305966036071165487257861611970450\", \"47083111622526299303400767864486620782976615911432185981968762386300100881344\"]",
+     "volume": "30926.33268500001",
+     "volumeNum": 30926.33268500001,
+     "liquidity": "21876.8782",
+     "createdAt": "2026-08-05T11:52:18.475368Z",
+     "startDate": "2026-08-05T11:56:33.597428Z"
+    }
+   ]
+  },
+  "oura-ipo-closing-market-cap": {
+   "id": "510690",
+   "slug": "oura-ipo-closing-market-cap",
+   "title": "Oura IPO Closing Market Cap",
+   "negRisk": true,
+   "endDate": "2027-01-01T04:59:00Z",
+   "markets": [
+    {
+     "id": "2324604",
+     "slug": "will-ouras-market-cap-be-less-than-7pt5b-at-market-close-on-ipo-day",
+     "question": "Will Oura's market cap be less than $7.5B at market close on IPO day?",
+     "groupItemTitle": "<$7.5B",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0015\", \"0.9985\"]",
+     "clobTokenIds": "[\"86298667182609307970229106799652210459933331086903884933167999846072287961743\", \"94480612145464835298297544721631019871121897371112997222435245859202551816199\"]",
+     "volume": "88708.701373",
+     "volumeNum": 88708.701373,
+     "liquidity": "6353.45206",
+     "createdAt": "2026-05-21T18:50:50.322906Z",
+     "startDate": "2026-05-26T16:31:20.937905Z"
+    },
+    {
+     "id": "2324605",
+     "slug": "will-ouras-market-cap-be-between-7pt5b-and-10b-at-market-close-on-ipo-day",
+     "question": "Will Oura's market cap be between $7.5B and $10B at market close on IPO day?",
+     "groupItemTitle": "$7.5B–$10B",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0015\", \"0.9985\"]",
+     "clobTokenIds": "[\"12689182484229854877669526860350721774940981883026493278950506200273140206090\", \"58839448238088121440827860877000138841238483220907178737498825222227140030906\"]",
+     "volume": "109996.831592",
+     "volumeNum": 109996.831592,
+     "liquidity": "5254.45406",
+     "createdAt": "2026-05-21T18:50:50.660184Z",
+     "startDate": "2026-05-26T16:31:47.770599Z"
+    },
+    {
+     "id": "2324606",
+     "slug": "will-ouras-market-cap-be-between-10b-and-12pt5b-at-market-close-on-ipo-day",
+     "question": "Will Oura's market cap be between $10B and $12.5B at market close on IPO day?",
+     "groupItemTitle": "$10B–$12.5B",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0025\", \"0.9975\"]",
+     "clobTokenIds": "[\"69281000125767344825544665038149494164447433516249956390456549885910955599666\", \"68519208523530225563022170029886919827191505343176221019824867151162676436046\"]",
+     "volume": "98141.451893",
+     "volumeNum": 98141.451893,
+     "liquidity": "6359.78076",
+     "createdAt": "2026-05-21T18:50:51.175075Z",
+     "startDate": "2026-05-26T16:32:24.416819Z"
+    },
+    {
+     "id": "2324607",
+     "slug": "will-ouras-market-cap-be-between-12pt5b-and-15b-at-market-close-on-ipo-day",
+     "question": "Will Oura's market cap be between $12.5B and $15B at market close on IPO day?",
+     "groupItemTitle": "$12.5B–$15B",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0015\", \"0.9985\"]",
+     "clobTokenIds": "[\"71966323859810278641813622233610176426388643026623740807543702968778909632529\", \"82571398347935523297848092624063820199585494219824584618187885960290557041932\"]",
+     "volume": "112419.312249",
+     "volumeNum": 112419.312249,
+     "liquidity": "4945.22861",
+     "createdAt": "2026-05-21T18:50:51.494036Z",
+     "startDate": "2026-05-26T16:31:44.966243Z"
+    },
+    {
+     "id": "2324608",
+     "slug": "will-ouras-market-cap-be-between-15b-and-17pt5b-at-market-close-on-ipo-day",
+     "question": "Will Oura's market cap be between $15B and $17.5B at market close on IPO day?",
+     "groupItemTitle": "$15B–$17.5B",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0005\", \"0.9995\"]",
+     "clobTokenIds": "[\"42167087320463635512055230312523374080210690330601179242753004544172545298861\", \"1461861404607574941789062600339904715160455702775380618297034149099209239522\"]",
+     "volume": "75507.473369",
+     "volumeNum": 75507.473369,
+     "liquidity": "5516.23443",
+     "createdAt": "2026-05-21T18:50:51.815986Z",
+     "startDate": "2026-05-26T16:32:21.527653Z"
+    },
+    {
+     "id": "2324609",
+     "slug": "will-ouras-market-cap-be-between-17pt5b-and-20b-at-market-close-on-ipo-day",
+     "question": "Will Oura's market cap be between $17.5B and $20B at market close on IPO day?",
+     "groupItemTitle": "$17.5B–$20B",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0005\", \"0.9995\"]",
+     "clobTokenIds": "[\"37401851097880157346458777791334493931537976908333287029456144348807312636343\", \"57940912674959768154391744976983203538036568333973928058085015115071547950118\"]",
+     "volume": "49294.804032",
+     "volumeNum": 49294.804032,
+     "liquidity": "5422.21197",
+     "createdAt": "2026-05-21T18:50:52.237173Z",
+     "startDate": "2026-05-26T16:32:03.100189Z"
+    },
+    {
+     "id": "2324610",
+     "slug": "will-ouras-market-cap-be-at-least-20b-at-market-close-on-ipo-day",
+     "question": "Will Oura's market cap be at least $20B at market close on IPO day?",
+     "groupItemTitle": "$20B+",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0025\", \"0.9975\"]",
+     "clobTokenIds": "[\"62802014102903317440435669083095562147108755654122315149472051745290344126491\", \"56304704293331149369718325722848581009875618730629291572523072344425756335912\"]",
+     "volume": "79830.325773",
+     "volumeNum": 79830.325773,
+     "liquidity": "5696.7324",
+     "createdAt": "2026-05-21T18:50:52.565813Z",
+     "startDate": "2026-05-26T16:32:19.479978Z"
+    },
+    {
+     "id": "2324611",
+     "slug": "will-oura-not-ipo-before-january-2027",
+     "question": "Will Oura not IPO before January 2027?",
+     "groupItemTitle": "No IPO before January 2027",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.991\", \"0.009\"]",
+     "clobTokenIds": "[\"83209464544472798965372289711681557190267728325173104703728940184641911622186\", \"19984840909015237582934911426223719041078456725832729960337790402998628782678\"]",
+     "volume": "56601.504322",
+     "volumeNum": 56601.504322,
+     "liquidity": "9146.43209",
+     "createdAt": "2026-05-21T18:50:52.906646Z",
+     "startDate": "2026-05-26T16:32:07.173589Z"
+    }
+   ]
+  }
+ },
+ "clob": {
+  "openai-ipo-closing-market-cap": {
+   "mid": {
+    "19470872781622450446330627562106312915240544924539183504885686468325701819521": "0.0005",
+    "36088399593046466421453063228085042771351246231742717370399696243183381174466": "0.0015",
+    "42493289531592820306292191064557160874552640520793925047778017979799601355649": "0.0015",
+    "56615676606297588259337956203332341775475048285080710344367729433788967812170": "0.9965",
+    "6122912536415539457721068960901205060237919057489564846781206253065694717085": "0.0005",
+    "86904220753614324927759730619985568200215013704321476651673438801320577270597": "0.0005",
+    "88770632741686298370270294037614812817595949782311984579833554458717957886356": "0.0005"
+   },
+   "book": {
+    "19470872781622450446330627562106312915240544924539183504885686468325701819521": {
+     "BUY": "0",
+     "SELL": "0.001"
+    },
+    "36088399593046466421453063228085042771351246231742717370399696243183381174466": {
+     "BUY": "0.001",
+     "SELL": "0.002"
+    },
+    "42493289531592820306292191064557160874552640520793925047778017979799601355649": {
+     "BUY": "0.001",
+     "SELL": "0.002"
+    },
+    "56615676606297588259337956203332341775475048285080710344367729433788967812170": {
+     "BUY": "0.996",
+     "SELL": "0.997"
+    },
+    "6122912536415539457721068960901205060237919057489564846781206253065694717085": {
+     "BUY": "0",
+     "SELL": "0.001"
+    },
+    "86904220753614324927759730619985568200215013704321476651673438801320577270597": {
+     "BUY": "0",
+     "SELL": "0.001"
+    },
+    "88770632741686298370270294037614812817595949782311984579833554458717957886356": {
+     "BUY": "0",
+     "SELL": "0.001"
+    }
+   },
+   "last": {}
+  },
+  "perplexity-ipo-closing-market-cap": {
+   "mid": {
+    "100971649700566406276686537082173700210546327712253984166579512673158639152584": "0.0095",
+    "10392096229022026520781595394691417328748282125941707500586936380766000942216": "0.022",
+    "107402821793305151529529667256418244316668317163364567659023123151649566158782": "0.029",
+    "38674431900626042983951188153061307026256264637184801448995957354635554537125": "0.0035",
+    "51083499786727028830240736885844658421321081162199179545378808120007075233262": "0.0095",
+    "57676308574650423485762293295992643109373008417604980403243019715890405715287": "0.0165",
+    "58360024083756944234480437852703408714573380815448384754463895025583167604048": "0.3595",
+    "99304167880927641403329192356418127914431885347175669160469860015962724229493": "0.445"
+   },
+   "book": {
+    "100971649700566406276686537082173700210546327712253984166579512673158639152584": {
+     "BUY": "0.008",
+     "SELL": "0.011"
+    },
+    "10392096229022026520781595394691417328748282125941707500586936380766000942216": {
+     "BUY": "0.009",
+     "SELL": "0.035"
+    },
+    "107402821793305151529529667256418244316668317163364567659023123151649566158782": {
+     "BUY": "0.018",
+     "SELL": "0.04"
+    },
+    "38674431900626042983951188153061307026256264637184801448995957354635554537125": {
+     "BUY": "0.002",
+     "SELL": "0.005"
+    },
+    "51083499786727028830240736885844658421321081162199179545378808120007075233262": {
+     "BUY": "0.004",
+     "SELL": "0.015"
+    },
+    "57676308574650423485762293295992643109373008417604980403243019715890405715287": {
+     "BUY": "0.005",
+     "SELL": "0.028"
+    },
+    "58360024083756944234480437852703408714573380815448384754463895025583167604048": {
+     "BUY": "0.133",
+     "SELL": "0.586"
+    },
+    "99304167880927641403329192356418127914431885347175669160469860015962724229493": {
+     "BUY": "0.21",
+     "SELL": "0.68"
+    }
+   },
+   "last": {}
+  },
+  "jensen-huang-net-worth-on-december-31-2026": {
+   "mid": {
+    "1258327524436562255215760998107277139469500050627089166579521725398570237952": "0.54",
+    "1258327524436562255215760998107277139469500050627089166579521725398570238208": "0.33",
+    "1258327524436562255215760998107277139469500050627089166579521725398570238464": "0.395",
+    "1258327524436562255215760998107277139469500050627089166579521725398570238720": "0.435",
+    "1258327524436562255215760998107277139469500050627089166579521725398570238976": "0.44",
+    "1258327524436562255215760998107277139469500050627089166579521725398570239232": "0.39",
+    "1258327524436562255215760998107277139469500050627089166579521725398570239488": "0.085"
+   },
+   "book": {
+    "1258327524436562255215760998107277139469500050627089166579521725398570237952": {
+     "BUY": "0.2",
+     "SELL": "0.88"
+    },
+    "1258327524436562255215760998107277139469500050627089166579521725398570238208": {
+     "BUY": "0.01",
+     "SELL": "0.65"
+    },
+    "1258327524436562255215760998107277139469500050627089166579521725398570238464": {
+     "BUY": "0.02",
+     "SELL": "0.76"
+    },
+    "1258327524436562255215760998107277139469500050627089166579521725398570238720": {
+     "BUY": "0.06",
+     "SELL": "0.81"
+    },
+    "1258327524436562255215760998107277139469500050627089166579521725398570238976": {
+     "BUY": "0.05",
+     "SELL": "0.82"
+    },
+    "1258327524436562255215760998107277139469500050627089166579521725398570239232": {
+     "BUY": "0.02",
+     "SELL": "0.76"
+    },
+    "1258327524436562255215760998107277139469500050627089166579521725398570239488": {
+     "BUY": "0.026",
+     "SELL": "0.144"
+    }
+   },
+   "last": {}
+  },
+  "amazons-market-cap-end-of-2026": {
+   "mid": {
+    "100667395250484268236237090982374448835610690768821364059552774435105059248580": "0.028",
+    "179677877250757550314706957479307177404953818109859548800772243765871848800": "0.006",
+    "20482399156450411670822937121261687627920832135670966869708082417123049888854": "0.019",
+    "24061378249978383991370852017322981277058207083601265159097659610458127008852": "0.0015",
+    "24211141763169938243169482118240964116488395289684070608088052007950524619463": "0.75",
+    "4211855694016771358457335697357140221229704663295329671909358738087050985981": "0.0015",
+    "55153079074202179752800269531294911990177965455759580707316228806051690158632": "0.2105"
+   },
+   "book": {
+    "100667395250484268236237090982374448835610690768821364059552774435105059248580": {
+     "BUY": "0.016",
+     "SELL": "0.04"
+    },
+    "179677877250757550314706957479307177404953818109859548800772243765871848800": {
+     "BUY": "0.002",
+     "SELL": "0.01"
+    },
+    "20482399156450411670822937121261687627920832135670966869708082417123049888854": {
+     "BUY": "0.004",
+     "SELL": "0.034"
+    },
+    "24061378249978383991370852017322981277058207083601265159097659610458127008852": {
+     "BUY": "0.001",
+     "SELL": "0.002"
+    },
+    "24211141763169938243169482118240964116488395289684070608088052007950524619463": {
+     "BUY": "0.73",
+     "SELL": "0.77"
+    },
+    "4211855694016771358457335697357140221229704663295329671909358738087050985981": {
+     "BUY": "0.001",
+     "SELL": "0.002"
+    },
+    "55153079074202179752800269531294911990177965455759580707316228806051690158632": {
+     "BUY": "0.2",
+     "SELL": "0.221"
+    }
+   },
+   "last": {}
+  },
+  "nvidias-market-cap-end-of-2026": {
+   "mid": {
+    "102041721886250777497532572418729346305872600976251455605172500614649944174917": "0.0675",
+    "113009634434159078071934610303798849630708950253281961068313022735692811020617": "0.0005",
+    "14934983926418640689136901071814378074495122651676721041809827149815326961240": "0.0065",
+    "1761579904159051621894166954544541653109537305966036071165487257861611970450": "0.0005",
+    "32896989318913183324153793954869930155267157089711789688567429586839554119404": "0.0015",
+    "75132648917556034456405542147310705139381370723687109089379609879636538296024": "0.0005",
+    "75184185460235875385343932552601861806273235321353622101075745551195596449064": "0.914"
+   },
+   "book": {
+    "102041721886250777497532572418729346305872600976251455605172500614649944174917": {
+     "BUY": "0.054",
+     "SELL": "0.081"
+    },
+    "113009634434159078071934610303798849630708950253281961068313022735692811020617": {
+     "BUY": "0",
+     "SELL": "0.001"
+    },
+    "14934983926418640689136901071814378074495122651676721041809827149815326961240": {
+     "BUY": "0.005",
+     "SELL": "0.008"
+    },
+    "1761579904159051621894166954544541653109537305966036071165487257861611970450": {
+     "BUY": "0",
+     "SELL": "0.001"
+    },
+    "32896989318913183324153793954869930155267157089711789688567429586839554119404": {
+     "BUY": "0.001",
+     "SELL": "0.002"
+    },
+    "75132648917556034456405542147310705139381370723687109089379609879636538296024": {
+     "BUY": "0",
+     "SELL": "0.001"
+    },
+    "75184185460235875385343932552601861806273235321353622101075745551195596449064": {
+     "BUY": "0.904",
+     "SELL": "0.924"
+    }
+   },
+   "last": {}
+  },
+  "oura-ipo-closing-market-cap": {
+   "mid": {
+    "12689182484229854877669526860350721774940981883026493278950506200273140206090": "0.0015",
+    "37401851097880157346458777791334493931537976908333287029456144348807312636343": "0.0005",
+    "42167087320463635512055230312523374080210690330601179242753004544172545298861": "0.0005",
+    "62802014102903317440435669083095562147108755654122315149472051745290344126491": "0.0025",
+    "69281000125767344825544665038149494164447433516249956390456549885910955599666": "0.0025",
+    "71966323859810278641813622233610176426388643026623740807543702968778909632529": "0.0015",
+    "83209464544472798965372289711681557190267728325173104703728940184641911622186": "0.991",
+    "86298667182609307970229106799652210459933331086903884933167999846072287961743": "0.0015"
+   },
+   "book": {
+    "12689182484229854877669526860350721774940981883026493278950506200273140206090": {
+     "BUY": "0.001",
+     "SELL": "0.002"
+    },
+    "37401851097880157346458777791334493931537976908333287029456144348807312636343": {
+     "BUY": "0",
+     "SELL": "0.001"
+    },
+    "42167087320463635512055230312523374080210690330601179242753004544172545298861": {
+     "BUY": "0",
+     "SELL": "0.001"
+    },
+    "62802014102903317440435669083095562147108755654122315149472051745290344126491": {
+     "BUY": "0.001",
+     "SELL": "0.004"
+    },
+    "69281000125767344825544665038149494164447433516249956390456549885910955599666": {
+     "BUY": "0.002",
+     "SELL": "0.003"
+    },
+    "71966323859810278641813622233610176426388643026623740807543702968778909632529": {
+     "BUY": "0.001",
+     "SELL": "0.002"
+    },
+    "83209464544472798965372289711681557190267728325173104703728940184641911622186": {
+     "BUY": "0.986",
+     "SELL": "0.996"
+    },
+    "86298667182609307970229106799652210459933331086903884933167999846072287961743": {
+     "BUY": "0.001",
+     "SELL": "0.002"
+    }
+   },
+   "last": {}
+  }
+ }
+}

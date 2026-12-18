@@ -1,5 +1,5 @@
 {
-  "version": "1.17.0",
+  "version": "1.18.0",
   "asset": "spacex-ipo-market-cap",
   "summary": "Derived valuation metrics from Polymarket 'closing market cap above $X' YES prices. Each 'above $X' market is a separate order book, so raw midpoints are arbitrage-adjusted (volume-weighted isotonic regression) into a monotone CDF before any metric is computed. Raw values are preserved alongside the adjusted ones. Two output tiers are kept strictly separate: TIER 1 (derived.market) are pure market transforms with no assumptions; TIER 2 (derived.scenarios) require external inputs and each carries a sourced, dated, ranged assumption (see assumptions.json). A scenario with no usable assumption renders 'input_required', never a fabricated number.",
   "metrics": {
@@ -180,6 +180,11 @@
     }
   },
   "changelog": [
+    {
+      "version": "1.18.0",
+      "date": "2026-12-18",
+      "change": "BUCKET MASS GUARD. The bucket-PMF de-vig now applies the D13 band [0.8, 1.25] before any normalization. With no excluded leg, raw bucket mass outside the band -> the record carries raw prices only (derived.buckets_raw; no markets[], analytics or adjustment; implied_median, implied_mean, IQR, median band and mean range null), reliability LOW with reason bucket_mass_out_of_band. When non-bucket legs exist ('not X', 'any other outcome', priced by the same priceLeg chain; their prices are supplementary and never enter raw_inputs), the band applies to bucket + excluded mass and the PMF is conditional on X with P(X) = 1 - sum of excluded raw prices: below 5% the distribution is suppressed (reason bucket_condition_below_floor, 'the market prices X at p%; no distribution to show'), otherwise it is shown and labelled conditional (derived.bucket_guard.verdict 'conditional', narrative prefixed 'Conditional on not <leg> (market: p%)'). Bucket legs at the minimum tick (<= 0.1 cent) or priced from one side of the book carry no shape weight (derived.weightless_buckets lists them); a board with no weighted bucket left is raw prices only (bucket_shape_uninformative). New derived fields bucket_guard, buckets_raw, weightless_buckets are omit-when-absent: an ordinary board without tick-floor or one-sided buckets is unchanged. Schema 2.2.0 -> 2.3.0 (new bucket fields; a raw-only bucket record replaces markets[] with buckets_raw, and validate.js skips the CDF invariants for it). raw_inputs shape and hash recipe unchanged; SpaceX parity 4/4 byte-identical."
+    },
     {
       "version": "1.17.0",
       "date": "2026-12-18",

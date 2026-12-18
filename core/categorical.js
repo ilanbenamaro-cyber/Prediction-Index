@@ -13,6 +13,7 @@
 // binary's 1=YES/0=NO).
 
 import { buildFreshness } from './freshness.js';
+import { EXCLUSIVE_SUM_MIN, EXCLUSIVE_SUM_MAX } from './bands.js';
 import { SCHEMA_VERSION } from './snapshot.js';
 import { windowedVolumeSignal, bookDepthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier } from './confidence.js';
 
@@ -70,8 +71,8 @@ export function realCategoricalLegs(legs) {
 // each board and, when not exclusive, the record carries RAW probabilities only
 // with every PMF derivation suppressed. Misclassification is asymmetric BY
 // DESIGN: every wrong verdict degrades to raw-and-honest, never to fabricated.
-const EXCLUSIVE_SUM_MIN = 0.8;   // placeholder-filtered raw sum band for a genuine
-const EXCLUSIVE_SUM_MAX = 1.25;  // one-winner board (observed live: 0.96–1.05 + vig edge)
+// placeholder-filtered raw sum band for a genuine one-winner board (observed live: 0.96–1.05 + vig edge):
+// EXCLUSIVE_SUM_MIN / EXCLUSIVE_SUM_MAX, shared with the bucket mass guard (core/bands.js)
 const NESTED_MIN_DATED_FRACTION = 0.8; // "by <date>" legs must dominate the board
 const NESTED_MONOTONE_EPS = 0.025;     // tolerated per-step noise inversion (2.5pp)
 const MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };

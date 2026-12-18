@@ -21,7 +21,7 @@ import { ASSET } from './fetch.js';
 import { labelLt, labelBetween, labelGt } from './market-config.js';
 import { tailMass, tailUnbounded } from './tail-mass.js';
 
-export const SCHEMA_VERSION = '2.2.0';
+export const SCHEMA_VERSION = '2.3.0';
 
 // Config → derived-metric option slices. A null config means "legacy SpaceX
 // defaults" (the function-level defaults), keeping existing callers and the

@@ -14,6 +14,7 @@ import { createClient } from '@/lib/supabase/server';
 import { listVisible } from '@/lib/watchlist.mjs';
 import { AddToWatchlist, type Membership } from './AddToWatchlist';
 import { ShapeNotice } from './ShapeNotice';
+import { BucketGuardNotice, RawBucketTable } from './BucketGuard';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { after } from 'next/server';
 import { readHistoryLean, deriveLegMovement, headlineValue, deadlineCdfSegment, deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves, deriveChartSeries, deriveTouchSeries, deriveCategoricalSeries, headlineChange, latestSnapshotWindow, deriveReliabilityTrend, readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
@@ -235,7 +236,10 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
   const asset = record?.asset ?? {};
   const lifecycleState: string = s?.lifecycle?.state ?? envelope?.lifecycle_state ?? 'OPEN';
   const isFinal = lifecycleState === 'RESOLVED';
-  const unit = unitFromLadder(d.markets);
+  // 1.18.0 bucket mass guard: a raw-only record has no distribution (buckets_raw instead of markets[]).
+  const bucketGuard = d.bucket_guard ?? null;
+  const rawOnly = bucketGuard?.raw_only === true;
+  const unit = unitFromLadder(rawOnly ? d.buckets_raw : d.markets);
   const conf = d.confidence ?? {};
   const fresh = d.freshness ?? {};
   const analytics = d?.market?.analytics ?? null;
@@ -293,7 +297,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
       <div className="detail-headline" style={signalBarStyle(conf, isFinal)}>
         <div className="detail-metric">
           <span className="label">Implied median</span>
-          <span className="detail-hero num" data-field="median">{impliedMedianLabel(d.markets, d.implied_median ?? null, unit)}</span>
+          <span className="detail-hero num" data-field="median">{rawOnly ? 'No distribution' : impliedMedianLabel(d.markets, d.implied_median ?? null, unit)}</span>
           <span className="detail-band faint">{fmtRange(d.median, unit) ? `range ${fmtRange(d.median, unit)} · bid/ask` : 'point estimate'}</span>
         </div>
         <div className="detail-metric">
@@ -352,20 +356,31 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
           : <KeyMetricsSection markets={d.markets} totalVolume={d.total_volume ?? null} deltas={deltas} unit={unit} liquidity={d.liquidity ?? null} />
       )}
 
+      {bucketGuard && <BucketGuardNotice guard={bucketGuard} />}
+
       {/* DISTRIBUTION — the analytical centerpiece. Near settlement the CDF is a step from
           1→0 with no remaining signal, so swap it for the settlement-consensus view (Bug 6).
-          Enh 3 hierarchy: header → headline → trust → DISTRIBUTION → narrative → analytics. */}
+          Enh 3 hierarchy: header → headline → trust → DISTRIBUTION → narrative → analytics.
+          A raw-only bucket record (mass guard) lists each bucket at its raw price instead. */}
+      {rawOnly ? (
+        <section className="detail-section">
+          <h2 className="detail-h2">Buckets <span className="faint">· raw market prices — no distribution</span></h2>
+          <RawBucketTable buckets={d.buckets_raw ?? []} />
+        </section>
+      ) : (
       <section className="detail-section">
-        <h2 className="detail-h2">{near ? 'Settlement consensus' : 'Distribution'}</h2>
+        <h2 className="detail-h2">{near ? 'Settlement consensus' : bucketGuard ? 'Distribution (conditional)' : 'Distribution'}</h2>
         {near
           ? <SettlementConsensus markets={d.markets} impliedMedian={d.implied_median ?? null} unit={unit} />
           : <DistributionSVG markets={d.markets} impliedMedian={d.implied_median ?? null} unit={unit} />}
       </section>
+      )}
 
       {/* NARRATIVE (v1 ITEM 1) — current median + 30d/7d change + mode bucket + band direction +
           confidence, built display-side from the derived block + history (the stored pipeline
-          narrative is unchanged). Δ/band sentences omit gracefully when history is absent. */}
-      <p className="detail-narrative" data-field="narrative">{`${detailNarrative({
+          narrative is unchanged). Δ/band sentences omit gracefully when history is absent.
+          A raw-only bucket record shows its stored guard narrative (no PMF language). */}
+      <p className="detail-narrative" data-field="narrative">{rawOnly ? `${d.narrative ?? ''}` : `${detailNarrative({
         medianLabel: impliedMedianLabel(d.markets, d.implied_median ?? null, unit),
         change30: narrativeBits.change30,
         change7: narrativeBits.change7,

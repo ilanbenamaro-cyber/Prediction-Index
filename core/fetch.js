@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 import { thresholdRegExp, labelGt } from './market-config.js';
 import { parseBucketLeg, buildPmfLadder } from './bucket.js';
+import { assessBucketMass, weightlessReason } from './bucket-guard.js';
 import { parseTouchLeg, impliedRange } from './touch.js';
 import { settledYesStr } from './settlement.js';
 import { deriveUnit, parseMoney } from './money.js';
@@ -748,13 +749,21 @@ export async function fetchBucketMeta(config) {
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   const ev = events[0];
   const all = Array.isArray(ev.markets) ? ev.markets : [];
+  const legLabel = (m) => (m.groupItemTitle != null && String(m.groupItemTitle).trim()) || m.question;
+  // 1.18.0: a non-bucket leg with a book ("not X", "any other outcome") is kept aside — the mass guard prices it
+  // (core/bucket-guard.js); it never enters the PMF or raw_inputs.
+  const excluded = all.filter((m) => !parseBucketLeg(m.question) && parseClobTokenIds(m)).map((m) => ({
+    label: legLabel(m), token_id: parseClobTokenIds(m)[0],
+    closed: m.closed === true, active: m.active !== false, accepting_orders: m.acceptingOrders !== false,
+    uma_resolution_status: m.umaResolutionStatus ?? null, outcomes: m.outcomes ?? null, outcome_prices: m.outcomePrices ?? null,
+  }));
   const legs = all.map((m) => {
     const interval = parseBucketLeg(m.question);
     if (!interval) return null; // categorical leg (no $ amount) — excluded from the PMF
     const ids = parseClobTokenIds(m);
     if (!ids) return null; // untraded/placeholder rung (no order book) — skip, don't crash on ids[0]
     return {
-      lo: interval.lo, hi: interval.hi, unit: interval.unit, token_id: ids[0],
+      lo: interval.lo, hi: interval.hi, unit: interval.unit, token_id: ids[0], label: legLabel(m),
       volume: m.volume != null ? Number(m.volume) : null,
       ...legWindowed(m), // windowed volume — supplementary, never hashed
       closed: m.closed === true, active: m.active !== false, accepting_orders: m.acceptingOrders !== false,
@@ -767,7 +776,7 @@ export async function fetchBucketMeta(config) {
   const isPercent = legs.some((l) => l.unit === '%');
   const absVals = legs.flatMap((l) => [l.lo, l.hi]).filter((v) => Number.isFinite(v) && v > 0);
   const unitInfo = isPercent ? { unit: '%', divisor: 1 } : deriveUnit(absVals);
-  return { title: ev.title ?? config.event_slug, end_date: ev.endDate ?? null, unitInfo, excludedCount: all.length - legs.length, legs };
+  return { title: ev.title ?? config.event_slug, end_date: ev.endDate ?? null, unitInfo, excludedCount: all.length - legs.length, legs, excluded };
 }
 
 /** Gamma-only lifecycle signal for a bucket market (no CLOB; threshold = bucket index). */
@@ -791,7 +800,8 @@ export async function fetchBucketPmfSnapshot(config) {
   const meta = await fetchBucketMeta(config);
   const { divisor, unit } = meta.unitInfo;
   const prefix = unit === '%' ? '' : '$'; // percent labels read "2%"; dollar labels read "$1.8T"
-  const tokens = meta.legs.map((l) => l.token_id);
+  const excludedLegs = meta.excluded ?? [];
+  const tokens = [...meta.legs.map((l) => l.token_id), ...excludedLegs.map((l) => l.token_id)];
 
   // An open-bottom bucket (percent "below 0%") has lo = -Infinity, which can't be a finite hash key.
   // Give it a synthetic FLOOR one median-bucket-width below the lowest finite lower bound (mirroring
@@ -833,10 +843,28 @@ export async function fetchBucketPmfSnapshot(config) {
   }
   if (priced.length < 2) throw new Error(`No usable prices for bucket event ${config.event_slug}`);
 
-  // De-vig: normalize the observed PMF mass to sum to 1 (overround removed). The OBSERVED
+  // 1.18.0 mass guard (core/bucket-guard.js), BEFORE any normalization: the excluded legs' observed prices (same
+  // priceLeg chain; supplementary, never in raw_inputs) and the raw bucket mass decide whether a distribution exists.
+  const excludedResolved = excludedLegs.map((l) => ({ l, ...priceLeg(l, midRaw[l.token_id], priceRaw[l.token_id] || {}) }));
+  const exNeeders = excludedResolved.filter((r) => r.needsLastTrade);
+  const exLast = new Map(await Promise.all(exNeeders.map(async (r) => [r.l.token_id, await fetchLastTradePrice(r.l.token_id)])));
+  const excludedPriced = excludedResolved.map((r) => {
+    const mid = r.needsLastTrade ? exLast.get(r.l.token_id) : r.midpoint;
+    return mid == null ? null : { label: r.l.label, prob: parseFloat(mid), source: r.needsLastTrade ? 'last_trade' : r.midpoint_source };
+  }).filter(Boolean);
+  let guard = assessBucketMass(priced.map((p) => ({ prob: p.prob, source: p.source })), excludedPriced);
+  // Legs at the minimum tick or priced from one side of the book carry no shape weight (their raw price stays in
+  // raw_inputs and buckets_raw).
+  const weightless = priced.map((p) => weightlessReason({ prob: p.prob, source: p.source }));
+  const weightedSum = priced.reduce((s, p, i) => s + (weightless[i] == null && Number.isFinite(p.prob) ? p.prob : 0), 0);
+  if (!guard?.raw_only && !(weightedSum > 0)) {
+    guard = { ...(guard ?? { bucket_mass: Number(priced.reduce((s, p) => s + (Number.isFinite(p.prob) ? p.prob : 0), 0).toFixed(4)) }),
+      verdict: 'shape_uninformative', raw_only: true, reason: 'bucket_shape_uninformative' };
+  }
+
+  // De-vig: normalize the weighted PMF mass to sum to 1 (overround removed). The OBSERVED
   // midpoint stays in raw_inputs (provenance); the normalized prob feeds the derived curve.
-  const probSum = priced.reduce((s, p) => s + (Number.isFinite(p.prob) ? p.prob : 0), 0);
-  const norm = probSum > 0 ? probSum : 1;
+  const norm = weightedSum > 0 ? weightedSum : 1;
 
   const raw_inputs = priced.map((p) => ({
     token_id: p.l.token_id, threshold: loKey(p.l.lo), midpoint: p.midpoint,
@@ -845,13 +873,14 @@ export async function fetchBucketPmfSnapshot(config) {
   }));
 
   // PMF in mantissa units → derived survival ladder + PMF mean.
-  const pmfLegs = priced.map((p) => ({ lo: loKey(p.l.lo), hi: Number.isFinite(p.l.hi) ? p.l.hi / divisor : Infinity, prob: p.prob / norm }));
+  const pmfLegs = priced.map((p, i) => ({ lo: loKey(p.l.lo), hi: Number.isFinite(p.l.hi) ? p.l.hi / divisor : Infinity, prob: weightless[i] == null ? p.prob / norm : 0 }));
   const { markets: survival, mean: pmfMean } = buildPmfLadder(pmfLegs);
 
   // Per-boundary volume = the bucket starting at that boundary (for the liquidity signal).
   const volByLo = new Map(priced.map((p) => [loKey(p.l.lo), p.l.volume ?? 0]));
   const markets = survival.map((m) => ({
-    label: `>${prefix}${m.threshold}${unit}`, threshold: m.threshold, prob: m.prob, volume: volByLo.get(m.threshold) ?? 0,
+    // P(>X) <= 1: re-summing the normalized mass can land 1 ulp above 1 (seen live once a weightless leg drops out)
+    label: `>${prefix}${m.threshold}${unit}`, threshold: m.threshold, prob: Math.min(1, m.prob), volume: volByLo.get(m.threshold) ?? 0,
   }));
 
   const status = meta.legs.map((l, i) => ({
@@ -865,6 +894,14 @@ export async function fetchBucketPmfSnapshot(config) {
     raw_inputs, raw_sha256: hashRawInputs(raw_inputs), markets, status,
     midpoint_fallback: { lastTradeCount: lastTradeThresholds.length, lastTradeThresholds, skippedCount: skippedThresholds.length, skippedThresholds },
     unit, pmf_mean: pmfMean, total_volume: priced.reduce((s, p) => s + (p.l.volume ?? 0), 0),
+    // 1.18.0 (supplementary, never hashed): the mass guard verdict (null for an ordinary board), the bucket legs
+    // given no shape weight, and every bucket's raw price with its label (what a raw-only record shows).
+    bucket_guard: guard,
+    weightless_buckets: priced.flatMap((p, i) => (weightless[i] ? [{ label: p.l.label, threshold: loKey(p.l.lo), reason: weightless[i] }] : [])),
+    buckets_raw: priced.map((p) => ({
+      label: p.l.label, lo: Number.isFinite(p.l.lo) ? p.l.lo / divisor : null, hi: Number.isFinite(p.l.hi) ? p.l.hi / divisor : null,
+      raw_probability: p.prob, midpoint_source: p.source,
+    })),
     liquidity: aggregateLiquidity(meta.legs, (l) => loKey(l.lo)), // by_threshold keyed by derived rung
     title: meta.title, end_date: meta.end_date, excluded_count: meta.excludedCount,
   };

@@ -186,7 +186,8 @@ export function validateRecord(record) {
   // Ladder-only invariant: binary, directional-touch, and categorical records have no
   // CDF/markets[] (the schema's allOf enforces each shape). Skip the bucket checks for those.
   const NON_LADDER = new Set(['binary', 'directional_touch', 'categorical', 'deadline_cdf']);
-  if (d && !NON_LADDER.has(d.kind)) errors.push(...bucketErrors(d.markets, 'derived'));
+  // A raw-only bucket record (1.18.0 mass guard) has no normalized curve: buckets_raw replaces markets[].
+  if (d && !NON_LADDER.has(d.kind) && d.bucket_guard?.raw_only !== true) errors.push(...bucketErrors(d.markets, 'derived'));
   if (d?.kind === 'deadline_cdf') errors.push(...timingErrors(d));
   errors.push(...firewallErrors(record));
   errors.push(...lifecycleErrors(record));
