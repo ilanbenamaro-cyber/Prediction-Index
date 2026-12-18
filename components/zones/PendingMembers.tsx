@@ -3,7 +3,7 @@
 //
 // SECURITY MODEL: every mutation here (approve/reject/rotate) is enforced by Postgres RLS
 // (migrations 0012–0014: orgmem_update_admin, orgmem_delete_admin, ojc_select_admin,
-// profiles_select_admin_pending, rpc rotate_org_join_code). The admin check performed in this
+// profiles_select_admin_pending, rpc rotate_org_join_code, rpc pending_member_emails). The admin check performed in this
 // component is a COURTESY that hides the panel for non-admins — it is NEVER the guard. A
 // non-admin who somehow renders this panel (stale client state, forged prop) still cannot
 // mutate anything: RLS returns zero rows / 42501 regardless of what the UI thinks.
@@ -111,28 +111,37 @@ export function PendingMembers({ orgId }: { orgId: string }) {
 
         const rows = pendingRes.data ?? [];
         const ids = rows.map((r) => r.user_id);
-        let profileById = new Map<string, { display_name: string | null; email: string | null }>();
+        let nameById = new Map<string, string | null>();
+        let emailById = new Map<string, string | null>();
         if (ids.length > 0) {
-          // admin-only read via profiles_select_admin_pending — a missing profile (deleted,
-          // race, or the read simply not matching) must never crash the panel; it renders —.
-          const { data: profs, error: profError } = await supabase
-            .from('profiles')
-            .select('id, display_name, email')
-            .in('id', ids);
+          // display_name: admin-only read via profiles_select_admin_pending. email: the LOGIN email
+          // from auth.users via rpc pending_member_emails (admin-only, zero rows for anyone else) —
+          // the address shown is the one the member signs in with. A missing row (deleted, race, or
+          // the read simply not matching) must never crash the panel; it renders —.
+          const [profRes, emailRes] = await Promise.all([
+            supabase.from('profiles').select('id, display_name').in('id', ids),
+            supabase.rpc('pending_member_emails', { p_org: orgId }),
+          ]);
           if (cancelled) return;
-          if (profError) {
-            setPanel({ kind: 'error', message: profError.message });
+          if (profRes.error) {
+            setPanel({ kind: 'error', message: profRes.error.message });
             return;
           }
-          profileById = new Map((profs ?? []).map((p) => [p.id, { display_name: p.display_name, email: p.email }]));
+          if (emailRes.error) {
+            setPanel({ kind: 'error', message: emailRes.error.message });
+            return;
+          }
+          nameById = new Map((profRes.data ?? []).map((p) => [p.id, p.display_name]));
+          const emailRows = (emailRes.data ?? []) as { user_id: string; email: string | null }[];
+          emailById = new Map(emailRows.map((e) => [e.user_id, e.email]));
         }
 
         setPending(
           rows.map((r) => ({
             user_id: r.user_id,
             created_at: r.created_at,
-            display_name: profileById.get(r.user_id)?.display_name ?? null,
-            email: profileById.get(r.user_id)?.email ?? null,
+            display_name: nameById.get(r.user_id) ?? null,
+            email: emailById.get(r.user_id) ?? null,
             busy: false,
           }))
         );

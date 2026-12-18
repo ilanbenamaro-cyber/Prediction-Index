@@ -1,6 +1,6 @@
 // scripts/verify-invite-flows.mjs — self-service invites BLOCKING GATE.
 //
-// Proves, against a DEV Supabase with 0012+0013+0014 applied AND the
+// Proves, against a DEV Supabase with 0012+0013+0014 (+0025) applied AND the
 // Before-User-Created hook enabled, the full three-path acceptance model and the
 // pending→active approval state machine (design doc §10, checks 1–15):
 //
@@ -19,6 +19,9 @@
 //               non-admin rotate → 42501.
 //   priority:   allowlisted email + valid code → ACTIVE membership from the
 //               allowlist row; the code is NOT consumed.
+//   profiles:   a member's own email/id/created_at and membership role updates
+//               → 42501; display_name update works; > 80 chars → 23514.
+//               pending_member_emails returns the login email to org admins only.
 //
 // A VALID code being accepted is also the end-to-end proof of the metadata
 // transport (signUp options.data → raw_user_meta_data → hook's user_metadata) —
@@ -216,6 +219,28 @@ async function run() {
   ok(!pw5.error, `personal watchlist add works`);
   ok(((await cPend.from('personal_watchlist').select('market_id')).data ?? []).length === 1, `personal watchlist read works`);
 
+  // ── 16. profile self-update: only display_name is writable, and it is capped at 80 chars ──
+  console.log('16. profile self-update: protected columns denied, display_name writable + capped:');
+  const pEmail = await cPend.from('profiles').update({ email: `other_${RUN}@${DOMAIN}` }).eq('id', u5).select('id');
+  ok(pEmail.error?.code === '42501', `own email update → 42501 (got ${pEmail.error?.code ?? `no error, ${(pEmail.data ?? []).length} row(s)`})`);
+  const pId = await cPend.from('profiles').update({ id: M.data.user.id }).eq('id', u5).select('id');
+  ok(pId.error?.code === '42501', `own id update → 42501 (got ${pId.error?.code ?? `no error, ${(pId.data ?? []).length} row(s)`})`);
+  const pCreated = await cPend.from('profiles').update({ created_at: '2000-01-01T00:00:00Z' }).eq('id', u5).select('id');
+  ok(pCreated.error?.code === '42501', `own created_at update → 42501 (got ${pCreated.error?.code ?? `no error, ${(pCreated.data ?? []).length} row(s)`})`);
+  const pRole = await cPend.from('org_membership').update({ role: 'admin' }).eq('org_id', X).eq('user_id', u5).select();
+  ok(pRole.error?.code === '42501', `own membership role update → 42501 (got ${pRole.error?.code ?? `no error, ${(pRole.data ?? []).length} row(s)`})`);
+  const p5row = (await svc.from('profiles').select('email').eq('id', u5).single()).data;
+  ok(p5row?.email === e5.toLowerCase(), `profiles.email unchanged (${p5row?.email})`);
+  const pName = await cPend.from('profiles').update({ display_name: 'Pending Renamed' }).eq('id', u5).select('display_name');
+  ok(!pName.error && (pName.data ?? []).length === 1 && pName.data[0].display_name === 'Pending Renamed',
+     `own display_name update works${pName.error ? ` — error ${pName.error.code}: ${pName.error.message}` : ` (rows: ${(pName.data ?? []).length})`}`);
+  const p80 = await cPend.from('profiles').update({ display_name: 'n'.repeat(80) }).eq('id', u5).select('display_name');
+  ok(!p80.error && (p80.data ?? []).length === 1, `80-char display_name accepted${p80.error ? ` — error ${p80.error.code}` : ''}`);
+  const p81 = await cPend.from('profiles').update({ display_name: 'n'.repeat(81) }).eq('id', u5).select('display_name');
+  ok(p81.error?.code === '23514', `81-char display_name → 23514 check violation (got ${p81.error?.code ?? 'no error!'})`);
+  const pBack = await cPend.from('profiles').update({ display_name: 'Pending Person' }).eq('id', u5).select('display_name');
+  ok(!pBack.error, `display_name restored`);
+
   // ── 7. self-approve filtered ──
   console.log('7. pending user cannot self-approve:');
   const sa = await cPend.from('org_membership').update({ status: 'active' }).eq('org_id', X).eq('user_id', u5).select();
@@ -230,6 +255,21 @@ async function run() {
   ok((await svc.from('org_membership').select('status').eq('user_id', u5).single()).data?.status === 'pending', `still pending`);
   const nrot = await cMember.rpc('rotate_org_join_code', { p_org: X });
   ok(!!nrot.error, `member's rotate REJECTED (${nrot.error?.code ?? 'no error!'})`);
+
+  // ── 17. pending members' login email: admins of the org only ──
+  console.log("17. pending members' login email (rpc pending_member_emails) — org admins only:");
+  const pmA = await cAdmin.rpc('pending_member_emails', { p_org: X });
+  const pmA5 = (pmA.data ?? []).find((r) => r.user_id === u5);
+  ok(!pmA.error && (pmA5?.email ?? '').toLowerCase() === e5.toLowerCase(),
+     `admin sees the pending member's login email${pmA.error ? ` — error ${pmA.error.code}: ${pmA.error.message}` : ` (got ${pmA5?.email ?? 'no row'})`}`);
+  ok(!pmA.error && (pmA.data ?? []).every((r) => r.user_id !== A.data.user.id && r.user_id !== M.data.user.id),
+     `admin's result holds pending members only`);
+  const pmM = await cMember.rpc('pending_member_emails', { p_org: X });
+  ok(!pmM.error && (pmM.data ?? []).length === 0, `active non-admin gets 0 rows${pmM.error ? ` (error ${pmM.error.code})` : ''}`);
+  const pmP = await cPend.rpc('pending_member_emails', { p_org: X });
+  ok(!pmP.error && (pmP.data ?? []).length === 0, `pending member gets 0 rows${pmP.error ? ` (error ${pmP.error.code})` : ''}`);
+  const pmAnon = await anon().rpc('pending_member_emails', { p_org: X });
+  ok(!!pmAnon.error, `anon call REJECTED (${pmAnon.error?.code ?? `no error, ${(pmAnon.data ?? []).length} row(s)`})`);
 
   // ── 8. role escalation blocked by the COLUMN GRANT (even for the admin) ──
   console.log('8. role column is not updatable by anyone (column-level grant):');
