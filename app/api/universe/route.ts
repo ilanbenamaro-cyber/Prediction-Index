@@ -1,4 +1,5 @@
-// app/api/universe/route.ts — universe refresh cron (every 15 min): list gamma events, classify structures, store universe + fees.
+// app/api/universe/route.ts — universe refresh cron (every 15 min): list gamma events, classify structures, store universe + fees
+// (split layout, migration 0030: the chunk write is skipped when the structures are unchanged; see lib/edges-store.mjs).
 //
 // THIN SHELL over lib/universe-run.mjs (pure, injected deps, unit-tested). Auth mirrors /api/snapshot:
 // timing-safe CRON_SECRET Bearer, FAIL CLOSED when the secret is unset. Vercel Cron attaches the
@@ -12,7 +13,7 @@ import { createPoller } from '@/lib/ingest/poller.mjs';
 import { httpStatusForRun } from '@/lib/cron-route-status.mjs';
 import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
 import { runUniverseRefresh } from '@/lib/universe-run.mjs';
-import { writeUniverse } from '@/lib/edges-store.mjs';
+import { writeUniverseSplit } from '@/lib/edges-store.mjs';
 import { readLatestBins } from '@/lib/calibration-store.mjs';
 
 export const runtime = 'nodejs';
@@ -35,7 +36,7 @@ export async function GET(req: Request): Promise<Response> {
     try {
       const ingest = createPoller();
       // CALIBRATION_SCAN=on is the kill switch for phase 2 (prod ships dark; turn off without a deploy)
-      const store = process.env.CALIBRATION_SCAN === 'on' ? { writeUniverse, readLatestBins } : { writeUniverse };
+      const store = process.env.CALIBRATION_SCAN === 'on' ? { writeUniverseSplit, readLatestBins } : { writeUniverseSplit };
       const summary = await runUniverseRefresh(
         { ingest, store, log: console.log },
         { budgetMs: BUDGET_MS },

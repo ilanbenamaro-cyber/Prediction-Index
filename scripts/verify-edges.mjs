@@ -15,7 +15,7 @@
 // Exit (D19): 0 all passed · 1 real failure · 2 not run by design (env / tables missing) + recipe.
 
 import { operatorClients } from './operator-env.mjs';
-import { decodeUniverse } from '../lib/universe-codec.mjs';
+import { decodeUniverse, isSharded } from '../lib/universe-codec.mjs';
 import {
   checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine,
   checkAbsent, checkDuplicateOpened,
@@ -59,10 +59,25 @@ const totals = { edges: 0, anchors: 0, version: null };
 
 try {
   // universe
-  const { data: pointer, error: pe } = await sr.from('scan_universe').select('version,sha256,chunk_count,gz_bytes,events,refreshed_at').eq('id', 1).maybeSingle();
+  let { data: pointer, error: pe } = await sr.from('scan_universe').select('version,sha256,chunk_count,gz_bytes,events,refreshed_at').eq('id', 1).maybeSingle();
   if (pe) throw new Error(`scan_universe: ${pe.message}`);
+  // sharded layout (0030): the manifest column; absent column (0030 not applied) -> combined layout
+  const withManifest = await sr.from('scan_universe').select('version,sha256,chunk_count,gz_bytes,events,refreshed_at,manifest').eq('id', 1).maybeSingle();
+  if (!withManifest.error && withManifest.data) pointer = withManifest.data;
+  else if (withManifest.error) notes.push(`universe: no manifest column (${withManifest.error.code ?? ''} ${withManifest.error.message}) -> combined layout`);
   let chunkRows = [];
-  if (pointer?.version) {
+  if (isSharded(pointer)) {
+    const versions = [...new Set([...pointer.manifest.shards, pointer.manifest.fee].map((e) => e.version))];
+    for (let i = 0; i < versions.length; i += 20) {
+      const part = versions.slice(i, i + 20);
+      for (let from = 0; ; from += 20) {
+        const { data, error } = await sr.from('scan_universe_chunks').select('version,idx,data').in('version', part).order('version').order('idx').range(from, from + 19);
+        if (error) throw new Error(`scan_universe_chunks: ${error.message}`);
+        chunkRows.push(...data);
+        if (data.length < 20) break;
+      }
+    }
+  } else if (pointer?.version) {
     for (let from = 0; ; from += 5) {
       const { data, error } = await sr.from('scan_universe_chunks').select('idx,data').eq('version', pointer.version).order('idx').range(from, from + 4);
       if (error) throw new Error(`scan_universe_chunks: ${error.message}`);

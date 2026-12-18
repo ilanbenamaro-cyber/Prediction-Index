@@ -17,7 +17,8 @@
 
 import { operatorClients } from './operator-env.mjs';
 import { requestJson, HttpError } from '../lib/ingest/http.mjs';
-import { decodeUniverse } from '../lib/universe-codec.mjs';
+import { decodeUniverse, decodeCal } from '../lib/universe-codec.mjs';
+import { isMissingTable } from '../lib/edges-store.mjs';
 import { readAllPages } from '../lib/screener-format.mjs';
 import { readAggregates, readLatestBins, readBins, sampleFromRow } from '../lib/calibration-store.mjs';
 import { classifyProbe } from '../lib/verify-edges-checks.mjs';
@@ -81,9 +82,20 @@ const { data: ptr, error: pErr } = await c.from('scan_universe').select('version
 if (pErr) failures.push(`universe pointer: ${pErr.message}`);
 else if (ptr?.version) {
   try {
-    const rows = await readAllPages((from, to) => c.from('scan_universe_chunks').select('idx,data').eq('version', ptr.version).order('idx').range(from, to));
-    if (rows.length !== ptr.chunk_count) throw new Error(`${rows.length} chunks, pointer says ${ptr.chunk_count}`);
-    const dec = decodeUniverse({ chunks: rows.map((r) => r.data), sha256: ptr.sha256 });
+    // sharded layout (0030): the cal row for the universe (manifest) version; no table / no row -> the combined chunks' own cal
+    const calRow = await c.from('scan_universe_cal').select('version,sha256,data').eq('universe_version', ptr.version).maybeSingle();
+    if (calRow.error && !isMissingTable(calRow.error)) throw new Error(`scan_universe_cal: ${calRow.error.message}`);
+    let dec;
+    if (!calRow.error && calRow.data) {
+      dec = decodeCal(calRow.data);
+      notes.push(`universe cal from scan_universe_cal (cal ${calRow.data.version})`);
+    } else {
+      notes.push(calRow.error ? 'scan_universe_cal missing (0030 not applied): cal read from the chunks'
+        : 'no scan_universe_cal row for the live version: cal read from the chunks (combined layout)');
+      const rows = await readAllPages((from, to) => c.from('scan_universe_chunks').select('idx,data').eq('version', ptr.version).order('idx').range(from, to));
+      if (rows.length !== ptr.chunk_count) throw new Error(`${rows.length} chunks, pointer says ${ptr.chunk_count} (a sharded universe needs its cal row)`);
+      dec = decodeUniverse({ chunks: rows.map((r) => r.data), sha256: ptr.sha256 });
+    }
     take(checkUniverseCal(dec.cal ?? null, dec.cal ? await readBins(dec.cal.binsVersion, c) : null, dec.calSuppressed ?? null));
   } catch (e) { failures.push(`universe decode: ${e.message}`); }
 } else notes.push('no universe stored');

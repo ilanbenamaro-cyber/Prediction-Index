@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { canonicalJson } from '../core/edges/detect.js';
 import { walkBasket } from '../core/edges/book.js';
+import { encodeShardedUniverse } from '../lib/universe-codec.mjs';
 import {
   checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn,
   classifyProbe, classifyDeleteProbe, checkCount, summaryLine, expectedReason, buildStructureIndex,
@@ -96,6 +97,28 @@ test('stale / future / missing / bad-chunk-count / decode-throw universe -> fail
   assert.ok(f(ptr({ version: null })) > 0);
   assert.ok(f(ptr(), [chunks[0]]) > 0);
   assert.ok(f(ptr(), chunks, () => { throw new Error('sha256 mismatch'); }) > 0);
+});
+
+test('sharded universe (0030): real decode verifies the manifest and every piece; a corrupt or missing piece fails', () => {
+  const u = {
+    structures: Array.from({ length: 120 }, (_, i) => ({ family: 'exclusive', eventId: `e${i}`, legs: [{ yesToken: `y${i}`, noToken: `n${i}`, fee: 0 }] })),
+    feeSchedules: [{ feesEnabled: false }],
+  };
+  const enc = encodeShardedUniverse(u);
+  const pointer = { version: enc.version, sha256: enc.sha256, chunk_count: 65, gz_bytes: enc.gzBytes, events: 5, refreshed_at: min(10), manifest: enc.manifest };
+  const rows = enc.pieces.flatMap((p) => p.chunks.map((data, idx) => ({ version: p.version, idx, data })));
+  const ok = checkUniverse({ pointer, chunkRows: rows, nowMs: NOW, decode: okDecode });
+  assert.deepEqual(ok.failures, []);
+  assert.equal(ok.decoded.structures.length, 120);
+  assert.ok(ok.notes.some((n) => /manifest \+ 64 shards \+ fee piece sha verified/.test(n)));
+  const victim = enc.manifest.shards[0].version;
+  const corrupt = rows.map((r) => (r.version === victim ? { ...r, data: r.data.slice(0, 12) + (r.data[12] === 'A' ? 'B' : 'A') + r.data.slice(13) } : r));
+  assert.equal(checkUniverse({ pointer, chunkRows: corrupt, nowMs: NOW, decode: okDecode }).failures.length, 1);
+  assert.equal(checkUniverse({ pointer, chunkRows: rows.filter((r) => r.version !== enc.manifest.fee.version), nowMs: NOW, decode: okDecode }).failures.length, 1);
+  const forged = { ...pointer, manifest: { ...enc.manifest, fee: enc.manifest.shards[0] } };
+  assert.equal(checkUniverse({ pointer: forged, chunkRows: rows, nowMs: NOW, decode: okDecode }).failures.length, 1);
+  // stale still fails on the sharded path
+  assert.ok(checkUniverse({ pointer: { ...pointer, refreshed_at: min(46) }, chunkRows: rows, nowMs: NOW, decode: okDecode }).failures.length > 0);
 });
 
 test('edges_current: empty + fresh universe -> pass with note; stale -> fail', () => {
