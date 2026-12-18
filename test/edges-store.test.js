@@ -131,5 +131,5 @@ test('unchanged id carries logged_edge forward; resized re-logs; closed deleted'
 
 test('readCurrent returns { logged (diff fields only), firstSeenAt } from a projected select', async () => {
   const c = fakeDb({ edges_current: [{ id: 'a', edge: { x: 1 }, logged_edge: { id: 'a', shares: 3, x: 0, booksUsed: [[1]] }, first_seen_at: 't0' }] });
-  assert.deepEqual([...(await readCurrent(c))], [['a', { logged: { id: 'a', shares: 3 }, firstSeenAt: 't0' }]]);
+  assert.deepEqual([...(await readCurrent(c))], [['a', { logged: { id: 'a', shares: 3 }, firstSeenAt: 't0', absentScans: 0, gaps: 0 }]]);
 });

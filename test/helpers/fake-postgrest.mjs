@@ -1,8 +1,9 @@
 // test/helpers/fake-postgrest.mjs — in-memory supabase-js fake that honours the SELECT LIST like PostgREST does, so
 // projection tests see exactly the columns a query asked for. Subset in use by the stores: select (plain columns, `*`,
 // `alias:col->key`, `alias:col->>key`, `alias:col->N`, nested `alias:col->a->0->b`), eq / in / gt / gte / lt / order /
-// range / limit, insert (+ `.select(cols)` = return=representation), upsert (onConflict, ignoreDuplicates), delete,
-// maxRows cap (1,000), missing tables (PGRST205), rpc (opts.rpcs: name -> (T, args) => data; else PGRST202; .order / .range on array results).
+// range / limit, insert (+ `.select(cols)` = return=representation), upsert (onConflict, ignoreDuplicates), update,
+// delete, maxRows cap (1,000), missing tables (PGRST205), missing columns (opts.missingColumns: table -> [col]; a
+// select naming one -> 42703, an insert/upsert/update carrying one -> PGRST204, as PostgREST answers), rpc (opts.rpcs: name -> (T, args) => data; else PGRST202; .order / .range on array results).
 // Every response goes through JSON (like the wire); `log` records table, op, select list, filters and response bytes.
 
 const SERIALS = { edge_events: 'seq', calibration_events: 'seq', signal_scores: 'id' };
@@ -59,7 +60,7 @@ export function pathKeys(cols, col) {
   return items.filter((i) => i.path && i.col === col).map((i) => i.path.key);
 }
 
-export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {}, rpcs = {} } = {}) {
+export function fakeDb(seed = {}, { maxRows = 1000, missing = [], missingColumns = {}, hooks = {}, rpcs = {} } = {}) {
   const T = structuredClone(seed);
   const log = [];
   const serial = {};
@@ -71,6 +72,7 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {}, rp
       select(cols = '*') { if (q.op === 'select') q.cols = cols; else q.returning = cols; return b; },
       insert(rows) { q.op = 'insert'; q.rows = Array.isArray(rows) ? rows : [rows]; return b; },
       upsert(rows, opts) { q.op = 'upsert'; q.rows = Array.isArray(rows) ? rows : [rows]; q.opts = opts ?? {}; return b; },
+      update(patch) { q.op = 'update'; q.patch = patch; return b; },
       delete() { q.op = 'delete'; return b; },
       eq: (c, v) => f('eq', c, v, (r) => r[c] === v),
       in: (c, v) => f('in', c, v, (r) => v.includes(r[c])),
@@ -80,12 +82,28 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {}, rp
       order(c, o) { q.ord.push([c, o?.ascending !== false]); return b; },
       range(a, z) { q.rng = [a, z]; return b; },
       limit(n) { q.lim = n; return b; },
-      then(res, rej) { return Promise.resolve().then(run).then(res, rej); },
+      maybeSingle() { q.single = true; return b; },
+      then(res, rej) { return Promise.resolve().then(run).then(single).then(res, rej); },
     };
+    // .maybeSingle(): one row -> the object, none -> null, more -> PGRST116 (as PostgREST)
+    function single(r) {
+      if (!q.single || r.error || !Array.isArray(r.data)) return r;
+      if (r.data.length > 1) return { data: null, error: { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' } };
+      return { data: r.data[0] ?? null, error: null };
+    }
     function run() {
       const entry = { t, op: q.op, cols: q.cols, desc: q.desc, lim: q.lim, rng: q.rng, bytes: 0, rows: 0 };
       log.push(entry);
       if (missing.includes(t)) return { data: null, error: { code: 'PGRST205', message: `Could not find the table 'public.${t}'` } };
+      const gone = missingColumns[t] ?? [];
+      if (gone.length) {
+        const read = q.op === 'select' ? (parseSelect(q.cols) ?? []).map((i) => i.col) : [];
+        const sel = read.find((c) => gone.includes(c));
+        if (sel) return { data: null, error: { code: '42703', message: `column ${t}.${sel} does not exist` } };
+        const written = q.op === 'update' ? [q.patch] : (q.rows ?? []);
+        const w = gone.find((c) => written.some((r) => r && Object.prototype.hasOwnProperty.call(r, c)));
+        if (w) return { data: null, error: { code: 'PGRST204', message: `Could not find the '${w}' column of '${t}' in the schema cache` } };
+      }
       const hookErr = hooks[`${t}:${q.op}`]?.(T, q);
       if (hookErr) return { data: null, error: hookErr };
       const rows = tbl(t);
@@ -117,6 +135,10 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {}, rp
       }
       if (q.op === 'delete') {
         T[t] = rows.filter((r) => !q.filters.every((fn) => fn(r)));
+        return { data: null, error: null };
+      }
+      if (q.op === 'update') {
+        for (let i = 0; i < rows.length; i++) if (q.filters.every((fn) => fn(rows[i]))) rows[i] = { ...rows[i], ...structuredClone(q.patch) };
         return { data: null, error: null };
       }
       let d = rows.filter((r) => q.filters.every((fn) => fn(r)));

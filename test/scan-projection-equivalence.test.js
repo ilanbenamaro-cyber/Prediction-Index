@@ -2,11 +2,16 @@
 // the old full read wrote. Old code = test/fixtures/legacy/signal-log-store.legacy.mjs (verbatim origin/main), new =
 // lib/signal-log-store.mjs; both run over the same fake PostgREST tables, many scan rounds, edges and calibration.
 // Also pins the projections: the new reads never select a whole payload/logged column except the targeted .in() fetch.
+// Since 0028 (close grace) the new store runs here WITHOUT the grace columns (missingColumns): that degraded mode must
+// stay byte-identical to the legacy writer (grace 0); the grace behaviour itself is test/scan-close-grace.test.js.
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDb, wholeColumns, pathKeys } from './helpers/fake-postgrest.mjs';
 import { makeSignalLogStore as legacyStore } from './fixtures/legacy/signal-log-store.legacy.mjs';
 import { makeSignalLogStore, LOGGED_DIFF_FIELDS } from '../lib/signal-log-store.mjs';
+
+const NO_GRACE = (table) => ({ missingColumns: { [table]: ['absent_scans', 'gaps'] } });
+const quiet = () => {};
 import { diffEdges } from '../lib/edges-diff.mjs';
 import { diffCalibration } from '../lib/scan-run.mjs';
 import { readCurrent as edgesReadCurrent } from '../lib/edges-store.mjs';
@@ -90,9 +95,9 @@ async function runRounds({ cfg, kind, rounds, seed, seedRows = [] }) {
   mock.timers.enable({ apis: ['Date'], now: t0 });
   try {
     const A = fakeDb({ [cfg.current]: seedRows, [cfg.events]: [], [cfg.anchors]: [] });
-    const B = fakeDb({ [cfg.current]: seedRows, [cfg.events]: [], [cfg.anchors]: [] });
+    const B = fakeDb({ [cfg.current]: seedRows, [cfg.events]: [], [cfg.anchors]: [] }, NO_GRACE(cfg.current));
     const oldS = legacyStore({ client: A, ...cfg });
-    const newS = makeSignalLogStore({ client: B, ...cfg });
+    const newS = makeSignalLogStore({ client: B, ...cfg, log: quiet });
     const pool = Array.from({ length: 40 }, (_, i) => hex(0xabc000 + i));
     let next = new Map(seedRows.map((r) => [r.id, r[cfg.payloadCol]]));
     const totals = { opened: 0, resized: 0, closed: 0, oldBytes: 0, newBytes: 0 };
@@ -106,7 +111,9 @@ async function runRounds({ cfg, kind, rounds, seed, seedRows = [] }) {
       const nA0 = A.log.length, nB0 = B.log.length;
 
       const prevA = await oldS.readCurrent();
+      prevA.graceColumns = false; // the legacy store predates 0028
       const prevB = await newS.readCurrent();
+      assert.equal(prevB.graceColumns, false);
       const dA = kind === 'edge' ? { diff: diffEdges(prevA, next) } : diffCalibration(prevA, next, liveBins);
       const dB = kind === 'edge' ? { diff: diffEdges(prevB, next) } : diffCalibration(prevB, next, liveBins);
       // the diff decisions are identical: same ids opened / resized / closed, same close reasons
@@ -153,7 +160,7 @@ test('a stored baseline missing diff fields (older payload shape) diffs the same
   const seed = { edges_current: [{ id: p.id, edge: p, logged_edge: oldShape, first_seen_at: iso, updated_at: iso }] };
   const next = new Map([[p.id, { ...p, netPerShare: 0.03, tradable: false }]]);
   const dOld = diffEdges(await legacyStore({ client: fakeDb(seed), ...EDGE_CFG }).readCurrent(), next);
-  const dNew = diffEdges(await makeSignalLogStore({ client: fakeDb(seed), ...EDGE_CFG }).readCurrent(), next);
+  const dNew = diffEdges(await makeSignalLogStore({ client: fakeDb(seed, NO_GRACE('edges_current')), ...EDGE_CFG, log: quiet }).readCurrent(), next);
   assert.equal(dOld.resized.length, 0);
   assert.deepEqual(dNew, dOld);
   // and the same over scan rounds starting from that row
@@ -167,7 +174,8 @@ test('projection pin: readCurrent reads id, first_seen_at + logged diff fields o
   const targeted = selects.filter((l) => l.desc.some((d) => d[0] === 'in'));
   assert.ok(light.length >= 12 && targeted.length > 0);
   for (const l of light) {
-    assert.deepEqual(wholeColumns(l.cols), ['id', 'first_seen_at'], l.cols);
+    // the first attempt also names 0028's grace columns (refused here: missingColumns), the retry does not
+    assert.deepEqual(wholeColumns(l.cols).filter((c) => c !== 'absent_scans' && c !== 'gaps'), ['id', 'first_seen_at'], l.cols);
     assert.deepEqual(pathKeys(l.cols, 'logged_signal').sort(), [...LOGGED_DIFF_FIELDS].sort());
     assert.deepEqual(pathKeys(l.cols, 'signal'), []);
     assert.doesNotMatch(l.cols, /booksUsed|books\b/);
@@ -198,8 +206,8 @@ test('store wrappers: edges readCurrent / readCalCurrent return { logged, firstS
     edges_current: [{ id: 'a', edge: { id: 'a', shares: 9, booksUsed: [[1]] }, logged_edge: { id: 'a', shares: 8, netPerShare: 0.01, booksUsed: [[1]] }, first_seen_at: 't0', updated_at: 't1' }],
     calibration_current: [{ id: 's', signal: { id: 's' }, logged_signal: { id: 's', binsVersion: 'bv1', binKey: 'k', shares: 3 }, first_seen_at: 't2', updated_at: 't3' }],
   });
-  assert.deepEqual([...(await edgesReadCurrent(c))], [['a', { logged: { id: 'a', shares: 8, netPerShare: 0.01 }, firstSeenAt: 't0' }]]);
-  assert.deepEqual([...(await readCalCurrent(c))], [['s', { logged: { id: 's', binsVersion: 'bv1', binKey: 'k', shares: 3 }, firstSeenAt: 't2' }]]);
+  assert.deepEqual([...(await edgesReadCurrent(c))], [['a', { logged: { id: 'a', shares: 8, netPerShare: 0.01 }, firstSeenAt: 't0', absentScans: 0, gaps: 0 }]]);
+  assert.deepEqual([...(await readCalCurrent(c))], [['s', { logged: { id: 's', binsVersion: 'bv1', binKey: 'k', shares: 3 }, firstSeenAt: 't2', absentScans: 0, gaps: 0 }]]);
 });
 
 test('a closed id that vanished from the current table mid-scan throws BEFORE any write', async () => {
