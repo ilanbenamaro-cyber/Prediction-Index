@@ -269,3 +269,7 @@ test('R16 does not run on dev', () => {
   assert.equal(only(evaluatePlausibility(world({ env: 'dev', ...cal(200, 200) })), 'R16').length, 0);
   assert.equal(only(evaluatePlausibility(world({ env: 'dev', calibration: undefined })), 'R16').length, 0);
 });
+
+test('R1 heartbeat equals the hosted snapshot stale threshold (17 h): a 16 h gap between 02:00 and 18:00 runs is not RED', () => {
+  assert.equal(T.HEARTBEAT_H, 17);
+});
