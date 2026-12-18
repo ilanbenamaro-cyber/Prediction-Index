@@ -10,8 +10,7 @@ function pickChartThresholds(markets) {
   if (!Array.isArray(markets) || markets.length === 0) return [];
   const chosen = [];
   for (const target of [0.75, 0.5, 0.25]) {
-    const m = markets.reduce((best, x) =>
-      (x.prob != null && Math.abs(x.prob - target) < Math.abs((best?.prob ?? Infinity) - target)) ? x : best, null);
+    const m = markets.reduce((best, x) => (x.prob != null && Math.abs(x.prob - target) < Math.abs((best?.prob ?? Infinity) - target) ? x : best), null);
     if (m && !chosen.includes(m.threshold)) chosen.push(m.threshold);
   }
   return chosen.sort((a, b) => b - a);
@@ -33,11 +32,13 @@ export function deriveChartSeries(history) {
   if (!isLadder) return null;
   const latestMarkets = rows[rows.length - 1].record?.snapshot?.derived?.markets ?? [];
   const thresholds = pickChartThresholds(latestMarkets);
-  const probLines = thresholds.map((t) => ({
-    key: `p-${t}`,
-    threshold: t,
-    points: rows.map((r) => ({ date: r.snapshot_date, value: ladderProbAt(r.record, t) })).filter((p) => p.value != null),
-  })).filter((l) => l.points.length >= 1);
+  const probLines = thresholds
+    .map((t) => ({
+      key: `p-${t}`,
+      threshold: t,
+      points: rows.map((r) => ({ date: r.snapshot_date, value: ladderProbAt(r.record, t) })).filter((p) => p.value != null),
+    }))
+    .filter((l) => l.points.length >= 1);
   const medianPts = rows.map((r) => ({ date: r.snapshot_date, value: r.implied_median ?? null })).filter((p) => p.value != null);
   const meanPts = rows.map((r) => ({ date: r.snapshot_date, value: r.implied_mean ?? null })).filter((p) => p.value != null);
   const valueLines = [];
@@ -72,20 +73,25 @@ export function deriveCategoricalSeries(history) {
   if (rows[rows.length - 1].kind !== 'categorical') return null;
   // Guarded rows (5.6) carry raw_probability with `probability` suppressed — the chart plots
   // whichever the segment's mode provides (the segment is mode-homogeneous by construction).
-  const val = (o) => (o?.probability ?? o?.raw_probability ?? null);
+  const val = (o) => o?.probability ?? o?.raw_probability ?? null;
   const latest = rows[rows.length - 1].record?.snapshot?.derived?.outcomes ?? [];
-  const top = latest.filter((o) => o?.label && val(o) != null)
+  const top = latest
+    .filter((o) => o?.label && val(o) != null)
     .sort((a, b) => val(b) - val(a))
     .slice(0, 4);
   if (top.length === 0) return null;
-  const probLines = top.map((o) => ({
-    key: `o-${o.label}`,
-    label: o.label,
-    points: rows.map((r) => {
-      const hit = (r.record?.snapshot?.derived?.outcomes ?? []).find((x) => x?.label === o.label);
-      return hit && val(hit) != null ? { date: r.snapshot_date, value: val(hit) } : null;
-    }).filter(Boolean),
-  })).filter((l) => l.points.length >= 1);
+  const probLines = top
+    .map((o) => ({
+      key: `o-${o.label}`,
+      label: o.label,
+      points: rows
+        .map((r) => {
+          const hit = (r.record?.snapshot?.derived?.outcomes ?? []).find((x) => x?.label === o.label);
+          return hit && val(hit) != null ? { date: r.snapshot_date, value: val(hit) } : null;
+        })
+        .filter(Boolean),
+    }))
+    .filter((l) => l.points.length >= 1);
   if (probLines.length === 0) return null;
   const lowDays = rows.filter((r) => r.confidence_tier === 'low').map((r) => r.snapshot_date);
   return { dual: false, probLines, valueLines: [], lowDays };
@@ -96,8 +102,7 @@ export function deriveCategoricalSeries(history) {
  *  same "bracket the action" idea as pickChartThresholds. null on an empty/missing side. */
 function pickTouchLevel(series) {
   if (!Array.isArray(series) || series.length === 0) return null;
-  const best = series.reduce((acc, p) =>
-    (p?.prob != null && Math.abs(p.prob - 0.5) < Math.abs((acc?.prob ?? Infinity) - 0.5)) ? p : acc, null);
+  const best = series.reduce((acc, p) => (p?.prob != null && Math.abs(p.prob - 0.5) < Math.abs((acc?.prob ?? Infinity) - 0.5) ? p : acc), null);
   return best?.level ?? null;
 }
 
@@ -122,10 +127,12 @@ export function deriveTouchSeries(history, { unit = '' } = {}) {
   const mkLine = (side, seriesKey) => {
     const level = pickTouchLevel(latest[seriesKey]);
     if (level == null) return null;
-    const points = rows.map((r) => {
-      const hit = (r.record?.snapshot?.derived?.[seriesKey] ?? []).find((p) => p?.level === level);
-      return hit && hit.prob != null ? { date: r.snapshot_date, value: hit.prob } : null;
-    }).filter(Boolean);
+    const points = rows
+      .map((r) => {
+        const hit = (r.record?.snapshot?.derived?.[seriesKey] ?? []).find((p) => p?.level === level);
+        return hit && hit.prob != null ? { date: r.snapshot_date, value: hit.prob } : null;
+      })
+      .filter(Boolean);
     if (points.length === 0) return null;
     const label = side === 'high' ? `P(touch ≥ ${pfx}${level}${unit})` : `P(touch ≤ ${pfx}${level}${unit})`;
     return { key: side, label, threshold: level, points };

@@ -4,9 +4,21 @@ import type { HistoryUI } from '../components/zones/TrendHistory';
 import type { Membership } from '../components/zones/AddToWatchlist';
 
 export type ChartKind = 'binary' | 'categorical' | 'deadline_cdf' | 'directional_touch' | 'ladder';
-export interface NarrativeBits { change7: number | null; change30: number | null; bandDirection: 'narrowing' | 'widening' | 'steady' | null }
-export interface VisibleRow { market_id: string; scope: string; org_id: string | null }
-export interface WatchState { orgs: { id: string; name: string }[]; membership: Membership; key: string }
+export interface NarrativeBits {
+  change7: number | null;
+  change30: number | null;
+  bandDirection: 'narrowing' | 'widening' | 'steady' | null;
+}
+export interface VisibleRow {
+  market_id: string;
+  scope: string;
+  org_id: string | null;
+}
+export interface WatchState {
+  orgs: { id: string; name: string }[];
+  membership: Membership;
+  key: string;
+}
 export interface DetailDeps {
   serve: (id: string) => Promise<{ status: number; body: ServeBody }>;
   readHistoryLean: (id: string, days: number, kind: ChartKind) => Promise<unknown[]>;
@@ -21,8 +33,15 @@ export type DetailResult =
   | { ok: false; status: number; errorRef: string; message?: undefined }
   | { ok: false; status: number; message: string; errorRef?: undefined }
   | {
-      ok: true; record: MarketRecord; envelope: ServeBody; hist: HistoryUI; deltas: ThresholdDelta[]; movers: BiggestMoves;
-      narrativeBits: NarrativeBits; legMovement: LegMovement | null; timingEdges: { id: string; legIds: string[] }[];
+      ok: true;
+      record: MarketRecord;
+      envelope: ServeBody;
+      hist: HistoryUI;
+      deltas: ThresholdDelta[];
+      movers: BiggestMoves;
+      narrativeBits: NarrativeBits;
+      legMovement: LegMovement | null;
+      timingEdges: { id: string; legIds: string[] }[];
       watch: WatchState | null;
     };
 

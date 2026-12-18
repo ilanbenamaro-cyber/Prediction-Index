@@ -24,26 +24,52 @@ const ONE_SIDED = loadFixture('one-sided-live-2026-12');
 
 function binaryRecord() {
   const live = {
-    fetched_at: '2026-12-17T14:47:00Z', endpoints: ['g'],
+    fetched_at: '2026-12-17T14:47:00Z',
+    endpoints: ['g'],
     raw_inputs: [
       { token_id: 'y', threshold: 1, midpoint: '0.004', best_bid: '0.003', best_ask: '0.005', volume: 125000 },
       { token_id: 'n', threshold: 0, midpoint: '0.996', best_bid: '0.995', best_ask: '0.997', volume: 125000 },
     ],
-    raw_sha256: 'a'.repeat(64), probability: 0.004, probability_no: 0.996, total_volume: 250000,
-    yes_best_bid: 0.003, yes_best_ask: 0.005, midpoint_fallback: null, liquidity: null,
-    title: 'Will X happen before 2027?', end_date: '2026-12-31T23:59:00Z',
+    raw_sha256: 'a'.repeat(64),
+    probability: 0.004,
+    probability_no: 0.996,
+    total_volume: 250000,
+    yes_best_bid: 0.003,
+    yes_best_ask: 0.005,
+    midpoint_fallback: null,
+    liquidity: null,
+    title: 'Will X happen before 2027?',
+    end_date: '2026-12-31T23:59:00Z',
   };
-  const config = { id: 'bin', name: 'Will X happen before 2027?', kind: 'binary', platform: 'polymarket', market_url: 'https://polymarket.com/event/bin', resolves: '2026-12-31' };
+  const config = {
+    id: 'bin',
+    name: 'Will X happen before 2027?',
+    kind: 'binary',
+    platform: 'polymarket',
+    market_url: 'https://polymarket.com/event/bin',
+    resolves: '2026-12-31',
+  };
   return buildBinaryRecord(live, '1.0.0', config, { state: 'OPEN' });
 }
 
 function touchRecord() {
   const live = {
-    fetched_at: '2026-12-17T14:47:00Z', endpoints: [], raw_inputs: [], raw_sha256: 'b'.repeat(64),
-    high_series: [{ level: 80, prob: 0.9 }, { level: 90, prob: 0.4 }, { level: 100, prob: 0.1 }],
-    low_series: [{ level: 60, prob: 0.1 }, { level: 70, prob: 0.6 }],
+    fetched_at: '2026-12-17T14:47:00Z',
+    endpoints: [],
+    raw_inputs: [],
+    raw_sha256: 'b'.repeat(64),
+    high_series: [
+      { level: 80, prob: 0.9 },
+      { level: 90, prob: 0.4 },
+      { level: 100, prob: 0.1 },
+    ],
+    low_series: [
+      { level: 60, prob: 0.1 },
+      { level: 70, prob: 0.6 },
+    ],
     implied_range: { low: 68, high: 92, confidence: 0.5 },
-    unit: '', total_volume: 1_234_567,
+    unit: '',
+    total_volume: 1_234_567,
   };
   const config = { id: 'wti', name: 'WTI hit', platform: 'polymarket', market_url: 'https://polymarket.com/event/wti', resolves: '2027-01-31' };
   return buildTouchRecord(live, '1.7.1', config, { state: 'OPEN' });
@@ -60,9 +86,15 @@ const CASES = [
 ];
 
 const row = (rec, date) => ({
-  snapshot_date: date, snapshot_hour: 18, source: 'cron', kind: rec.snapshot.derived.kind ?? 'threshold_ladder',
-  implied_median: rec.snapshot.derived.implied_median ?? null, implied_mean: rec.snapshot.derived.implied_mean ?? null,
-  probability: rec.snapshot.derived.probability ?? null, confidence_tier: 'medium', record: rec,
+  snapshot_date: date,
+  snapshot_hour: 18,
+  source: 'cron',
+  kind: rec.snapshot.derived.kind ?? 'threshold_ladder',
+  implied_median: rec.snapshot.derived.implied_median ?? null,
+  implied_mean: rec.snapshot.derived.implied_mean ?? null,
+  probability: rec.snapshot.derived.probability ?? null,
+  confidence_tier: 'medium',
+  record: rec,
 });
 const HIST_STATES = {
   'no history': () => [[], {}],
@@ -80,11 +112,18 @@ for (const [name, make, kind] of CASES) {
     for (const [state, h] of Object.entries(HIST_STATES)) {
       const [rows, o] = h(rec);
       const hist = buildHistory(rows, rec, o);
-      const html = renderToStaticMarkup(createElement(MarketDetailView, {
-        record: rec, envelope: { market_id: rec.asset?.id ?? 'm', lifecycle_state: 'OPEN' }, hist,
-        deltas: [], movers: { kind: 'ladder', movers: [], period: '30d' }, narrativeBits: narrativeBitsOf(rows, hist),
-        legMovement: null, timingEdges: [],
-      }));
+      const html = renderToStaticMarkup(
+        createElement(MarketDetailView, {
+          record: rec,
+          envelope: { market_id: rec.asset?.id ?? 'm', lifecycle_state: 'OPEN' },
+          hist,
+          deltas: [],
+          movers: { kind: 'ladder', movers: [], period: '30d' },
+          narrativeBits: narrativeBitsOf(rows, hist),
+          legMovement: null,
+          timingEdges: [],
+        }),
+      );
       assert.ok(html.length > 500, `${name} / ${state}: rendered something`);
       for (const bad of BAD) {
         const i = html.indexOf(bad);
@@ -99,8 +138,15 @@ for (const [name, make, kind] of CASES) {
 test('binary hero: a 0.4% market reads "<1%", never "0%" (VX P2-10)', () => {
   const rec = binaryRecord();
   const hist = buildHistory([], rec);
-  const html = renderToStaticMarkup(createElement(MarketDetailView, {
-    record: rec, envelope: { market_id: 'bin', lifecycle_state: 'OPEN' }, hist, deltas: [], movers: { movers: [] }, narrativeBits: {},
-  }));
+  const html = renderToStaticMarkup(
+    createElement(MarketDetailView, {
+      record: rec,
+      envelope: { market_id: 'bin', lifecycle_state: 'OPEN' },
+      hist,
+      deltas: [],
+      movers: { movers: [] },
+      narrativeBits: {},
+    }),
+  );
   assert.match(html, /data-field="probability">&lt;1%</);
 });
