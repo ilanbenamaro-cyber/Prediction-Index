@@ -139,7 +139,7 @@ function buildBinaryNarrative(name, probability, confidence) {
  *   live: { fetched_at, endpoints, raw_inputs, raw_sha256, probability, probability_no,
  *           total_volume, yes_best_bid, yes_best_ask, midpoint_fallback }
  */
-export function buildBinaryRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined) {
+export function buildBinaryRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildBinaryRecord: a MarketConfig is required');
 
   const confidence = scoreBinaryConfidence({
@@ -160,7 +160,7 @@ export function buildBinaryRecord(live, methodologyVersion, config, lifecycle = 
     total_volume: live.total_volume ?? 0,
     confidence,
     narrative: buildBinaryNarrative(config.name, live.probability, confidence),
-    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
   };
   if (live.liquidity) derived.liquidity = live.liquidity; // Increment 1: windowed volume, omit-when-absent
 

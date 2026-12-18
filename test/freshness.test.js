@@ -6,7 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildFreshness, ageLabel, STALENESS_THRESHOLD_HOURS, SCHEDULE } from '../core/freshness.js';
+import { buildFreshness, ageLabel, STALENESS_THRESHOLD_HOURS, SCHEDULE, V1_ACTIONS, hostedScheduleFromCrons, parseDailyCrons } from '../core/freshness.js';
+import { HOSTED_VERCEL } from '../lib/freshness-schedule.mjs';
 
 const AS_OF = '2026-06-08T14:00:00.000Z';
 const hoursAfter = (h) => new Date(Date.parse(AS_OF) + h * 3_600_000).toISOString();
@@ -87,4 +88,32 @@ test('ageLabel formats hours/days/just-now', () => {
   assert.equal(ageLabel(25), '1d 1h ago');
   assert.equal(ageLabel(48), '2d ago');
   assert.equal(ageLabel(null), 'just now');
+});
+
+// ---- schedule as an input (v1 vs hosted pipelines) -------------------------------------------
+test('default schedule is V1_ACTIONS: the v1 strings are unchanged (SpaceX parity depends on it)', () => {
+  const f = buildFreshness(AS_OF);
+  assert.deepEqual(f, buildFreshness(AS_OF, null, undefined, null, V1_ACTIONS));
+  assert.equal(f.expected_cadence, 'every 2h, 12:00–00:00 UTC (overnight pause 00:00–12:00 UTC), incl. weekends');
+  assert.equal(f.policy, 'Considered stale 17h after as_of (= max scheduled gap 12h overnight pause + 2h one missed run + 3h queue jitter). Live age = now − as_of; stale = now > stale_after.');
+});
+
+test('HOSTED_VERCEL changes only string values: same key set, same 17h threshold', () => {
+  const v1 = buildFreshness(AS_OF, null, undefined, { state: 'RESOLVED' });
+  const h = buildFreshness(AS_OF, null, undefined, { state: 'RESOLVED' }, HOSTED_VERCEL);
+  assert.deepEqual(Object.keys(h), Object.keys(v1));
+  assert.equal(h.staleness_threshold_hours, 17);
+  assert.equal(h.stale_after, v1.stale_after);
+  assert.notEqual(h.policy, v1.policy);
+  assert.match(h.policy, /02:00 and 18:00 UTC/);
+});
+
+test('hostedScheduleFromCrons derives gap + 1h jitter; parseDailyCrons rejects formats it cannot reason about', () => {
+  assert.equal(hostedScheduleFromCrons(['0 2 * * *', '0 18 * * *']).threshold_hours, 17);
+  assert.equal(hostedScheduleFromCrons(['0 0,12 * * *']).threshold_hours, 13);
+  assert.equal(hostedScheduleFromCrons(['30 6 * * *']).threshold_hours, 25);
+  assert.throws(() => parseDailyCrons(['0 */6 * * *']));
+  assert.throws(() => parseDailyCrons(['0 2-4 * * *']));
+  assert.throws(() => parseDailyCrons(['0 2 * * 1-5']));
+  assert.throws(() => parseDailyCrons([]));
 });

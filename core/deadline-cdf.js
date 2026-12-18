@@ -33,7 +33,7 @@ function buildTimingNarrative(timing) {
   return from == null ? `Markets put the median before ${fmtDay(to)}.` : `Markets put the median between ${fmtDay(from)} and ${fmtDay(to)}.`;
 }
 
-export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecycle = null, proof, freshnessThresholdHours = undefined) {
+export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecycle = null, proof, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildDeadlineCdfRecord: a MarketConfig is required');
   if (!proof) throw new Error('buildDeadlineCdfRecord: a Proof is required');
 
@@ -100,7 +100,7 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     total_volume: live.total_volume ?? 0,
     confidence,
     narrative: buildTimingNarrative(timing),
-    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
   };
   if (live.liquidity) derived.liquidity = live.liquidity;
 

@@ -369,7 +369,7 @@ function buildGuardedNarrative(verdict, headline, sum, confidence) {
  *   live: { fetched_at, endpoints, raw_inputs, raw_sha256, outcomes[{label,prob,volume,
  *           midpoint_source}], total_volume, title, end_date, status, midpoint_fallback }
  */
-export function buildCategoricalRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined) {
+export function buildCategoricalRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildCategoricalRecord: a MarketConfig is required');
 
   // ── 5.6 EXCLUSIVITY GUARD: classify BEFORE any normalization ──
@@ -401,7 +401,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
       total_volume: live.total_volume ?? 0,
       confidence,
       narrative: buildCategoricalNarrative(dominant, entropy, confidence),
-      freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+      freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
     };
   } else {
     // ── guarded board: RAW probabilities only; every PMF derivation SUPPRESSED
@@ -439,7 +439,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
       total_volume: live.total_volume ?? 0,
       confidence,
       narrative: buildGuardedNarrative(exclusivity.verdict, headline, exclusivity.basis.filtered_sum, confidence),
-      freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+      freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
     };
   }
   if (live.liquidity) derived.liquidity = live.liquidity; // Increment 1: windowed volume, omit-when-absent

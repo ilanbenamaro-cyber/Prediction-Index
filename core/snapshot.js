@@ -153,7 +153,7 @@ export function buildDerived({ markets, rawInputs = null, anomalies = null, conf
  *   live: { fetched_at, endpoints, raw_inputs, raw_sha256, markets }
  *   anomalies: { stale, closedCount, liquidityDrop } (from orchestration)
  */
-export function buildSnapshotRecord(live, methodologyVersion, anomalies = null, config = null, lifecycle = null, freshnessThresholdHours = undefined) {
+export function buildSnapshotRecord(live, methodologyVersion, anomalies = null, config = null, lifecycle = null, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildSnapshotRecord: a MarketConfig is required (no silent SpaceX defaults)');
   const derived = buildDerived({
     markets: live.markets,
@@ -172,7 +172,7 @@ export function buildSnapshotRecord(live, methodologyVersion, anomalies = null, 
   // after any cron/view — the cache-recompute horizon is NOT the trust-staleness
   // horizon (see core/freshness.js). A non-OPEN market is FINAL, not stale —
   // freshness records that so consumers don't show STALE.
-  derived.freshness = buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle);
+  derived.freshness = buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule);
   const asset = config
     ? { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves }
     : { ...ASSET };

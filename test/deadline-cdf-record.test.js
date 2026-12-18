@@ -44,15 +44,18 @@ const proofFor = (n = 4, extra = {}) => ({
 });
 const build = (live, proof = proofFor()) => buildDeadlineCdfRecord(live, '1.15.0', CONFIG, { state: 'OPEN' }, proof);
 
-test('record passes validateRecord and carries schema 2.2.0 / methodology 1.15.0', () => {
+test('record passes validateRecord and carries schema 2.2.0 / deadline_cdf since methodology 1.15.0', () => {
   const rec = build(liveFixture());
   assert.doesNotThrow(() => validateRecord(rec));
   assert.equal(rec.schema_version, '2.2.0');
   assert.equal(SCHEMA_VERSION, '2.2.0');
-  assert.equal(methodology.version, '1.15.0');
-  assert.equal(methodology.changelog[0].version, '1.15.0');
-  assert.match(methodology.changelog[0].change, /deadline_cdf/);
-  assert.deepEqual(published, methodology); // frozen v1 archive copy (test/fixtures) is identical at 1.15.0
+  const dl = methodology.changelog.find((c) => c.version === '1.15.0');
+  assert.ok(dl, 'methodology changelog keeps the 1.15.0 entry');
+  assert.match(dl.change, /deadline_cdf/);
+  // The frozen v1 archive copy (test/fixtures, = docs/api/v1/methodology.json) was published at 1.15.0;
+  // it is an archive, no longer kept in sync with core/methodology.json.
+  assert.equal(published.version, '1.15.0');
+  assert.deepEqual(published.changelog[0], dl);
   const d = rec.snapshot.derived;
   assert.equal(d.kind, 'deadline_cdf');
   assert.equal(d.windows.length, 5);

@@ -1,5 +1,8 @@
-// test/schedule-coupling.test.js — mechanically couples the CI snapshot cron to
-// the staleness-threshold derivation in core/freshness.js. Audit P0-1: the old
+// test/schedule-coupling.test.js — mechanically couples BOTH snapshot pipelines' crons to
+// the staleness-threshold derivations in core/freshness.js:
+//   - V1_ACTIONS (SCHEDULE) ↔ .github/workflows/update.yml (the retired v1 cron that produced
+//     the SpaceX v1 record; its strings stay byte-identical for parity), and
+//   - HOSTED_VERCEL (lib/freshness-schedule.mjs) ↔ vercel.json's `/api/snapshot` crons. Audit P0-1: the old
 // 50h threshold carried a correct, well-written comment about the daily cadence —
 // and desynced anyway the moment the schedule changed. Comments don't couple;
 // this test does: it re-derives the snapshot gap profile from the ACTUAL cron in
@@ -15,7 +18,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCHEDULE } from '../core/freshness.js';
+import { SCHEDULE, V1_ACTIONS } from '../core/freshness.js';
+import { HOSTED_VERCEL, HOSTED_SNAPSHOT_CRONS } from '../lib/freshness-schedule.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const yml = readFileSync(join(ROOT, '.github/workflows/update.yml'), 'utf8');
@@ -77,4 +81,45 @@ test('email crons remain weekday-gated and are excluded from the gap profile', (
   const crons = cronLines(yml);
   const weekday = crons.filter((c) => c.split(/\s+/)[4] === '1-5');
   assert.equal(weekday.length, 2, 'expected the two weekday email crons');
+});
+
+// ---- HOSTED pipeline: vercel.json `/api/snapshot` crons ↔ HOSTED_VERCEL ----------------------
+// Re-derived here from the raw file with this test's own parser (not core's), so a change to the
+// crons OR to core's derivation fails loudly. No cron literal is duplicated: vercel.json is the source.
+const vercel = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
+const hostedCrons = vercel.crons.filter((c) => c.path === '/api/snapshot').map((c) => c.schedule);
+
+function hostedFiringsUTC(crons) {
+  const out = [];
+  for (const c of crons) {
+    const [min, hour, dom, mon, dow] = c.split(/\s+/);
+    assert.ok(dom === '*' && mon === '*' && dow === '*', `hosted snapshot cron must be daily: "${c}"`);
+    assert.match(min, /^\d+$/, `hosted snapshot cron minute must be a literal: "${c}"`);
+    assert.match(hour, /^\d+(,\d+)*$/, `hosted snapshot cron hour must be an explicit list: "${c}"`);
+    for (const h of hour.split(',').map(Number)) out.push(h * 60 + Number(min));
+  }
+  return out.sort((a, b) => a - b);
+}
+
+test('vercel.json /api/snapshot crons produce the HOSTED_VERCEL gap profile and 17h threshold', () => {
+  assert.ok(hostedCrons.length >= 1, 'no /api/snapshot cron in vercel.json');
+  assert.deepEqual([...HOSTED_SNAPSHOT_CRONS], hostedCrons, 'lib reads exactly the vercel.json snapshot crons');
+  const f = hostedFiringsUTC(hostedCrons);
+  const gaps = f.slice(1).map((m, i) => m - f[i]);
+  gaps.push(24 * 60 - f[f.length - 1] + f[0]);
+  const maxGapH = Math.max(...gaps) / 60;
+  assert.equal(HOSTED_VERCEL.MAX_EXPECTED_GAP_H, maxGapH, 're-derive HOSTED_VERCEL: max gap moved');
+  assert.equal(HOSTED_VERCEL.threshold_hours, maxGapH + HOSTED_VERCEL.JITTER_MARGIN_H);
+  // Today: 02:00 + 18:00 UTC → 16h max gap + 1h jitter = the same 17h as the v1 threshold.
+  assert.equal(HOSTED_VERCEL.threshold_hours, 17);
+  assert.equal(HOSTED_VERCEL.threshold_hours, V1_ACTIONS.threshold_hours);
+});
+
+test('HOSTED_VERCEL cadence + policy text name the real vercel.json firing times', () => {
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  for (const t of hostedFiringsUTC(hostedCrons).map(hhmm)) {
+    assert.ok(HOSTED_VERCEL.expected_cadence.includes(t), `expected_cadence must name ${t}`);
+    assert.ok(HOSTED_VERCEL.policy(17).includes(t), `policy must name ${t}`);
+  }
+  assert.doesNotMatch(HOSTED_VERCEL.policy(17), /overnight pause|every 2h/);
 });

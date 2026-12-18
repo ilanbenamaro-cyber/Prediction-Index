@@ -1,5 +1,5 @@
 {
-  "version": "1.15.0",
+  "version": "1.16.0",
   "asset": "spacex-ipo-market-cap",
   "summary": "Derived valuation metrics from Polymarket 'closing market cap above $X' YES prices. Each 'above $X' market is a separate order book, so raw midpoints are arbitrage-adjusted (volume-weighted isotonic regression) into a monotone CDF before any metric is computed. Raw values are preserved alongside the adjusted ones. Two output tiers are kept strictly separate: TIER 1 (derived.market) are pure market transforms with no assumptions; TIER 2 (derived.scenarios) require external inputs and each carries a sourced, dated, ranged assumption (see assumptions.json). A scenario with no usable assumption renders 'input_required', never a fabricated number.",
   "metrics": {
@@ -171,15 +171,20 @@
       "sensitivity_note": "Accuracy is independently proven by scripts/verify-accuracy.js: dual-source fetch twice, cross-source agreement (±1pt), drift quantification, published-vs-live reconciliation (±2pt + drift) with a separate freshness verdict, and isotonic-validity of the live curve. Report-only; tolerances documented, not tuned to pass."
     },
     "freshness": {
-      "method": "TIER 1. derived.freshness is a pure function of the snapshot's own fetched_at plus one documented constant (no external input): { as_of, staleness_threshold_hours, stale_after = as_of + threshold, expected_cadence, policy }. The published record carries POLICY ONLY — no frozen age/stale flag, since age is a read-time quantity. Consumers (the dashboard and note) evaluate staleness with a single comparison, now > stale_after, and display an as-of age + stale badge. core/freshness.js is the single source of the policy.",
+      "method": "TIER 1. derived.freshness is a pure function of the snapshot's own fetched_at plus the documented schedule of the pipeline that produced it (no external input): { as_of, staleness_threshold_hours, stale_after = as_of + threshold, expected_cadence, policy }. The published record carries POLICY ONLY — no frozen age/stale flag, since age is a read-time quantity. Consumers (the dashboard and note) evaluate staleness with a single comparison, now > stale_after, and display an as-of age + stale badge. core/freshness.js is the single source of the policy.",
       "robust": true,
       "assumptions": [
         "None — derived solely from the snapshot's own timestamp."
       ],
-      "sensitivity_note": "Threshold = 17h, DERIVED from the snapshot schedule rather than chosen as a literal: the cron (update.yml, '0 0,12,14,16,18,20,22 * * *') runs every 2h 12:00-22:00 UTC plus 00:00, daily incl. weekends, so the largest scheduled gap is the 12h overnight pause (00:00->12:00 UTC). Threshold = 12h max gap + 2h one fully-missed run + 3h Actions queue jitter. A normal overnight pause never flags; anything past 17h is a genuine pipeline failure. core/freshness.js exports the SCHEDULE facts and computes the threshold from them; test/schedule-coupling.test.js re-derives the gaps from the workflow cron so schedule and threshold cannot silently desync. The weekday-only crons are the email runs, not the snapshot."
+      "sensitivity_note": "Threshold = 17h for both pipelines, DERIVED from the producing pipeline's snapshot schedule rather than chosen as a literal; the schedule is an input to core/freshness.js buildFreshness, so expected_cadence and policy describe the pipeline that actually produced the snapshot. (1) HOSTED records (every market served by the hosted product): the Vercel /api/snapshot cron (vercel.json) runs daily at 02:00 and 18:00 UTC, so the largest scheduled gap is 16h (02:00->18:00). Threshold = 16h max gap + 1h cron jitter: a market refreshed on either run never reads stale before the next run; on-demand views also refresh past the 15-min cache TTL. lib/freshness-schedule.mjs derives this schedule from vercel.json at build time. (2) The v1 SpaceX record (V1_ACTIONS, the default, unchanged so its archived record stays byte-identical): the retired v1 GitHub Actions cron (update.yml, '0 0,12,14,16,18,20,22 * * *') ran every 2h 12:00-22:00 UTC plus 00:00, so its largest gap was the 12h overnight pause. Threshold = 12h max gap + 2h one fully-missed run + 3h Actions queue jitter. test/schedule-coupling.test.js re-derives both gap profiles from vercel.json and update.yml so neither schedule can silently desync from its threshold."
     }
   },
   "changelog": [
+    {
+      "version": "1.16.0",
+      "date": "2026-12-18",
+      "change": "FRESHNESS CADENCE TEXT per producing pipeline (string values only). derived.freshness.expected_cadence and policy on HOSTED records now describe the real hosted snapshot cron (vercel.json /api/snapshot, daily at 02:00 and 18:00 UTC; 16h max gap + 1h jitter = 17h) instead of the retired v1 GitHub Actions cron. The v1 SpaceX record keeps its original (true) v1 text. Field set unchanged, staleness_threshold_hours and stale_after unchanged (17h), no schema change; raw_inputs and hash recipe unchanged; SpaceX parity 4/4 byte-identical."
+    },
     {
       "version": "1.15.0",
       "date": "2026-12-17",
