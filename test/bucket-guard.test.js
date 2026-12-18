@@ -166,5 +166,5 @@ test('BucketGuardNotice + RawBucketTable render the guard (react-dom/server)', a
   const p = (await compute('perplexity-ipo-closing-market-cap')).snapshot.derived;
   const cond = renderToStaticMarkup(createElement(BucketGuardNotice, { guard: p.bucket_guard }));
   assert.match(cond, /CONDITIONAL DISTRIBUTION/);
-  assert.match(cond, /conditional on not .No IPO before 2028. \(market: \d+\.\d%\)/);
+  assert.match(cond, /conditional on not .No IPO before 2028. \(market: \d+\.\d%, from the live price of that leg, which is not part of the hashed inputs\)/);
 });

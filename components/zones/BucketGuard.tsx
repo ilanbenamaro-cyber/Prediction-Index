@@ -21,7 +21,8 @@ export function BucketGuardNotice({ guard }: { guard: BucketGuard }) {
   const label = LABEL[guard.verdict] ?? 'NO DISTRIBUTION';
   let body: string;
   if (guard.verdict === 'conditional' && guard.condition) {
-    body = `This distribution is conditional on not ${notText(guard)} (market: ${condPct(guard.condition.probability)}). The buckets are normalized among themselves; their prices sum to ${pct(guard.bucket_mass)}.`;
+    // the condition's price comes from the excluded leg(s): stored and validated in derived, but not in the hashed raw_inputs
+    body = `This distribution is conditional on not ${notText(guard)} (market: ${condPct(guard.condition.probability)}, from the live price of that leg, which is not part of the hashed inputs). The buckets are normalized among themselves; their prices sum to ${pct(guard.bucket_mass)}.`;
   } else if (guard.verdict === 'condition_below_floor' && guard.condition) {
     body = `The market prices everything except ${notText(guard)} at ${condPct(guard.condition.probability)}; no distribution to show. Each bucket is listed at its raw price.`;
   } else if (guard.verdict === 'shape_uninformative') {
