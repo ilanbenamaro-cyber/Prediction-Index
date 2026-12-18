@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findCandidates } from '../core/calibration/candidates.js';
 import { runUniverseRefresh } from '../lib/universe-run.mjs';
-import { encodeUniverse, decodeUniverse, decodeStructures, decodeCal } from '../lib/universe-codec.mjs';
+import { encodeUniverse, decodeUniverse, decodeShardedUniverse, decodeCal } from '../lib/universe-codec.mjs';
 import { runScan, diffCalibration } from '../lib/scan-run.mjs';
 import CONFIG from '../core/calibration/config.json' with { type: 'json' };
 
@@ -187,13 +187,13 @@ test('universe: a hanging bins read times out (calibration aborted) and the univ
   assert.equal(r.calibration, 'skipped_budget'); assert.equal(calls.write.length, 1);
 });
 
-// ── split layout (plan 2.3): a quote move changes only the cal payload, never the structures version ──
-test('universe (split store): live market data moves -> same structures version, new cal version; the fee index still resolves', async () => {
+// ── sharded layout (plan 2.3): live market data changes only the cal payload, never the universe version ──
+test('universe (sharded store): live market data moves -> same universe version, new cal version; the fee index still resolves', async () => {
   const runWith = async (volumeNum) => {
     const writes = [];
     const deps = {
       ingest: { listUniverse: async () => [structEvent, evt('single', [mkt('s1', { volumeNum })])] },
-      store: { readLatestBins: async () => binsRec, writeUniverseSplit: async (x, meta) => { writes.push({ x, meta }); return { layout: 'split', chunksWritten: true }; } },
+      store: { readLatestBins: async () => binsRec, writeUniverseSplit: async (x, meta) => { writes.push({ x, meta }); return { layout: 'sharded', piecesWritten: 65 }; } },
       log: () => {},
     };
     const r = await runUniverseRefresh(deps, { budgetMs: 10_000, clock: () => NOW, calReserveMs: 0 });
@@ -201,12 +201,16 @@ test('universe (split store): live market data moves -> same structures version,
   };
   const a = await runWith(50_000), b = await runWith(60_000); // the candidate carries volume; structures do not
   assert.equal(a.r.status, 'complete');
-  assert.equal(a.r.layout, 'split');
+  assert.equal(a.r.layout, 'sharded');
+  assert.equal(a.r.piecesWritten, 65);
   assert.equal(a.w.meta.events, 2);
-  assert.equal(a.w.x.structures.version, b.w.x.structures.version, 'structures version ignores live market data');
-  assert.equal(a.r.version, a.w.x.structures.version);
+  assert.equal(a.w.x.sharded.version, b.w.x.sharded.version, 'universe version ignores live market data');
+  assert.equal(a.r.version, a.w.x.sharded.version);
   assert.notEqual(a.w.x.cal.version, b.w.x.cal.version, 'cal version moves with it');
-  const s = decodeStructures(a.w.x.structures);
+  const enc = a.w.x.sharded;
+  const s = decodeShardedUniverse({ version: enc.version, sha256: enc.sha256, manifest: enc.manifest },
+    new Map(enc.pieces.map((p) => [p.version, p.chunks.map((data, idx) => ({ idx, data }))])));
+  assert.equal(s.structures.length, 1);
   const c = decodeCal(a.w.x.cal);
   assert.equal(c.cal.candidates[0].marketId, 's1');
   assert.equal(s.feeSchedules[c.cal.candidates[0].fee].feeSchedule.rate, 0.05);

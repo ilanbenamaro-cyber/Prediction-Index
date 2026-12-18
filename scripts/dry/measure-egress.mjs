@@ -4,13 +4,16 @@
 // counted before any decompression (node:https, manual decode). Writes are impossible: the metered fetch throws on
 // any method other than GET/HEAD, or POST to an allow-listed read-only RPC (assertReadOnly).
 //
-//   node scripts/dry/measure-egress.mjs [--prod] [--only <prefix>] [--downloads <n/day>] [--cal-downloads <n/day>] [--json <file>]
+//   node scripts/dry/measure-egress.mjs [--prod] [--only <prefix>] [--downloads <n/day>] [--runs <n/day>] [--cal-downloads <n/day>] [--json <file>]
 //
-// Universe read path (plan 2.3, migration 0030): every minute the scan reads the pointer and the cal row filtered to
-// `version <> cached` (empty while cal is unchanged); the cal payload only when its version moved (--cal-downloads,
-// default 96 = every universe run) and the chunks only when the STRUCTURES version moved (--downloads; default 96,
-// the pre-split rate where every run changed the version). Without 0030 the cal calls are skipped and say so (the
-// combined layout then carries cal inside the chunks).
+// Universe read path (plan 2.3, migration 0030, sharded): every minute the scan reads the pointer and the cal row
+// filtered to `version <> cached` (empty while cal is unchanged). Per universe run that changed anything (--runs,
+// default 96): the pointer's manifest, the cal payload (--cal-downloads, default 96) and only the changed pieces.
+// scan.universe.chunks downloads the WHOLE stored universe once (sharded: all 65 pieces; combined: every chunk) and
+// projects it at --downloads full-universe equivalents/day: default 96 (combined, every run changed the version).
+// For the sharded layout pass --downloads = runs × changed pieces / 65 (measured 2026-12-18 from three live gamma
+// walks 15 min apart: 8 and 5 of 65 pieces changed -> 96 × 6.5 / 65 ≈ 9.6). Without 0030 the manifest / cal calls
+// are skipped and say so (the combined layout then carries cal inside the chunks).
 //
 // dev (default) = shell env SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY; --prod = .env.prod (scripts/operator-env.mjs).
 // Exit 1 if any call errored (totals are then lower bounds), else 0.
@@ -21,6 +24,7 @@ import { writeFileSync } from 'node:fs';
 import { resolveTarget, operatorClients } from '../operator-env.mjs';
 import { assertReadOnly, rowsFromContentRange, project, fmtBytes, toMiB, toGiB } from './egress-math.mjs';
 import { readCurrent, isMissingTable } from '../../lib/edges-store.mjs';
+import { isSharded } from '../../lib/universe-codec.mjs';
 import { readCalCurrent, readLatestBins, readAggregates, readCalibrationCounts } from '../../lib/calibration-store.mjs';
 import { readLiveScores, readUnscoredSignalLogs, readSignalLogs } from '../../lib/record-store.mjs';
 import { readAllPages } from '../../lib/screener-format.mjs';
@@ -39,6 +43,8 @@ const ONLY = opt('--only', '');
 const JSON_OUT = opt('--json', null);
 const DOWNLOADS = Number(opt('--downloads', 96));
 if (!Number.isFinite(DOWNLOADS) || DOWNLOADS < 0) { console.error('--downloads must be a number >= 0'); process.exit(2); }
+const RUNS = Number(opt('--runs', 96));
+if (!Number.isFinite(RUNS) || RUNS < 0) { console.error('--runs must be a number >= 0'); process.exit(2); }
 const CAL_DOWNLOADS = Number(opt('--cal-downloads', 96));
 if (!Number.isFinite(CAL_DOWNLOADS) || CAL_DOWNLOADS < 0) { console.error('--cal-downloads must be a number >= 0'); process.exit(2); }
 
@@ -99,10 +105,15 @@ const quiet = async (fn) => { const was = meter.on; meter.on = false; try { retu
 const ctx = {};
 const pointer = () => ctx.pointer ??= quiet(async () => ok(await client.from('scan_universe')
   .select('version,sha256,chunk_count,refreshed_at').eq('id', 1).maybeSingle()));
+// the pointer with its manifest (0030); null manifest when the column is missing or the layout is combined
+const manifestPointer = () => ctx.manifest ??= quiet(async () => {
+  const r = await client.from('scan_universe').select('version,sha256,chunk_count,refreshed_at,manifest').eq('id', 1).maybeSingle();
+  return r.error ? { ...(await pointer()), manifest: null } : ok(r);
+});
 // the live cal row (0030) for the pointer's version; null when the table is missing or holds no row for it
 const calRow = () => ctx.calRow ??= quiet(async () => {
   const p = await pointer();
-  const r = await client.from('scan_universe_cal').select('version').eq('structures_version', p?.version ?? '').maybeSingle();
+  const r = await client.from('scan_universe_cal').select('version').eq('universe_version', p?.version ?? '').maybeSingle();
   if (r.error && isMissingTable(r.error)) return { missing: true };
   return { missing: false, row: ok(r) };
 });
@@ -134,23 +145,39 @@ const CALLS = [
   ['scan.universe.pointer', 'cron', 1440, async () => ok(await client.from('scan_universe')
     .select('version,sha256,chunk_count,refreshed_at').eq('id', 1).maybeSingle())],
   ['scan.universe.chunks', 'cron', DOWNLOADS, async () => {
-    const p = await pointer();
+    const p = await manifestPointer();
     if (!p?.version) throw new Error('no versioned universe pointer');
+    if (isSharded(p)) {
+      const versions = [...new Set([...p.manifest.shards, p.manifest.fee].map((e) => e.version))];
+      for (let i = 0; i < versions.length; i += 20) {
+        for (let from = 0; ; from += 20) {
+          const rows = ok(await client.from('scan_universe_chunks').select('version,idx,data').in('version', versions.slice(i, i + 20))
+            .order('version', { ascending: true }).order('idx', { ascending: true }).range(from, from + 19));
+          if (rows.length < 20) break;
+        }
+      }
+      return;
+    }
     for (let from = 0; from < p.chunk_count; from += 5) {
       ok(await client.from('scan_universe_chunks').select('idx,data').eq('version', p.version)
         .order('idx', { ascending: true }).range(from, from + 4));
     }
-  }, `per full download; ${DOWNLOADS}/day assumed (--downloads; = structures-version changes/day after 0030)`],
+  }, `per FULL universe download; ${DOWNLOADS} full-universe equivalents/day assumed (--downloads; sharded ≈ runs × changed pieces / 65)`],
+  ['scan.universe.manifest', 'cron', RUNS, async () => {
+    const p = await manifestPointer();
+    if (!isSharded(p)) return console.error('  no sharded manifest (0030 not applied or combined layout): manifest call skipped');
+    ok(await client.from('scan_universe').select('version,sha256,chunk_count,refreshed_at,manifest').eq('id', 1).maybeSingle());
+  }, `the pointer's manifest, once per changed universe; ${RUNS}/day assumed (--runs)`],
   ['scan.universe.calUnchanged', 'cron', 1440, async () => {
     const p = await pointer(), cr = await calRow();
     if (cr.missing) return noCalTable();
     if (!cr.row) throw new Error('no scan_universe_cal row for the live version');
-    ok(await client.from('scan_universe_cal').select('version,sha256,data').eq('structures_version', p.version).neq('version', cr.row.version));
+    ok(await client.from('scan_universe_cal').select('version,sha256,data').eq('universe_version', p.version).neq('version', cr.row.version));
   }, 'per-minute cal read while the cal version is unchanged (empty response)'],
   ['scan.universe.calRow', 'cron', CAL_DOWNLOADS, async () => {
     const p = await pointer(), cr = await calRow();
     if (cr.missing) return noCalTable();
-    ok(await client.from('scan_universe_cal').select('version,sha256,data').eq('structures_version', p.version));
+    ok(await client.from('scan_universe_cal').select('version,sha256,data').eq('universe_version', p.version));
   }, `cal payload when its version moved; ${CAL_DOWNLOADS}/day assumed (--cal-downloads)`],
   ['scan.edges.readCurrent', 'cron', 1440, () => readCurrent(client)],
   ['scan.edges.writeScanReread', 'cron', 1440, () => reread('edges_current', 'logged_edge'), flags.scanRpc ? 'log_scan RPC: 0' : 'JS writer (FLAG_SCAN_RPC=off)'],
@@ -161,10 +188,15 @@ const CALLS = [
   ['universe.writeConfirm', 'cron', 96, async () => {
     const p = await pointer();
     const cr = await calRow();
-    if (!cr.missing) ok(await client.from('scan_universe_cal').select('structures_version').limit(1)); // layout probe
-    ok(await client.from('scan_universe').select('version,chunk_count').eq('id', 1).maybeSingle()); // previous pointer
-    ok(await client.from('scan_universe_chunks').select('idx').eq('version', p?.version ?? '')); // skip check / confirm
-    if (!cr.missing) ok(await client.from('scan_universe_cal').select('version').eq('structures_version', p?.version ?? '').maybeSingle());
+    if (!cr.missing) ok(await client.from('scan_universe_cal').select('universe_version').limit(1)); // layout probe
+    if (cr.missing) {
+      ok(await client.from('scan_universe_chunks').select('idx').eq('version', p?.version ?? '')); // combined confirm
+      ok(await client.from('scan_universe').select('version').eq('id', 1).maybeSingle()); // previous pointer
+    } else {
+      ok(await client.from('scan_universe').select('version,chunk_count,manifest').eq('id', 1).maybeSingle()); // previous pointer
+      await readAllPages((from, to) => client.from('scan_universe_chunks').select('version,idx').order('version').order('idx').range(from, to)); // stored pieces
+    }
+    if (!cr.missing) ok(await client.from('scan_universe_cal').select('version').eq('universe_version', p?.version ?? '').maybeSingle());
     ok(await client.from('scan_universe').select('version,chunk_count').eq('id', 1).maybeSingle()); // confirm pointer
   }, 'lib/edges-store.mjs writeUniverseSplit reads (writes are not egress)'],
   // /api/score, hourly (lib/score-run.mjs -> lib/record-store.mjs)
@@ -278,7 +310,7 @@ for (const [g, v] of P.pages) console.log(`PAGE ${g} per view: plain ${fmtBytes(
 
 if (JSON_OUT) {
   writeFileSync(JSON_OUT, `${JSON.stringify({ target: banner.replace(/ · links → .*/, ''), at: new Date().toISOString(),
-    downloadsPerDay: DOWNLOADS, calDownloadsPerDay: CAL_DOWNLOADS, only: ONLY || null, results: P.rows, cron: P.cron,
+    downloadsPerDay: DOWNLOADS, runsPerDay: RUNS, calDownloadsPerDay: CAL_DOWNLOADS, only: ONLY || null, results: P.rows, cron: P.cron,
     pages: Object.fromEntries(P.pages), lowerBound: P.lowerBound }, null, 2)}\n`);
   console.log(`wrote ${JSON_OUT}`);
 }
