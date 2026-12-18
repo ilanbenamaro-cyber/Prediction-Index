@@ -8,6 +8,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createPoller } from '@/lib/ingest/poller.mjs';
 import { httpStatusForRun } from '@/lib/cron-route-status.mjs';
+import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
 import { runScan } from '@/lib/scan-run.mjs';
 import { readUniverse, readCurrent, writeScan } from '@/lib/edges-store.mjs';
 import { readCalCurrent, writeCalScan } from '@/lib/calibration-store.mjs';
@@ -45,9 +46,8 @@ export async function GET(req: Request): Promise<Response> {
     // fail loud: an aborted run is 503 (body = the summary), so the cron dashboard shows red; an aborted
     // calibration step is 503 too even though edges were written (D20)
     const status = (summary as { calibration?: string }).calibration === 'aborted' ? 503 : httpStatusForRun(summary);
-    return Response.json(summary, { status, headers: NO_STORE });
+    return Response.json(status >= 500 ? redactRunSummary(summary, 'scan') : summary, { status, headers: NO_STORE });
   } catch (e) {
-    console.error('[scan] failed', (e as Error).message);
-    return Response.json({ error: `scan failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });
+    return Response.json(internalErrorBody(e, 'scan'), { status: 500, headers: NO_STORE });
   }
 }

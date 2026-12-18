@@ -17,6 +17,7 @@ import { computeMarketRecord } from '@/lib/compute.mjs';
 import { addPersonal, addOrg, removePersonal, removeOrg, MarketNotInCatalogError } from '@/lib/watchlist.mjs';
 import { readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
 import { triggerBackfill } from '@/lib/trigger-backfill.mjs';
+import { safeError } from '@/lib/safe-error.mjs';
 
 export interface ActionResult {
   ok: boolean;
@@ -35,15 +36,23 @@ export async function addMarket(slug: string, orgId: string | null): Promise<Act
   const id = (slug ?? '').trim();
   if (!id) return { ok: false, error: 'no market selected' };
 
+  // 0. verify the caller (live getUser() token check, fail-closed) BEFORE any compute — same as refreshMarket.
+  const supabase = await createClient();
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData?.user) return { ok: false, error: 'not authenticated' };
+
   // 1. compute (catalog side-effect). Non-200 = not a usable ladder / upstream / etc.
   const { status, body } = (await serveMarket({ id, deps: DEPS })) as { status: number; body: { error?: string } };
   if (status !== 200) {
+    if (status >= 500) {
+      const { ref } = safeError(new Error(body?.error ?? `status ${status}`), `addMarket ${id}`);
+      return { ok: false, error: `could not compute this market right now (ref ${ref})` };
+    }
     const why = status === 404 ? 'not a supported threshold-ladder market' : (body?.error ?? `compute failed (${status})`);
     return { ok: false, error: why };
   }
 
   // 2. add as the signed-in user (RLS enforces). Idempotent.
-  const supabase = await createClient();
   try {
     if (orgId) await addOrg(supabase, orgId, id);
     else await addPersonal(supabase, id);

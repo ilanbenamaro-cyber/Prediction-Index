@@ -4,7 +4,7 @@
 // tables to see WHERE the write/read cycle breaks. Writes NOTHING itself (the
 // function does its own writes); it only observes. Run with the same env you run
 // scripts/verify-phase2a.mjs with:
-//   BASE_URL=https://your.vercel.app \
+//   BASE_URL=https://your.vercel.app CRON_SECRET=… \
 //   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… \
 //   [OPEN_MARKET=kraken-ipo-closing-market-cap-above] \
 //   node scripts/diag-c2.mjs
@@ -15,14 +15,15 @@ const BASE = process.env.BASE_URL;
 const URL = process.env.SUPABASE_URL;
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const OPEN_MARKET = process.env.OPEN_MARKET || 'kraken-ipo-closing-market-cap-above';
-if (!BASE || !URL || !KEY) {
-  console.error('Set BASE_URL + SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY');
+const CRON_BEARER = process.env.CRON_SECRET;
+if (!BASE || !URL || !KEY || !CRON_BEARER) {
+  console.error('Set BASE_URL + CRON_SECRET + SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY');
   process.exit(2);
 }
 const db = createClient(URL, KEY, { auth: { persistSession: false } });
 
 const getFn = async () => {
-  const res = await fetch(`${BASE}/api/market?id=${encodeURIComponent(OPEN_MARKET)}`);
+  const res = await fetch(`${BASE}/api/market?id=${encodeURIComponent(OPEN_MARKET)}`, { headers: { authorization: `Bearer ${CRON_BEARER}` } });
   const body = await res.json();
   return { status: res.status, cached: body.cached, lifecycle: body.lifecycle_state,
            fetched_at: body.record?.snapshot?.fetched_at, error: body.error,

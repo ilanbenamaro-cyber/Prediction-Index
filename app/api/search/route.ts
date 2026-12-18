@@ -4,6 +4,7 @@
 // heavy event payload down to the few fields the overlay needs. Read-only, public data,
 // no secrets, no auth — but it IS behind the app's middleware like every other route.
 import { marketShapeFromMarkets } from '@/core/fetch.js';
+import { internalErrorBody } from '@/lib/safe-error.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -62,13 +63,13 @@ export async function GET(req: Request): Promise<Response> {
       signal: AbortSignal.timeout(6000),
       headers: { accept: 'application/json' },
     });
-    if (!res.ok) return json({ results: [], error: `gamma ${res.status}` }, 502);
+    if (!res.ok) return json({ results: [], ...internalErrorBody(new Error(`gamma ${res.status}`), 'search') }, 502);
     const data: unknown = await res.json();
     const ev = (data as { events?: unknown })?.events;
     events = Array.isArray(ev) ? (ev as GammaEvent[]) : [];
-  } catch {
+  } catch (e) {
     // upstream timeout / network — surface, don't pretend success
-    return json({ results: [], error: 'search upstream unavailable' }, 502);
+    return json({ results: [], ...internalErrorBody(e, 'search') }, 502);
   }
 
   const results: SearchResult[] = events

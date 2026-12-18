@@ -24,6 +24,7 @@ import { serveMarket } from '@/lib/serve-market.mjs';
 import { allWatchedMarketIds, marketsSnapshottedOn, writeHistory, marketsNeedingBackfill, insertCronRunStart, updateCronRunFinal } from '@/lib/market-history.mjs';
 import { runSnapshotBatch } from '@/lib/cron-batch.mjs';
 import { selfBaseUrl } from '@/lib/trigger-backfill.mjs';
+import { internalErrorBody } from '@/lib/safe-error.mjs';
 
 // Node runtime: core/ + the service-role Supabase client require Node APIs (not edge).
 export const runtime = 'nodejs';
@@ -65,7 +66,7 @@ export async function GET(req: Request): Promise<Response> {
   try {
     ids = await allWatchedMarketIds();
   } catch (e) {
-    return Response.json({ error: `watchlist read failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });
+    return Response.json(internalErrorBody(e, 'snapshot: watchlist read failed'), { status: 500, headers: NO_STORE });
   }
 
   const secret = process.env.CRON_SECRET as string; // authorized() passed ⇒ secret is set
@@ -101,7 +102,7 @@ export async function GET(req: Request): Promise<Response> {
       },
     });
   } catch (e) {
-    return Response.json({ error: `snapshot batch failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });
+    return Response.json(internalErrorBody(e, 'snapshot: snapshot batch failed'), { status: 500, headers: NO_STORE });
   }
 
   // Observable in Vercel deployment logs (success/failed/skipped counts + per-market errors).

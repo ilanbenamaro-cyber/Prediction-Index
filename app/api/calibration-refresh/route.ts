@@ -9,6 +9,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createPoller } from '@/lib/ingest/poller.mjs';
 import { runCalibrationRefresh } from '@/lib/calibration-refresh-run.mjs';
+import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
 import {
   filterUnprocessed, upsertSamples, recordMarkets, readAggregates, countSamples, countMarketsWithSamples, writeBins, readLatestBins,
 } from '@/lib/calibration-store.mjs';
@@ -51,9 +52,11 @@ export async function GET(req: Request): Promise<Response> {
     );
     console.log('[calibration-refresh]', JSON.stringify(summary));
     // partial is a normal outcome of a big day (the next run continues); only aborted is red
-    return Response.json(summary, { status: summary.status === 'aborted' ? 503 : 200, headers: NO_STORE });
+    if (summary.status === 'aborted') {
+      return Response.json(redactRunSummary(summary, 'calibration-refresh'), { status: 503, headers: NO_STORE });
+    }
+    return Response.json(summary, { status: 200, headers: NO_STORE });
   } catch (e) {
-    console.error('[calibration-refresh] failed', (e as Error).message);
-    return Response.json({ error: `calibration refresh failed: ${(e as Error).message}` }, { status: 500, headers: NO_STORE });
+    return Response.json(internalErrorBody(e, 'calibration-refresh'), { status: 500, headers: NO_STORE });
   }
 }
