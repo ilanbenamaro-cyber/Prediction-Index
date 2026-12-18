@@ -9,7 +9,8 @@
 // logged_edge non-null; row.id === edge.id; tradable === (net>0 && fee known && !pastEnd && family!=='deadline'
 // && !belowMin) and reason is the precedence-first one; replay matches shares/perShareCost/gross/net/fees;
 // count:'exact' on edges_current equals the paged total; close grace (0028): absent_scans in 0..2, and rows missing at
-// the last scan skip the universe-dependent replay (pre-0028: the column is absent, a note says so). No writes anywhere.
+// the last scan skip the universe-dependent replay (pre-0028: the column is absent, a note says so); no id has two
+// `opened` events in one minute in the last 48 h (overlapping scans, PR 2.2). No writes anywhere.
 // Final line: "PASS (N edges, M anchors, universe vX)" or "FAIL (...)".
 // Exit (D19): 0 all passed · 1 real failure · 2 not run by design (env / tables missing) + recipe.
 
@@ -17,7 +18,7 @@ import { operatorClients } from './operator-env.mjs';
 import { decodeUniverse } from '../lib/universe-codec.mjs';
 import {
   checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine,
-  checkAbsent,
+  checkAbsent, checkDuplicateOpened,
 } from '../lib/verify-edges-checks.mjs';
 
 const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors', 'scan_universe_chunks'];
@@ -102,10 +103,11 @@ try {
   if (skipped) notes.push(`replay skipped (fee unknown): ${skipped} edge(s)`);
 
   // anchors
-  const events = await pageAll(() => sr.from('edge_events').select('edge_id,kind,seq').eq('kind', 'opened').order('seq'));
+  const events = await pageAll(() => sr.from('edge_events').select('edge_id,kind,seq,at').eq('kind', 'opened').order('seq'));
   const anchors = await pageAll(() => sr.from('edge_anchors').select('edge_id,opened_seq').order('edge_id'));
   totals.anchors = anchors.length;
   absorb(checkAnchors(events, anchors));
+  absorb(checkDuplicateOpened(events, nowMs)); // PR 2.2: one log_scan transaction per scan + the 0026 lease
 } catch (e) {
   failures.push(`read error: ${e.message}`);
 }

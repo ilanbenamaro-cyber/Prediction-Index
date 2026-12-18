@@ -21,6 +21,7 @@ import { readAllPages } from '../../lib/screener-format.mjs';
 import { keysetAll, readDisplays, readRecordCounts, planDisplayBackfill } from '../../lib/record-display-store.mjs';
 import { SCORE_LIGHT_COLS } from '../../lib/record-page-read.mjs';
 import { readOpportunitiesData, checkCacheEntrySize } from '../../lib/opportunities-list-read.mjs';
+import { flags } from '../../lib/flags.mjs';
 
 // lib/calibration-store.mjs readAggregates, lib/record-display-store.mjs readRecordCounts and the home page's
 // opened_counts / calibration_bins_summary (lib/opportunities-list-read.mjs, 0027) — all `language sql stable`
@@ -95,7 +96,16 @@ const watchedIds = () => ctx.watched ??= quiet(async () => {
   const [pw, ow] = await Promise.all([client.from('personal_watchlist').select('market_id'), client.from('org_watchlist').select('market_id')]);
   return [...new Set([...ok(pw), ...ok(ow)].map((r) => r.market_id))];
 });
-const reread = (table, loggedCol) => readAllPages((from, to) => client.from(table).select(`id,first_seen_at,${loggedCol}`).order('id').range(from, to));
+// writeScan's read-back. JS writer (FLAG_SCAN_RPC=off): the full logged state of every carried id (≈ every current id),
+// `.in` chunks of 200 (lib/signal-log-store.mjs readLogged). log_scan RPC (0029, default): nothing — carried logged
+// states stay server-side and closed events take the logged row server-side.
+const reread = async (table, loggedCol) => {
+  if (flags.scanRpc) return;
+  const ids = await quiet(() => readAllPages((from, to) => client.from(table).select('id').order('id').range(from, to)));
+  for (let i = 0; i < ids.length; i += 200) {
+    ok(await client.from(table).select(`id,${loggedCol}`).in('id', ids.slice(i, i + 200).map((r) => r.id)));
+  }
+};
 const opened = (table, idCol, since) => readAllPages((from, to) => client.from(table).select(`seq, ${idCol}`)
   .eq('kind', 'opened').gte('at', since).order('seq').range(from, to));
 const SCORE_COLS = 'id, kind, signal_id, basis, event_seq, status, reason, legs, resolution_sha256, shares, cost, '
@@ -116,9 +126,9 @@ const CALLS = [
     }
   }, `per full download; ${DOWNLOADS}/day assumed (--downloads)`],
   ['scan.edges.readCurrent', 'cron', 1440, () => readCurrent(client)],
-  ['scan.edges.writeScanReread', 'cron', 1440, () => reread('edges_current', 'logged_edge')],
+  ['scan.edges.writeScanReread', 'cron', 1440, () => reread('edges_current', 'logged_edge'), flags.scanRpc ? 'log_scan RPC: 0' : 'JS writer (FLAG_SCAN_RPC=off)'],
   ['scan.cal.readCurrent', 'cron', 1440, () => readCalCurrent(client), 'only with CALIBRATION_SCAN=on'],
-  ['scan.cal.writeScanReread', 'cron', 1440, () => reread('calibration_current', 'logged_signal'), 'only with CALIBRATION_SCAN=on'],
+  ['scan.cal.writeScanReread', 'cron', 1440, () => reread('calibration_current', 'logged_signal'), `only with CALIBRATION_SCAN=on; ${flags.scanRpc ? 'log_scan RPC: 0' : 'JS writer'}`],
   // /api/universe, every 15 min (lib/universe-run.mjs; writeUniverse's confirm reads replayed against the live version)
   ['universe.readLatestBins', 'cron', 96, () => readLatestBins(client), 'only with CALIBRATION_SCAN=on'],
   ['universe.writeConfirm', 'cron', 96, async () => {

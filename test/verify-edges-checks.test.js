@@ -277,3 +277,14 @@ test('checkEdge absent: a tradable edge whose fee left the universe is not faile
   const tampered = mkEdge(); tampered.booksSha256 = 'x';
   assert.ok(checkEdge(tampered, { tokenFeeFn: unknown, absent: true }).failures.some((f) => /booksSha256/.test(f)));
 });
+
+import { checkDuplicateOpened } from '../lib/verify-edges-checks.mjs';
+test('checkDuplicateOpened: two opened for one id in one minute within 48 h fail; other minutes / ids / old ones pass', () => {
+  const now = Date.parse('2026-12-18T12:00:00Z');
+  const ev = (id, at, kind = 'opened') => ({ edge_id: id, kind, at });
+  const ok = checkDuplicateOpened([ev('a', '2026-12-18T11:00:01Z'), ev('a', '2026-12-18T11:01:01Z'), ev('b', '2026-12-18T11:00:30Z'),
+    ev('a', '2026-12-18T11:00:40Z', 'resized'), ev('c', '2026-12-15T11:00:00Z'), ev('c', '2026-12-15T11:00:30Z')], now);
+  assert.deepEqual(ok.failures, []);
+  const bad = checkDuplicateOpened([ev('a', '2026-12-18T11:00:01.5+00:00'), ev('a', '2026-12-18T11:00:59Z')], now);
+  assert.equal(bad.failures.length, 1); assert.match(bad.failures[0], /edge a: 2 opened events in minute 2026-12-18T11:00Z/);
+});

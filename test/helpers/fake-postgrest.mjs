@@ -3,7 +3,8 @@
 // `alias:col->key`, `alias:col->>key`, `alias:col->N`, nested `alias:col->a->0->b`), eq / in / gt / gte / lt / order /
 // range / limit, insert (+ `.select(cols)` = return=representation), upsert (onConflict, ignoreDuplicates), update,
 // delete, maxRows cap (1,000), missing tables (PGRST205), missing columns (opts.missingColumns: table -> [col]; a
-// select naming one -> 42703, an insert/upsert/update carrying one -> PGRST204, as PostgREST answers), rpc (opts.rpcs: name -> (T, args) => data; else PGRST202; .order / .range on array results).
+// select naming one -> 42703, an insert/upsert/update carrying one -> PGRST204, as PostgREST answers), rpc (opts.rpcs: name -> (T, args) => data; a handler
+// that throws { code, message } answers as a PostgREST error; no handler -> PGRST202; .order / .range on array results).
 // Every response goes through JSON (like the wire); `log` records table, op, select list, filters and response bytes.
 
 const SERIALS = { edge_events: 'seq', calibration_events: 'seq', signal_scores: 'id' };
@@ -171,7 +172,12 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], missingColumns
       const hookErr = hooks[`rpc:${name}`]?.(T, args);
       if (hookErr) return { data: null, error: hookErr };
       if (!rpcs[name]) return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} without parameters in the schema cache` } };
-      let d = rpcs[name](T, args);
+      let d;
+      try { d = rpcs[name](T, args); } catch (e) {
+        // a handler raises like Postgres: { code, message } becomes the PostgREST error (the handler owns atomicity)
+        if (e && typeof e.code === 'string') return { data: null, error: { code: e.code, message: e.message } };
+        throw e;
+      }
       if (Array.isArray(d)) {
         if (ord.length) {
           d = [...d].sort((x, y) => {
