@@ -132,7 +132,7 @@ async function main() {
         if (error) throw new Error(`update ${t} ${ch.id}: ${error.message}`);
       }
     }
-    const latest = await store.readLatestBins(c);
+    const latest = await store.readLatestBinsHead(c);
     await rebuildAndWrite(c, latest?.watermark ?? null);
     return 0;
   }

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeScan, readCurrent } from '../lib/edges-store.mjs';
+import { fakeDb } from './helpers/fake-postgrest.mjs';
 
 // minimal in-memory supabase-js fake: insert/upsert/select/delete with eq/in/order/range
 function fake(seed = {}, { hooks = {}, maxRows = 1000 } = {}) {
@@ -128,7 +129,7 @@ test('unchanged id carries logged_edge forward; resized re-logs; closed deleted'
   assert.deepEqual(c.T.edges_current[0].logged_edge, a3);
 });
 
-test('readCurrent returns { edge, logged }', async () => {
-  const c = fake({ edges_current: [{ id: 'a', edge: { x: 1 }, logged_edge: { x: 0 } }] });
-  assert.deepEqual([...(await readCurrent(c))], [['a', { edge: { x: 1 }, logged: { x: 0 } }]]);
+test('readCurrent returns { logged (diff fields only), firstSeenAt } from a projected select', async () => {
+  const c = fakeDb({ edges_current: [{ id: 'a', edge: { x: 1 }, logged_edge: { id: 'a', shares: 3, x: 0, booksUsed: [[1]] }, first_seen_at: 't0' }] });
+  assert.deepEqual([...(await readCurrent(c))], [['a', { logged: { id: 'a', shares: 3 }, firstSeenAt: 't0' }]]);
 });
