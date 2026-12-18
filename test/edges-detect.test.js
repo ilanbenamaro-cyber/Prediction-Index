@@ -195,7 +195,7 @@ test('deadline family (no allow-list fields): untradable deadline_unverified; pr
   assert.equal('deadlineVerified' in t, false);
 });
 
-// allow-list (design docs/2026-12-deadline-allowlist-design-review.md): rulesWindow + creation order per pair
+// allow-list (design notes/2026-12-deadline-allowlist-design-review.md): rulesWindow + creation order per pair
 const T0 = Date.parse('2026-11-24T02:14:00Z');
 const MIN = 60_000;
 const allowed = ({ rulesWindow = true, early = [T0, T0], late = [T0, T0] } = {}) => {

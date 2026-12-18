@@ -1,7 +1,7 @@
 // test/plausibility.test.js — the plausibility monitor's rule functions (lib/plausibility.mjs),
 // hermetic: plain-object fixtures, an injected clock, no DB or network. Each rule gets a
 // fires case and a quiet case, at its threshold boundary where it has one. Thresholds come from
-// docs/2026-12-plausibility-monitor-rules-review.md (approved 2026-12-01).
+// notes/2026-12-plausibility-monitor-rules-review.md (approved 2026-12-01).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

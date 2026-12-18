@@ -26,7 +26,7 @@ function tokenOf(leg, side) {
   return side === 'YES' ? leg.yesToken : leg.noToken;
 }
 
-/** Deadline allow-list (docs/2026-12-deadline-allowlist-design-review.md): legs created in one batch differ by
+/** Deadline allow-list (notes/2026-12-deadline-allowlist-design-review.md): legs created in one batch differ by
  *  seconds in no fixed order; a later-deadline leg created more than this after the early one can miss an event. */
 export const DEADLINE_CREATION_TOLERANCE_MS = 10 * 60_000;
 

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node ESM, `node --test`, TypeScript `tsc --noEmit` over `.d.mts`/JSDoc, Next.js build.
 
-**Spec:** `docs/2026-12-deadline-allowlist-design-review.md` (approved by the owner 2026-12-07).
+**Spec:** `notes/2026-12-deadline-allowlist-design-review.md` (approved by the owner 2026-12-07).
 
 ## Global Constraints
 

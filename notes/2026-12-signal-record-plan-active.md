@@ -12,7 +12,7 @@ those rows plus the event logs. `scripts/verify-scores.mjs` replays every score 
 
 **Tech Stack:** Next.js App Router + TypeScript on Vercel, Supabase (service role, deny-all RLS), `node --test`.
 
-**Spec:** `docs/2026-12-signal-record-design-active.md` (decisions O1–O8). Parent: `docs/2026-12-edge-screener-design-active.md`.
+**Spec:** `notes/2026-12-signal-record-design-active.md` (decisions O1–O8). Parent: `notes/2026-12-edge-screener-design-active.md`.
 
 ## Global Constraints
 

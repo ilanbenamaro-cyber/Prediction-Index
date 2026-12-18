@@ -11,8 +11,8 @@ name/type, so the universe, `detect.js`, `edge.schema.json` and `verify-edges` a
 
 **Tech Stack:** Node ESM, `node --test`, `tsc --noEmit` over JSDoc/`.d.mts`, Next.js build.
 
-**Spec:** `docs/2026-12-deadline-by-rule-design-review.md` (owner-approved 2026-12-08). Predecessor:
-`docs/2026-12-deadline-allowlist-design-review.md` (D33).
+**Spec:** `notes/2026-12-deadline-by-rule-design-review.md` (owner-approved 2026-12-08). Predecessor:
+`notes/2026-12-deadline-allowlist-design-review.md` (D33).
 
 ## Global Constraints
 
@@ -163,7 +163,7 @@ one event verb, and no copula followed by a non-allowed participle in `rest` wit
 ### Task 4: Docs
 
 **Files:**
-- Modify: `CONTEXT.md`, `docs/2026-12-deadline-by-rule-design-review.md` (expected-effect numbers → measured)
+- Modify: `CONTEXT.md`, `notes/2026-12-deadline-by-rule-design-review.md` (expected-effect numbers → measured)
 
 - [ ] **Step 1:** CONTEXT: add **D36** (the `by` rule + splitter fix + whole-description checks + owner decisions,
   link to the design); D33 row unchanged; Known debt: replace "deadline boards without an allow-listed window (233

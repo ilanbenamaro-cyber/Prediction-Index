@@ -1,7 +1,7 @@
 # test/fixtures — frozen oracles (IMMUTABLE)
 
 These files are the **pre-generalization reference** for the Phase 1 multi-market pivot
-(`docs/ARCHITECTURE.md` §9). They were captured from the proven, committed v1 SpaceX output
+(`notes/ARCHITECTURE.md` §9). They were captured from the proven, committed v1 SpaceX output
 **before any `core/` generalization** and must **never be edited** to make a test pass — a diff
 against them is a real behavior change to investigate, not something to paper over.
 

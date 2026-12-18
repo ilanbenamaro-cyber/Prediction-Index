@@ -1,7 +1,7 @@
 # Signal record (edge screener phase 3) — design (2026-12-07)
 
 Status: **approved by owner 2026-12-07.** Nothing here is built yet. Parent design:
-`docs/2026-12-edge-screener-design-active.md` (§3 "Signal record", §4 scoring rule, §5 phase 3).
+`notes/2026-12-edge-screener-design-active.md` (§3 "Signal record", §4 scoring rule, §5 phase 3).
 
 ## 1. Intent
 

@@ -1,6 +1,6 @@
 -- 0020_calibration.sql — calibration (Edge Screener phase 2): resolved-history samples + processed-market ledger,
 -- versioned bins, and the live signal log (current set, append-only events, insert-once phase-3 anchors).
--- Design: docs/2026-12-calibration-design-active.md §5.
+-- Design: notes/2026-12-calibration-design-active.md §5.
 --
 -- RLS MODEL — identical to 0017/0018: RLS enabled, NO policies = deny-all to anon/authenticated. The ONLY
 -- reader/writer is the SERVICE ROLE from server-only modules (lib/calibration-store.mjs, lib/calibration-read.mjs).

@@ -11,7 +11,7 @@ page view. Nothing in the edge screener changes.
 
 **Tech Stack:** Node ESM, `node --test`, ajv (2020), Next.js 15 App Router + TS, Supabase.
 
-**Spec:** `docs/2026-12-time-cdf-design-active.md` (read it first; this plan argues from it).
+**Spec:** `notes/2026-12-time-cdf-design-active.md` (read it first; this plan argues from it).
 
 ## Global Constraints
 

@@ -1,8 +1,8 @@
 # Edge Screener phase 2 — Calibration — design (2026-12-01)
 
 Status: **approved by owner 2026-12-01.** Nothing here is built. This document refines
-`docs/2026-12-edge-screener-design-active.md` §2 "Edge 2 — Calibration". Where the two differ, this one wins.
-API facts come from a read-only probe run on 2026-12-01 (§9), and from `docs/2026-12-edge-spike-findings-review.md`.
+`notes/2026-12-edge-screener-design-active.md` §2 "Edge 2 — Calibration". Where the two differ, this one wins.
+API facts come from a read-only probe run on 2026-12-01 (§9), and from `notes/2026-12-edge-spike-findings-review.md`.
 
 ## 1. Intent
 

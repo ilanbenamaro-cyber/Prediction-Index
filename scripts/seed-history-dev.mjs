@@ -26,7 +26,7 @@
 // test/seed-history-fixture.test.js — the gate values the operator's Playwright run asserts are
 // verified offline there. The DB writes below only run when this file is executed directly.
 //
-//   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… node scripts/seed-history-dev.mjs
+//   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… DEV_LOGIN_EMAIL=… node scripts/seed-history-dev.mjs
 // (Falls back to reading .env.local for any unset key — dev ergonomics; values are never logged.)
 // Exit: 0 seeded · 1 error · 2 not run (missing creds / dev user not found).
 
@@ -205,7 +205,11 @@ async function main() {
   loadDotenvLocal();
   const URL = process.env.SUPABASE_URL;
   const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const EMAIL = process.env.DEV_LOGIN_EMAIL || 'ilanbenamaro@gmail.com';
+  const EMAIL = process.env.DEV_LOGIN_EMAIL;
+  if (!EMAIL) {
+    console.error('Set DEV_LOGIN_EMAIL to the email of the allowlisted dev login to seed, or put it in .env.local.');
+    process.exit(2);
+  }
   if (!URL || !SERVICE) {
     console.error('Set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (dev project), or put them in .env.local.');
     process.exit(2);

@@ -131,7 +131,7 @@ FOSSILIZE. Constraints this imposes:
 
 ## Self-service invites — three-path gate, validate-in-hook / consume-in-trigger, RLS state machine
 **Decided (2026-07-10, operator-approved design + two Opus adversarial reviews; full doc:
-`docs/design/self-service-invites-design.md`):** signup accepts three paths, evaluated in the
+`notes/design/self-service-invites-design.md`):** signup accepts three paths, evaluated in the
 Before-User-Created hook in deny-by-default order — (1) `allowed_emails` (operator override,
 unchanged, BEATS a supplied code which is then left unconsumed), (2) single-use invite code → solo
 account (profile only, NO org), (3) org join code → account + `org_membership.status='pending'`.
@@ -869,7 +869,7 @@ eyeballing, while the cache never reintroduces the Phase-1 resolution bug and ne
 **Constrains:** never add an `anon`-readable write policy; never write to the cache outside
 `writeRecord`; never serve a record that didn't pass `validateRecord`; keep resolution authoritative
 over TTL. Deploy mechanics (Supabase/Vercel projects) are human-provisioned in browser consoles;
-live-deploy verification gates "2a done". See `docs/ARCHITECTURE.md` §3/§4/§6.
+live-deploy verification gates "2a done". See `notes/ARCHITECTURE.md` §3/§4/§6.
 
 ## Market generalization is config-driven; SpaceX is one pinned instance (Phase 1)
 **Decided (2026-06-17):** Every market-specific value lives in a per-market **MarketConfig** DATA
@@ -887,7 +887,7 @@ pre-generalization fixture. Proven on a second real ladder (Kraken IPO $16–28B
 **Constrains:** Never reintroduce a market literal into `core/` math — add a config field. Never edit
 the parity fixture to make a test pass (a diff is a real regression). The frozen hash recipe stays
 untouched (generalization is all downstream of `raw_inputs`). methodology 1.4.0 / schema 1.3.0
-(additive). See [[gotchas]] resolved-market trap; `docs/ARCHITECTURE.md` §1.2.
+(additive). See [[gotchas]] resolved-market trap; `notes/ARCHITECTURE.md` §1.2.
 
 ## Two-stage market resolution; classify from gamma meta BEFORE any CLOB call
 **Decided (2026-06-17):** A market's lifecycle (`core/lifecycle.js`, `snapshot.lifecycle`) is
@@ -906,7 +906,7 @@ carries an outcome and OPEN/CLOSED_PENDING do not.
 **Constrains:** Resolution notifications (a later phase) must fire ONLY on RESOLVED, never
 CLOSED_PENDING. Keep classification before the price fetch. `snapshot.lifecycle` stays OUTSIDE
 `derived` so an OPEN market's derived block is byte-identical. Don't use `active`/`endDate` as
-resolution signals. See `docs/ARCHITECTURE.md` §5.
+resolution signals. See `notes/ARCHITECTURE.md` §5.
 
 ## PIVOT: single-market tool → multi-market hosted product (Vercel + Supabase)
 **Decided (2026-06-17):** After v1 (single SpaceX market, GitHub Actions + Pages) validated with a
@@ -914,7 +914,7 @@ hedge fund, the product generalizes into a **hosted multi-market** product. Lock
 (frontend + serverless functions running `core/`), **Supabase** (DB + auth + realtime), **Polymarket**
 unchanged as source of truth. First pass scopes to **threshold-ladder events** (SpaceX is one
 instance); single binary markets are a deferred record type. Refresh: **on-demand + cache, cron for
-followed markets only**. Full design in `docs/ARCHITECTURE.md`; built phase-by-phase (Phase 1 =
+followed markets only**. Full design in `notes/ARCHITECTURE.md`; built phase-by-phase (Phase 1 =
 `core/` generalization + resolution guard).
 **Why:** v1's trust machinery (verified pipeline, firewall, hash, validation) is the differentiator a
 fund pays for; the goal is to scale it to many markets without manual per-market eyeballing, on
@@ -929,7 +929,7 @@ per-market assumptions config exists — the firewall rule stays un-relaxed. Res
 notifications fire only on **confirmed** UMA resolution, never first sight of `closed:true`. Phase 1
 has a **blocking byte-identical-hash gate**: the generalized pipeline must reproduce the SpaceX
 record's `raw_sha256` exactly, proving generalization didn't chip the pipeline. See
-[[spacex-multi-market-pivot]] in MEMORY if present, and `docs/ARCHITECTURE.md`.
+[[spacex-multi-market-pivot]] in MEMORY if present, and `notes/ARCHITECTURE.md`.
 
 ## Staleness threshold is a DERIVED function of the snapshot schedule (never a literal)
 **Decided:** With the 2h cadence (cron `0 0,12,14,16,18,20,22 * * *`, 7 runs/day, overnight pause

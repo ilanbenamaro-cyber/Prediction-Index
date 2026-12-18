@@ -51,7 +51,7 @@ subscribe.yml  ◀── dashboard form (workflow_dispatch via public PAT)
 ```
 
 ### GitHub Pages
-- URL: **https://ilanbenamaro-cyber.github.io/polymarket-tracker/**
+- URL: **https://ilanbenamaro-cyber.github.io/Prediction-Index/**
 - Source: `main` branch, `/docs` folder (Settings → Pages).
 - `docs/api/v1/` (latest.json, history*.json, history.csv, daily snapshot
   archive) is regenerated and committed by Actions on every cron tick; the page

@@ -84,7 +84,7 @@ export function deadlineDateForm(question) {
   return null;
 }
 
-// ── Deadline allow-list (design docs/2026-12-deadline-allowlist-design-review.md, owner-approved 2026-12-07) ──
+// ── Deadline allow-list (design notes/2026-12-deadline-allowlist-design-review.md, owner-approved 2026-12-07) ──
 // A deadline pair nests only if the RULES define a growing window. Text-only, reject-first: anything not
 // recognised here is unverified. Fixtures: test/fixtures/deadline-rules-live.json (live wording).
 const YES_IF_RE = /resolve to\s*["“”'‘’]?yes["“”'‘’]?\s+if\b/i;
@@ -115,7 +115,7 @@ const ON_DATE_RE = new RegExp(String.raw`\b(?:on|at the (?:close|end|start) of) 
 // rules that defer to text we cannot read (an external rules document, a sub-condition list)
 const EXTERNAL_RULES_RE = /\bfull rules\b|\b(?:conditions|criteria) (?:listed|described|set out) below\b/i;
 const WRITTEN_DATE_RE = new RegExp(String.raw`^${DATE_WORDS}$`, 'i');
-// ── D36 "by" form (design docs/2026-12-deadline-by-rule-design-review.md, owner-approved 2026-12-08) ──
+// ── D36 "by" form (design notes/2026-12-deadline-by-rule-design-review.md, owner-approved 2026-12-08) ──
 // "by <END>" with D33's END forms; the primary sentence must carry exactly one ("by law enforcement" doesn't count)
 const BY_END_RE = new RegExp(String.raw`\bby ${W_END}`, 'gi');
 // start words: a bare "by" has no start, so any start wording outside "by <END>" is unrecognised

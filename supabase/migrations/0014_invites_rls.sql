@@ -3,7 +3,7 @@
 -- Requires 0012 (status column, helpers) and 0013 (which starts writing
 -- 'pending' rows). ⚠ Apply together with 0013 — see 0013's header warning.
 --
--- Design: docs/design/self-service-invites-design.md §4–5 (operator-approved v2).
+-- Design: notes/design/self-service-invites-design.md §4–5 (operator-approved v2).
 --
 -- THE CHOKE POINT: is_org_member and shares_org are the only two places the
 -- existing policies read org_membership. Adding status='active' INSIDE these two
