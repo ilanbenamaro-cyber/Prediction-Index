@@ -9,18 +9,16 @@ been a hosted multi-market product with accounts, watchlists, history, and five 
 `ilanbenamaro-cyber/Prediction-Index` (PUBLIC; the old polymarket-tracker URL redirects). Folder moved into
 ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/polymarket-tracker …`.
 
-## Resume here (updated 2026-12-17)
+## Resume here (updated 2026-12-18)
 
-- **Last done:** **D37 time-CDF phase 1 is live on prod** (PR #39 merged `22d7185`, deployed 2026-12-17 23:36 UTC):
-  proven "X by date₁…dateₙ" ladders serve as kind `deadline_cdf` (design `notes/2026-12-time-cdf-design-active.md`,
-  plan + run/release log `notes/2026-12-time-cdf-plan-active.md`). Migration 0022 applied on dev AND prod (check query
-  lists `deadline_cdf`). Prod check: `/markets?m=will-noble-launch-a-token-by` renders the timing view, methodology
-  v1.15.0, 0 console errors, record saved. 1355/1355 tests; live dry run 242 boards prove (688 curve legs).
-- **Next step:** fix the two copy nits seen on prod in `components/zones/DeadlineCdfDetailView.tsx` / `core/deadline-cdf.js`
-  (range text "after X – after X or never" when both band ends are past the last date; narrative uses ISO dates
-  `2027-06-30` while the page uses "Jun 30, 2027"), then brainstorm **phase 2 = calibration on ladders** (its own design).
-- **Blockers:** none technical. Owner decisions pending: alert channel for the gates; named outcomes (C7).
-  ⚠ Supabase org is over its plan quota (egress); grace ends **2027-01-10**, after which projects may return 402.
+- **Last done:** Phase 1 ("stop the bleeding") of the master enhancement plan (private `.private/2026-12-site-enhancement-plan-active.md`)
+  is built, gated and merged into the LOCAL branch `enh/integration` (20 PR branches, 1625/1625 tests, tsc + build green);
+  migrations 0023–0027 applied + verified on DEV only. Pushes, PRs, merges and prod SQL are refused by the executor's
+  permission settings, so nothing reached prod: the ordered push queue + prod SQL list are in `.private/2026-12-owner-queue-active.md`.
+- **Next step:** Phase 2 (`feat/scan-close-grace` …) branching from `enh/integration`; in parallel the owner pushes the
+  queue in order (urgent: `fix/prices-history-v2`, `perf/scan-score-projections` — prod calibration and scoring are stalled).
+- **Blockers:** owner: push/merge queue, prod migrations 0023→0027 (order in the queue), Supabase Pro before **2027-01-10**
+  (O1; prod DB 296 MB), revoke the leaked token (O2), sign in again on localhost in the browser pane (UI checks).
 
 ## Stack & deploy
 
@@ -55,8 +53,8 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   sources. There is no secondary-market data.
 - **DB/auth:** **Supabase**. Dev project ref `dxoyxjxcfbgygvjvrrfk`; prod ref `pcmdavmstcwxjpmpmhce`.
   `.env.local` points to dev. `.env.prod` (gitignored) is read only by operator scripts' `--prod` flag, and
-  `scripts/operator-env.mjs` prints the target ref and refuses mismatches. Migrations `supabase/migrations/0001…0021`
-  (+ `_down`) are applied to dev AND prod by hand in the SQL editor (0021 on dev + prod 2026-12-07; no Supabase CLI here).
+  `scripts/operator-env.mjs` prints the target ref and refuses mismatches. Migrations `supabase/migrations/0001…0027`
+  (+ `_down`) are applied by hand in the SQL editor: 0001–0022 on dev AND prod; 0023–0027 on dev only (2026-12-18).
 - **CI:** `.github/workflows/ci.yml`, the `hermetic-tests` job (`node --test` + `tsc --noEmit`, zero env or
   secrets), is a REQUIRED check on `main`. Live `scripts/verify-*` gates stay operator-run.
 - **Legacy v1:** `update.yml` (GitHub Actions snapshot every 2h) + GitHub Pages `docs/api/v1/` serve the frozen
@@ -105,8 +103,12 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 | D33 | **Deadline allow-list (owner, 2026-12-07; design `notes/2026-12-deadline-allowlist-design-review.md`; tightened by D36: No-override check).** A deadline pair is verified only if every leg's single `resolve to "Yes" if` sentence defines a window **from market creation** to the leg's own date, its paragraph has no persistence / as-of / `on <date>` / negated / universal / aggregate words, the rules don't defer to external text, no question says above/below, AND both legs were created within 10 min (gamma `createdAt`/`startDate`, symmetric). Otherwise `deadline_unverified`. Edges carry `deadlineVerified`; `verify-edges` re-runs the pair check on the stored universe (it holds no rules text). | Questions can't show nesting; rules can. Windows start at each leg's creation, so legs created apart can both lose; a final review found 5 false-allow classes, all closed. |
 | D34 | **Calibration direction guard (owner, 2026-12-07; design C8):** YES only in an `over` bin, NO only in an `under` bin, no direction → neither; enforced in `detectCalibration`, the `findCandidates` prefilter and `verify-calibration`'s `checkSignal` (PR #24). | The full-history candidate pass had 2 of 2 signals opposite their bin (asks above the bin's bound inside a wide band, not the bin's bias). |
 | D35 | **Signal record (owner, 2026-12-07; design O1–O8):** counted = tradable at open and ≥ $1; scored at the FIRST logged counted moment (else the anchor, shown as "not counted"), never a later better price; stored write-once; a leg is final when closed and UMA or the oracle (`resolutionStatus`) says resolved with a clean 1/0, else void; no dollar totals; buggy signals stay visible as excluded rows; page behind login. Ledger rulings R1–R14 in the plan. | A track record is only trusted if it can't be cherry-picked or rewritten. |
-| D36 | **Deadline "by" rule (owner, 2026-12-08; design `notes/2026-12-deadline-by-rule-design-review.md`; approach A).** The sentence splitter keeps initials; exactly one `resolve to "Yes" if` per description; a deadline leg also verifies in the `by` form (event verb from an allow-list; state / start / comparison / copula / persistence words in the primary sentence rejected; in every other sentence `on <date>` and persistence up to a date (`stays|keeps|until|through|during|while` … the specified/written date) rejected; "and" before the `by` phrase, persistence connectives and anything off the tail allow-list after `by <END>` rejected). For BOTH forms a "No" override in any non-primary sentence (or after "Yes if" in the primary one) rejects unless it is exactly the default `Otherwise, <this market\|the market\|it> will resolve to "No".`, as does any 50-50 / invalid / void / negatively / refund outcome (tightens D33). Structural R-A (owner, 2026-12-08: token arm only): any sentence naming resolution (`resolv*|resolution|outcome|settle*|void*|refund*|cancel*|annul*|payout`; the primary minus its "Yes if" phrase, both sides) rejects if it carries a non-Yes token (`no|50|fifty|%|void*|invalid*|refund*|cancel*|annul*|n/a|unknown|tie|equal*|split|negativ*`), the default line excepted; a conditional-word arm measured +68 boards lost, not adopted. R-B: `on|at the close/end/start of <date>` covers abbreviated, numeric and ISO dates (by form: every sentence; window form: only this check, on the primary paragraph); persistence to a date is by-form only. A quoted "No" or fifty-fifty rejects in any sentence, resolution word or not (round 3). "must be" paragraphs are event qualifiers; borderline verbs kept (owner). Live 2026-12-08 dry scan: verified boards 187 → 299 of 428 (window 184 / by 115 / none 129), pairs 522 → 900; 11 window boards lost to the No check (6 genuine, 5 "no"-word false positives), 123 gained; dry edges 0; dev gates PASS. R-A/R-B snapshot recount: window 172 / by 115 / none 141 (12 window boards lost to outcome tokens: data-center moratoria / MATCH Act "invalidation", airspace/flights "cancel*", F-35 "cancellation", S&P "%" in a URL). | Most "by <date>" rules prove nesting from the text; a false allow costs more than a gated board, so doubt rejects. |
+| D36 | **Deadline "by" rule (owner, 2026-12-08; design `notes/2026-12-deadline-by-rule-design-review.md`, approach A).** A deadline leg also verifies in the `by` form (allow-listed event verb; state/start/comparison/copula/persistence words rejected; `on <date>` and persistence-to-a-date rejected elsewhere); for both forms any "No" override other than the exact default line, any 50-50/invalid/void/refund outcome (R-A token arm) and `on|at the close/end/start of <date>` (R-B) reject. Details and the live counts are in the design note. | Most "by <date>" rules prove nesting from the text; a false allow costs more than a gated board, so doubt rejects. |
 | D37 | **Time-CDF phase 1 (owner, 2026-12-17; design `notes/2026-12-time-cdf-design-active.md`, coverage option B).** A deadline ladder gets a timing curve only when nesting is PROVEN from text before any price: the largest group of legs whose every pair passes `deadlinePairVerified` both ways (≥ 2), sticky in the record and re-checked each compute (an edited live leg clears loudly; creation checks fail closed). Leg date = question date 11:59 PM ET (month → last day, year → Dec 31, "before X" → day before; endDate > 2 days off → excluded, logged). No interpolation/extrapolation; "after last date or never" is one lump; order break = raw later < earlier by > 0.5 pp, shown and linked, never hidden; neutral colours only. | A curve on unproven nesting fabricates a distribution (the 5.6 lesson); traders need the timing read the raw view can't give. |
+| D38 | **Enhancement process + security rulings (2026-12-18, plan R6/R11/R14):** `/api/market` needs a session or the cron bearer (401 otherwise); middleware exemptions exact-match; security headers in `next.config.mjs`; ≥ 500 bodies are `{error:'internal', ref}` and pages render `ErrorState` with a ref (grep-guarded, never raw error text); client roles hold exactly the privileges in `lib/verify-grants-checks.mjs` (0025, `verify-grants`); internal docs live in `notes/` (Pages serves only the legacy site + `api/v1`); `next` pinned 15.5.31 + postcss override. Pushes/prod SQL refused for the executor → local `enh/integration` + owner push queue. | Public repo + Pages; every unknown privilege or raw error is an exposure. |
+| D39 | **Numbers the data can't support are withheld (2026-12-18, plan 1.8–1.10, R8):** survival needs one `$` token per leg, one template, strictly distinct thresholds, no conjunction (else categorical-by-date or 422); dollar ladders parse K/M/B/T; **no mean when > 20% of the mass sits in an open tail** (generic ladders; reliability LOW `tail_mass_unbounded`); bucket mass outside [0.8, 1.25] → raw only, "not X" legs → conditional (< 5% suppressed); a lone bid/ask is a bound, not a midpoint (no weight, reliability ≤ MEDIUM). Methodology 1.17–1.19, schema 2.4.0; SpaceX parity untouched. | The tail mean is an extrapolation assumption (D1 keeps those out of Tier 1); 88/188 live survival boards had one. |
+| D40 | **Calibration inputs and freshness (2026-12-18, plan 1.6/1.11):** price history comes from data-api `/v2/prices-history` (CLOB's was retired, HTTP 410) at 12 h buckets keeping only 00:00 UTC points (reproduces the old series: 8,743/8,743 samples exact); bins > 48 h old suppress signals (`bins_stale`), > 30 h make `verify-calibration`/R16 RED; a signal must be within `maxGapFromBinMean` 1¢ of its bin's mean price (stopgap until 4.1). | A stale or far-from-mean bin rates the wrong price; stale bins must block, not badge. |
+| D41 | **Record + ops reads (2026-12-18, plan R10/R5, 1.3/1.7/1.15):** `/track-record` reads `signal_scores` + insert-once `signal_score_display` (0024) only, never the event logs; scan/score reads are light projections (keyset, payloads only for chosen seqs); every cron takes a lease row (0026, `skipped_locked`) and writes `cron_heartbeat`; public `/api/health` (ages only) + `health.yml` opens one issue per red job; freshness cadence is a per-pipeline input (v1 Actions for SpaceX, Vercel crons for hosted). | Unbounded reads stalled scoring and the gate; an alert channel nobody has to remember to run. |
 | D30 | **Two-speed scan with compact chunked universe (owner, after spike).** Universe ≤45 min old or the scan refuses; universe stored gzip+chunks+pointer, cached in memory by version. Edge tables deny-all RLS, service-role only; `edge_events`/`edge_anchors` append-only by REVOKE (0019); anchor = earliest `opened` event; resize baseline = last logged state. | Full scan doesn't fit a minute (≈115 s); one 39 MB row write failed (520). |
 
 ## Hard rules
@@ -147,7 +149,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 ## Verification commands
 
 ```bash
-npm test                      # node --test, hermetic: 1107/1107 incl. SpaceX parity 4/4
+npm test                      # node --test, hermetic: 1625/1625 on enh/integration incl. SpaceX parity 4/4
 npx tsc --noEmit              # 0 errors
 rm -rf .next && npx next build && npx next start -p <fresh-port>   # there is no "start" npm script
 npm run dev                   # predev guard blocks a 2nd server (DEV_GUARD=off bypasses)
@@ -175,26 +177,17 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
 - ⚠ Calibration (live since 2026-12-07; 10 signals, 2 live bins at the 2026-12-08 re-read): Vercel memory PEAK not shown
   (universe avg 1.13 GB of 2.05 GB, +15% vs baseline; scan 0.2% / universe 1% platform timeouts) → watch. Open: the resolved-legs-of-open-events walk, named outcomes (C7). Low: `writeBins` "latest" uses the writer's clock; JS vs SQL rounding at an exact .5 in the 7th decimal could differ.
 - ⚠ Edge screener phase-1 debt: 141 of 428 live deadline boards stay `deadline_unverified` (D36 + R-A/R-B): R-A outcome-token rejects (12, incl. benign "invalidation"/"cancel" qualifiers; conditional overrides without a token, e.g. "remain open until … third calendar date", are NOT rejected), two-Yes-path, condition-first, state verbs, 5 "no"-word false-positive rejects, IPO "acquired → immediately No", "on or before"; a second Yes path worded "resolves to" / condition-first isn't counted by the one-primary-sentence rule (4 by + 23 window boards carry such sentences; read ones are benign qualifiers); fee formula not confirmed by a real fill; `below_min_order` not replayable from hashed books (min_order_size unhashed); overlapping scans can duplicate `opened` events; abbreviated months not parsed in questions (parseByDeadline); R-B misses bare years ("at the end of 2026"), day-first ("31 December 2026") and yearless dates; a whole-description point-in-time check for the window form was not adopted (≈39 live boards); edges recorded before 2026-12-06 have no slugs (no Polymarket links).
-- ⚠ Signal record: the hourly scorer reads only anchored signals without a final row (`readUnscoredSignalLogs`, 2026-12-08),
-  so a signal with events but no anchor row (seen once on prod 2026-12-08 07:00 UTC, healed by the next scan) is now
-  reported only by `verify-scores`, which has no alert channel; the gate and `/track-record` still read every event
-  (6.2 s for 9.5k prod events, +~700/day); the page doesn't re-derive carried exclusions for old rows (R12, gate flags it); the qualified basis only exists for flips logged after deploy (R10); returns show "-" where P&L shows "−".
-- ⚠ UI: the Details drawer doesn't move keyboard focus; no alerting on any gate; deep-links to watchlist ids
+- ⚠ Signal record: a signal with events but no anchor row is reported only by `verify-scores`; carried exclusions for old rows aren't re-derived (R12); the qualified basis exists only for flips logged after deploy; returns show "-" where P&L shows "−". `verify-scores --prod` is near its 60 s / 15 MiB budget (gamma 7–30 s).
+- ⚠ Enhancement Phase 1 open (2026-12-18): crons ≈ 1.18 GiB/day plain on prod data with the new code (target 0.9; the calibration carried-row re-read 351 MiB/day goes with PR 2.2's `log_scan` RPC, universe chunks 353 MiB/day with 2.3); every prod after-deploy check is pending the push queue.
+- ⚠ UI: the Details drawer doesn't move keyboard focus (5.3); deep-links to watchlist ids
   `/?m=<number>` go to `/watchlist` (slug ids to `/markets`).
 - ⚠ `lib/watchlist.d.ts` likely doesn't type `lib/watchlist.mjs` (needs `.d.mts`); pre-existing.
-- ⚠ Plausibility gate: no alert channel yet (REDs are seen only when someone runs it); rules in
-  `notes/2026-12-plausibility-monitor-rules-review.md`.
 - ⚠ `nba-lebron-james-next-team` (prod, browse): `markets` = resolved but latest snapshot is OPEN (R7 AMBER).
   Remediate with dry-run → owner OK → apply.
 - ⚠ Backfill `prices-history` swings: daily |Δ| up to 0.94 (cron max 0.34), e.g. the Senate board flipping
   0.5 ↔ 1.0 in May 2026. Investigate before pre-watch history feeds narration.
 - ⚠ Prod `cron_runs` #72 (2026-09-08 18:00) is a stale `status='started'` orphan from the September outage (history only).
-- ⚠ Time-CDF (D37) debt: threshold-nested boards ("1450+/1470+") still have no shape; abbreviated-month / numeric /
-  quarter leg dates are `unparsed`; backfill still classifies with the old router (rows are cut by the reader, so
-  per-leg movement reads "collecting" until 7/30 days of deadline_cdf rows exist); boards resolved before their first
-  compute stay categorical; `resolved_outcome[].threshold` indexes all legs, `raw_inputs` proof legs; validator accepts
-  out-of-range median/band indices (UI guards them); search badge + probe still use the old shape; small copy debts
-  in the view ("sums to 100%" vs rounding, all-settled-No wording). Full list: the PR description.
+- ⚠ Time-CDF (D37) debt: threshold-nested ladders ("1450+/1470+") have no shape; abbreviated-month/numeric/quarter leg dates `unparsed`; backfill still uses the old router (rows cut by the reader); boards resolved before first compute stay categorical; validator accepts out-of-range median/band indices (UI guards). Full list: PR #39.
 - ⚠ The INC 8 live proof (backfill fan-out through the new configured base) awaits its next natural subject.
 - ⚠ Parked: laso unit-collision rung order; `TOUCH_RE` `.some()`; BUCKET_RE requires the literal "between";
   touch `boundLabel` hardcodes `$`; `nullif(lower(email),'')` hook hardening at the next auth migration;
@@ -202,7 +195,5 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
 
 ## Archive
 
-The full pre-2026-12 notes live in `notes/archive/workflows-2026-08/`: `primer.md` (1,589 lines: DIRECTION log +
-GATE INVENTORY), `decisions.md` (1,142), `gotchas.md` (967), and `_shared/` (the 2026-07-13 handoff). Read the
-relevant entry there before changing anything a decision above touches. Where sources conflicted, the newest
-won: the primer's last DIRECTION entry says methodology 1.12.0, but `core/methodology.json` is at 1.14.0.
+Pre-2026-12 notes: `notes/archive/workflows-2026-08/` (`primer.md` DIRECTION log + GATE INVENTORY, `decisions.md`, `gotchas.md`,
+`_shared/`). Read the relevant entry before changing anything a decision above touches; where sources conflict, the newest wins.
