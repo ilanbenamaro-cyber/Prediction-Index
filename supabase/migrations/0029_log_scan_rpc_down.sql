@@ -4,3 +4,5 @@
 drop function if exists public.log_scan(text, jsonb, jsonb);
 
 notify pgrst, 'reload schema';
+
+delete from public.schema_migrations where version = '0029';

@@ -245,6 +245,9 @@ grant execute on function public.log_scan(text, jsonb, jsonb) to service_role;
 
 notify pgrst, 'reload schema';
 
+-- ledger (0031): the last statement
+insert into public.schema_migrations (version, name, checksum) values ('0029', '0029_log_scan_rpc', '8ea9156d3160b05d57a9f89a1de03d8c1c1d37746c6b6cb2ed05856c978e4769') on conflict (version) do nothing;
+
 -- ── verify (read-only; run after apply) ──────────────────────────────────────────────────────────────────────
 -- -- a) one function, plpgsql, volatile, security invoker, search_path='' (1 row: f, v, {search_path=""})
 -- select p.proname, l.lanname, p.prosecdef, p.provolatile, p.proconfig, pg_get_function_identity_arguments(p.oid)
