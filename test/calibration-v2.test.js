@@ -664,34 +664,41 @@ test('runCalibrationRefresh reports binsMethod / statusMode / flips from the reb
 });
 
 // ── store helpers ───────────────────────────────────────────────────────────────────────────────────────────
-function rpcClient(reply) {
-  return { rpc: async (fn, args) => ({ ...reply, fn, args }) };
-}
-
-test('readAggregatesV2: passes the bands, coerces bigint strings; missing RPC → null + loud log; other errors throw', async () => {
-  const data = [
-    {
-      category: 'sports',
-      band: '10',
-      horizon: 'H2',
-      split: 'all',
-      n: '400',
-      k: '240',
-      sum_price_micros: '208000000',
-      clusters: '80',
-      sum_m2: '2000',
-      sum_k2: '720',
-      sum_mk: '1200',
-    },
-  ];
-  let seen;
-  const c = {
-    rpc: async (fn, args) => {
-      seen = [fn, args];
-      return { data, error: null };
+// a chainable fake of client.rpc(...).order(...).range(from, to), serving `rows` (or an error) in pages
+function rpcClient(rowsOrError, seen = []) {
+  return {
+    rpc(fn, args) {
+      const q = {
+        order: (col) => {
+          seen.push(['order', col]);
+          return q;
+        },
+        range: async (from, to) => {
+          seen.push([fn, args, from, to]);
+          return Array.isArray(rowsOrError) ? { data: rowsOrError.slice(from, to + 1), error: null } : { data: null, error: rowsOrError };
+        },
+      };
+      return q;
     },
   };
-  assert.deepEqual(await readAggregatesV2(CONFIG.bands, c), [
+}
+
+test('readAggregatesV2: pages past the 1,000-row cap in a stable order, coerces bigint strings; missing RPC → null + loud log; other errors throw', async () => {
+  const one = {
+    category: 'sports',
+    band: '10',
+    horizon: 'H2',
+    split: 'all',
+    n: '400',
+    k: '240',
+    sum_price_micros: '208000000',
+    clusters: '80',
+    sum_m2: '2000',
+    sum_k2: '720',
+    sum_mk: '1200',
+  };
+  const seen = [];
+  assert.deepEqual(await readAggregatesV2(CONFIG.bands, rpcClient([one], seen)), [
     {
       category: 'sports',
       band: 10,
@@ -706,13 +713,35 @@ test('readAggregatesV2: passes the bands, coerces bigint strings; missing RPC �
       sumMK: 1200,
     },
   ]);
-  assert.deepEqual(seen, ['calibration_aggregates_v2', { p_bands: CONFIG.bands }]);
+  assert.deepEqual(
+    seen.find((x) => x[0] === 'calibration_aggregates_v2'),
+    ['calibration_aggregates_v2', { p_bands: CONFIG.bands }, 0, 999],
+  );
+  assert.deepEqual(
+    seen.filter((x) => x[0] === 'order').map((x) => x[1]),
+    ['category', 'band', 'horizon', 'split'],
+  );
+  // 1,080 rows (360 bins × 3 splits): two pages, nothing lost
+  const many = [];
+  for (let b = 0; b < 360; b++) for (const split of ['train', 'test', 'all']) many.push({ ...one, band: String(b), split });
+  const got = await readAggregatesV2(CONFIG.bands, rpcClient(many));
+  assert.equal(got.length, 1080);
+  // overlapping pages (an unstable order) are caught
+  const dup = rpcClient(many);
+  const realRpc = dup.rpc;
+  dup.rpc = (fn, args) => {
+    const q = realRpc(fn, args);
+    const r = q.range;
+    q.range = (from, to) => r(Math.max(0, from - 5), to);
+    return q;
+  };
+  await assert.rejects(readAggregatesV2(CONFIG.bands, dup), /duplicate/);
   for (const code of ['PGRST202', '42883']) {
     const logs = [];
-    assert.equal(await readAggregatesV2(CONFIG.bands, rpcClient({ data: null, error: { code, message: 'nope' } }), (m) => logs.push(m)), null);
+    assert.equal(await readAggregatesV2(CONFIG.bands, rpcClient({ code, message: 'nope' }), (m) => logs.push(m)), null);
     assert.match(logs[0], /CALIBRATION V2 RPC MISSING/);
   }
-  await assert.rejects(readAggregatesV2(CONFIG.bands, rpcClient({ data: null, error: { code: '57014', message: 'statement timeout' } })), /statement timeout/);
+  await assert.rejects(readAggregatesV2(CONFIG.bands, rpcClient({ code: '57014', message: 'statement timeout' })), /statement timeout/);
 });
 
 function flipsDb({ dropKeys = [] } = {}) {
