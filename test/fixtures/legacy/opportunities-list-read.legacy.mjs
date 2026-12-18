@@ -11,7 +11,7 @@
 //  - calibration tables missing (calibration migration not applied) -> no statistical signals (unchanged);
 //  - any other error throws (the page renders ErrorState with a ref).
 // The result is plain JSON (no Map): Next's data cache serializes it with JSON.stringify.
-import { readAllPages } from '../../../lib/screener-format.mjs';
+import { readAllPages } from '../../../lib/db/postgrest.mjs';
 import { binsSummary } from '../../../lib/opportunities-format.mjs';
 
 export const DAY_MS = 86_400_000;

@@ -33,7 +33,7 @@ import { readCalCurrent, readLatestBins, readAggregates, readCalibrationCounts }
 import { readLiveScores, readUnscoredSignalLogs, readUnscoredLegs, readSignalLogsFor, readSignalLogs } from '../../lib/record-store.mjs';
 import { chooseSettled } from '../../lib/score-run.mjs';
 import { createPoller } from '../../lib/ingest/poller.mjs';
-import { readAllPages } from '../../lib/screener-format.mjs';
+import { readAllPages } from '../../lib/db/postgrest.mjs';
 import { keysetAll, readDisplays, readRecordCounts, planDisplayBackfill } from '../../lib/record-display-store.mjs';
 import { SCORE_LIGHT_COLS } from '../../lib/record-page-read.mjs';
 import { readOpportunitiesData, checkCacheEntrySize } from '../../lib/opportunities-list-read.mjs';

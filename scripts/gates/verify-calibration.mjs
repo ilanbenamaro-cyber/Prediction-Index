@@ -19,7 +19,7 @@ import { operatorClients } from '../operator-env.mjs';
 import { requestJson, HttpError } from '../../lib/ingest/http.mjs';
 import { decodeUniverse, decodeCal } from '../../lib/universe-codec.mjs';
 import { isMissingTable } from '../../lib/edges-store.mjs';
-import { readAllPages } from '../../lib/screener-format.mjs';
+import { readAllPages } from '../../lib/db/postgrest.mjs';
 import { readAggregates, readLatestBins, readBins, sampleFromRow } from '../../lib/calibration-store.mjs';
 import { classifyProbe } from '../../lib/verify-edges-checks.mjs';
 import { checkCalibrationAge } from '../../lib/calibration-age.mjs';
