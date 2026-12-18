@@ -113,7 +113,7 @@ const SCRIPTS = [ // operator-env.mjs is the factory itself, not a consumer
 ];
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 // the read-only gates and dry runs: operatorClients in (default) 'read' mode, or createReadOnlyClient for every client
-const READ_GATES = ['scripts/verify-edges.mjs', 'scripts/verify-calibration.mjs', 'scripts/verify-scores.mjs',
+const READ_GATES = ['scripts/verify-edges.mjs', 'scripts/verify-migrations.mjs', 'scripts/verify-calibration.mjs', 'scripts/verify-scores.mjs',
   'scripts/verify-plausibility.mjs', 'scripts/verify-grants.mjs', 'scripts/calibration-candidates-dry.mjs',
   'scripts/survey-plausibility.mjs', 'scripts/check-backfill-status.mjs', 'scripts/diag-c2.mjs',
   'scripts/dry/measure-egress.mjs', 'scripts/dry/measure-track-record.mjs', 'scripts/dry/stored-shape-changes.mjs'];
