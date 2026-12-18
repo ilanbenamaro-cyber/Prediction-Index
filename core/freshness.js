@@ -6,40 +6,99 @@
 // identically. Pure: a function of the snapshot's own as-of timestamp plus one
 // documented constant — no external input, so it stays Tier-1 (no assumption).
 
-// The snapshot schedule, as facts. The cron (.github/workflows/update.yml,
-// `0 0,12,14,16,18,20,22 * * *`) runs every 2h from 12:00 to 22:00 UTC plus 00:00,
-// daily including weekends; the overnight pause (00:00 → 12:00 UTC) is the largest
-// *scheduled* gap. The staleness threshold is DERIVED from these facts — never a
-// free-standing literal — so it cannot silently desync from the cadence again
-// (audit P0-1: the previous 50h literal was sized for the retired daily cadence;
-// at 2h cadence it meant ~25 missed runs of silence before the STALE flag fired).
-// test/schedule-coupling.test.js re-derives these numbers from the workflow cron
-// and fails loudly if the schedule and this struct drift apart.
-export const SCHEDULE = Object.freeze({
+// A freshness SCHEDULE describes the pipeline that PRODUCED a snapshot. The served
+// expected_cadence + policy text are only true for that pipeline, so the schedule is an
+// INPUT to buildFreshness (core stays pure and config-driven, D3: it never reads
+// vercel.json or a workflow file itself). Two pipelines exist:
+//
+//   V1_ACTIONS    — the retired v1 GitHub Actions cron that produced the SpaceX v1 record.
+//                   DEFAULT, so the v1/SpaceX path (and parity Gate 2, which deep-equals
+//                   derived.freshness) is byte-identical.
+//   HOSTED_VERCEL — the hosted product's Vercel `/api/snapshot` crons. Built by lib/
+//                   (lib/freshness-schedule.mjs) from vercel.json via hostedScheduleFromCrons.
+//
+// Every threshold is DERIVED from schedule facts, never a free-standing literal (audit
+// P0-1: the old 50h literal desynced when the cadence changed). test/schedule-coupling
+// re-derives both gap profiles from the real cron sources and fails loudly on drift.
+
+// V1: `.github/workflows/update.yml`, `0 0,12,14,16,18,20,22 * * *` — every 2h 12:00–22:00
+// UTC plus 00:00, daily incl. weekends; the overnight pause (00:00 → 12:00) is the largest
+// scheduled gap. Threshold = max gap + one fully-missed run + Actions queue jitter = 17h.
+export const V1_ACTIONS = Object.freeze({
+  id: 'v1_actions',
   CADENCE_H: 2, // gap between snapshots while active (12:00–22:00 + 00:00 UTC)
   MAX_EXPECTED_GAP_H: 12, // the overnight pause, 00:00 → 12:00 UTC
   JITTER_MARGIN_H: 3, // Actions queue-delay allowance
+  threshold_hours: 12 + 2 + 3,
+  expected_cadence: 'every 2h, 12:00–00:00 UTC (overnight pause 00:00–12:00 UTC), incl. weekends',
+  policy: (t) => `Considered stale ${t}h after as_of (= max scheduled gap 12h overnight pause + 2h one missed run + 3h queue jitter). Live age = now − as_of; stale = now > stale_after.`,
 });
 
-// Threshold = largest scheduled gap + one fully-missed run + queue jitter = 17h.
-// A normal overnight pause (~12h) never flags; missing the first post-pause run
-// (~14h gap) still doesn't cry wolf; anything beyond that is a genuine pipeline
-// failure and trips the flag.
-//
-// ALSO CORRECT for the HOSTED product's cadence: the Vercel snapshot cron
-// (vercel.json → /api/snapshot at 02:00 + 18:00 UTC) has a max gap of 16h
-// (02:00→18:00), so 17h (= 16h + ~1h jitter) means a watched market refreshed on
-// EITHER cron never reads STALE before the next cron runs — while an on-demand view
-// recomputes anything past the 15-min cache TTL anyway. CRITICALLY, this 17h TRUST
-// threshold is DISTINCT from CACHE_TTL_HOURS (15min, the server recompute horizon in
-// lib/decide-cache-action.mjs): the rail reads cached stale_after WITHOUT recomputing
-// per view, so using the 15-min TTL as stale_after made every rail market flip STALE
-// ~15min after a cron/view. compute.mjs therefore passes NO threshold (→ this 17h).
+/** Back-compat alias: the v1 schedule facts (scripts/verify-accuracy.js, tests). */
+export const SCHEDULE = V1_ACTIONS;
+
+/** Jitter allowance on a Vercel cron firing (Vercel runs crons within the scheduled minute-hour). */
+export const VERCEL_JITTER_H = 1;
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/**
+ * Parse daily cron expressions ("M H * * *", literal minute + explicit hour list) into sorted
+ * UTC firing times in minutes-of-day. Rejects steps/ranges/non-daily crons LOUDLY: format drift
+ * must force a human to re-derive the schedule, not be silently misread.
+ */
+export function parseDailyCrons(crons) {
+  if (!Array.isArray(crons) || crons.length === 0) throw new Error('parseDailyCrons: no crons given');
+  const mins = [];
+  for (const c of crons) {
+    const f = String(c).trim().split(/\s+/);
+    if (f.length !== 5) throw new Error(`parseDailyCrons: unexpected field count "${c}"`);
+    const [m, h, dom, mon, dow] = f;
+    if (dom !== '*' || mon !== '*' || dow !== '*') throw new Error(`parseDailyCrons: not a daily cron "${c}"`);
+    if (!/^\d+$/.test(m)) throw new Error(`parseDailyCrons: minute must be a literal "${c}"`);
+    if (!/^\d+(,\d+)*$/.test(h)) throw new Error(`parseDailyCrons: hour must be an explicit list "${c}"`);
+    for (const hh of h.split(',').map(Number)) mins.push(hh * 60 + Number(m));
+  }
+  return [...new Set(mins)].sort((a, b) => a - b);
+}
+
+/** Max gap (hours) between consecutive daily firings, including the wrap to the next day. */
+export function maxGapHours(firingMinutes) {
+  if (firingMinutes.length === 1) return 24;
+  let max = 0;
+  for (let i = 1; i < firingMinutes.length; i++) max = Math.max(max, firingMinutes[i] - firingMinutes[i - 1]);
+  max = Math.max(max, 24 * 60 - firingMinutes[firingMinutes.length - 1] + firingMinutes[0]);
+  return max / 60;
+}
+
+/**
+ * The HOSTED schedule from the Vercel `/api/snapshot` cron expressions (pure: the caller passes
+ * them in). Threshold = max scheduled gap + Vercel jitter. With 02:00 + 18:00 UTC that is
+ * 16h + 1h = 17h: a market refreshed on EITHER cron never reads STALE before the next one runs.
+ */
+export function hostedScheduleFromCrons(crons) {
+  const firings = parseDailyCrons(crons);
+  const gap = maxGapHours(firings);
+  const times = firings.map((x) => `${pad2(Math.floor(x / 60))}:${pad2(x % 60)}`);
+  const list = times.length === 1 ? times[0] : `${times.slice(0, -1).join(', ')} and ${times[times.length - 1]}`;
+  return Object.freeze({
+    id: 'hosted_vercel',
+    FIRINGS_UTC: Object.freeze(times),
+    MAX_EXPECTED_GAP_H: gap,
+    JITTER_MARGIN_H: VERCEL_JITTER_H,
+    threshold_hours: gap + VERCEL_JITTER_H,
+    expected_cadence: `daily at ${list} UTC (hosted snapshot cron), incl. weekends; on-demand views also refresh`,
+    policy: (t) => `Considered stale ${t}h after as_of (= max scheduled gap ${gap}h between the ${list} UTC snapshot runs + ${VERCEL_JITTER_H}h cron jitter). Live age = now − as_of; stale = now > stale_after.`,
+  });
+}
+
+// CRITICALLY, the 17h TRUST threshold is DISTINCT from CACHE_TTL_HOURS (15min, the server
+// recompute horizon in lib/decide-cache-action.mjs): the rail reads cached stale_after WITHOUT
+// recomputing per view, so using the 15-min TTL as stale_after made every rail market flip STALE
+// ~15min after a cron/view. compute.mjs therefore passes NO threshold (→ the schedule's own).
 // (Two horizons — see gotchas "price-match window ≠ liveness window".)
-export const STALENESS_THRESHOLD_HOURS =
-  SCHEDULE.MAX_EXPECTED_GAP_H + SCHEDULE.CADENCE_H + SCHEDULE.JITTER_MARGIN_H;
-export const EXPECTED_CADENCE =
-  'every 2h, 12:00–00:00 UTC (overnight pause 00:00–12:00 UTC), incl. weekends';
+export const STALENESS_THRESHOLD_HOURS = V1_ACTIONS.threshold_hours;
+export const EXPECTED_CADENCE = V1_ACTIONS.expected_cadence;
 
 const MS_PER_HOUR = 3_600_000;
 
@@ -49,10 +108,13 @@ const MS_PER_HOUR = 3_600_000;
  * so any consumer judges staleness with a single timestamp comparison and no shared
  * formula to drift. The published record carries POLICY ONLY (no frozen age/flag —
  * age is inherently a read-time quantity; baking it at build time would be a lie
- * that goes wrong the moment the file sits unchanged). Pass `nowISO` (the live
+ * that goes wrong the moment the file sits unchanged). `schedule` names the pipeline that
+ * produced the snapshot (default V1_ACTIONS; hosted builders pass HOSTED_VERCEL). Pass `nowISO` (the live
  * clock, e.g. from the browser) to additionally evaluate `age_hours` + `stale`.
  */
-export function buildFreshness(asOfISO, nowISO = null, thresholdHours = STALENESS_THRESHOLD_HOURS, lifecycle = null) {
+export function buildFreshness(asOfISO, nowISO = null, thresholdHours = undefined, lifecycle = null, schedule = V1_ACTIONS) {
+  const sched = schedule ?? V1_ACTIONS;
+  if (thresholdHours == null) thresholdHours = sched.threshold_hours;
   const asOfMs = Date.parse(asOfISO);
   if (Number.isNaN(asOfMs)) throw new Error(`buildFreshness: invalid as_of "${asOfISO}"`);
   const staleAfterMs = asOfMs + thresholdHours * MS_PER_HOUR;
@@ -60,8 +122,8 @@ export function buildFreshness(asOfISO, nowISO = null, thresholdHours = STALENES
     as_of: asOfISO,
     staleness_threshold_hours: thresholdHours,
     stale_after: new Date(staleAfterMs).toISOString(),
-    expected_cadence: EXPECTED_CADENCE,
-    policy: `Considered stale ${thresholdHours}h after as_of (= max scheduled gap ${SCHEDULE.MAX_EXPECTED_GAP_H}h overnight pause + ${SCHEDULE.CADENCE_H}h one missed run + ${SCHEDULE.JITTER_MARGIN_H}h queue jitter). Live age = now − as_of; stale = now > stale_after.`,
+    expected_cadence: sched.expected_cadence,
+    policy: sched.policy(thresholdHours),
   };
   // A non-OPEN market (closed/resolved) is FINAL: it has stopped updating by
   // design, so consumers must NOT flag it stale. Additive — absent for OPEN

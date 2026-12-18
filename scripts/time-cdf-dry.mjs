@@ -11,6 +11,7 @@ import { classifyEventStructure } from '../core/edges/structure.js';
 import { fetchEvent, marketShapeFromEvent, marketShapeFromMarkets, deadlineCdfMetaFromEvent, fetchDeadlineCdfSnapshot } from '../core/fetch.js';
 import { proveLadder } from '../core/timing/proof.js';
 import { buildDeadlineCdfRecord } from '../core/deadline-cdf.js';
+import { HOSTED_VERCEL } from '../lib/freshness-schedule.mjs';
 import { classifyLifecycle } from '../core/lifecycle.js';
 import METHODOLOGY from '../core/methodology.json' with { type: 'json' };
 
@@ -112,7 +113,7 @@ for (const r of sampleRows) {
     const live = await fetchDeadlineCdfSnapshot(meta, r.slug);
     const config = { id: r.slug, event_slug: r.slug, name: live.title || r.slug, kind: 'deadline_cdf', platform: 'prediction index',
       market_url: `https://polymarket.com/event/${r.slug}`, resolves: live.end_date ? live.end_date.slice(0, 10) : null };
-    const d = buildDeadlineCdfRecord(live, METHODOLOGY.version, config, lifecycle, r.proof).snapshot.derived;
+    const d = buildDeadlineCdfRecord(live, METHODOLOGY.version, config, lifecycle, r.proof, undefined, HOSTED_VERCEL).snapshot.derived;
     sampleOut.push({ title: r.title, slug: r.slug, lifecycle: lifecycle.state, oldShape: r.oldShape,
       curve: d.legs.map((l) => `${l.deadline.slice(0, 10)} raw ${l.raw_probability?.toFixed(3) ?? 'none'} adj ${l.adjusted_probability?.toFixed(3) ?? '-'}`),
       windows: d.windows ?? null, median: d.median ?? null, order_breaks: d.order_breaks ?? [], not_comparable: d.not_comparable ?? [], narrative: d.narrative });

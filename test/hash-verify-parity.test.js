@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { canonicalizeRawInputs, hashRawInputs } from '../core/fetch.js';
 
 test('SHA-256 of the server-canonical raw_inputs === published raw_sha256 (verify ✓)', () => {
-  const rec = JSON.parse(readFileSync(new URL('../docs/api/v1/latest.json', import.meta.url), 'utf8'));
+  const rec = JSON.parse(readFileSync(new URL('./fixtures/v1-archive-latest.json', import.meta.url), 'utf8'));
   const canonical = canonicalizeRawInputs(rec.snapshot.raw_inputs); // what the detail passes to the client
   const browserWouldCompute = createHash('sha256').update(canonical).digest('hex'); // crypto.subtle equiv
   assert.equal(browserWouldCompute, rec.snapshot.source.raw_sha256, 'in-browser hash must match the published hash');

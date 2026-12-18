@@ -1,0 +1,634 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ilanbenamaro-cyber.github.io/polymarket-tracker/api/v1/schema.json",
+  "title": "Polymarket SpaceX-IPO canonical snapshot record",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "methodology_version",
+    "assumptions_version",
+    "asset",
+    "snapshot"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "methodology_version": {
+      "type": "string"
+    },
+    "assumptions_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "required": [
+        "id",
+        "platform",
+        "resolves"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "market_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolves": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "required": [
+        "snapshot_id",
+        "fetched_at",
+        "source",
+        "raw_inputs",
+        "derived"
+      ],
+      "properties": {
+        "snapshot_id": {
+          "type": "string"
+        },
+        "fetched_at": {
+          "type": "string"
+        },
+        "lifecycle": {
+          "type": "object",
+          "description": "Market-resolution state (ARCHITECTURE §5). Additive; absent on pre-1.3.0 records. RESOLVED carries the final outcome and is frozen.",
+          "required": [
+            "state"
+          ],
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "CLOSED_PENDING",
+                "RESOLVED"
+              ]
+            },
+            "resolved_outcome": {
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "as_of": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "provider",
+            "raw_sha256"
+          ],
+          "properties": {
+            "provider": {
+              "type": "string"
+            },
+            "endpoints": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "raw_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "raw_inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "token_id",
+              "threshold",
+              "midpoint"
+            ],
+            "properties": {
+              "token_id": {
+                "type": "string"
+              },
+              "threshold": {
+                "type": "number"
+              },
+              "midpoint": {
+                "type": "string"
+              },
+              "best_bid": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "best_ask": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "volume": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "derived": {
+          "type": "object",
+          "properties": {
+            "market": {
+              "type": "object",
+              "required": [
+                "analytics"
+              ],
+              "properties": {
+                "analytics": {
+                  "type": "object",
+                  "required": [
+                    "shape",
+                    "dispersion",
+                    "velocity",
+                    "calibration",
+                    "descriptor"
+                  ],
+                  "properties": {
+                    "shape": {
+                      "type": "object"
+                    },
+                    "dispersion": {
+                      "type": "object"
+                    },
+                    "velocity": {
+                      "type": "object"
+                    },
+                    "calibration": {
+                      "type": "object",
+                      "required": [
+                        "status"
+                      ],
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "descriptor": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "scenarios": {
+              "type": "object",
+              "required": [
+                "assumptions_version",
+                "share_price",
+                "round_over_round"
+              ],
+              "properties": {
+                "assumptions_version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "share_price": {
+                  "type": "object"
+                },
+                "round_over_round": {
+                  "type": "object"
+                }
+              }
+            },
+            "implied_median": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "implied_mean": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "median": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "central": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "low": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "high": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "mean": {
+              "type": "object",
+              "required": [
+                "central",
+                "low",
+                "high"
+              ],
+              "properties": {
+                "central": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "low": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "high": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "iqr": {
+              "type": "object",
+              "properties": {
+                "p25": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "p75": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "total_volume": {
+              "type": "number"
+            },
+            "adjustment": {
+              "type": "object",
+              "required": [
+                "monotonicity_violations",
+                "max_adjustment"
+              ],
+              "properties": {
+                "monotonicity_violations": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "max_adjustment": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "confidence": {
+              "type": "object",
+              "description": "Two INDEPENDENT trust dimensions. reliability = is the displayed number itself trustworthy; liquidity = can you actually transact at this price. Each is a {tier,score,reasons}. (Breaking shape change from the legacy single {tier,score,reasons}.)",
+              "required": [
+                "reliability",
+                "liquidity"
+              ],
+              "properties": {
+                "reliability": {
+                  "type": "object",
+                  "required": ["tier", "score", "reasons"],
+                  "properties": {
+                    "tier": { "type": "string", "enum": ["high", "medium", "low"] },
+                    "score": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "reasons": { "type": "array", "items": { "type": "string" } }
+                  }
+                },
+                "liquidity": {
+                  "type": "object",
+                  "required": ["tier", "score", "reasons"],
+                  "properties": {
+                    "tier": { "type": "string", "enum": ["high", "medium", "low"] },
+                    "score": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "reasons": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            },
+            "markets": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "label",
+                  "threshold",
+                  "raw_prob",
+                  "adjusted_prob",
+                  "prob",
+                  "bucket_prob"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "threshold": {
+                    "type": "number"
+                  },
+                  "raw_prob": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "adjusted_prob": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "prob": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "bucket_prob": {
+                    "type": "number",
+                    "minimum": -0.000001,
+                    "maximum": 1
+                  },
+                  "volume": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "volume_tier": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "high",
+                      "med",
+                      "low",
+                      null
+                    ]
+                  }
+                }
+              }
+            },
+            "narrative": {
+              "type": "string"
+            },
+            "narrative_components": {
+              "type": "object"
+            },
+            "freshness": {
+              "type": "object",
+              "description": "Tier-1 data-freshness policy. Carries the as-of anchor and an absolute stale_after instant so any consumer evaluates staleness via now > stale_after. Policy only — no frozen age/flag in the published record.",
+              "required": [
+                "as_of",
+                "staleness_threshold_hours",
+                "stale_after"
+              ],
+              "properties": {
+                "as_of": {
+                  "type": "string"
+                },
+                "staleness_threshold_hours": {
+                  "type": "number"
+                },
+                "stale_after": {
+                  "type": "string"
+                },
+                "expected_cadence": {
+                  "type": "string"
+                },
+                "policy": {
+                  "type": "string"
+                }
+              }
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "binary",
+                "threshold_ladder",
+                "directional_touch",
+                "categorical",
+                "deadline_cdf"
+              ]
+            },
+            "probability": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "probability_no": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "kind": { "const": "binary" } }, "required": ["kind"] },
+              "then": { "required": ["kind", "probability", "confidence", "total_volume", "freshness"] }
+            },
+            {
+              "if": { "properties": { "kind": { "const": "directional_touch" } }, "required": ["kind"] },
+              "then": { "required": ["kind", "implied_range", "high_series", "low_series", "confidence", "total_volume", "freshness"] }
+            },
+            {
+              "if": { "properties": { "kind": { "const": "categorical" } }, "required": ["kind"] },
+              "then": {
+                "required": ["kind", "outcomes", "confidence", "total_volume", "freshness"],
+                "anyOf": [
+                  { "required": ["exclusivity"] },
+                  { "required": ["dominant_outcome", "dominant_prob", "entropy", "consensus_strength"] }
+                ]
+              }
+            },
+            {
+              "if": { "properties": { "kind": { "not": { "const": "deadline_cdf" } } } },
+              "then": { "properties": { "median": { "required": ["central", "low", "high"] } } }
+            },
+            {
+              "if": { "properties": { "kind": { "const": "deadline_cdf" } }, "required": ["kind"] },
+              "then": {
+                "required": ["kind", "legs", "timing", "narrative", "confidence", "total_volume", "freshness"],
+                "properties": {
+                  "legs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "label", "deadline", "raw_probability"],
+                      "properties": {
+                        "id": { "type": "string" },
+                        "label": { "type": "string" },
+                        "deadline": { "type": "string" },
+                        "raw_probability": { "type": ["number", "null"] },
+                        "adjusted_probability": { "type": "number" },
+                        "volume": { "type": ["number", "null"] },
+                        "midpoint_source": { "type": ["string", "null"] },
+                        "settled": { "type": "string", "enum": ["yes", "no"] }
+                      }
+                    }
+                  },
+                  "windows": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "object",
+                      "required": ["from", "to", "probability"],
+                      "properties": {
+                        "from": { "type": ["string", "null"] },
+                        "to": { "type": ["string", "null"] },
+                        "probability": { "type": "number" }
+                      }
+                    }
+                  },
+                  "median": {
+                    "type": "object",
+                    "properties": {
+                      "window_index": { "type": "integer", "minimum": 0 },
+                      "beyond_last": { "const": true }
+                    },
+                    "oneOf": [{ "required": ["window_index"] }, { "required": ["beyond_last"] }]
+                  },
+                  "band": {
+                    "type": "object",
+                    "required": ["low_index", "high_index"],
+                    "properties": {
+                      "low_index": { "type": "integer", "minimum": 0 },
+                      "high_index": { "type": "integer", "minimum": 0 }
+                    }
+                  },
+                  "order_breaks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["earlier", "later", "gap"],
+                      "properties": { "earlier": { "type": "string" }, "later": { "type": "string" }, "gap": { "type": "number" } }
+                    }
+                  },
+                  "happened": {
+                    "type": "object",
+                    "required": ["by"],
+                    "properties": { "by": { "type": "string" } }
+                  },
+                  "not_comparable": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "reason"],
+                      "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "reason": { "type": "string" } }
+                    }
+                  },
+                  "timing": {
+                    "type": "object",
+                    "required": ["basis"],
+                    "properties": {
+                      "basis": {
+                        "type": "object",
+                        "required": ["rules_form", "proven_at", "curve_legs", "legs_priced", "legs_total"],
+                        "properties": {
+                          "rules_form": { "type": "string", "enum": ["window", "by"] },
+                          "proven_at": { "type": "string", "minLength": 1 },
+                          "curve_legs": {
+                            "type": "array",
+                            "minItems": 2,
+                            "items": {
+                              "type": "object",
+                              "required": ["id", "deadline", "created"],
+                              "properties": {
+                                "id": { "type": "string" },
+                                "deadline": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                                "created": {
+                                  "type": "object",
+                                  "required": ["lo", "hi"],
+                                  "properties": { "lo": { "type": "number" }, "hi": { "type": "number" } }
+                                }
+                              }
+                            }
+                          },
+                          "legs_priced": { "type": "integer", "minimum": 0 },
+                          "legs_total": { "type": "integer", "minimum": 0 }
+                        }
+                      }
+                    }
+                  },
+                  "narrative": { "type": "string" }
+                }
+              }
+            },
+            {
+              "if": { "properties": { "kind": { "not": { "enum": ["binary", "directional_touch", "categorical", "deadline_cdf"] } } } },
+              "then": {
+                "required": [
+                  "implied_median",
+                  "implied_mean",
+                  "mean",
+                  "iqr",
+                  "total_volume",
+                  "adjustment",
+                  "confidence",
+                  "markets",
+                  "market"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

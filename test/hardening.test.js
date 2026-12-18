@@ -20,7 +20,7 @@ import { validateRecord } from '../core/validate.js';
 import { hashRawInputs, canonicalizeRawInputs, kindFromMarkets } from '../core/fetch.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const LATEST = JSON.parse(readFileSync(join(__dirname, '../docs/api/v1/latest.json'), 'utf8'));
+const LATEST = JSON.parse(readFileSync(join(__dirname, 'fixtures/v1-archive-latest.json'), 'utf8'));
 
 test('PAVA enforces non-increasing and pools violators', () => {
   const out = pava([0.9, 0.95, 0.8], [1, 1, 1]); // 0.9<0.95 violates non-increasing

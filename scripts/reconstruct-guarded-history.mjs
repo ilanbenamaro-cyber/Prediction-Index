@@ -19,6 +19,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { resolveTarget } from './operator-env.mjs';
 import { assessExclusivity, buildCategoricalRecord } from '../core/categorical.js';
+import { HOSTED_VERCEL } from '../lib/freshness-schedule.mjs';
 
 const APPLY = process.argv.includes('--apply');
 const argv = process.argv.slice(2).filter((a) => a !== '--apply');
@@ -90,7 +91,7 @@ for (const m of markets) {
       platform: rec.asset?.platform ?? 'Polymarket', market_url: rec.asset?.market_url ?? '',
       resolves: rec.asset?.resolves ?? null,
     };
-    const rebuilt = buildCategoricalRecord(live, '1.8.0', config, rec.snapshot.lifecycle ?? null);
+    const rebuilt = buildCategoricalRecord(live, '1.8.0', config, rec.snapshot.lifecycle ?? null, undefined, HOSTED_VERCEL);
     // provenance invariant: the raw layer must be byte-identical
     if (JSON.stringify(rebuilt.snapshot.raw_inputs) !== JSON.stringify(rec.snapshot.raw_inputs)
         || rebuilt.snapshot.source.raw_sha256 !== rec.snapshot.source?.raw_sha256) {

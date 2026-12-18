@@ -132,7 +132,7 @@ function buildTouchNarrative(name, rangeLabelLow, rangeLabelHigh, confidence) {
 }
 
 /** Build the full canonical directional-touch record from a fetchTouchSnapshot result. */
-export function buildTouchRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined) {
+export function buildTouchRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildTouchRecord: a MarketConfig is required');
   const unit = live.unit ?? '';
   const daysToExpiry = daysUntil(config.resolves, live.fetched_at);
@@ -158,7 +158,7 @@ export function buildTouchRecord(live, methodologyVersion, config, lifecycle = n
     total_volume: live.total_volume ?? 0,
     confidence,
     narrative: buildTouchNarrative(config.name, low_label, high_label, confidence),
-    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
   };
   if (live.liquidity) derived.liquidity = live.liquidity; // Increment 1: windowed volume, omit-when-absent
 
