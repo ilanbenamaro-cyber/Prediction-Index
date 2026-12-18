@@ -1,6 +1,6 @@
 # Methodology
 
-**Version 1.17.0** (see `core/methodology.json` — the version of record, with full changelog) · source: Polymarket (public market data only)
+**Version 1.18.0** (see `core/methodology.json` — the version of record, with full changelog) · source: Polymarket (public market data only)
 
 ## Two tiers (the firewall)
 - **Tier 1 — market signal** (`derived` + `derived.market.analytics`): pure transforms of observed
@@ -166,6 +166,11 @@ The canonical record conforms to [`core/schema/record.schema.json`](core/schema/
 secondary-market (Forge, Caplight, EquityZen) data.
 
 ## Changelog
+- **1.18.0** (2026-12-18) — Bucket mass guard. Bucket prices must sum to 80–125% (with any "not X"
+  leg included) before a distribution is drawn; outside that band the page lists each bucket at its
+  raw price with reliability LOW. With a "not X" leg the distribution is conditional on X and labelled
+  with X's market price; below 5% it is not drawn. Buckets at the 0.1¢ tick or with a one-sided book
+  carry no shape weight. Schema 2.3.0.
 - **1.17.0** (2026-12-18) — Survival router and absolute-dollar ladders. A board is a survival
   curve only if every leg has one `$` token, the legs share one template once it is masked, the
   thresholds are distinct and no leg joins two conditions. Date-only ladders go to the timing view

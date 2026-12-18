@@ -475,6 +475,65 @@
                 "number",
                 "null"
               ]
+            },
+            "bucket_guard": {
+              "type": "object",
+              "required": ["verdict", "raw_only", "bucket_mass"],
+              "properties": {
+                "verdict": { "type": "string", "enum": ["mass_out_of_band", "condition_below_floor", "shape_uninformative", "conditional"] },
+                "raw_only": { "type": "boolean" },
+                "reason": { "type": "string", "enum": ["bucket_mass_out_of_band", "bucket_condition_below_floor", "bucket_shape_uninformative"] },
+                "bucket_mass": { "type": "number", "minimum": 0 },
+                "total_mass": { "type": "number", "minimum": 0 },
+                "condition": {
+                  "type": "object",
+                  "required": ["probability", "excluded"],
+                  "properties": {
+                    "probability": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "excluded": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "required": ["label", "raw_probability"],
+                        "properties": {
+                          "label": { "type": "string" },
+                          "raw_probability": { "type": "number", "minimum": 0, "maximum": 1 },
+                          "midpoint_source": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "buckets_raw": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["label", "lo", "hi", "raw_probability"],
+                "properties": {
+                  "label": { "type": "string" },
+                  "lo": { "type": ["number", "null"] },
+                  "hi": { "type": ["number", "null"] },
+                  "raw_probability": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+                  "midpoint_source": { "type": ["string", "null"] }
+                }
+              }
+            },
+            "weightless_buckets": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["label", "threshold", "reason"],
+                "properties": {
+                  "label": { "type": "string" },
+                  "threshold": { "type": "number" },
+                  "reason": { "type": "string", "enum": ["min_tick", "one_sided"] }
+                }
+              }
             }
           },
           "allOf": [
@@ -611,7 +670,10 @@
               }
             },
             {
-              "if": { "properties": { "kind": { "not": { "enum": ["binary", "directional_touch", "categorical", "deadline_cdf"] } } } },
+              "if": {
+                "properties": { "kind": { "not": { "enum": ["binary", "directional_touch", "categorical", "deadline_cdf"] } } },
+                "not": { "required": ["bucket_guard"], "properties": { "bucket_guard": { "required": ["raw_only"], "properties": { "raw_only": { "const": true } } } } }
+              },
               "then": {
                 "required": [
                   "implied_median",
@@ -624,6 +686,14 @@
                   "markets",
                   "market"
                 ]
+              }
+            },
+            {
+              "if": { "properties": { "bucket_guard": { "properties": { "raw_only": { "const": true } }, "required": ["raw_only"] } }, "required": ["bucket_guard"] },
+              "then": {
+                "required": ["bucket_guard", "buckets_raw", "implied_median", "implied_mean", "mean", "iqr", "total_volume", "confidence"],
+                "properties": { "bucket_guard": { "required": ["reason"] }, "implied_median": { "type": "null" }, "implied_mean": { "type": "null" } },
+                "not": { "anyOf": [{ "required": ["markets"] }, { "required": ["weightless_buckets"] }] }
               }
             }
           ]

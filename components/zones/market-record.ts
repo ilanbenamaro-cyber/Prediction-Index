@@ -68,8 +68,22 @@ export interface CategoricalOutcome {
   leg_end_date?: string; // guarded boards: the leg's gamma endDate, when present
 }
 
+/** 1.18.0 bucket mass guard (omit-when-absent; see core/bucket-guard.js). */
+export interface BucketGuard {
+  verdict: 'mass_out_of_band' | 'condition_below_floor' | 'shape_uninformative' | 'conditional';
+  raw_only: boolean;
+  reason?: string;
+  bucket_mass: number;
+  total_mass?: number;
+  condition?: { probability: number; excluded: Array<{ label: string; raw_probability: number; midpoint_source?: string }> };
+}
+export interface RawBucket { label: string; lo: number | null; hi: number | null; raw_probability: number | null; midpoint_source?: string | null }
+
 export interface Derived {
   kind?: 'binary' | 'threshold_ladder' | 'directional_touch' | 'categorical' | 'deadline_cdf';
+  bucket_guard?: BucketGuard;
+  buckets_raw?: RawBucket[];
+  weightless_buckets?: Array<{ label: string; threshold: number; reason: 'min_tick' | 'one_sided' }>;
   probability?: number; // binary: YES midpoint (the headline)
   probability_no?: number | null;
   // categorical fields
