@@ -7,9 +7,8 @@ import { parseOppParams, oppHref } from '@/lib/opportunities-format.mjs';
 import { loadOpportunities, OPPS_ERROR_TITLE } from '@/lib/opportunities-view.mjs';
 import { safeError } from '@/lib/safe-error.mjs';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { fmtAge, fmtUsd } from '@/lib/fmt.mjs';
 import { canonicalJson } from '@/core/edges/detect.js';
-import { OppCard, OppChips, OppTable, OppDrawer, type Item } from '@/components/opportunities/Opportunities';
+import { HomeView } from '@/components/opportunities/HomeView';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,78 +49,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rec: any = drawer ? ((drawer as any).edge ?? (drawer as any).signal) : null;
   const canonical = rec?.booksUsed ? canonicalJson(rec.booksUsed) : null;
-  const showG = f.type !== 'statistical';
-  const showS = f.type !== 'guaranteed';
-
   return (
-    <div className={`opp-layout ${drawer || drawerMissing || drawerErrorRef ? 'has-drawer' : ''}`}>
-      <div className="page-inner opp-main">
-        <div className="opp-head">
-          <div>
-            <h1 className="page-title" data-field="headline">
-              {v.best ? <>Best: <span className="num tone-g">{fmtUsd(v.best.valueUsd, { sign: true })}</span> locked in</> : 'Nothing worth trading right now'}
-            </h1>
-            <div className="muted opp-head-sub">
-              {v.counts.guaranteed} guaranteed · {v.counts.statistical} statistical · after fees, at today&apos;s asks
-            </div>
-          </div>
-          <div className="opp-live" data-field="scan-status">
-            <span className={`dot is-${v.scan.state}`} aria-hidden="true" />
-            {v.scan.state === 'unknown'
-              ? <>no open edges{v.scan.lastChangeSec != null ? ` · last change ${fmtAge(v.scan.lastChangeSec)} ago` : ''}</>
-              : <>{v.scan.state} · scanned {fmtAge(v.scan.ageSec)} ago</>}
-          </div>
-        </div>
-        {v.scan.banner && <div className="opp-banner" role="alert">{v.scan.banner}</div>}
-        <OppChips sp={sp} />
-
-        {showG && (
-          <section className="opp-sec">
-            <div className="opp-sec-head"><span>Guaranteed · locked in at entry</span><span className="muted">sizes don&apos;t add up across cards: edges share legs</span></div>
-            {v.guaranteedCards.length ? (
-              <div className="opp-grid">{v.guaranteedCards.map((it: Item) => <OppCard key={it.key} it={it} sp={sp} />)}</div>
-            ) : <div className="opp-empty muted">No guaranteed edge passes these filters right now.</div>}
-          </section>
-        )}
-
-        {showS && (
-          <section className="opp-sec">
-            <div className="opp-sec-head"><span className="tone-s">Statistical · not guaranteed</span><span className="muted">based on how similar markets resolved</span></div>
-            <div className="opp-grid">
-              {v.statisticalCards.map((it: Item) => <OppCard key={it.key} it={it} sp={sp} />)}
-              {v.statisticalCards.length < 3 && (
-                <div className="opp-card opp-placeholder" data-field="bins-note">
-                  {data.bins
-                    ? <>Calibration bins: {data.bins.live} live · {data.bins.collecting} collecting · {data.bins.unconfirmed} unconfirmed<br /><span className="muted">More signals appear as resolved history grows.</span></>
-                    : <>Calibration history is still being built.<br /><span className="muted">Signals appear once enough markets have resolved.</span></>}
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        <section className="opp-sec">
-          <div className="opp-sec-head">
-            <span>All opportunities · {v.counts.shown}</span>
-            <span className="muted">
-              {v.counts.hiddenSmall > 0 && <>{v.counts.hiddenSmall} under ${f.minUsd} hidden · <a href={oppHref(sp, { small: '1', min: undefined })}>show</a></>}
-              {v.counts.hiddenSmall > 0 && v.counts.hiddenUntradable > 0 && ' · '}
-              {v.counts.hiddenUntradable > 0 && <>{v.counts.hiddenUntradable} untradable hidden · <a href={oppHref(sp, { all: '1' })}>show</a></>}
-            </span>
-          </div>
-          {v.table.length ? <OppTable items={v.table} sp={sp} /> : <div className="opp-empty muted">Nothing passes these filters. Try &ldquo;Show under $1&rdquo;.</div>}
-        </section>
-      </div>
-      {drawer && <OppDrawer d={drawer} it={v.openItem} sp={sp} canonical={canonical} />}
-      {!drawer && (drawerMissing || drawerErrorRef) && (
-        <aside className="opp-drawer" role="alert" data-field="drawer-error">
-          <div className="opp-drawer-head"><div className="tone-r">Details unavailable</div>
-            <a href={oppHref(sp, { open: undefined })} className="opp-close" aria-label="Close details">✕</a></div>
-          {drawerErrorRef
-            ? <ErrorState title="Couldn’t load these details" errorRef={drawerErrorRef} retryHref={oppHref(sp, {})} />
-            : <div className="muted">This opportunity is no longer on record.</div>}
-        </aside>
-      )}
-    </div>
+    <HomeView data={data} v={v} f={f} sp={sp} drawer={drawer} drawerMissing={drawerMissing} drawerErrorRef={drawerErrorRef} canonical={canonical} />
   );
 }

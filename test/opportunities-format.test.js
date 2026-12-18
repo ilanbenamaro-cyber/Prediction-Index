@@ -31,7 +31,7 @@ const calRow = (c, o = {}) => ({
 });
 
 test('params: dust floor by default, chips, strict open key', () => {
-  assert.deepEqual(parseOppParams({}), { type: 'all', includeUntradable: false, open: null, minUsd: 1 });
+  assert.deepEqual(parseOppParams({}), { type: 'all', includeUntradable: false, showDust: false, hurdleApr: 0.04, open: null, minUsd: 1 });
   assert.equal(parseOppParams({ small: '1' }).minUsd, undefined);
   assert.equal(parseOppParams({ min: '5' }).minUsd, 5);
   assert.equal(parseOppParams({ type: 'statistical' }).type, 'statistical');
