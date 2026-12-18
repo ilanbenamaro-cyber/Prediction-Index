@@ -12,6 +12,7 @@
 // Exit: 0 pass · 1 a check failed.
 
 import { computeMarketRecord } from '../lib/compute.mjs';
+import '../lib/ingest/core-transport.mjs'; // core/'s fetchers use the shared ingest HTTP client
 import { classifyMarketKind, hashRawInputs } from '../core/fetch.js';
 
 const BINARY = process.env.BINARY_SLUG || 'us-recession-by-end-of-2026';

@@ -16,6 +16,7 @@ import { validateHistoryEntry } from '../core/validate.js';
 import { loadMarketConfig, parseThreshold, labelGt } from '../core/market-config.js';
 import { writeHistory } from '../renderers/api.js';
 import { fetchDailyPriceHistory } from '../lib/ingest/price-history-v2.mjs';
+import { requestJson } from '../lib/ingest/http.mjs';
 
 const CONFIG = loadMarketConfig('spacex'); // the market this entrypoint backfills
 const GAMMA_URL = `https://gamma-api.polymarket.com/events?slug=${CONFIG.event_slug}`;
@@ -25,9 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const toDate = (unixSeconds) => new Date(unixSeconds * 1000).toISOString().slice(0, 10);
 
 async function fetchMarketMeta() {
-  const res = await fetch(GAMMA_URL);
-  if (!res.ok) throw new Error(`Gamma API ${res.status}`);
-  const events = await res.json();
+  const events = await requestJson(fetch, 'Gamma API', GAMMA_URL);
   return events[0].markets
     .map((m) => {
       const threshold = parseThreshold(CONFIG, m.question);

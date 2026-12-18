@@ -17,6 +17,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { resolveTarget } from './operator-env.mjs';
+import { requestJson, HttpError } from '../lib/ingest/http.mjs';
 import { decodeUniverse } from '../lib/universe-codec.mjs';
 import { readAllPages } from '../lib/screener-format.mjs';
 import { readAggregates, readLatestBins, readBins, sampleFromRow } from '../lib/calibration-store.mjs';
@@ -108,8 +109,10 @@ if (argv.includes('--crosscheck')) {
     .eq('resolution_status', 'resolved').order('id').range(from, to));
   const tally = { agree: 0, disagree: 0, not_comparable: 0 };
   for (const m of withOutcome) {
-    const res = await fetch(`https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(m.id)}`, { headers: { 'User-Agent': 'prediction-index/1.0 (verify-calibration)' } });
-    const body = res.ok ? await res.json() : null;
+    let body = null; // a non-2xx answer reads as "no event" (as before); a network/JSON failure still throws
+    try {
+      body = await requestJson(fetch, 'gamma /events', `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(m.id)}`, { headers: { 'User-Agent': 'prediction-index/1.0 (verify-calibration)' } });
+    } catch (e) { if (!(e instanceof HttpError)) throw e; }
     const r = crosscheckEvent(m.resolved_outcome, body?.[0]?.markets ?? [], outcomeOf, isYesNoExact);
     tally[r.status]++;
     if (r.status === 'disagree') failures.push(`crosscheck: ${m.id} ours ${JSON.stringify(r.ours)} vs parsed ${JSON.stringify(r.parsed)}`);

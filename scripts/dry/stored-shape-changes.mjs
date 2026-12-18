@@ -12,6 +12,7 @@ import { resolveTarget } from '../operator-env.mjs';
 import { readOnlyGuard } from '../verify-edges-schema.mjs';
 import { marketShapeFromEvent, survivalUnitFromMarkets, parseClobTokenIds } from '../../core/fetch.js';
 import { parseMoney } from '../../core/money.js';
+import { requestJson } from '../../lib/ingest/http.mjs';
 import { PINNED_CONFIGS } from '../../core/markets/manifest.mjs';
 
 const UA = 'prediction-index/1.0 (stored shape scan, read-only)';
@@ -44,9 +45,7 @@ async function worker() {
     const r = candidates[next++];
     let ev;
     try {
-      const res = await fetch(`https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(r.id)}`, { headers: { 'User-Agent': UA, Accept: 'application/json', 'Accept-Encoding': 'gzip' } });
-      if (!res.ok) throw new Error(`gamma ${res.status}`);
-      const arr = await res.json();
+      const arr = await requestJson(fetch, 'gamma /events', `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(r.id)}`, { headers: { 'User-Agent': UA } });
       ev = Array.isArray(arr) ? arr[0] : null;
       if (!ev) throw new Error('no event');
     } catch (e) { failures.push({ id: r.id, error: e.message }); continue; }

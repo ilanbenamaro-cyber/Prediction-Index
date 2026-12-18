@@ -83,4 +83,4 @@ export interface Ingest {
   getMarketContext(marketId: string): Promise<{ market: any; eventId: string | null; tags: string[] } | null>;
 }
 export const GAMMA_IDS_PER_CALL: number;
-export function createPoller(opts?: { fetchImpl?: typeof fetch; userAgent?: string; retryDelayMs?: number }): Ingest;
+export function createPoller(opts?: { fetchImpl?: typeof fetch; userAgent?: string; retryDelayMs?: number; booksRetryDelayMs?: number; booksBudgetMs?: number }): Ingest;

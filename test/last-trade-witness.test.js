@@ -10,20 +10,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchLastTradePrice } from '../core/fetch.js';
+import { fetchLastTradePrice, setHttpTransport } from '../core/fetch.js';
 
-/** Run `fn` with global.fetch stubbed to return `payload` as the last-trade JSON body. */
-async function withLastTradeResponse(payload, fn) {
-  const orig = globalThis.fetch;
-  globalThis.fetch = async () => ({ ok: true, status: 200, statusText: 'OK', json: async () => payload });
-  try { return await fn(); } finally { globalThis.fetch = orig; }
+/** Run `fn` with core's injected transport answering `getJson` with `getJson` (restored after). */
+async function withTransport(getJson, fn) {
+  const prev = setHttpTransport({ getJson, postJson: async () => { throw new Error('unexpected POST'); } });
+  try { return await fn(); } finally { setHttpTransport(prev); }
 }
 
-/** Run `fn` with global.fetch stubbed to reject, simulating a network/fetch error. */
+/** Run `fn` with the transport returning `payload` as the last-trade JSON body. */
+async function withLastTradeResponse(payload, fn) {
+  return withTransport(async () => payload, fn);
+}
+
+/** Run `fn` with the transport rejecting, simulating a network/fetch error. */
 async function withFetchError(fn) {
-  const orig = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error('network unreachable'); };
-  try { return await fn(); } finally { globalThis.fetch = orig; }
+  return withTransport(async () => { throw new Error('network unreachable'); }, fn);
 }
 
 /** Capture console.warn calls made during `fn`, restoring after. */

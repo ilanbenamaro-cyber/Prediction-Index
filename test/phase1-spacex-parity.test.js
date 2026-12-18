@@ -19,13 +19,13 @@
 //         spread that drove an appended day's confidence cannot be reconstructed
 //         from stored history — confidence is fully covered by Gate 2.)
 
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { hashRawInputs } from '../core/fetch.js';
+import { hashRawInputs, setHttpTransport } from '../core/fetch.js';
 import { loadMarketConfig, labelGt } from '../core/market-config.js';
 import { worstTier, collapseConfidenceTier } from '../core/confidence.js';
 import {
@@ -37,6 +37,18 @@ const fx = JSON.parse(readFileSync(join(ROOT, 'test/fixtures/spacex-reference-la
 const histFx = JSON.parse(readFileSync(join(ROOT, 'test/fixtures/spacex-reference-history.json'), 'utf8'));
 const assumptions = JSON.parse(readFileSync(join(ROOT, 'core/assumptions.json'), 'utf8'));
 const CFG = loadMarketConfig('spacex');
+
+// The gates build ONLY from the frozen fixtures: core/'s injected HTTP transport is replaced by one that fails the
+// suite on any call, so a gate can never pass by reaching the network (D3: core/ owns no I/O of its own).
+const networkCalls = [];
+const prevTransport = setHttpTransport({
+  getJson: async (url) => { networkCalls.push(url); throw new Error(`parity touched the network: GET ${url}`); },
+  postJson: async (url) => { networkCalls.push(url); throw new Error(`parity touched the network: POST ${url}`); },
+});
+after(() => {
+  setHttpTransport(prevTransport);
+  assert.deepEqual(networkCalls, [], 'the parity gates must never use the HTTP transport');
+});
 
 const dateMinus = (s, n) => {
   const d = new Date(s + 'T00:00:00Z');

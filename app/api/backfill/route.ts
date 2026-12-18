@@ -27,8 +27,8 @@ import { internalErrorBody } from '@/lib/safe-error.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-// A multi-hundred-day rebuild + per-leg history fetches needs room; raise toward the plan limit
-// as needed (Hobby caps at 60s — this assumes a Pro deployment for large markets).
+// A multi-hundred-day rebuild + per-leg history fetches needs room. The project is on Vercel Pro
+// (functions may run up to 800 s); raise toward that as needed.
 export const maxDuration = 300;
 
 const NO_STORE = { 'cache-control': 'no-store' } as const;
