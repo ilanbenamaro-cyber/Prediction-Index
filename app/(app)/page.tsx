@@ -26,7 +26,8 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   const nowMs = Date.now();
 
   const res = await loadOpportunities(readOpportunities, { filters: f, nowMs, context: 'opportunities home' });
-  if (!res.ok) {
+  // `=== false` (not `!res.ok`): narrows the LoadResult union under tsconfig.check.json too (no strictNullChecks)
+  if (res.ok === false) {
     return (
       <div className="page-inner">
         <h1 className="page-title">Opportunities</h1>

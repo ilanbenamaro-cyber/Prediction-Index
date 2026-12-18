@@ -92,7 +92,7 @@ for (const min of COOLDOWNS) {
     const fc = r.firstCounted;
     bad += fc.diffOldNew.length;
     console.log(`${k.kind}: ${events.length} events read (${r.scans} scans reconstructed), ${anchored.size} ids anchored in range`);
-    for (const [name, c] of [['recorded', r.recorded], ['old replay', r.old], ['new replay', r.new]]) {
+    for (const [name, c] of /** @type {Array<[string, {opened:number, resized:number, closed:number, total:number}]>} */ ([['recorded', r.recorded], ['old replay', r.old], ['new replay', r.new]])) {
       console.log(`  ${name.padEnd(11)} ${String(c.total).padStart(6)} in ${HOURS} h = ${String(perDay(c.total)).padStart(6)}/day  (opened ${c.opened}, resized ${c.resized}, closed ${c.closed})`);
     }
     console.log(`  first counted moment, anchored ids: ${fc.ids} ids, ${fc.counted} counted · old = new: ${fc.sameOldNew}/${fc.ids}`

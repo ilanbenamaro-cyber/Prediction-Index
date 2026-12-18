@@ -44,7 +44,7 @@ const ok = (c, m) => { console.log(`${c ? '  ✓' : '  ✗ FAIL:'} ${m}`); if (!
 async function findUser(email) {
   const { data, error } = await svc.auth.admin.listUsers({ page: 1, perPage: 200 });
   if (error) throw new Error(`listUsers: ${error.message}`);
-  return data.users.find((u) => (u.email || '').toLowerCase() === email.toLowerCase()) || null;
+  return /** @type {Array<{ id: string, email?: string }>} */ (data.users).find((u) => (u.email || '').toLowerCase() === email.toLowerCase()) || null;
 }
 
 const created = { userIds: [], orgIds: [], emails: [] };

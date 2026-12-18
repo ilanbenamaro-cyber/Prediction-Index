@@ -75,7 +75,7 @@ function pointOn(history, date) {
 /**
  * @param {object} market gamma market (closed)
  * @param {{t:number,p:number}[]} history prices-history of the YES token, exactly as received
- * @param {{category:string, eventId?:string|null}} opts
+ * @param {{category?:string, eventId?:string|null}} [opts] category is required by callers; the {} default only keeps the destructure safe
  * @returns {{samples: object[], excluded: string|null}}
  */
 export function sampleMarket(market, history, { category, eventId = null } = {}, cfg = CONFIG) {

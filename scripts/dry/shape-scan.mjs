@@ -81,7 +81,7 @@ async function* walkFile(path) {
   for await (const line of rl) {
     if (!line.trim()) continue;
     const o = JSON.parse(line);
-    if (first) { first = false; if (o.__header) { walkFile.header = o; continue; } }
+    if (first) { first = false; if (o.__header) { /** @type {any} */ (walkFile).header = o; continue; } } // header kept on the function
     yield o;
   }
 }
@@ -111,7 +111,7 @@ console.warn = () => { warns++; };
 
 const source = fromPath ? walkFile(fromPath) : walkLive();
 for await (const ev of source) {
-  if (NOW == null) NOW = fromPath && walkFile.header?.walkedAt ? Date.parse(walkFile.header.walkedAt) : Date.now();
+  if (NOW == null) NOW = fromPath && /** @type {any} */ (walkFile).header?.walkedAt ? Date.parse(/** @type {any} */ (walkFile).header.walkedAt) : Date.now();
   events++;
   if (saver) saver.write(`${JSON.stringify(ev)}\n`);
   const slug = ev.slug ?? null;

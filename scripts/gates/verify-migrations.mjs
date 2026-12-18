@@ -71,6 +71,7 @@ async function main() {
   }
 
   // table / view / column probes
+  /** @type {Record<string, boolean>} */
   const probes = {};
   const probeErrors = [];
   for (const f of files) {

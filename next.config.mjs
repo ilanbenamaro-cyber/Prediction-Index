@@ -20,6 +20,8 @@ const SECURITY_HEADERS = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Lint runs in CI on CHANGED files only (eslint.config.mjs); a build-time lint would sweep the whole repo.
+  eslint: { ignoreDuringBuilds: true },
   // Pin the file-tracing root to THIS project dir. Without it, Vercel can infer a
   // different root and DROP traced files that live outside the inferred root —
   // which is why core/methodology.json (correctly traced locally) was missing from

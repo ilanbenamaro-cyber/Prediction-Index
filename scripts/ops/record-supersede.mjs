@@ -53,6 +53,7 @@ try {
     process.exit(0);
   }
 
+  /** @type {'qualified'|'anchor'} */
   let basis = 'qualified';
   let ev = qualifyingEvent(lg.events);
   if (!ev) {

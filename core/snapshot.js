@@ -135,12 +135,14 @@ function buildDerivedCore({ markets, rawInputs = null, anomalies = null, config 
   };
 }
 
-/** Full "current" derived block: core + spread-implied median band + mean sensitivity. */
+/** Full "current" derived block: core + spread-implied median band + mean sensitivity.
+ *  @returns {Record<string, any>} open-ended (schema-validated); optional fields are added here and by callers */
 export function buildDerived({ markets, rawInputs = null, anomalies = null, config = null, lifecycle = null, midpointFallback = null, daysToExpiry = null, liquidity = null }) {
   const core = buildDerivedCore({ markets, rawInputs, anomalies, config, lifecycle, midpointFallback, daysToExpiry, liquidity });
   const median = medianBand(rawInputs, core.implied_median);
   const mean = meanSensitivity(core.markets, sensitivityOpts(config));
   const { _adj, _nearSettled, _liquidity, ...clean } = core;
+  /** @type {Record<string, any>} */
   const derived = { ...clean, median, mean };
   // OMIT when false/absent so a normal ladder's derived block is byte-identical (pinned parity Gate 2).
   if (_nearSettled) derived.near_settlement = true;
@@ -180,7 +182,7 @@ export function assertSurvivalLadder(record, id = null) {
   const meanOk = d.implied_mean == null || d.implied_mean >= 0;
   if (increasing && meanOk) return record;
   const why = !increasing ? 'its parsed thresholds are not strictly increasing' : 'its implied mean is negative';
-  const e = new Error(`UNSUPPORTED_SHAPE: "${id ?? record?.asset?.id ?? 'market'}" can't be priced as a threshold ladder: ${why} — shown as unsupported rather than shown wrong`);
+  const e = /** @type {Error & { code?: any }} */ (new Error(`UNSUPPORTED_SHAPE: "${id ?? record?.asset?.id ?? 'market'}" can't be priced as a threshold ladder: ${why} — shown as unsupported rather than shown wrong`));
   e.code = 422;
   throw e;
 }

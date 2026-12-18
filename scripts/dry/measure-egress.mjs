@@ -266,7 +266,10 @@ const CALLS = [
     ok(await client.from('calibration_bins').select('version,built_at,market_count,sample_count,watermark,config')
       .order('built_at', { ascending: false }).limit(1));
   }],
-].map(([name, kind, perDay, fn, note]) => ({ name, kind, perDay, fn, note }));
+].map(/** @param {any[]} c */ ([name, kind, perDay, fn, note]) => ({
+  name: /** @type {string} */ (name), kind: /** @type {string} */ (kind), perDay: /** @type {number} */ (perDay),
+  fn: /** @type {() => Promise<any>} */ (fn), note: /** @type {string|undefined} */ (note),
+}));
 
 // ── run ──────────────────────────────────────────────────────────────────────────────────────────────────
 async function measure(fn, enc) {

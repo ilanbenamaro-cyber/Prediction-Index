@@ -94,8 +94,8 @@ export function walkSide({ ladder, side, band, bin, feeFn, maxLevels = CONFIG.ma
 /**
  * @param {object} candidate { marketId, eventId, question, endDate, category, volume, outcomes, yesToken, noToken, fee }
  * @param {Map<string, object>} books asset id -> raw CLOB book
- * @param {{liveBins: Record<string, object>, binsVersion: string, binsBuiltAt?: string|null, feeFnOf: (t:string)=>Function|null,
- *          feeInfoOf?: (t:string)=>object|null, now: number|Date}} opts
+ * @param {{liveBins?: Record<string, object>, binsVersion?: string, binsBuiltAt?: string|null, feeFnOf?: (t:string)=>Function|null,
+ *          feeInfoOf?: (t:string)=>object|null, now?: number|Date}} [opts] feeFnOf is required (a missing one throws TypeError)
  * @returns {object[]} signals (0..2)
  */
 export function detectCalibration(candidate, books, { liveBins, binsVersion, binsBuiltAt, feeFnOf, feeInfoOf = () => null, now } = {}, cfg = CONFIG) {

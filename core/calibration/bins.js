@@ -86,8 +86,10 @@ export function binsVersionOf(aggs, knobs) {
   return versionOf(norm, knobs);
 }
 
-/** The live subset as the compact record the scan carries: { [key]: {n,k,rate,lo,hi,meanPrice,direction} }. */
+/** The live subset as the compact record the scan carries: { [key]: {n,k,rate,lo,hi,meanPrice,direction} }.
+ *  @returns {Record<string, {n:number, k:number, rate:number, lo:number, hi:number, meanPrice:number, direction:any}>} */
 export function liveBinsOf(bins) {
+  /** @type {Record<string, {n:number, k:number, rate:number, lo:number, hi:number, meanPrice:number, direction:any}>} */
   const out = {};
   for (const b of bins) {
     if (b.status === 'live') out[b.key] = { n: b.n, k: b.k, rate: b.rate, lo: b.lo, hi: b.hi, meanPrice: b.meanPrice, direction: b.direction };

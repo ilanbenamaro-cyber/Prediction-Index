@@ -85,6 +85,11 @@ function reasonOf({ feeUnknown, pastEnd, family, deadlineVerified, belowMin, net
   return netPositive ? null : 'net_not_positive';
 }
 
+/**
+ * @param {object} structure
+ * @param {Map<string, object>} books
+ * @param {{ feeFnOf?: (token: string) => Function|null, now?: number|Date }} [opts] both required (a missing one throws TypeError)
+ */
 export function detectEdges(structure, books, { feeFnOf, now } = {}) {
   if (!structure || !Array.isArray(structure.legs)) return [];
   if (typeof feeFnOf !== 'function') throw new TypeError('detectEdges: feeFnOf is required');

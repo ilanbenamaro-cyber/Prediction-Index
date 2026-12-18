@@ -83,6 +83,7 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     entropy: null, dominantProb: null, // no PMF here: the consensus lift must not fire
   });
 
+  /** @type {Record<string, any>} open-ended derived block (schema-validated); optional fields added below */
   const derived = {
     kind: 'deadline_cdf',
     legs,

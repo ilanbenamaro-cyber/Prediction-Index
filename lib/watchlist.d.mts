@@ -1,5 +1,5 @@
-// lib/watchlist.d.ts — types for the client-safe watchlist module (lib/watchlist.mjs).
-// TS resolves these for `import … from '@/lib/watchlist.mjs'` (sibling .d.ts), giving
+// lib/watchlist.d.mts — types for the client-safe watchlist module (lib/watchlist.mjs).
+// TS resolves these for `import … from '@/lib/watchlist.mjs'` (a .mjs pairs only with a sibling .d.mts), giving
 // the 2c frontend typed CRUD without rewriting the proven JS module.
 import type { SupabaseClient } from '@supabase/supabase-js';
 
