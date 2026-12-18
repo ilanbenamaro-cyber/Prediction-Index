@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   readOpportunitiesData, hydrateOpportunities, legAsksFromBooks, edgeListRowFromCurrent, calListRowFromCurrent,
-  checkCacheEntrySize, CACHE_ITEM_LIMIT_BYTES, EDGE_LIST_COLS, openedQuery,
+  checkCacheEntrySize, CACHE_ITEM_LIMIT_BYTES, EDGE_LIST_COLS, EDGE_LIST_COLS_0023, openedQuery,
 } from '../lib/opportunities-list-read.mjs';
 import { loadOpportunities, landingState, sidebarState, MARKET_FILTERS, OPPS_ERROR_TITLE } from '../lib/opportunities-view.mjs';
 import { edgeItem } from '../lib/opportunities-format.mjs';
@@ -36,6 +36,8 @@ function fakeClient(tables, { missing = [], throwOn = [] } = {}) {
       const result = () => {
         if (throwOn.includes(table)) return { data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } };
         if (missing.includes(table)) return { data: null, error: { code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache` } };
+        // the 0023 views of this file have no 0027 packed column
+        if (/_list$/.test(table) && /\bpacked\b/.test(q.cols ?? '')) return { data: null, error: { code: '42703', message: `column ${table}.packed does not exist` } };
         let rows = (tables[table] ?? []).slice();
         for (const [op, col, v] of q.filters) rows = rows.filter((r) => (op === 'eq' ? r[col] === v : r[col] >= v));
         return { data: rows, error: null };
@@ -48,6 +50,13 @@ function fakeClient(tables, { missing = [], throwOn = [] } = {}) {
         range(from, to) { const r = result(); return Promise.resolve(r.error ? r : { data: r.data.slice(from, to + 1), error: null }); },
         limit(n) { const r = result(); return Promise.resolve(r.error ? r : { data: r.data.slice(0, n), error: null }); },
       };
+      return b;
+    },
+    // 0027 not applied in this file's fake: every RPC is missing (test/home-read-rpcs.test.js covers the RPC path)
+    rpc(name) {
+      calls.push({ table: `rpc:${name}`, filters: [], order: null, cols: null });
+      const r = { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} in the schema cache` } };
+      const b = { order: () => b, range: () => b, then: (res, rej) => Promise.resolve(r).then(res, rej) };
       return b;
     },
   };
@@ -87,9 +96,11 @@ test('list read: views, no booksUsed column, opened counts on the 0023 partial-i
   const client = fakeClient(baseTables([edgeListRowFromCurrent(curEdge('a', books3))]));
   const logs = [];
   const d = await readOpportunitiesData(client, { now: () => NOW, log: (...a) => logs.push(a.join(' ')) });
-  assert.equal(d.source, 'list');
-  assert.deepEqual(logs, []);
+  assert.equal(d.source, 'fallback'); // 0027 (RPCs, packed column) is missing here; the 0023 views are not
+  assert.deepEqual(logs.map((m) => m.match(/^OPPORTUNITIES FALLBACK: (rpc \w+|\w+\.packed) missing/)?.[1]).sort(),
+    ['calibration_list.packed', 'edges_list.packed', 'rpc calibration_bins_summary', 'rpc opened_counts']);
   assert.ok(client.calls.some((q) => q.table === 'edges_list' && q.cols === EDGE_LIST_COLS));
+  assert.ok(client.calls.some((q) => q.table === 'edges_list' && q.cols === EDGE_LIST_COLS_0023));
   assert.ok(!client.calls.some((q) => q.table === 'edges_current' || q.table === 'calibration_current'));
   assert.deepEqual(d.edgeRows[0].leg_asks, [0.41, null, '0.274']);
   assert.deepEqual(d.openedEdges, [[hex('a'), 1]]); // only kind=opened within 24 h
@@ -117,8 +128,10 @@ test('missing views (0023 not applied) fall back to the old tables, loudly, with
   const logs = [];
   const fb = await readOpportunitiesData(fakeClient(baseTables([]), { missing: ['edges_list', 'calibration_list'] }), { now: () => NOW, log: (m) => logs.push(m) });
   assert.equal(fb.source, 'fallback');
-  assert.equal(logs.length, 2);
-  assert.ok(logs.every((m) => /^OPPORTUNITIES FALLBACK: view \w+ missing/.test(m) && /0023/.test(m)));
+  const viewLogs = logs.filter((m) => /^OPPORTUNITIES FALLBACK: view /.test(m));
+  assert.equal(viewLogs.length, 2);
+  assert.ok(viewLogs.every((m) => /^OPPORTUNITIES FALLBACK: view \w+ missing/.test(m) && /0023/.test(m)));
+  assert.equal(logs.length, 4); // + the two missing RPCs (0027); no packed step: the views themselves are missing
   assert.deepEqual(fb.edgeRows, listed.edgeRows);
   assert.deepEqual(fb.calRows, listed.calRows);
   assert.equal('booksUsed' in fb.calRows[0].signal, false);

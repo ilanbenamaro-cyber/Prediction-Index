@@ -2,7 +2,7 @@
 // projection tests see exactly the columns a query asked for. Subset in use by the stores: select (plain columns, `*`,
 // `alias:col->key`, `alias:col->>key`, `alias:col->N`, nested `alias:col->a->0->b`), eq / in / gt / gte / lt / order /
 // range / limit, insert (+ `.select(cols)` = return=representation), upsert (onConflict, ignoreDuplicates), delete,
-// maxRows cap (1,000), missing tables (PGRST205), rpc (opts.rpcs: name -> (T, args) => data; else PGRST202).
+// maxRows cap (1,000), missing tables (PGRST205), rpc (opts.rpcs: name -> (T, args) => data; else PGRST202; .order / .range on array results).
 // Every response goes through JSON (like the wire); `log` records table, op, select list, filters and response bytes.
 
 const SERIALS = { edge_events: 'seq', calibration_events: 'seq', signal_scores: 'id' };
@@ -139,15 +139,38 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {}, rp
     }
     return b;
   };
-  const rpc = (name, args) => Promise.resolve().then(() => {
-    const entry = { t: `rpc:${name}`, op: 'rpc', cols: null, desc: [], lim: null, rng: null, bytes: 0, rows: 0 };
-    log.push(entry);
-    const hookErr = hooks[`rpc:${name}`]?.(T, args);
-    if (hookErr) return { data: null, error: hookErr };
-    if (!rpcs[name]) return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} without parameters in the schema cache` } };
-    const body = JSON.stringify(rpcs[name](T, args));
-    entry.bytes = Buffer.byteLength(body);
-    return { data: JSON.parse(body), error: null };
-  });
+  // rpc(name, args) is thenable and, like supabase-js, takes .order(col) / .range(a, z) on the function's rows.
+  const rpc = (name, args) => {
+    const ord = [];
+    let rng = null;
+    const run = () => {
+      const entry = { t: `rpc:${name}`, op: 'rpc', cols: null, desc: [], lim: null, rng, bytes: 0, rows: 0, args };
+      log.push(entry);
+      const hookErr = hooks[`rpc:${name}`]?.(T, args);
+      if (hookErr) return { data: null, error: hookErr };
+      if (!rpcs[name]) return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} without parameters in the schema cache` } };
+      let d = rpcs[name](T, args);
+      if (Array.isArray(d)) {
+        if (ord.length) {
+          d = [...d].sort((x, y) => {
+            for (const c of ord) if (x[c] !== y[c]) return x[c] < y[c] ? -1 : 1;
+            return 0;
+          });
+        }
+        if (rng) d = d.slice(rng[0], rng[1] + 1);
+        d = d.slice(0, maxRows);
+        entry.rows = d.length;
+      }
+      const body = JSON.stringify(d);
+      entry.bytes = Buffer.byteLength(body);
+      return { data: JSON.parse(body), error: null };
+    };
+    const b = {
+      order(c) { ord.push(c); return b; },
+      range(a, z) { rng = [a, z]; return b; },
+      then(res, rej) { return Promise.resolve().then(run).then(res, rej); },
+    };
+    return b;
+  };
   return { from, T, log, rpc };
 }
