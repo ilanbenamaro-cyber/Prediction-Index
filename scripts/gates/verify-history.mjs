@@ -25,7 +25,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { assertDevTarget } from '../operator-env.mjs';
 import { hashRawInputs } from '../../core/fetch.js';
-import { allWatchedMarketIds, readHistory, deriveVelocity } from '../../lib/market-history.mjs';
+import { allWatchedMarketIds, readHistory } from '../../lib/history-store.mjs';
+import { deriveVelocity } from '../../core/history/derive.js';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3001';
 const SECRET = process.env.CRON_SECRET;

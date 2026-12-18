@@ -24,7 +24,7 @@ import { isCronBearer } from '@/lib/cron-auth.mjs';
 import { withCronJob, CRON_LEASE_TTL_S } from '@/lib/cron-run.mjs';
 import { DEPS } from '@/lib/market-deps.mjs';
 import { serveMarket } from '@/lib/serve-market.mjs';
-import { allWatchedMarketIds, marketsSnapshottedOn, writeHistory, marketsNeedingBackfill, insertCronRunStart, updateCronRunFinal } from '@/lib/market-history.mjs';
+import { allWatchedMarketIds, marketsSnapshottedOn, writeHistory, marketsNeedingBackfill, insertCronRunStart, updateCronRunFinal } from '@/lib/history-store.mjs';
 import { runSnapshotBatch } from '@/lib/cron-batch.mjs';
 import { selfBaseUrl } from '@/lib/trigger-backfill.mjs';
 import { internalErrorBody } from '@/lib/safe-error.mjs';

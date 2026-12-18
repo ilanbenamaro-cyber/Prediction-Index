@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { fmtCents, fmtDays, fmtPct, fmtRate, fmtAge, fmtUsd, fmtDec, fmtNum, fmtShares, fmtMinutes } from '@/lib/fmt.mjs';
 import { historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
-import { oppHref, MISSING_TEXT } from '@/lib/opportunities-format.mjs';
+import { oppHref, MISSING_TEXT, valueTone, stabilityTone, untradableLine } from '@/lib/opportunities-format.mjs';
 import { LABEL } from '@/lib/calibration-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
 import { LiveQuote } from './LiveQuote';
@@ -16,14 +16,7 @@ type SP = Record<string, string | undefined>;
 export type Item = any;
 
 const openFor = (m: number | null) => (m == null ? null : `open ${fmtMinutes(m)}`);
-// kind colour (green guaranteed / amber statistical) only while the item is not missing from the last scan (R2, R3)
-const kindTone = (it: Item) => (it.missing ? '' : it.kind === 'guaranteed' ? 'tone-g' : 'tone-s');
-/** Why an item is not tradable now: missing from the last scan(s) and stale are neutral; else the stored reason. */
-function untradableLine(it: Item, sentence = false) {
-  if (it.missing) return { cls: 'muted', text: sentence ? `${MISSING_TEXT[0].toUpperCase()}${MISSING_TEXT.slice(1)}: not tradable now.` : `${MISSING_TEXT}: not tradable now` };
-  if (it.stale) return { cls: 'tone-s', text: sentence ? 'Stale quote: not tradable now.' : 'stale quote: not tradable now' };
-  return { cls: 'tone-s', text: sentence ? `Untradable: ${it.reason ?? 'unknown'}.` : `untradable: ${it.reason ?? 'unknown'}` };
-}
+// The value / stability colours and the untradable line come from lib/opportunities-format.mjs (PR 3.6, CQ P2-9).
 
 export function Badge({ kind, short = false }: { kind: 'guaranteed' | 'statistical'; short?: boolean }) {
   const g = kind === 'guaranteed';
@@ -35,7 +28,7 @@ function Stability({ it }: { it: Item }) {
   const s = it.stability;
   return (
     <div className="opp-stab">
-      <span className={it.missing ? 'muted' : s.label === 'flickering' ? 'tone-s' : 'tone-g'}>{s.label}</span>
+      <span className={stabilityTone(it)}>{s.label}</span>
       <span className="muted"> · {s.label === 'flickering' ? `reopened ${s.reopens}× in 24h` : openFor(s.openForMin) ?? 'open'}</span>
     </div>
   );
@@ -49,7 +42,7 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
         <span className="opp-card-title" title={it.title}>{it.title}</span>
         <Badge kind={it.kind} />
       </div>
-      <div className={`opp-value num ${kindTone(it)}`}>
+      <div className={`opp-value num ${valueTone(it)}`}>
         {fmtUsd(it.valueUsd, { sign: true, floor: true })}{!g && <span className="opp-value-note">expected</span>}
       </div>
       <div className="opp-sub num muted">
@@ -117,11 +110,11 @@ export function OppTable({ items, sp }: { items: Item[]; sp: SP }) {
                 <Link href={oppHref(sp, { open: it.key })} scroll={false} className="opp-row-title">{it.title}</Link>
                 <div className="muted num opp-row-trade">{it.trade}</div>
               </td>
-              <td className={`r num ${kindTone(it)}`}>{fmtUsd(it.valueUsd, { floor: true })}{it.kind === 'statistical' ? ' exp.' : ''}</td>
+              <td className={`r num ${valueTone(it)}`}>{fmtUsd(it.valueUsd, { floor: true })}{it.kind === 'statistical' ? ' exp.' : ''}</td>
               <td className="r num">{fmtCents(it.perShare)}</td>
               <td className="r num">{fmtUsd(it.sizeUsd, { floor: true })}</td>
               <td className="r num">{fmtDays(it.days)}</td>
-              <td>{it.missing ? <span className="muted" data-field="missing">{MISSING_TEXT}</span> : it.kind === 'guaranteed' ? <span className={it.stability.label === 'flickering' ? 'tone-s' : 'tone-g'}>{it.stability.label}</span> : <span className="muted">—</span>}</td>
+              <td>{it.missing ? <span className="muted" data-field="missing">{MISSING_TEXT}</span> : it.kind === 'guaranteed' ? <span className={stabilityTone(it)}>{it.stability.label}</span> : <span className="muted">—</span>}</td>
               <td className="r">{it.url ? <LiveQuote href={it.url} kind={it.kind} tradable={it.tradable} stale={it.stale} computedAt={it.computedAt} variant="ext" field="row-trade" /> : null}</td>
             </tr>
           ))}
