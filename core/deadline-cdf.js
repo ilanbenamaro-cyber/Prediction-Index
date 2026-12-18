@@ -72,6 +72,7 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     id: l.id, label: l.label, deadline: l.deadline.iso,
     raw_probability: l.raw, ...(l.adjusted_probability != null ? { adjusted_probability: l.adjusted_probability } : {}),
     volume: l.volume, midpoint_source: l.midpoint_source, ...(l.settled ? { settled: l.settled } : {}),
+    ...(l.bound_only ? { bound_only: l.bound_only } : {}), // R8: one-sided quote (omit-when-absent)
   }));
 
   const confidence = scoreCategoricalConfidence({

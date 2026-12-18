@@ -1,6 +1,6 @@
 # Methodology
 
-**Version 1.18.0** (see `core/methodology.json` — the version of record, with full changelog) · source: Polymarket (public market data only)
+**Version 1.19.0** (see `core/methodology.json` — the version of record, with full changelog) · source: Polymarket (public market data only)
 
 ## Two tiers (the firewall)
 - **Tier 1 — market signal** (`derived` + `derived.market.analytics`): pure transforms of observed
@@ -108,7 +108,8 @@ the **CLOB `/midpoints`** endpoint — `(best_bid + best_ask) / 2` of the live o
 cached value and **may lag the book**. The feed's `raw_inputs.midpoint` (hence every `raw_prob` and
 all derived metrics) is the **CLOB midpoint**. It is the **canonical source of record** because it is
 (a) the live two-sided book — the price you could actually transact near — not a trailing display
-value, (b) computed directly from `best_bid`/`best_ask`, which we already publish for the spread/
+value (when only one side of the book exists the lone quote is recorded as observed but treated as a
+**bound**, not a midpoint: a lone ask means P ≤ ask, a lone bid P ≥ bid; since 1.19.0), (b) computed directly from `best_bid`/`best_ask`, which we already publish for the spread/
 confidence signal, so the recipe is self-consistent, and (c) the same per-token statistic across all
 thresholds. Gamma is used **only** for metadata (token ids, volume, threshold parsing); its
 `outcomePrices` is treated as a **cross-check**, never as an input. When the two disagree, the CLOB
@@ -166,6 +167,10 @@ The canonical record conforms to [`core/schema/record.schema.json`](core/schema/
 secondary-market (Forge, Caplight, EquityZen) data.
 
 ## Changelog
+- **1.19.0** (2026-12-18) — One-sided quotes are bounds (ruling R8). A leg priced from a lone ask
+  or bid is shown as "≤ ask" / "≥ bid", left out of the isotonic fit and the de-vig, and caps
+  reliability at MEDIUM (LOW when more than half the legs are one-sided). `raw_inputs` unchanged.
+  Schema 2.4.0.
 - **1.18.0** (2026-12-18) — Bucket mass guard. Bucket prices must sum to 80–125% (with any "not X"
   leg included) before a distribution is drawn; outside that band the page lists each bucket at its
   raw price with reliability LOW. With a "not X" leg the distribution is conditional on X and labelled

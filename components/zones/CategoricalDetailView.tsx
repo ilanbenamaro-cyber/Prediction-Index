@@ -9,6 +9,7 @@
 // canonicalizes raw_inputs server-side for the in-browser verify.
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { isPlaceholderLeg } from '@/core/categorical.js';
+import { boundText } from '@/lib/bounds-format.mjs';
 import { isUnprovenDateLadder, dateOrdered, dateLadderNarrative, UNPROVEN_DATES_LABEL, UNPROVEN_DATES_NOTICE } from '@/lib/categorical-dates.mjs';
 import { fmtEastern, displayTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
@@ -258,7 +259,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
                     {outcomes.map((o, i) => (
                       <tr key={i}>
                         <td className="tl">{o.label}</td>
-                        <td>{pct1(o.raw_probability)}</td>
+                        <td>{o.bound_only ? boundText(o.bound_only, o.raw_probability) : pct1(o.raw_probability)}</td>
                         <td>{fmtVol(o.volume)}</td>
                       </tr>
                     ))}
@@ -271,8 +272,8 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
                     {outcomes.map((o, i) => (
                       <tr key={i} className={i === 0 ? 'cat-row-top' : ''}>
                         <td className="tl">{o.label}</td>
-                        <td>{pct1(o.probability)}</td>
-                        <td className="faint">{pct1(o.raw_probability)}</td>
+                        <td>{o.bound_only ? boundText(o.bound_only, o.raw_probability) : pct1(o.probability)}</td>
+                        <td className="faint">{o.bound_only ? 'one side only' : pct1(o.raw_probability)}</td>
                         <td>{fmtVol(o.volume)}</td>
                       </tr>
                     ))}

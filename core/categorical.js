@@ -15,7 +15,7 @@
 import { buildFreshness } from './freshness.js';
 import { EXCLUSIVE_SUM_MIN, EXCLUSIVE_SUM_MAX } from './bands.js';
 import { SCHEMA_VERSION } from './snapshot.js';
-import { windowedVolumeSignal, bookDepthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier } from './confidence.js';
+import { windowedVolumeSignal, bookDepthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier, boundOnlySignal, isBoundSource, boundSide } from './confidence.js';
 
 const SPREAD_HIGH = 0.04; // mirror the ladder/binary/touch spread thresholds (4pp / 8pp)
 const SPREAD_MEDIUM = 0.08;
@@ -220,17 +220,26 @@ export function parseCategoricalOutcomes(legs) {
   // Bug Zero: filter placeholder legs BEFORE de-vig so the normalization denominator is built
   // from real candidates only (else a real leader collapses, e.g. Ryan Fazio 97% → 7%).
   const real = realCategoricalLegs(legs);
-  const raw = real.map((l) => (Number.isFinite(l.prob) ? l.prob : 0));
+  // R8 (1.19.0): a bound-only leg (one side of the book) carries no de-vig weight and no normalized probability
+  // (probability null, bound_only 'upper' = P <= ask / 'lower' = P >= bid) — when at least two legs with a point
+  // price remain. With fewer, normalizing would crown one leg 100%, so every leg keeps today's weight (the tier
+  // cap still marks the board).
+  const bound = real.map((l) => isBoundSource(l.midpoint_source));
+  const pointCount = real.filter((l, i) => !bound[i] && Number.isFinite(l.prob)).length;
+  const exclude = pointCount >= 2 ? bound : real.map(() => false);
+  const raw = real.map((l, i) => (!exclude[i] && Number.isFinite(l.prob) ? l.prob : 0));
   const norm = normalizeProbabilities(raw);
+  const rank = (o) => (o.probability == null ? -1 : o.probability);
   return real
     .map((l, i) => ({
       label: l.label,
-      probability: norm[i],
+      probability: exclude[i] ? null : norm[i],
       raw_probability: l.prob ?? null,
       volume: l.volume ?? null,
       midpoint_source: l.midpoint_source ?? null,
+      ...(bound[i] ? { bound_only: boundSide(l.midpoint_source) } : {}),
     }))
-    .sort((a, b) => b.probability - a.probability);
+    .sort((a, b) => rank(b) - rank(a) || (b.raw_probability ?? 0) - (a.raw_probability ?? 0));
 }
 
 /** Mean bid/ask spread across the priced legs, or null if no book data. */
@@ -296,6 +305,10 @@ export function scoreCategoricalConfidence({ rawInputs, totalVolume, midpointFal
       relReasons.push(`${midpointFallback.skippedCount} outcome(s) had no price`);
     }
   }
+
+  // R8 (1.19.0): one-sided quotes cap the tier AFTER the consensus lift (a lift never outranks a bound).
+  const bounds = boundOnlySignal(rawInputs);
+  if (bounds) { relTiers.push(bounds.tier); relReasons.push(bounds.reason); }
 
   // ════ LIQUIDITY ════
   // Windowed (recent) volume when present (Increment 1); all-time is the fallback.
@@ -385,7 +398,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
     // ── exclusive board: today's de-vig PMF path, byte-identical ──
     const outcomes = parseCategoricalOutcomes(live.outcomes ?? []);
     const dominant = outcomes[0] ?? null;
-    const entropy = shannonEntropy(outcomes.map((o) => o.probability));
+    const entropy = shannonEntropy(outcomes.filter((o) => o.probability != null).map((o) => o.probability)); // R8: point legs only
     const dominantProb = dominant?.probability ?? 0;
     const confidence = scoreCategoricalConfidence({
       rawInputs: live.raw_inputs, totalVolume: live.total_volume,
@@ -418,6 +431,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
       raw_probability: Number.isFinite(l.prob) ? l.prob : null,
       volume: l.volume ?? null,
       midpoint_source: l.midpoint_source ?? null,
+      ...(isBoundSource(l.midpoint_source) ? { bound_only: boundSide(l.midpoint_source) } : {}), // R8: display as ≤ ask / ≥ bid
       ...(l.leg_end_date ? { leg_end_date: l.leg_end_date } : {}),
       ...(l.question ? { deadline: parseByDeadline(l.question)?.key ?? null } : {}),
     }));

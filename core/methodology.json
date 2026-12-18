@@ -1,5 +1,5 @@
 {
-  "version": "1.18.0",
+  "version": "1.19.0",
   "asset": "spacex-ipo-market-cap",
   "summary": "Derived valuation metrics from Polymarket 'closing market cap above $X' YES prices. Each 'above $X' market is a separate order book, so raw midpoints are arbitrage-adjusted (volume-weighted isotonic regression) into a monotone CDF before any metric is computed. Raw values are preserved alongside the adjusted ones. Two output tiers are kept strictly separate: TIER 1 (derived.market) are pure market transforms with no assumptions; TIER 2 (derived.scenarios) require external inputs and each carries a sourced, dated, ranged assumption (see assumptions.json). A scenario with no usable assumption renders 'input_required', never a fabricated number.",
   "metrics": {
@@ -163,7 +163,7 @@
       "sensitivity_note": "Quarantined from Tier 1 and validated: no scenario number exists without a sourced+dated assumption; no assumption leaks into derived.market. The published feed uses the registry value; the dashboard lets a user explore their own without mutating the feed."
     },
     "source_of_record": {
-      "method": "The canonical price is the CLOB /midpoints value = (best_bid + best_ask) / 2 of the live order book. raw_inputs.midpoint (hence every raw_prob and all derived metrics) is this CLOB midpoint. Gamma outcomePrices is a platform-surfaced display price that can lag the book; it is used ONLY for metadata (token ids, volume, threshold) and as a cross-check, never as an input. On disagreement the CLOB midpoint is authoritative and the divergence is reported.",
+      "method": "The canonical price is the CLOB /midpoints value = (best_bid + best_ask) / 2 of the live order book, a point estimate only over a two-sided book (D5). When only one side of the book exists, raw_inputs.midpoint records that lone quote as observed (midpoint_source best_bid or best_ask), but it is a BOUND, not a midpoint: a lone ask says P <= ask, a lone bid says P >= bid; derived marks such legs bound_only, keeps them out of the isotonic fit and the de-vig, and caps reliability (since 1.19.0). raw_inputs.midpoint (hence every raw_prob and all derived metrics) is this CLOB midpoint. Gamma outcomePrices is a platform-surfaced display price that can lag the book; it is used ONLY for metadata (token ids, volume, threshold) and as a cross-check, never as an input. On disagreement the CLOB midpoint is authoritative and the divergence is reported.",
       "robust": true,
       "assumptions": [
         "None — both inputs are public, auth-free Polymarket endpoints."
@@ -180,6 +180,11 @@
     }
   },
   "changelog": [
+    {
+      "version": "1.19.0",
+      "date": "2026-12-18",
+      "change": "ONE-SIDED QUOTES ARE BOUNDS (ruling R8). A leg whose midpoint_source is best_bid or best_ask was priced from one side of the book: derived treats it as bound_only ('upper' = P <= ask, 'lower' = P >= bid). Categorical: bound legs carry no de-vig weight and probability null (dominant, entropy and consensus use the point-priced legs) while at least two point-priced legs remain; guarded boards mark them too. Survival: bound rungs are left out of the PAVA curve (listed in derived.bound_only) while at least two point rungs remain. Deadline curve: bound live legs are left out of the PAVA fit, windows and median, marked bound_only on the leg. Reliability is capped at MEDIUM when any priced leg is bound-only and LOW when more than half are (both confidence scorers, after the consensus lift). Displayed as '<= 0.1c' / '>= 40c'. The D5 source-of-record text now says a lone quote is a bound. raw_inputs byte-identical for the same book (hash recipe unchanged); records without midpoint_source (the frozen SpaceX replay) are untouched. Schema 2.3.0 -> 2.4.0 (derived.bound_only; deadline legs bound_only; categorical outcome probability may be null). SpaceX parity 4/4 byte-identical."
+    },
     {
       "version": "1.18.0",
       "date": "2026-12-18",
