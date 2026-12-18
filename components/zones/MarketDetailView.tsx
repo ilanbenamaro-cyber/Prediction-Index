@@ -94,13 +94,22 @@ export async function DetailData({ id }: { id: string }) {
   // 287ms p50 vs 323KB / 75ms lean on a 180-day ladder. Every displayed field still flows.
   // Shape-aware lean read: each shape projects only the record sub-paths its chart consumes
   // (ladder: markets+iqr; touch: high/low series; categorical: outcomes; binary: scalars).
+  // A READ FAILURE is not "no history yet" (audit 2026-12 CQ P1-4): it is logged server-side with the market id and
+  // the page shows "History unavailable (read error)", never an empty / "Collecting" state, and no backfill is
+  // kicked (a DB outage must not fire a reconstruction on every view).
   let rows: HistoryRow[] = [];
-  try { rows = (await readHistoryLean(id, 365, chartKind)) as HistoryRow[]; } catch { rows = []; }
+  let historyReadError = false;
+  try { rows = (await readHistoryLean(id, 365, chartKind)) as HistoryRow[]; } catch (e) {
+    console.error(`[detail] history read failed for ${id}:`, e);
+    historyReadError = true;
+  }
   // Backfill provenance: a freshly-added market whose CLOB reconstruction hasn't finished
   // (status null/'pending') shows "Backfilling history…" instead of the bare "Collecting" state.
-  // A read failure degrades to null → the neutral collecting state, never breaks the serve.
   let backfillStatus: string | null = null;
-  try { backfillStatus = (await readBackfillStatus(id)) as string | null; } catch { backfillStatus = null; }
+  try { backfillStatus = (await readBackfillStatus(id)) as string | null; } catch (e) {
+    console.error(`[detail] backfill-status read failed for ${id}:`, e);
+    historyReadError = true;
+  }
   // BROWSE HISTORY (2026-07-03): any VIEWED market loads its full history, not just watchlisted
   // ones. The serve above already created the markets row (writeRecord), so if this market has
   // never been backfilled (status null) or previously failed, kick the reconstruction now — the
@@ -111,7 +120,7 @@ export async function DetailData({ id }: { id: string }) {
   // reads the watchlist tables, not markets). Runs in after() → its own function budget; the first
   // render already shows "Backfilling history…". A resolved market (e.g. SpaceX) is already 'done'
   // → skips; backfill only ever writes market_history, never the frozen record.
-  if (needsBackfill(backfillStatus)) {
+  if (!historyReadError && needsBackfill(backfillStatus)) {
     after(() => triggerBackfill(id));
   }
   const hist: HistoryUI = {
@@ -135,6 +144,7 @@ export async function DetailData({ id }: { id: string }) {
     // Increment 2: capture window of the latest datapoint (US-hours vs off-peak) for the data note.
     snapshotWindow: latestSnapshotWindow(rows) as 'us-hours' | 'off-peak' | null,
     backfillStatus,
+    readError: historyReadError,
   };
   // Increment 5: the closing cross-signal synthesis sentence (velocity vs dispersion vs confidence
   // trend), appended to whichever detail view's narrative. Null when signals agree / history < 7d.
@@ -157,7 +167,7 @@ export async function DetailData({ id }: { id: string }) {
   let legMovement: LegMovement | null = null;
   let timingEdges: { id: string; legIds: string[] }[] = [];
   if (chartKind === 'deadline_cdf') {
-    legMovement = deriveLegMovement(rows) as LegMovement;
+    legMovement = historyReadError ? null : (deriveLegMovement(rows) as LegMovement); // no "collecting" for a failed read
     const hasBreaks = ((body.record?.snapshot?.derived as { order_breaks?: unknown[] } | undefined)?.order_breaks ?? []).length > 0;
     if (hasBreaks) {
       try { timingEdges = (await readDeadlineEdgesForEvent(id)) as { id: string; legIds: string[] }[]; }
@@ -390,7 +400,7 @@ function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBit
       {/* BIGGEST MOVERS (Phase 3) — the thresholds whose P(>X) shifted most over 30 days,
           from the daily history series. Collecting until ≥2 snapshots exist; never blank. */}
       {Array.isArray(d.markets) && d.markets.length > 0 && (
-        <BiggestMoversSection movers={movers} unit={unit} />
+        <BiggestMoversSection movers={movers} unit={unit} readError={hist.readError === true} />
       )}
 
       {/* ALL THRESHOLDS — current snapshot + per-threshold Δ over 24h / 7d / 30d (Phase 3).
@@ -508,13 +518,15 @@ function ResolvedMetricsSection({ outcome, medianLabel, resolvedAt, unit }:
 
 /** Biggest movers (30d): top thresholds by |ΔP(>X)| from the daily series. Below 2 snapshots
  *  the movers list is empty → an explicit collecting state (never a blank section). */
-function BiggestMoversSection({ movers, unit }: { movers: BiggestMoves; unit: string }) {
+function BiggestMoversSection({ movers, unit, readError = false }: { movers: BiggestMoves; unit: string; readError?: boolean }) {
   const list: Mover[] = Array.isArray(movers?.movers) ? movers.movers : [];
   const uPfx = unit === '%' ? '' : '$'; // percentage-denominated buckets carry no '$' prefix
   return (
     <section className="detail-section" data-field="biggest-movers">
       <h2 className="detail-h2">Biggest movers <span className="faint">· {movers?.period ?? '30d'} · P(&gt;X)</span></h2>
-      {list.length === 0 ? (
+      {readError ? (
+        <div className="empty tone-r" data-field="history-read-error">History unavailable (read error).</div>
+      ) : list.length === 0 ? (
         <div className="empty" data-field="movers-collecting">Collecting — biggest movers populate once 2+ daily snapshots exist.</div>
       ) : (
         <div className="detail-analytics" data-field="movers">

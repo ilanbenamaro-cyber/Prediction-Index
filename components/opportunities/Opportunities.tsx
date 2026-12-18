@@ -1,5 +1,6 @@
-// components/opportunities/Opportunities.tsx — the D31 Opportunities page pieces (server components, no client JS
-// except the hash verifier inside the drawer). State lives in the URL: chips and "Details" are plain links, so the
+// components/opportunities/Opportunities.tsx — the D31 Opportunities page pieces (server components; the only client
+// JS is the hash verifier inside the drawer and the LiveQuote islands that age Trade links on the clock). State lives
+// in the URL: chips and "Details" are plain links, so the
 // back button and shared links work. Guaranteed and statistical items are rendered in separate sections and never
 // summed or ranked together (lib/opportunities-format.mjs).
 import Link from 'next/link';
@@ -8,6 +9,7 @@ import { fmtUsd2, fmtMinutes, historySpells, mathsLine, RESOLUTION_RISK_NOTE } f
 import { oppHref } from '@/lib/opportunities-format.mjs';
 import { LABEL } from '@/lib/calibration-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
+import { LiveQuote } from './LiveQuote';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type SP = Record<string, string | undefined>;
@@ -59,7 +61,7 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
       {!it.tradable && <div className="opp-stab tone-s">{it.stale ? 'stale quote: not tradable now' : `untradable: ${it.reason ?? 'unknown'}`}</div>}
       <div className="opp-actions">
         {it.url
-          ? <a className={`btn ${!it.tradable ? 'btn-quiet' : g ? 'btn-g' : 'btn-s'}`} href={it.url} target="_blank" rel="noopener noreferrer" data-field="trade">{it.tradable ? 'Trade on Polymarket ↗' : 'View on Polymarket ↗'}</a>
+          ? <LiveQuote href={it.url} kind={it.kind} tradable={it.tradable} stale={it.stale} computedAt={it.computedAt} field="trade" />
           : <Link className="btn btn-quiet" href={it.href}>Open</Link>}
         <Link className="btn btn-quiet" href={oppHref(sp, { open: it.key })} scroll={false} data-field="details">Details</Link>
       </div>
@@ -115,7 +117,7 @@ export function OppTable({ items, sp }: { items: Item[]; sp: SP }) {
               <td className="r num">{money(it.sizeUsd)}</td>
               <td className="r num">{fmtDays(it.days)}</td>
               <td>{it.kind === 'guaranteed' ? <span className={it.stability.label === 'flickering' ? 'tone-s' : 'tone-g'}>{it.stability.label}</span> : <span className="muted">—</span>}</td>
-              <td className="r">{it.url ? <a href={it.url} target="_blank" rel="noopener noreferrer" className="opp-ext" title="Trade on Polymarket">↗</a> : null}</td>
+              <td className="r">{it.url ? <LiveQuote href={it.url} kind={it.kind} tradable={it.tradable} stale={it.stale} computedAt={it.computedAt} variant="ext" field="row-trade" /> : null}</td>
             </tr>
           ))}
         </tbody>
@@ -150,7 +152,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
           <div key={i} className="opp-drawer-leg num">
             <span>{i + 1} · {l.side} {l.label}</span>
             <span className="muted"> ask {ask(l.ask)}</span>
-            {l.url && <a href={l.url} target="_blank" rel="noopener noreferrer" className="opp-ext"> ↗</a>}
+            {l.url && <> <LiveQuote href={l.url} kind={g ? 'guaranteed' : 'statistical'} tradable={tradable} stale={it?.stale ?? true} computedAt={it?.computedAt ?? null} variant="ext" field="leg-trade" /></>}
           </div>
         ))}
       </div>
@@ -191,9 +193,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
       {g && <div className="opp-drawer-sec tone-s opp-risk">{RESOLUTION_RISK_NOTE}</div>}
 
       {tradeUrl && (
-        <a className={`btn ${!tradable ? 'btn-quiet' : g ? 'btn-g' : 'btn-s'} btn-block`} href={tradeUrl} target="_blank" rel="noopener noreferrer" data-field="drawer-trade">
-          {!tradable ? 'View on Polymarket ↗' : g && legs.length > 1 ? 'Trade the legs on Polymarket ↗' : 'Trade on Polymarket ↗'}
-        </a>
+        <LiveQuote href={tradeUrl} kind={g ? 'guaranteed' : 'statistical'} tradable={tradable} stale={it?.stale ?? true} computedAt={it?.computedAt ?? null} variant="drawer" legs={legs.length} field="drawer-trade" />
       )}
       {it && !tradable && <div className="tone-s opp-stab">{it.stale ? 'Stale quote: not tradable now.' : `Untradable: ${it.reason ?? 'unknown'}.`}</div>}
       <div className="opp-drawer-foot muted">
