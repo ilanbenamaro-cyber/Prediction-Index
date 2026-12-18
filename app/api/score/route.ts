@@ -5,8 +5,10 @@
 // timing-safe CRON_SECRET Bearer, FAIL CLOSED when the env var is unset. 503 (body = summary) for an aborted run
 // (gamma/DB error, or over budget with no slice done) OR a complete run with errors > 0 (valid rows still written);
 // 200 only for a complete, error-free run (a capped run with remaining > 0 is complete).
+// Lease + heartbeat: lib/cron-run.mjs withCronJob (an overlapping run answers 200 skipped_locked and writes nothing).
 
-import { timingSafeEqual } from 'node:crypto';
+import { isCronBearer } from '@/lib/cron-auth.mjs';
+import { withCronJob, CRON_LEASE_TTL_S } from '@/lib/cron-run.mjs';
 import { createPoller } from '@/lib/ingest/poller.mjs';
 import { httpStatusForScore } from '@/lib/cron-route-status.mjs';
 import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
@@ -22,25 +24,24 @@ const NO_STORE = { 'cache-control': 'no-store' } as const;
 const BUDGET_MS = 50_000;
 
 function authorized(req: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  if (!expected) return false; // fail closed
-  const got = Buffer.from(req.headers.get('authorization') ?? '');
-  const want = Buffer.from(`Bearer ${expected}`);
-  return got.length === want.length && timingSafeEqual(got, want);
+  return isCronBearer(req.headers.get('authorization'), process.env.CRON_SECRET);
 }
 
 export async function GET(req: Request): Promise<Response> {
   if (!authorized(req)) {
     return Response.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE });
   }
-  try {
-    const summary = await runScore(
-      { ingest: createPoller(), store: { readUnscoredSignalLogs, readLiveScores, insertScores }, log: console.log },
-      { budgetMs: BUDGET_MS, now: Date.now() },
-    );
-    const status = httpStatusForScore(summary);
-    return Response.json(status >= 500 ? redactRunSummary(summary, 'score') : summary, { status, headers: NO_STORE });
-  } catch (e) {
-    return Response.json(internalErrorBody(e, 'score'), { status: 500, headers: NO_STORE });
-  }
+  const { status, body } = await withCronJob('score', CRON_LEASE_TTL_S.score, async () => {
+    try {
+      const summary = await runScore(
+        { ingest: createPoller(), store: { readUnscoredSignalLogs, readLiveScores, insertScores }, log: console.log },
+        { budgetMs: BUDGET_MS, now: Date.now() },
+      );
+      const status = httpStatusForScore(summary);
+      return { status, body: status >= 500 ? redactRunSummary(summary, 'score') : summary, summary };
+    } catch (e) {
+      return { status: 500, body: internalErrorBody(e, 'score') };
+    }
+  });
+  return Response.json(body, { status, headers: NO_STORE });
 }

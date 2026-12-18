@@ -14,10 +14,14 @@
 // Modes: default = async — ACK 202 immediately and run the backfill in after() (so the caller's
 // fetch returns fast and THIS invocation owns the work). `?wait=1` = synchronous — await the
 // backfill and return its summary (used by the operator live gate + a future cron retry).
+//
+// Lease + heartbeat: lib/cron-run.mjs withCronJob, leased per market (`backfill:<id>`); a second rebuild of the
+// same market while one runs answers 200 skipped_locked and writes nothing.
 
 import { after } from 'next/server';
 import { backfillMarket, DEPS_BACKFILL } from '@/lib/backfill.mjs';
 import { isCronBearer } from '@/lib/cron-auth.mjs';
+import { withCronJob, CRON_LEASE_TTL_S } from '@/lib/cron-run.mjs';
 import { isValidMarketId } from '@/lib/serve-market.mjs';
 import { internalErrorBody } from '@/lib/safe-error.mjs';
 
@@ -47,27 +51,38 @@ async function handle(req: Request): Promise<Response> {
     return Response.json({ error: 'invalid market id' }, { status: 400, headers: NO_STORE });
   }
   const wait = url.searchParams.get('wait') === '1';
+  const leaseKey = `backfill:${id}`; // per market: different markets rebuild in parallel
 
   if (wait) {
-    try {
-      const summary = await backfillMarket({ slug: id, deps: DEPS_BACKFILL });
-      console.log('[backfill]', JSON.stringify({ id, ...summary }));
-      return Response.json({ ok: true, id, ...summary }, { status: 200, headers: NO_STORE });
-    } catch (e) {
-      return Response.json(internalErrorBody(e, `backfill ${id}`), { status: 500, headers: NO_STORE });
-    }
+    const { status, body } = await withCronJob('backfill', CRON_LEASE_TTL_S.backfill, async () => {
+      try {
+        const summary = await backfillMarket({ slug: id, deps: DEPS_BACKFILL });
+        console.log('[backfill]', JSON.stringify({ id, ...summary }));
+        return { status: 200, body: { ok: true, id, ...summary }, summary };
+      } catch (e) {
+        return { status: 500, body: internalErrorBody(e, `backfill ${id}`) };
+      }
+    }, { leaseKey });
+    return Response.json(body, { status, headers: NO_STORE });
   }
 
-  // Async: ACK now, do the work in this invocation's after() (its own budget; caller unblocked).
-  after(async () => {
-    try {
-      const summary = await backfillMarket({ slug: id, deps: DEPS_BACKFILL });
-      console.log('[backfill]', JSON.stringify({ id, ...summary }));
-    } catch (e) {
-      console.error('[backfill]', JSON.stringify({ id, error: (e as Error).message }));
-    }
-  });
-  return Response.json({ ok: true, id, accepted: true }, { status: 202, headers: NO_STORE });
+  // Async: ACK now, do the work in this invocation's after() (its own budget; caller unblocked). The lease is
+  // held until the after() work ends; a rebuild of the same market already running answers skipped_locked.
+  const { status, body } = await withCronJob('backfill', CRON_LEASE_TTL_S.backfill, async () => ({
+    status: 202,
+    body: { ok: true, id, accepted: true },
+    background: async () => {
+      try {
+        const summary = await backfillMarket({ slug: id, deps: DEPS_BACKFILL });
+        console.log('[backfill]', JSON.stringify({ id, ...summary }));
+        return { status: 200, summary };
+      } catch (e) {
+        console.error('[backfill]', JSON.stringify({ id, error: (e as Error).message }));
+        return { status: 500 };
+      }
+    },
+  }), { leaseKey, schedule: (task) => after(task) });
+  return Response.json(body, { status, headers: NO_STORE });
 }
 
 // Accept GET (cron/live-gate convenience) and POST (the addMarket trigger).
