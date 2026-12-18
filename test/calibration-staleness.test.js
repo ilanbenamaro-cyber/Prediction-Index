@@ -43,7 +43,7 @@ test('binsAreStale: 48 h suppression limit; 47 h fresh, 49 h stale, absent stale
 
 // ── universe suppression ──
 const END = new Date(NOW + 7 * 86_400_000).toISOString(); // H2
-const LIVE_BIN = { key: 'sports|10|H2', status: 'live', n: 500, k: 475, rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.92, direction: 'over' };
+const LIVE_BIN = { key: 'sports|10|H2', status: 'live', n: 500, k: 475, rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.905, direction: 'over' };
 const mkt = (id) => ({
   id, question: `Q${id}`, endDate: END, outcomes: '["Yes", "No"]', volumeNum: 50_000, clobTokenIds: [`y${id}`, `n${id}`],
   bestAsk: 0.9, bestBid: 0.89, feesEnabled: true, feeSchedule: { rate: 0.05, exponent: 1, takerOnly: true },
