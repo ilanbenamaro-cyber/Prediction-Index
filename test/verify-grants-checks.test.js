@@ -1,4 +1,4 @@
-// test/verify-grants-checks.test.js — the pure expectation logic behind scripts/verify-grants.mjs.
+// test/verify-grants-checks.test.js — the pure expectation logic behind scripts/gates/verify-grants.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EXPECTED, CLIENT_ROLES, TABLE_PRIVILEGES, evaluateGrants, classifyReportCall } from '../lib/verify-grants-checks.mjs';

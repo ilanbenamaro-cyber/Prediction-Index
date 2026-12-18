@@ -1,4 +1,4 @@
-// test/seed-history-fixture.test.js — verifies the Phase 3 dev fixture (scripts/seed-history-dev)
+// test/seed-history-fixture.test.js — verifies the Phase 3 dev fixture (scripts/dev/seed-history-dev)
 // produces the exact display states + Δ/mover values the operator's Playwright gate asserts,
 // WITHOUT a database. It feeds the SAME pure history rows the seed upserts through the SAME
 // derive functions the detail view uses (deriveVelocity/Dispersion/Deltas/BiggestMoves), so the
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves } from '../lib/market-history.mjs';
 import {
   ladderHistoryRows, binaryHistoryRows, THRESHOLDS, SLOPE, TODAY_P,
-} from '../scripts/seed-history-dev.mjs';
+} from '../scripts/dev/seed-history-dev.mjs';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 

@@ -1,6 +1,6 @@
 // components/LogoutButton.tsx — sign-out as a plain form posting to the signOut Server Action (FE P1-3). A Server
 // Component: no client JS, no Supabase browser client in the layout bundle, and it works with JS disabled.
-// The logout half of scripts/verify-2c1-authgate.mjs / the browser flow proves the app re-protects afterwards.
+// The logout half of scripts/gates/verify-2c1-authgate.mjs / the browser flow proves the app re-protects afterwards.
 import { signOut } from '@/app/(app)/auth-actions';
 
 export function LogoutButton() {

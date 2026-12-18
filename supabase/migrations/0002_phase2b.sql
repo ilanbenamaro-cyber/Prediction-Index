@@ -6,7 +6,7 @@
 -- RLS is the firewall for ALL user data here (2a's tables were deny-all; 2b has
 -- real per-user policies). A policy that leaks one user's/org's rows to another is
 -- the 2b P0 — every new table is RLS-enabled and policied below, and the blocking
--- gate is scripts/verify-phase2b-isolation.mjs (real-JWT cross-tenant proof).
+-- gate is scripts/gates/verify-phase2b-isolation.mjs (real-JWT cross-tenant proof).
 --
 -- DELIBERATELY NOT HERE (2b.2, after verifying the CURRENT Supabase mechanism
 -- against live docs): the signup gate (reject non-allowlisted emails) and the

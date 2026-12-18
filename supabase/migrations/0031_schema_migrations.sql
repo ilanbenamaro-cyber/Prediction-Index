@@ -1,5 +1,5 @@
 -- 0031_schema_migrations.sql — the migration ledger: public.schema_migrations records which supabase/migrations files this
--- project has applied (CQ P2-8; SEC S-08 gate). Read by scripts/verify-migrations.mjs (files vs ledger vs probes).
+-- project has applied (CQ P2-8; SEC S-08 gate). Read by scripts/gates/verify-migrations.mjs (files vs ledger vs probes).
 --
 -- 1. The table: version (the NNNN prefix) primary key, name (the file stem), applied_at, checksum = sha256 of the
 --    file with comments, whitespace and its own ledger statement removed (lib/migration-ledger.mjs
@@ -15,7 +15,7 @@
 --      insert into public.schema_migrations (version, name, checksum) values ('NNNN', 'NNNN_name', '<sha256>')
 --        on conflict (version) do nothing;
 --    and its _down.sql ends with  delete from public.schema_migrations where version = 'NNNN';
---    Print both lines: node scripts/verify-migrations.mjs --ledger-line supabase/migrations/NNNN_name.sql
+--    Print both lines: node scripts/gates/verify-migrations.mjs --ledger-line supabase/migrations/NNNN_name.sql
 -- Apply as ONE unit in the SQL editor to DEV, then PROD. Reversible via 0031_schema_migrations_down.sql. Verify block at the bottom.
 
 -- 1. ledger table
@@ -89,5 +89,5 @@ on conflict (version) do nothing;
 -- -- c) what the ledger claims (dev: 0001–0027 + 0031 = 28 rows; prod before 0023–0027: 0001–0022 + 0031 = 23)
 -- select count(*) as rows, min(version), max(version), string_agg(version, ',' order by version) from public.schema_migrations;
 --
--- -- d) then, from the repo root: node --env-file=.env.local scripts/verify-migrations.mjs   (dev)
--- --                             node scripts/verify-migrations.mjs --prod                (prod)
+-- -- d) then, from the repo root: node --env-file=.env.local scripts/gates/verify-migrations.mjs   (dev)
+-- --                             node scripts/gates/verify-migrations.mjs --prod                (prod)

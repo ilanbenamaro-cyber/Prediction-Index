@@ -8,7 +8,7 @@
 --    (the 0019 pattern); deny-all RLS (enabled, no policies; service_role bypasses RLS, so the grants are the gate).
 --    The primary key is a foreign key, so there is no sequence to grant.
 -- 2. record_counts(): the counts the page cannot take from score rows, in one round trip (twin of the JS reference
---    lib/record-display.mjs recordCounts, cross-checked by scripts/verify-scores.mjs):
+--    lib/record-display.mjs recordCounts, cross-checked by scripts/gates/verify-scores.mjs):
 --      edge_open / calibration_open  signals with a counted opened/resized event and no qualified score row
 --      not_counted_logged            signals with opened/resized events, none counted
 --      missing_display               score rows without a display row (back-fill progress; 0 when done)
@@ -104,4 +104,4 @@ notify pgrst, 'reload schema';
 --
 -- -- d) after a few /api/score runs: the back-fill converges (missing_display falls by <= 300 per run to 0)
 -- select missing_display from public.record_counts();
--- Parity of every count with the JS reference: node scripts/verify-scores.mjs [--prod] (read-only).
+-- Parity of every count with the JS reference: node scripts/gates/verify-scores.mjs [--prod] (read-only).

@@ -85,7 +85,8 @@ test('one SURVIVAL_PARSE_PATTERN, equal to the pinned config\'s frozen parse_pat
 test('grep: the `$X` regex literal is defined only in core/market-config.js', () => {
   const literal = '/\\$(\\d+\\.?\\d*)/';
   const roots = ['core', 'lib', 'app', 'components', 'scripts'].map((d) => join(ROOT, d));
-  const files = [join(ROOT, 'api.js'), ...roots.flatMap((d) => walk(d))].filter((p) => /\.(?:js|mjs|cjs|ts|tsx)$/.test(p));
+  // (the root api.js was scanned here too until the v1 pipeline was deleted, CQ P1-7)
+  const files = roots.flatMap((d) => walk(d)).filter((p) => /\.(?:js|mjs|cjs|ts|tsx)$/.test(p));
   const hits = files.filter((p) => readFileSync(p, 'utf8').includes(literal)).map((p) => relative(ROOT, p));
   assert.deepEqual(hits, []);
 });

@@ -126,7 +126,7 @@ test('PendingMembers shows the email from pending_member_emails, not profiles.em
 });
 
 test('verify-grants: one read-only rpc, no table access, D19 exit 2 recipe names 0025', () => {
-  const src = read('scripts/verify-grants.mjs');
+  const src = read('scripts/gates/verify-grants.mjs');
   assert.match(src, /\.rpc\('grants_report'\)/);
   assert.equal((src.match(/\.rpc\(/g) ?? []).length, 1);
   assert.doesNotMatch(src, /\.from\(/);

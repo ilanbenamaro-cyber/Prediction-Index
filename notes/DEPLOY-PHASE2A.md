@@ -32,12 +32,12 @@ Browser + a couple of terminal commands. ~10 min. Everything is reversible
 ## 3. Seed SpaceX (one-time) + verify (terminal)
 Locally, with the two Supabase vars (a gitignored `.env` or inline):
 ```bash
-SUPABASE_URL=…  SUPABASE_SERVICE_ROLE_KEY=…  node scripts/seed-spacex.mjs
+SUPABASE_URL=…  SUPABASE_SERVICE_ROLE_KEY=…  node scripts/ops/seed-spacex.mjs
 # → ✓ seeded spacex-ipo-closing-market-cap-above as RESOLVED
 
 BASE_URL=https://your-deployment.vercel.app \
 SUPABASE_URL=…  SUPABASE_SERVICE_ROLE_KEY=… \
-  node scripts/verify-phase2a.mjs
+  node scripts/gates/verify-phase2a.mjs
 # → C1 OPEN verified · C2 cache-hit · C3 SpaceX frozen · C4 resolution-trap · all passed
 ```
 First live call to `/api/market?id=<event-slug>` for an OPEN market (e.g.

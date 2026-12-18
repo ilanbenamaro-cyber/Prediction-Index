@@ -1,12 +1,13 @@
 // test/schedule-coupling.test.js — mechanically couples BOTH snapshot pipelines' crons to
 // the staleness-threshold derivations in core/freshness.js:
-//   - V1_ACTIONS (SCHEDULE) ↔ .github/workflows/update.yml (the retired v1 cron that produced
-//     the SpaceX v1 record; its strings stay byte-identical for parity), and
+//   - V1_ACTIONS (SCHEDULE) ↔ the snapshot cron of the retired v1 workflow (update.yml, deleted with
+//     the v1 pipeline, audit CQ P1-7; its cron is frozen below as V1_SNAPSHOT_CRON and the schedule's
+//     strings stay byte-identical for parity), and
 //   - HOSTED_VERCEL (lib/freshness-schedule.mjs) ↔ vercel.json's `/api/snapshot` crons. Audit P0-1: the old
 // 50h threshold carried a correct, well-written comment about the daily cadence —
 // and desynced anyway the moment the schedule changed. Comments don't couple;
-// this test does: it re-derives the snapshot gap profile from the ACTUAL cron in
-// update.yml and asserts it equals the SCHEDULE facts the threshold is built from.
+// this test does: it re-derives the snapshot gap profile from the cron the v1 workflow
+// actually ran and asserts it equals the SCHEDULE facts the threshold is built from.
 //
 // If the schedule changes, this test fails loudly and forces a human to
 // re-derive SCHEDULE (and hence the threshold). It deliberately rejects cron
@@ -22,24 +23,17 @@ import { SCHEDULE, V1_ACTIONS } from '../core/freshness.js';
 import { HOSTED_VERCEL, HOSTED_SNAPSHOT_CRONS } from '../lib/freshness-schedule.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const yml = readFileSync(join(ROOT, '.github/workflows/update.yml'), 'utf8');
+// The snapshot cron of the deleted .github/workflows/update.yml (frozen: the v1 record it produced is archived).
+const V1_SNAPSHOT_CRON = '0 0,12,14,16,18,20,22 * * *';
 
-/** Extract cron expressions from `- cron: '...'` lines. */
-function cronLines(source) {
-  return [...source.matchAll(/-\s*cron:\s*'([^']+)'/g)].map((m) => m[1].trim());
-}
-
-/**
- * The SNAPSHOT crons are the daily ones (day-of-week '*'); weekday-gated (1-5)
- * crons are the email runs. Returns the snapshot crons' UTC hour lists.
- */
+/** The SNAPSHOT crons are the daily ones (day-of-week '*'). Returns their UTC hour lists. */
 function snapshotHourLists(crons) {
   const daily = crons.filter((c) => {
     const fields = c.split(/\s+/);
     assert.equal(fields.length, 5, `unexpected cron field count: "${c}"`);
     return fields[4] === '*';
   });
-  assert.ok(daily.length >= 1, 'no daily (snapshot) cron found in update.yml');
+  assert.ok(daily.length >= 1, 'no daily (snapshot) cron given');
   return daily.map((c) => {
     const [min, hour] = c.split(/\s+/);
     assert.match(min, /^\d+$/, `snapshot cron minute must be a literal: "${c}"`);
@@ -52,8 +46,8 @@ function snapshotHourLists(crons) {
   });
 }
 
-test('update.yml snapshot cron gap profile matches the SCHEDULE the threshold is derived from', () => {
-  const lists = snapshotHourLists(cronLines(yml));
+test('v1 snapshot cron gap profile matches the SCHEDULE the threshold is derived from', () => {
+  const lists = snapshotHourLists([V1_SNAPSHOT_CRON]);
   assert.equal(lists.length, 1, 'expected exactly one snapshot cron');
   const hours = [...lists[0]].sort((a, b) => a - b);
   assert.ok(hours.length >= 2, 'need at least two firings to derive a gap profile');
@@ -75,12 +69,6 @@ test('update.yml snapshot cron gap profile matches the SCHEDULE the threshold is
     SCHEDULE.CADENCE_H,
     `min scheduled gap (${minGap}h) must equal SCHEDULE.CADENCE_H (${SCHEDULE.CADENCE_H}h) — re-derive core/freshness.js SCHEDULE`
   );
-});
-
-test('email crons remain weekday-gated and are excluded from the gap profile', () => {
-  const crons = cronLines(yml);
-  const weekday = crons.filter((c) => c.split(/\s+/)[4] === '1-5');
-  assert.equal(weekday.length, 2, 'expected the two weekday email crons');
 });
 
 // ---- HOSTED pipeline: vercel.json `/api/snapshot` crons ↔ HOSTED_VERCEL ----------------------

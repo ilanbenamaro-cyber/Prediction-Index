@@ -28,7 +28,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   websocket worker later). Both routes return 503 on an aborted run.
 - **Calibration (2026-12, on in prod since 2026-12-07 via `CALIBRATION_SCAN=on`; direction guard D34):** history → `calibration_samples` + ledger
   `calibration_markets` → SQL RPC `calibration_aggregates()` → versioned `calibration_bins`. Operator backfill
-  `scripts/calibration-backfill.mjs` (dry by default, resumable); daily `/api/calibration-refresh` (`30 3 * * *`,
+  `scripts/ops/calibration-backfill.mjs` (dry by default, resumable); daily `/api/calibration-refresh` (`30 3 * * *`,
   503 `no_watermark` until a full backfill wrote one). With the flag on, `/api/universe` stores candidates + live bins
   as `cal` in the universe and `/api/scan` confirms them with real books AFTER the edge write, in its own try
   (`calibration_current` / append-only `calibration_events` / insert-once `calibration_anchors`, same writer as edges:
@@ -36,13 +36,13 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   `notes/2026-12-calibration-phase2-plan-active.md`.
 - **Signal record (phase 3, D35):** `/api/score` (`0 * * * *`, `lib/score-run.mjs`, scoring pure in `core/record/`) scores
   every logged edge/calibration signal once all its legs settle, into insert-once `signal_scores` (corrections = new rows
-  via `supersedes`; `scripts/record-supersede.mjs`, dry by default); `/track-record` reads it (`lib/record-format.mjs`).
+  via `supersedes`; `scripts/ops/record-supersede.mjs`, dry by default); `/track-record` reads it (`lib/record-format.mjs`).
 - **Time-CDF (D37, branch feat/time-cdf):** `core/timing/legs.js` (leg dates, ET end of day) → `proof.js` (largest group
   verified by `deadlinePairVerified` both ways; sticky proof stored in `derived.timing.basis`, re-proved from the prior
   record; rolling ladders re-prove from the live batch) → `curve.js` (reverse PAVA, windows, median/band window indices,
   order breaks > 0.5 pp) → `core/deadline-cdf.js` record (schema 2.2.0, methodology 1.15.0). Routed FIRST by
   `marketShapeFromEvent` (core/fetch.js); page `components/zones/DeadlineCdfDetailView.tsx`; history headline = adjusted
-  chance by the last curve leg, series cut when the leg changes. Dry run: `node scripts/time-cdf-dry.mjs`.
+  chance by the last curve leg, series cut when the leg changes. Dry run: `node scripts/dry/time-cdf-dry.mjs`.
 - **UI (D31):** `/` Opportunities (`lib/opportunities-format.mjs` pure, `lib/opportunities-read.mjs`,
   `components/opportunities/`), `/markets?m=<event slug>`, `/watchlist?m=`, `/how-it-works`, `/edge/[id]`,
   `/calibration/[marketId]`; `/screener*` and `/?m=` redirect. State lives in the URL (`?open=e:|c:<id>` drawer).
@@ -57,14 +57,16 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   (+ `_down`) are applied by hand in the SQL editor: 0001–0022 on dev AND prod; 0023–0027 on dev only (2026-12-18).
   Ledger 0031 `schema_migrations`; every later migration ENDS with its ledger insert (`verify-migrations --ledger-line`).
 - **CI:** `.github/workflows/ci.yml`, the `hermetic-tests` job (`node --test` + `tsc --noEmit`, zero env or
-  secrets), is a REQUIRED check on `main`. Live `scripts/verify-*` gates stay operator-run.
-- **Legacy v1:** `update.yml` (GitHub Actions snapshot every 2h) + GitHub Pages `docs/api/v1/` serve the frozen
-  resolved SpaceX record. pm2 was decommissioned; never re-add it. A stopped, stale
-  `polymarket-tracker` pm2 entry still points at the old `~/Polymarket-tracker` path (owner to remove:
-  `pm2 delete polymarket-tracker && pm2 save`).
+  secrets), is a REQUIRED check on `main`. Live `scripts/gates/verify-*` gates stay operator-run.
+- **Legacy v1:** GitHub Pages serves `docs/` (`index.html`, `note.html`, `docs/api/v1/*`): the frozen resolved SpaceX
+  record, kept as static files (the public provenance anchor). The v1 pipeline (`update.yml`, root `*.js`, `renderers/`,
+  SQLite/email deps) was deleted in 2026-12 (CQ P1-7); tests read byte-identical copies in `test/fixtures/v1-archive-*`.
+  pm2 was decommissioned; never re-add it. A stopped, stale `polymarket-tracker` pm2 entry still points at the old
+  `~/Polymarket-tracker` path (owner to remove: `pm2 delete polymarket-tracker && pm2 save`).
 - **Code map:** `core/` holds formulas and pipeline (pure). `lib/` holds server I/O, cache, history and compute
-  orchestration. `app/` + `components/` hold the UI (`zones/` market detail + watchlist, `opportunities/`, `shell/`). `scripts/` holds verify gates
-  and operator tools. `test/` holds the hermetic suite.
+  orchestration. `app/` + `components/` hold the UI (`zones/` market detail + watchlist, `opportunities/`, `shell/`). `scripts/`:
+  `gates/` (verify gates, `npm run gate:<name>`), `ops/` (operator tools), `dry/` (read-only dry runs), `dev/` (dev-only
+  seeds, predev guard, test hooks); `scripts/operator-env.mjs` is the shared target/client factory. `test/` holds the hermetic suite.
 
 ## Locked decisions (live, most important first)
 
@@ -152,22 +154,23 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 ```bash
 npm test && npx tsc --noEmit  # node --test, hermetic (1625 on enh/integration; +PR 2.5/2.6 tests), parity 4/4; tsc 0 errors
 rm -rf .next && npx next build && npx next start -p <fresh-port>   # no "start" script; `npm run dev` predev guard (DEV_GUARD=off)
-# live gates (exit 0 pass / 1 fail / 2 not-run + recipe; operator-env clients READ-ONLY unless --apply), dev env loaded:
+# live gates (exit 0 pass / 1 fail / 2 not-run + recipe; operator-env clients READ-ONLY unless --apply), dev env loaded;
+# each gate is also `npm run gate:<name> -- <args>` (name = file minus verify-, e.g. gate:edges -- --prod):
 set -a; . <(sed 's/^export //' .env.local); set +a; export SUPABASE_ANON_KEY="$NEXT_PUBLIC_SUPABASE_ANON_KEY"
-node scripts/verify-phase2b-isolation.mjs   # THE RLS regression proof; red = P0, re-run after any auth change
-node scripts/verify-invite-flows.mjs        # 45 checks; also verify-phase2b-auth / -watchlist, verify-2c*, verify-gc-browse
-BASE_URL=http://localhost:<port> node scripts/verify-history.mjs   # needs server + CRON_SECRET; DEV ONLY
-node scripts/verify-plausibility.mjs --prod   # monitor R1–R16, READ-ONLY; dev skips R1–R6, R16 (no cron there)
-node scripts/verify-edges.mjs [--prod]         # edge screener: universe fresh+decodes, every edge re-hashed+replayed, anchors
-node scripts/verify-edges-schema.mjs [--prod]  # edge tables/RLS/0019 append-only; prod = strictly read-only
-node scripts/verify-calibration.mjs [--prod] [--crosscheck]  # bins/aggregates/samples/signals/anchors; READ-ONLY
-node scripts/calibration-backfill.mjs [--from YYYY-MM --to YYYY-MM]   # DRY (no DB); --apply [--from-file f] [--prod]
-node scripts/calibration-candidates-dry.mjs [--prod | --bins-file f]  # what the list would show; read-only
-node scripts/verify-scores.mjs [--prod]        # signal record: counts, every score re-hashed+replayed vs gamma, unscored > 24 h; READ-ONLY
-node scripts/verify-grants.mjs [--prod]        # anon/authenticated hold exactly lib/verify-grants-checks.mjs EXPECTED (0025); READ-ONLY
-node scripts/verify-migrations.mjs [--prod]    # files vs schema_migrations ledger (0031) vs one probe each; READ-ONLY; --ledger-line f
-node scripts/record-supersede.mjs --exclude kind:id --reason "…" [--prod] [--apply]   # or --correct; DRY by default
-node scripts/deadline-allowlist-dry.mjs [--json f]   # live deadline boards/pairs verified + edges; no env, no DB
+node scripts/gates/verify-phase2b-isolation.mjs   # THE RLS regression proof; red = P0, re-run after any auth change
+node scripts/gates/verify-invite-flows.mjs        # 45 checks; also verify-phase2b-auth / -watchlist, verify-2c*, verify-gc-browse
+BASE_URL=http://localhost:<port> node scripts/gates/verify-history.mjs   # needs server + CRON_SECRET; DEV ONLY
+node scripts/gates/verify-plausibility.mjs --prod   # monitor R1–R16, READ-ONLY; dev skips R1–R6, R16 (no cron there)
+node scripts/gates/verify-edges.mjs [--prod]         # edge screener: universe fresh+decodes, every edge re-hashed+replayed, anchors
+node scripts/gates/verify-edges-schema.mjs [--prod]  # edge tables/RLS/0019 append-only; prod = strictly read-only
+node scripts/gates/verify-calibration.mjs [--prod] [--crosscheck]  # bins/aggregates/samples/signals/anchors; READ-ONLY
+node scripts/ops/calibration-backfill.mjs [--from YYYY-MM --to YYYY-MM]   # DRY (no DB); --apply [--from-file f] [--prod]
+node scripts/dry/calibration-candidates-dry.mjs [--prod | --bins-file f]  # what the list would show; read-only
+node scripts/gates/verify-scores.mjs [--prod]        # signal record: counts, every score re-hashed+replayed vs gamma, unscored > 24 h; READ-ONLY
+node scripts/gates/verify-grants.mjs [--prod]        # anon/authenticated hold exactly lib/verify-grants-checks.mjs EXPECTED (0025); READ-ONLY
+node scripts/gates/verify-migrations.mjs [--prod]    # files vs schema_migrations ledger (0031) vs one probe each; READ-ONLY; --ledger-line f
+node scripts/ops/record-supersede.mjs --exclude kind:id --reason "…" [--prod] [--apply]   # or --correct; DRY by default
+node scripts/dry/deadline-allowlist-dry.mjs [--json f]   # live deadline boards/pairs verified + edges; no env, no DB
 # PROD_SUPABASE_ANON_KEY in .env.prod is the sb_publishable_… key
 ```
 

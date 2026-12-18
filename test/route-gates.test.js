@@ -84,8 +84,8 @@ test('redactRunSummary: keeps machine fields and stage labels, drops raw error t
   assert.ok(!JSON.stringify(out).includes('permission denied') && !JSON.stringify(out).includes('ECONNREFUSED'));
   // known machine codes pass through untouched
   assert.equal(redactRunSummary({ status: 'aborted', reason: 'budget_no_progress' }, 's', quiet).reason, 'budget_no_progress');
-  assert.equal(redactRunSummary({ status: 'aborted', reason: 'no_watermark (run scripts/calibration-backfill.mjs --apply first)' }, 's', quiet).reason,
-    'no_watermark (run scripts/calibration-backfill.mjs --apply first)');
+  assert.equal(redactRunSummary({ status: 'aborted', reason: 'no_watermark (run scripts/ops/calibration-backfill.mjs --apply first)' }, 's', quiet).reason,
+    'no_watermark (run scripts/ops/calibration-backfill.mjs --apply first)');
   assert.equal(redactRunSummary({ status: 'aborted', reason: 'universe_stale' }, 's', quiet).reason, 'universe_stale');
 });
 

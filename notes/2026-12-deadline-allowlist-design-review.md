@@ -88,7 +88,7 @@ today. A verified pair falls through to `below_min_order` / `net_not_positive` l
   creation-order cases (same batch, late leg created later, late leg created earlier, missing fields).
 - Gates: `npm test`, `npx tsc --noEmit`, a clean build, then a live dry scan (read-only gamma + books, no DB)
   reporting boards/pairs verified and edges that become tradable, then `/api/universe` → `/api/scan` on dev
-  and `node scripts/verify-edges.mjs`.
+  and `node scripts/gates/verify-edges.mjs`.
 
 Expected from the prototype: about 165 boards / 478 of 581 pairs verified. Today that makes 1 live edge tradable
 (Iranian diplomat, net about $0.16).

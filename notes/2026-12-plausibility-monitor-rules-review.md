@@ -7,7 +7,7 @@ work goes TDD on a branch, as the hard rules require (survey → prose rule → 
 before the folder move. Only S5 (cron-clock) and S8 (stuck transition) survive by name, in
 `notes/archive/workflows-2026-08/primer.md`. This report rebuilds the list from a fresh **read-only**
 survey run on 2026-12-01:
-`node scripts/survey-plausibility.mjs [--prod] [--json]` (SELECT only, exit 0/1/2).
+`node scripts/dry/survey-plausibility.mjs [--prod] [--json]` (SELECT only, exit 0/1/2).
 
 ## What the survey found (prod `pcmdavms…`, 91 markets, 7 watched, 9,152 history rows, 231 ledger rows)
 
@@ -144,7 +144,7 @@ consecutive** cron slots (3 days).
 
 ## Design choices that need your call
 
-1. **Delivery.** I recommend a read-only `scripts/verify-plausibility.mjs` gate using the D19 exit
+1. **Delivery.** I recommend a read-only `scripts/gates/verify-plausibility.mjs` gate using the D19 exit
    contract (0 = all clear, 1 = any RED, 2 = not run). It covers the pure rule functions in `lib/` with
    hermetic tests, and you run it by hand or on a schedule.
    - The alternative is to run it inside the cron handler and write the results to the ledger. That

@@ -2,7 +2,7 @@
 // -> rebuilt bins (design §5). THIN SHELL over lib/calibration-refresh-run.mjs (pure, injected deps, unit-tested).
 //
 // Auth mirrors /api/scan: timing-safe CRON_SECRET Bearer, FAIL CLOSED when the secret is unset. The operator
-// backfill (scripts/calibration-backfill.mjs) must have run first: with no stored bins/watermark this answers
+// backfill (scripts/ops/calibration-backfill.mjs) must have run first: with no stored bins/watermark this answers
 // 503 'no_watermark'. Walks: closed events by closedTime since (watermark − 1 h), then resolved legs of open
 // events. A partial run (budget) keeps what it wrote and does not advance the watermark; aborted -> 503.
 // Lease + heartbeat: lib/cron-run.mjs withCronJob (an overlapping run answers 200 skipped_locked and writes nothing).
@@ -36,7 +36,7 @@ export async function GET(req: Request): Promise<Response> {
     try {
       const latest = await readLatestBinsHead();
       if (!latest?.watermark) {
-        const summary = { status: 'aborted', reason: 'no_watermark (run scripts/calibration-backfill.mjs --apply first)' };
+        const summary = { status: 'aborted', reason: 'no_watermark (run scripts/ops/calibration-backfill.mjs --apply first)' };
         return { status: 503, body: summary, summary };
       }
       const closedSince = new Date(Date.parse(latest.watermark) - OVERLAP_MS).toISOString();

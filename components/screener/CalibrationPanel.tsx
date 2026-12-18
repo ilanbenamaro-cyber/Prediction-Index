@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import { BAND_LABELS, HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel } from '@/lib/calibration-format.mjs';
 import { fmtCents, polymarketUrl } from '@/lib/screener-format.mjs';
-import { ScreenerStyles } from '@/components/screener/ScreenerTable';
+import { ScreenerStyles } from '@/components/screener/ScreenerStyles';
 
 type Side = { side: 'YES' | 'NO'; ask: number | null; band: number | null; binKey: string | null; bin: any };
 export interface CalMarketData {

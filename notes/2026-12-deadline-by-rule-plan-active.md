@@ -139,7 +139,7 @@ one event verb, and no copula followed by a non-allowed participle in `rest` wit
 ### Task 3: Dry scan with forms + baseline, live proof, dev gates
 
 **Files:**
-- Modify: `scripts/deadline-allowlist-dry.mjs`
+- Modify: `scripts/dry/deadline-allowlist-dry.mjs`
 
 **Interfaces:**
 - Consumes: `deadlineRulesForm` (Task 2).
@@ -150,14 +150,14 @@ one event verb, and no copula followed by a non-allowed participle in `rest` wit
 - [ ] **Step 1:** Before switching code: on `origin/main`'s structure.js (e.g. `git stash`-free: a temporary
   `git worktree add /tmp/<x> origin/main` with symlinked node_modules), run the OLD script with `--json` to save a
   baseline; record the counts. Remove the temp worktree after.
-- [ ] **Step 2:** Implement the report fields; run `node scripts/deadline-allowlist-dry.mjs --baseline <old.json> --json <new.json>`.
+- [ ] **Step 2:** Implement the report fields; run `node scripts/dry/deadline-allowlist-dry.mjs --baseline <old.json> --json <new.json>`.
   Expected: `lost` lists only boards that rules 5–7 legitimately now reject (each named with its reason in the run
   log; the design predicts 0 window boards lost), `boardsByForm.by` ≈ 124 (±live drift), window ≈ 195.
 - [ ] **Step 3:** Read every `gained` rule sentence by eye. Any false allow → add it verbatim as a failing `noBy`
   fixture, back to Task 2. Record "N read, 0 false allows" in the run log.
 - [ ] **Step 4:** `rm -rf .next && npx next build` → success. Dev (`dxoyxjxcfbgygvjvrrfk`): background
   `npx next start -p <fresh port>` with `CRON_SECRET`, call `/api/universe` then `/api/scan`, then
-  `node scripts/verify-edges.mjs` → PASS. Stop the server.
+  `node scripts/gates/verify-edges.mjs` → PASS. Stop the server.
 - [ ] **Step 5:** Commit `feat(scripts): dry scan reports rule form and verdict changes vs a baseline`.
 
 ### Task 4: Docs

@@ -1,4 +1,4 @@
-// test/verify-scores-checks.test.js — pure checks behind scripts/verify-scores.mjs. No network, no env.
+// test/verify-scores-checks.test.js — pure checks behind scripts/gates/verify-scores.mjs. No network, no env.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -299,9 +299,9 @@ test('M2: checkUnscored splits open by basis', () => {
 
 // ---------------------------------------------------------------- script is read-only by construction
 
-test('scripts/verify-scores.mjs: guarded client, no mutating calls, rpc only record_counts, D19 recipes name 0021 and 0024', async () => {
+test('scripts/gates/verify-scores.mjs: guarded client, no mutating calls, rpc only record_counts, D19 recipes name 0021 and 0024', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../scripts/verify-scores.mjs', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../scripts/gates/verify-scores.mjs', import.meta.url), 'utf8');
   assert.match(src, /const \{ url, banner, sr \} = operatorClients\(process\.argv\.slice\(2\), \{ label: 'verify-scores', allowRpc: \['record_counts'\], fetch: metered \}\);/);
   assert.equal((src.match(/createClient\(/g) ?? []).length, 0);
   assert.doesNotMatch(src, /\.(insert|update|upsert|delete|rpc)\(/);

@@ -3,7 +3,7 @@
 // These exercise the PURE derive functions of lib/market-history.mjs (no DB), the
 // same pattern as market-scan.test.js covering assembleScanRows. The DB I/O paths
 // (readHistory/writeHistory/allWatchedMarketIds) are exercised by the live gate
-// (scripts/verify-history.mjs), not here. The contract under test: velocity needs
+// (scripts/gates/verify-history.mjs), not here. The contract under test: velocity needs
 // ≥7 days, dispersion needs ≥30, both return an explicit "collecting" state (never
 // dashes), and deltas/biggest-moves read per-threshold survival probs from the
 // stored record JSONB.

@@ -115,8 +115,9 @@ thresholds. Gamma is used **only** for metadata (token ids, volume, threshold pa
 `outcomePrices` is treated as a **cross-check**, never as an input. When the two disagree, the CLOB
 midpoint wins and the divergence is reported (see verification, below) — never silently reconciled.
 
-## Verification — `scripts/verify-accuracy.js`
-An independent, on-demand/CI reconciliation harness that **proves** the published feed matches source
+## Verification — `scripts/verify-accuracy.js` (v1, retired)
+The harness was deleted with the v1 pipeline (2026-12, audit CQ P1-7); git history keeps it. It was an
+independent, on-demand/CI reconciliation harness that **proves** the published feed matches source
 rather than eyeballing it. It fetches the live market **twice** (~10 s apart) from both surfaces and:
 (1) cross-checks Gamma `outcomePrices` against the CLOB midpoint per token (upstream sanity, ±1pt);
 (2) quantifies order-book **drift** between the two captures, so timing is attributable separately
@@ -158,8 +159,9 @@ produced the snapshot** — never a free-standing literal. The schedule is an in
   12:00–22:00 UTC plus 00:00; its largest gap was the 12h overnight pause. Threshold = 12h max gap +
   2h one fully-missed run + 3h Actions queue jitter.
 
-A coupling test re-derives both gap profiles from `vercel.json` and `update.yml` so neither schedule
-can silently desync from its threshold.
+A coupling test re-derives both gap profiles (from `vercel.json`, and from the retired `update.yml`'s
+snapshot cron, frozen in the test since that workflow was deleted) so neither schedule can silently
+desync from its threshold.
 
 ## Contract & scope
 The canonical record conforms to [`core/schema/record.schema.json`](core/schema/record.schema.json)

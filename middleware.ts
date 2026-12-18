@@ -2,7 +2,7 @@
 // wall. Runs on every matched request: refreshes the Supabase session cookie AND
 // blocks unauthenticated access to the app.
 //
-// NEGATIVE guarantee (the security-critical half — see scripts/verify-2c1-authgate.mjs):
+// NEGATIVE guarantee (the security-critical half — see scripts/gates/verify-2c1-authgate.mjs):
 //   no session + a protected route  → 307 redirect to /login?next=<path+query> (renders no dashboard; FE P1-10).
 //   session + /login                → redirect to a same-origin `next` (lib/safe-next.mjs), else /  (already in).
 // Non-session API exceptions (the middleware must NOT redirect these to /login —

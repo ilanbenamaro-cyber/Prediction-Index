@@ -9,7 +9,7 @@ import {
   evaluateLedger, LEDGER_MIGRATION,
 } from '../lib/migration-ledger.mjs';
 import { EXPECTED } from '../lib/verify-grants-checks.mjs';
-import { classifyRestProbe } from '../scripts/verify-migrations.mjs';
+import { classifyRestProbe } from '../scripts/gates/verify-migrations.mjs';
 
 const DIR = new URL('../supabase/migrations/', import.meta.url);
 const read = (f) => readFileSync(new URL(f, DIR), 'utf8');
@@ -112,7 +112,7 @@ test('ledger convention holds for every migration 0031 does not back-fill (0028â
     const errs = lintLedgerConvention({
       version: f.version, name: f.name, upSql: read(f.file), downSql: existsSync(downUrl) ? readFileSync(downUrl, 'utf8') : null,
     });
-    assert.deepEqual(errs, [], `${f.file}:\n${errs.join('\n')}\n(print the lines: node scripts/verify-migrations.mjs --ledger-line supabase/migrations/${f.file})`);
+    assert.deepEqual(errs, [], `${f.file}:\n${errs.join('\n')}\n(print the lines: node scripts/gates/verify-migrations.mjs --ledger-line supabase/migrations/${f.file})`);
   }
 });
 
@@ -169,8 +169,8 @@ test('classifyRestProbe: missing relation / column vs real errors', () => {
   assert.equal(classifyRestProbe({ error: { code: '', message: 'fetch failed' } }), 'error');
 });
 
-test('scripts/verify-migrations.mjs is read-only: operatorClients read mode, no rpc, no writes, D19 recipe', () => {
-  const src = readFileSync(new URL('../scripts/verify-migrations.mjs', import.meta.url), 'utf8');
+test('scripts/gates/verify-migrations.mjs is read-only: operatorClients read mode, no rpc, no writes, D19 recipe', () => {
+  const src = readFileSync(new URL('../scripts/gates/verify-migrations.mjs', import.meta.url), 'utf8');
   assert.match(src, /operatorClients\(argv, \{ label: 'verify-migrations' \}\)/);
   assert.doesNotMatch(src, /createClient\(|\.rpc\(|\.(insert|update|upsert|delete)\(/);
   assert.match(src, /0031_schema_migrations\.sql/);

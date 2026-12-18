@@ -120,7 +120,7 @@ no signal):
 
 ```
  OPERATOR (local)                         VERCEL
- scripts/calibration-backfill.mjs         /api/calibration-refresh (daily cron)
+ scripts/ops/calibration-backfill.mjs         /api/calibration-refresh (daily cron)
    gamma closed walk → prices-history        newly closed since watermark → same sampler
    → core/calibration/sample.js (pure)       → upsert samples → rebuild bins
    → calibration_samples (chunked upsert)
@@ -199,7 +199,7 @@ list right now, and links to the bin's method note.
 - Hermetic tests: sampler (look-ahead cut, missing day, early close, non-1/0 outcome excluded), category
   mapping (every observed tag label), Wilson interval, out-of-sample gate truth table, signal maths
   (fees, band-by-implied-price, witness, min order), bins version determinism.
-- `scripts/verify-calibration.mjs [--prod]` (read-only on prod by structure, like `verify-edges`): bins
+- `scripts/gates/verify-calibration.mjs [--prod]` (read-only on prod by structure, like `verify-edges`): bins
   recompute from samples to the same version; every current signal replays from its stored books and bin stats;
   anchors = earliest `opened`; no `collecting`/`unconfirmed` bin has a signal; sample count matches the
   `count:'exact'` cross-check.

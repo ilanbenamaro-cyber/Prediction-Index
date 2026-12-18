@@ -5,7 +5,7 @@
 # the issue body is edited (no comment per run, so no mail storm); on recovery it is closed with a comment. If the
 # endpoint itself is red (unreachable, not JSON, or 503 not_configured / unavailable), one "health: endpoint red"
 # issue is kept instead and the per-job issues are left as they are (their state is unknown).
-# Dedupe as in update.yml's alert step: search open issues by title, then match the title exactly.
+# Dedupe: search open issues by title, then match the title exactly.
 # The run itself fails only when the bookkeeping fails (curl/gh/jq error), so a red job alerts once, via the issue.
 # No checkout, no third-party actions: built-in GITHUB_TOKEN + the runner's gh, curl and jq.
 

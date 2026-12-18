@@ -17,5 +17,5 @@
     "paths": { "@/*": ["./*"] }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", "lib/watchlist.d.ts"],
-  "exclude": ["node_modules", "core", "scripts", "test", "renderers", "*.js", "api.js", "db.js", "digest.js", "email.js", "notify.js", "templates.js", "tracker.js"]
+  "exclude": ["node_modules", "core", "scripts", "test", "*.js"]
 }

@@ -100,7 +100,7 @@ its paragraph:
 "arrives" / "departs". In each live sentence the verb describes something that happens once and stays done.
 `noWindow.coinbase` therefore flips to allowed.
 
-## Measured effect (live 2026-12-08, 16740 events; `scripts/deadline-allowlist-dry.mjs` against origin/main as baseline)
+## Measured effect (live 2026-12-08, 16740 events; `scripts/dry/deadline-allowlist-dry.mjs` against origin/main as baseline)
 
 - Verified boards 187 → 299 of 428: window 184 / `by` 115 / none 129. Pairs verified 522 → 900. Boards with a verified
   pair 169 → 240.
@@ -140,7 +140,7 @@ its paragraph:
   `edge.schema.json` and the `verify-edges` recompute don't change. The verdict is still a stored boolean the gate
   replays.
 - No stored field records which form verified a board (YAGNI: no reader needs it). The dry script reports it.
-- `scripts/deadline-allowlist-dry.mjs`: report boards per form, and take `--baseline <json>` to list boards whose
+- `scripts/dry/deadline-allowlist-dry.mjs`: report boards per form, and take `--baseline <json>` to list boards whose
   verdict changed since a saved run (the "no board lost" check).
 - `CONTEXT.md`: new decision **D36** (the `by` rule + splitter fix, link to this doc). Known debt: replace "233 of 411
   … stay gated" with the remaining classes above.
@@ -162,7 +162,7 @@ its paragraph:
 - Gates: `npm test`, `npx tsc --noEmit`, `rm -rf .next` + clean build, then the live dry scan with `--baseline`.
   The scan must show 0 boards lost, and every newly allowed sentence is read by eye; any false allow goes back to the
   tests as a failing case. Then on **dev** (`dxoyxjxcfbgygvjvrrfk`): `/api/universe` → `/api/scan` on a local
-  `next start -p <fresh port>`, then `node scripts/verify-edges.mjs` → PASS. Prod only after the owner names it.
+  `next start -p <fresh port>`, then `node scripts/gates/verify-edges.mjs` → PASS. Prod only after the owner names it.
 
 ## Left to the builder
 
