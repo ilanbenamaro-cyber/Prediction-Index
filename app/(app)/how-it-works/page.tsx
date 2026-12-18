@@ -33,6 +33,7 @@ export default function HowItWorksPage() {
           <li>A signal appears only when even the pessimistic end of the bin&apos;s 95% interval beats the ask plus the fee, at least {CONFIG.minHoursToEnd} hours before the end, on a market that has traded {fmtUsd(CONFIG.openMinVolume, { digits: 0 })}.</li>
           <li>The value shown is the <b>expected</b> profit at the bin&apos;s observed rate. Past calibration does not guarantee future resolution.</li>
         </ul>
+        <p data-field="calibration-v2">Three safeguards keep the bins honest. Markets priced at {CONFIG.tailExclusion.atOrBelow * 100}¢ or less, or {CONFIG.tailExclusion.atOrAbove * 100}¢ or more, were usually already decided, so they are left out of the history, and we never rate an ask at those prices. Markets sampled on the same day tend to move together, so each bin&apos;s interval is widened to count them as fewer independent observations. And a bin can only switch between live and not live once a month, on the 1st; every switch is logged.</p>
       </section>
 
       <section className="how-card" id="timing">

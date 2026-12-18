@@ -38,9 +38,12 @@ export const sideAgreesWithBin = (side, bin) => (side === 'YES' ? bin?.direction
  * cfg.maxGapBandFraction (v2) the limit is that fraction of the width of `band` (cfg.bands[band + 1] − cfg.bands[band]);
  * otherwise cfg.maxGapFromBinMean (v1, absolute). No mean price -> false (never rated). A missing/invalid knob or band
  * throws: the guard must never silently vanish.
+ * Tail rule (v2, parent ruling 2026-12-18): with cfg.tailExclusion, an implied YES price in an excluded tail
+ * (<= atOrBelow or >= atOrAbove) is never rated: no sample of the bins supports that price.
  * @param {number} impliedYes @param {any} bin @param {any} [cfg] rating config (ratingConfigOf) @param {number} [band]
  */
 export function nearBinMean(impliedYes, bin, cfg = CONFIG, band = undefined) {
+  if (inExcludedTail(impliedYes, cfg)) return false;
   let gap;
   if (cfg.maxGapBandFraction !== undefined && cfg.maxGapBandFraction !== null) {
     const f = cfg.maxGapBandFraction;
@@ -55,6 +58,13 @@ export function nearBinMean(impliedYes, bin, cfg = CONFIG, band = undefined) {
   const mean = bin?.meanPrice;
   if (typeof mean !== 'number' || !Number.isFinite(mean) || !Number.isFinite(impliedYes)) return false;
   return Math.abs(impliedYes - mean) <= gap + EPS;
+}
+/** Is an implied YES price in a tail the rating config's bins excluded? (v1 rating configs carry no tails: false.) */
+export function inExcludedTail(impliedYes, cfg = CONFIG) {
+  const t = cfg.tailExclusion;
+  if (t === undefined || t === null) return false;
+  if (!Number.isFinite(t.atOrBelow) || !Number.isFinite(t.atOrAbove)) throw new TypeError('calibration config: tailExclusion {atOrBelow, atOrAbove} must be numbers');
+  return !(impliedYes > t.atOrBelow && impliedYes < t.atOrAbove);
 }
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 

@@ -22,10 +22,10 @@ import {
   inTailsV2,
 } from '../core/calibration/bins.js';
 import { CONFIG, CONFIG_V1, ownerKnobs, ratingConfigOf, ratingKnobsOf, isV2Knobs } from '../core/calibration/category.js';
-import { detectCalibration, nearBinMean, walkSide } from '../core/calibration/signal.js';
+import { detectCalibration, nearBinMean, walkSide, inExcludedTail } from '../core/calibration/signal.js';
 import { findCandidates } from '../core/calibration/candidates.js';
 import { validateSignal } from '../core/calibration/validate.js';
-import { checkBinsVersion, checkStatusPlan, checkFlips, checkAggregatesV2, checkSignal } from '../lib/verify-calibration-checks.mjs';
+import { checkBinsVersion, checkStatusPlan, checkFlips, checkAggregatesV2, checkSignal, checkMonthlyReview } from '../lib/verify-calibration-checks.mjs';
 import { runCalibrationRefresh, rebuildAndWriteBins } from '../lib/calibration-refresh-run.mjs';
 import { readAggregatesV2, writeBinFlips, writeBins } from '../lib/calibration-store.mjs';
 import { bandLabel } from '../lib/calibration-format.mjs';
@@ -429,7 +429,12 @@ test('rating follows the bins: v1 knobs → 12 bands + 1¢; v2 knobs → 20 band
   assert.equal(v2.bands.length, 21);
   assert.equal(v2.maxGapBandFraction, 0.5);
   assert.equal(v2.maxGapFromBinMean, undefined);
-  assert.deepEqual(ratingKnobsOf(ownerKnobs(CONFIG)), { methodologyVersion: '2.0.0', bands: CONFIG.bands, maxGapBandFraction: 0.5 });
+  assert.deepEqual(ratingKnobsOf(ownerKnobs(CONFIG)), {
+    methodologyVersion: '2.0.0',
+    bands: CONFIG.bands,
+    maxGapBandFraction: 0.5,
+    tailExclusion: CONFIG.tailExclusion,
+  });
   assert.deepEqual(ratingConfigOf(ratingKnobsOf(ownerKnobs(CONFIG))).bands, CONFIG.bands);
   assert.equal(isV2Knobs(ownerKnobs(CONFIG)), true);
   assert.equal(isV2Knobs(ownerKnobs(CONFIG_V1)), false);
@@ -844,4 +849,94 @@ test('the sampler keeps writing the stored band column with the v1 bands (CHECK 
   assert.equal(samples.length, 1);
   assert.equal(samples[0].band, 0); // v1 band 0 (0–5¢); v2 would say 3
   assert.equal(bandOf(0.047), 3);
+});
+
+// ── parent rulings 2026-12-18: tail asks never rated; a missed monthly review is RED ─────────────────────────────
+test('an ask whose implied YES is in an excluded tail is never rated: detection, prefilter and gate agree', () => {
+  // a sub-cent 'over' bin (sports|0|H1-like) whose mean (0.53¢) is within ½ band of a 0.1¢ ask
+  const SUB = { n: 747, k: 15, rate: 0.0201, lo: 0.0122, hi: 0.0329, meanPrice: 0.0053, direction: 'over' };
+  const live = { 'sports|0|H2': SUB };
+  const sc = { ...cand, marketId: 'score', category: 'sports' };
+  const yesBook = (p) => new Map([['y', { asks: [{ price: String(p), size: '1000' }] }]]);
+  const run = (p) => detectCalibration(sc, yesBook(p), { liveBins: live, binsVersion: 'v2', now: NOW, feeFnOf: () => zeroFee, feeInfoOf: () => info }, CONFIG);
+  assert.equal(inExcludedTail(0.002, CONFIG), true);
+  assert.equal(inExcludedTail(0.0021, CONFIG), false);
+  assert.equal(inExcludedTail(0.998, CONFIG), true);
+  assert.equal(inExcludedTail(0.001, ratingConfigOf(null)), false); // v1 bins never excluded tails
+  // 0.1¢ and exactly 0.2¢: no signal although bound, direction and the ½-band gap all pass; 0.3¢: rated
+  assert.equal(nearBinMean(0.001, SUB, { ...CONFIG, tailExclusion: undefined }, 0), true);
+  assert.deepEqual(run(0.001), []);
+  assert.deepEqual(run(0.002), []);
+  assert.equal(run(0.003).length, 1);
+  // the walk stops at the first tail level (a deeper level can't re-enter: asks ascend)
+  assert.equal(
+    walkSide({
+      ladder: [
+        { price: 0.002, size: 5 },
+        { price: 0.003, size: 5 },
+      ],
+      side: 'YES',
+      band: 0,
+      bin: SUB,
+      feeFn: zeroFee,
+      cfg: CONFIG,
+    }),
+    null,
+  );
+  // NO side: a NO ask of 99.9¢ implies YES 0.1¢ (in the tail) — never rated
+  const UNDER = { ...SUB, direction: 'under', lo: 0, hi: 0.001, meanPrice: 0.0005 };
+  assert.deepEqual(
+    detectCalibration(
+      sc,
+      noBook([[0.999, 1000]]),
+      { liveBins: { 'sports|0|H2': UNDER }, binsVersion: 'v2', now: NOW, feeFnOf: () => zeroFee, feeInfoOf: () => info },
+      CONFIG,
+    ),
+    [],
+  );
+  // prefilter
+  const opts = { now: NOW, feeFnOfMarket: () => zeroFee, feeIndexOf: () => 0 };
+  const mk = (ask) => [
+    {
+      id: 'e',
+      tags: ['Sports'],
+      markets: [{ id: 'm', question: 'Q', endDate: END, outcomes: '["Yes", "No"]', volumeNum: 50_000, clobTokenIds: ['y', 'n'], bestAsk: ask }],
+    },
+  ];
+  assert.equal(findCandidates(mk(0.001), live, opts, CONFIG).candidates.length, 0);
+  assert.equal(findCandidates(mk(0.003), live, opts, CONFIG).candidates.length, 1);
+  // gate: a signal forged at 0.1¢ (rated without the tail rule) is flagged
+  const [forged] = detectCalibration(
+    sc,
+    yesBook(0.001),
+    { liveBins: live, binsVersion: 'v2', now: NOW, feeFnOf: () => zeroFee, feeInfoOf: () => info },
+    { ...CONFIG, tailExclusion: undefined },
+  );
+  const bins = { config: ownerKnobs(CONFIG), bins: new Map([['sports|0|H2', { key: 'sports|0|H2', status: 'live', ...SUB }]]) };
+  assert.match(checkSignal(forged, { binsOfVersion: bins, rowId: forged.id }).failures.join(), /excluded tail/);
+  const [ok] = run(0.003);
+  assert.deepEqual(checkSignal(ok, { binsOfVersion: bins, rowId: ok.id }).failures, []);
+  // the universe carries the tails in cal.knobs, so the scan rates with them
+  assert.deepEqual(ratingConfigOf(ratingKnobsOf(ownerKnobs(CONFIG))).tailExclusion, CONFIG.tailExclusion);
+  assert.equal(ratingConfigOf(null).tailExclusion, undefined);
+});
+
+test('monthly review gate: RED from the 2nd 06:00 UTC when v2 was live before the month and no build ran on the 1st', () => {
+  const at = (iso) => Date.parse(iso);
+  const day1 = [{ version: 'r1', built_at: '2027-01-01T03:31:00Z' }];
+  const late = [{ version: 'x', built_at: '2027-01-02T03:31:00Z' }];
+  const base = { latestIsV2: true, v2BeforeMonth: true };
+  assert.deepEqual(checkMonthlyReview({ ...base, now: at('2027-01-15T00:00:00Z'), reviewBuilds: day1 }).failures, []);
+  assert.match(checkMonthlyReview({ ...base, now: at('2027-01-15T00:00:00Z'), reviewBuilds: late }).failures.join(), /2027-01-01.*missed/);
+  assert.match(checkMonthlyReview({ ...base, now: at('2027-01-02T06:00:00Z'), reviewBuilds: [] }).failures.join(), /missed/);
+  assert.deepEqual(checkMonthlyReview({ ...base, now: at('2027-01-02T05:59:59Z'), reviewBuilds: [] }).failures, []); // not due yet
+  assert.deepEqual(checkMonthlyReview({ ...base, v2BeforeMonth: false, now: at('2027-01-15T00:00:00Z'), reviewBuilds: [] }).failures, []); // baseline month
+  assert.deepEqual(checkMonthlyReview({ ...base, latestIsV2: false, now: at('2027-01-15T00:00:00Z'), reviewBuilds: [] }).failures, []); // v1
+});
+
+test('/how-it-works explains tails, clustering and the monthly review from the same config', () => {
+  const page = readFileSync(new URL('../app/(app)/how-it-works/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /CONFIG\.tailExclusion\.atOrBelow \* 100/);
+  assert.match(page, /widened to count them as fewer independent observations/);
+  assert.match(page, /once a month, on the 1st; every switch is logged/);
 });

@@ -62,7 +62,10 @@ export const isV2Knobs = (knobs) => typeof knobs?.methodologyVersion === 'string
 /** The knobs a rating needs from a stored bins version: its bands, its price-gap rule, its methodology version. */
 export function ratingKnobsOf(storedKnobs) {
   if (isV2Knobs(storedKnobs)) {
-    return { methodologyVersion: storedKnobs.methodologyVersion, bands: storedKnobs.bands, maxGapBandFraction: storedKnobs.maxGapBandFraction };
+    return {
+      methodologyVersion: storedKnobs.methodologyVersion, bands: storedKnobs.bands, maxGapBandFraction: storedKnobs.maxGapBandFraction,
+      tailExclusion: storedKnobs.tailExclusion,
+    };
   }
   // v1 (no methodologyVersion): v1 bands; the 1¢ stopgap unless the stored row carries its own value
   return { bands: storedKnobs?.bands ?? CONFIG_V1.bands, maxGapFromBinMean: storedKnobs?.maxGapFromBinMean ?? CONFIG_V1.maxGapFromBinMean };
@@ -79,6 +82,8 @@ export function ratingConfigOf(knobs, base = CONFIG) {
   const out = { ...base, bands: r.bands, methodologyVersion: r.methodologyVersion ?? null };
   delete out.maxGapBandFraction;
   delete out.maxGapFromBinMean;
+  delete out.tailExclusion; // v1 bins never excluded tails: only a v2 bins row's own limits apply
+  if (r.tailExclusion !== undefined) out.tailExclusion = r.tailExclusion;
   if (r.maxGapBandFraction !== undefined) out.maxGapBandFraction = r.maxGapBandFraction;
   if (r.maxGapFromBinMean !== undefined) out.maxGapFromBinMean = r.maxGapFromBinMean;
   return out;

@@ -10,7 +10,8 @@
 // same live keys; every calibration_current signal validates, re-hashes its books and replays from its own books +
 // bin + feeInfo, on a bin live in its version; every opened signal id has an earliest-seq anchor with bins_version;
 // AGE (PR 1.6): RED when the latest bins' built_at OR the newest calibration_markets.processed_at is > 30 h old
-// (lib/calibration-age.mjs; the same rule as plausibility R16).
+// (lib/calibration-age.mjs; the same rule as plausibility R16). MONTHLY REVIEW (PR 4.1): from the 2nd 06:00 UTC, RED when
+// v2 was live before this month began and no v2 bins build happened on the 1st (checkMonthlyReview).
 // CALIBRATION V2 (PR 4.1, migration 0032): when the v2 RPC exists, its aggregates must equal the JS twin
 // (aggregateSamplesV2) over every sample, a v2 latest bins row must rebuild from them, its status basis must follow
 // the monthly rule against the previous bins row (checkStatusPlan), and its calibration_bin_flips rows must be exactly
@@ -34,7 +35,7 @@ import { classifyProbe } from '../../lib/verify-edges-checks.mjs';
 import { checkCalibrationAge } from '../../lib/calibration-age.mjs';
 import { outcomeOf, isYesNoExact } from '../../core/calibration/sample.js';
 import {
-  checkBinsVersion, checkAggregates, checkAggregatesV2, checkStatusPlan, checkFlips, checkCounts, checkCategories,
+  checkBinsVersion, checkAggregates, checkAggregatesV2, checkStatusPlan, checkFlips, checkMonthlyReview, checkCounts, checkCategories,
   checkUniverseCal, checkSignal, checkCalAnchors, crosscheckEvent, summaryLine,
 } from '../../lib/verify-calibration-checks.mjs';
 
@@ -89,6 +90,17 @@ if (latestIsV2) {
   const { error: fErr } = await c.from('calibration_bin_flips').select('id').limit(0);
   if (fErr) failures.push(`calibration_bin_flips: ${fErr.code ?? ''} ${fErr.message} (apply migration 0032)`);
   else take(checkFlips(latest, previous, await readBinFlips(latest.version, c)));
+}
+{
+  // a missed monthly review is RED from the 2nd 06:00 UTC (checkMonthlyReview)
+  const now = Date.now();
+  const d = new Date(now);
+  const monthStart = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+  const dayAfter = new Date(Date.parse(monthStart) + 86_400_000).toISOString();
+  const before = await c.from('calibration_bins').select('version').lt('built_at', monthStart).not('config->>methodologyVersion', 'is', null).limit(1);
+  const day1 = await c.from('calibration_bins').select('version,built_at').gte('built_at', monthStart).lt('built_at', dayAfter).not('config->>methodologyVersion', 'is', null);
+  if (before.error || day1.error) failures.push(`monthly review read: ${(before.error ?? day1.error).message}`);
+  else take(checkMonthlyReview({ now, latestIsV2, v2BeforeMonth: before.data.length > 0, reviewBuilds: day1.data }));
 }
 
 const sampleRows = await page('calibration_samples', '*', ['market_id', 'horizon']);
