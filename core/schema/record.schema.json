@@ -522,6 +522,20 @@
                 }
               }
             },
+            "bound_only": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["threshold", "bound", "value"],
+                "properties": {
+                  "threshold": { "type": "number" },
+                  "label": { "type": "string" },
+                  "bound": { "type": "string", "enum": ["upper", "lower"] },
+                  "value": { "type": "number", "minimum": 0, "maximum": 1 }
+                }
+              }
+            },
             "weightless_buckets": {
               "type": "array",
               "minItems": 1,
@@ -577,7 +591,8 @@
                         "adjusted_probability": { "type": "number" },
                         "volume": { "type": ["number", "null"] },
                         "midpoint_source": { "type": ["string", "null"] },
-                        "settled": { "type": "string", "enum": ["yes", "no"] }
+                        "settled": { "type": "string", "enum": ["yes", "no"] },
+                        "bound_only": { "type": "string", "enum": ["upper", "lower"] }
                       }
                     }
                   },

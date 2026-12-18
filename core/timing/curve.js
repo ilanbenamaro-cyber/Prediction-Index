@@ -2,6 +2,7 @@
 // NON-DECREASING in time), the probability that lands in each window between dates, the
 // median window, a bid/ask median band, and order breaks. Pure; labels/copy live elsewhere.
 import { pava } from '../stats.js';
+import { isBoundSource, boundSide } from '../confidence.js';
 
 const ORDER_BREAK = 0.005; // more than 0.5 pp on raw probabilities of adjacent priced legs (1e-9 float slack at the edge)
 const MEDIAN_AT = 0.5;
@@ -28,8 +29,13 @@ export function buildTiming(legs, _fetchedAtMs) {
   const sorted = [...legs].sort((a, b) => a.deadline.ms - b.deadline.ms);
   // A settled-'no' leg is a priced leg with raw 0 (it did not happen by that date).
   const rawOf = (l) => (l.settled === 'no' ? 0 : l.raw);
-  const priced = sorted.filter((l) => rawOf(l) != null);
-  const out = { legs: sorted.map((l) => ({ ...l })) };
+  // R8 (1.19.0): a live leg quoted on one side of the book is a bound, not a point: it is left out of the PAVA fit
+  // (and so of the windows and median) when at least two point-priced legs remain, and marked bound_only.
+  const isBound = (l) => l.settled == null && rawOf(l) != null && isBoundSource(l.midpoint_source);
+  const allPriced = sorted.filter((l) => rawOf(l) != null);
+  const points = allPriced.filter((l) => !isBound(l));
+  const priced = points.length >= 2 ? points : allPriced;
+  const out = { legs: sorted.map((l) => (isBound(l) ? { ...l, bound_only: boundSide(l.midpoint_source) } : { ...l })) };
 
   const yes = sorted.find((l) => l.settled === 'yes');
   if (yes) {

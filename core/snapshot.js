@@ -21,7 +21,7 @@ import { ASSET } from './fetch.js';
 import { labelLt, labelBetween, labelGt } from './market-config.js';
 import { tailMass, tailUnbounded } from './tail-mass.js';
 
-export const SCHEMA_VERSION = '2.3.0';
+export const SCHEMA_VERSION = '2.4.0';
 
 // Config → derived-metric option slices. A null config means "legacy SpaceX
 // defaults" (the function-level defaults), keeping existing callers and the
@@ -193,8 +193,12 @@ export function assertSurvivalLadder(record, id = null) {
  */
 export function buildSnapshotRecord(live, methodologyVersion, anomalies = null, config = null, lifecycle = null, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildSnapshotRecord: a MarketConfig is required (no silent SpaceX defaults)');
+  // R8 (1.19.0): bound-only rungs (live.bound_only, survival fetcher only) stay out of the PAVA curve while >= 2
+  // point-priced rungs remain; they are listed in derived.bound_only. Absent → byte-identical (SpaceX parity).
+  const boundT = Array.isArray(live.bound_only) && live.bound_only.length ? new Set(live.bound_only.map((b) => b.threshold)) : null;
+  const pointMarkets = boundT ? live.markets.filter((m) => !boundT.has(m.threshold)) : live.markets;
   const derived = buildDerived({
-    markets: live.markets,
+    markets: pointMarkets.length >= 2 ? pointMarkets : live.markets,
     rawInputs: live.raw_inputs,
     anomalies,
     config,
@@ -211,6 +215,7 @@ export function buildSnapshotRecord(live, methodologyVersion, anomalies = null, 
   // horizon (see core/freshness.js). A non-OPEN market is FINAL, not stale —
   // freshness records that so consumers don't show STALE.
   derived.freshness = buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule);
+  if (boundT) derived.bound_only = live.bound_only;
   const asset = config
     ? { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves }
     : { ...ASSET };

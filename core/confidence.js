@@ -17,6 +17,21 @@ const TIER_RANK = { low: 0, medium: 1, high: 2 };
 // Score a windowed/categorical tier contributes to a 0..1 dimension score.
 const TIER_SCORE = { high: 1, medium: 0.5, low: 0.15 };
 
+// ── R8 one-sided quotes (methodology 1.19.0) ──
+/** A leg priced from ONE side of the book (priceLeg's best_bid / best_ask tier) is a bound, not a midpoint:
+ *  a lone ask says P <= ask, a lone bid says P >= bid. raw_inputs keep the price as observed (D2). */
+export const isBoundSource = (source) => source === 'best_bid' || source === 'best_ask';
+/** 'upper' (P <= ask) | 'lower' (P >= bid) | null. */
+export const boundSide = (source) => (source === 'best_ask' ? 'upper' : source === 'best_bid' ? 'lower' : null);
+/** Reliability cap from the priced legs' midpoint_source: MEDIUM when any leg is bound-only, LOW when more than
+ *  half are; null when none is (records without midpoint_source, e.g. the frozen SpaceX replay, are untouched). */
+export function boundOnlySignal(rawInputs) {
+  const rows = Array.isArray(rawInputs) ? rawInputs : [];
+  const n = rows.filter((r) => isBoundSource(r?.midpoint_source)).length;
+  if (n === 0) return null;
+  return { tier: n * 2 > rows.length ? 'low' : 'medium', reason: `${n} of ${rows.length} legs quoted on one side of the book only (bounds, not midpoints)` };
+}
+
 /** The worst (lowest) tier in a list; 'high' when the list is empty (no signal = no objection).
  *  Shared by every scorer to collapse a dimension's signals into one tier. */
 export function worstTier(tiers) {
@@ -336,6 +351,10 @@ export function scoreConfidence({
     liqTiers.push(depth.tier);
     if (depth.reason) liqReasons.push(depth.reason);
   }
+
+  // R8) One-sided quotes cap the tier (bounds are not point estimates).
+  const bounds = boundOnlySignal(rawInputs);
+  if (bounds) { relTiers.push(bounds.tier); relReasons.push(bounds.reason); }
 
   // ── reliability score (0..1) ──
   const countScore = Math.min(1, count / ladderSize);

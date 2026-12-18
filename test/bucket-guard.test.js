@@ -77,7 +77,7 @@ test('OpenAI IPO (live): no distribution — no median/IQR/mean, reliability LOW
   const rec = await compute(OPENAI);
   validateRecord(rec);
   assert.equal(rec.schema_version, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, '2.3.0');
+  assert.equal(SCHEMA_VERSION, '2.4.0'); // bucket fields since 2.3.0 (1.18.0); R8 bound fields since 2.4.0 (1.19.0)
   const d = rec.snapshot.derived;
   assert.equal(d.market_shape, 'bucket_pmf');
   assert.equal(d.implied_median, null);

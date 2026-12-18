@@ -15,6 +15,7 @@ import { listVisible } from '@/lib/watchlist.mjs';
 import { AddToWatchlist, type Membership } from './AddToWatchlist';
 import { ShapeNotice } from './ShapeNotice';
 import { BucketGuardNotice, RawBucketTable } from './BucketGuard';
+import { BoundOnlyList } from './BoundOnlyList';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { after } from 'next/server';
 import { readHistoryLean, deriveLegMovement, headlineValue, deadlineCdfSegment, deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves, deriveChartSeries, deriveTouchSeries, deriveCategoricalSeries, headlineChange, latestSnapshotWindow, deriveReliabilityTrend, readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
@@ -375,6 +376,8 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
           : <DistributionSVG markets={d.markets} impliedMedian={d.implied_median ?? null} unit={unit} />}
       </section>
       )}
+
+      {d.bound_only && <BoundOnlyList rungs={d.bound_only} />}
 
       {/* NARRATIVE (v1 ITEM 1) — current median + 30d/7d change + mode bucket + band direction +
           confidence, built display-side from the derived block + history (the stored pipeline

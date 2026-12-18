@@ -10,6 +10,7 @@
 // Server component (no client state); canonicalizes raw_inputs server-side for the in-browser verify.
 import Link from 'next/link';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
+import { boundText } from '@/lib/bounds-format.mjs';
 import { fmtEastern, displayTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { fmtDay, windowLabel, medianText, bandText, notComparableText, orderBreakItems } from '@/lib/deadline-cdf-format.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
@@ -187,7 +188,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
                 <div className="tl-track" aria-hidden="true">
                   {v != null && <div className="tl-fill" style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} />}
                 </div>
-                <div className="tl-value num">{v == null ? <span className="faint">no price</span> : pctStr(v)}</div>
+                <div className="tl-value num">{l.bound_only ? boundText(l.bound_only, l.raw_probability) : v == null ? <span className="faint">no price</span> : pctStr(v)}</div>
                 <div className="tl-meta num">
                   {l.settled === 'yes' && <span>settled Yes · </span>}
                   {l.settled === 'no' && <span>settled No · </span>}

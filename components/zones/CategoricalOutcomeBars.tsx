@@ -8,6 +8,7 @@
 // so bars don't jump when expanded. SVG <text> uses a single string child (the hydration trap).
 import { useState } from 'react';
 import type { CategoricalOutcome } from './market-record';
+import { boundText } from '@/lib/bounds-format.mjs';
 
 const MAX_BARS = 10;
 const pct1 = (p: number | null | undefined) => (p == null ? '—' : `${(p * 100).toFixed(1)}%`);
@@ -23,7 +24,9 @@ export function CategoricalOutcomeBars({ outcomes }: { outcomes: CategoricalOutc
 
   const shown = expanded ? outcomes : outcomes.slice(0, MAX_BARS);
   const hidden = outcomes.length - shown.length;
-  const max = Math.max(0.01, ...outcomes.map((o) => o.probability)); // fixed scale (leader)
+  const max = Math.max(0.01, ...outcomes.map((o) => o.probability ?? 0)); // fixed scale (leader)
+  // R8: a one-sided quote reads as its bound ("≤ 0.1¢" / "≥ 40¢"), never as a point percentage
+  const valueText = (o: CategoricalOutcome) => (o.bound_only ? boundText(o.bound_only, o.raw_probability ?? o.probability) : pct1(o.probability));
   // LEDGER chart recalibration: the 480-wide viewBox renders ~2.4x, so viewBox rows must be
   // tighter than they look here — 17 (≈40px rendered) reads terminal-dense; 26 read toy-scaled.
   const rowH = 17;
@@ -48,14 +51,14 @@ export function CategoricalOutcomeBars({ outcomes }: { outcomes: CategoricalOutc
         onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)} style={{ touchAction: 'pan-y' }}>
         {shown.map((o, i) => {
           const y = i * rowH + 4;
-          const w = (o.probability / max) * barMax;
+          const w = ((o.probability ?? 0) / max) * barMax;
           const isHover = hover?.i === i;
           return (
             <g key={i}>
               {isHover && <rect className="cat-bar-hoverbg" x={0} y={y} width={VB_W} height={rowH} />}
               <text className="cat-bar-label" x={labelW - 6} y={y + rowH / 2 + 2.5} textAnchor="end">{o.label}</text>
               <rect className={`cat-bar${i === 0 ? ' cat-bar-top' : ''}`} x={labelW} y={y + 4} width={Math.max(1, w)} height={rowH - 8} />
-              <text className="cat-bar-pct" x={labelW + Math.max(1, w) + 6} y={y + rowH / 2 + 2.5} textAnchor="start">{pct1(o.probability)}</text>
+              <text className="cat-bar-pct" x={labelW + Math.max(1, w) + 6} y={y + rowH / 2 + 2.5} textAnchor="start">{valueText(o)}</text>
             </g>
           );
         })}
@@ -64,7 +67,7 @@ export function CategoricalOutcomeBars({ outcomes }: { outcomes: CategoricalOutc
         <div className="chart-tip" role="status" aria-live="polite"
           style={{ left: `${hover.xFrac * 100}%`, top: `${hover.yFrac * 100}%`, transform: flip ? 'translate(calc(-100% - 8px), 8px)' : 'translate(8px, 8px)' }}>
           <div className="chart-tip-title">{hovered.label}</div>
-          <div className="chart-tip-row"><span className="chart-tip-label">probability</span><span className="chart-tip-value">{pct1(hovered.probability)}</span></div>
+          <div className="chart-tip-row"><span className="chart-tip-label">probability</span><span className="chart-tip-value">{valueText(hovered)}</span></div>
           <div className="chart-tip-row"><span className="chart-tip-label">volume</span><span className="chart-tip-value">{fmtVol(hovered.volume)}</span></div>
         </div>
       )}

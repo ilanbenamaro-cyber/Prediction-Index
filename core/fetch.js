@@ -16,6 +16,7 @@ import { assessBucketMass, weightlessReason } from './bucket-guard.js';
 import { parseTouchLeg, impliedRange } from './touch.js';
 import { settledYesStr } from './settlement.js';
 import { deriveUnit, parseMoney } from './money.js';
+import { isBoundSource, boundSide } from './confidence.js';
 import { thresholdTemplate, dateMask } from './text/templates.js';
 // Cycle note: timing/proof.js (via edges/structure.js) imports this module back; safe because both sides use only
 // hoisted function declarations at call time, never at module evaluation.
@@ -387,6 +388,11 @@ export async function fetchLiveSnapshot(config = null) {
     outcomePrices: m.outcome_prices,
   }));
 
+  // R8 (1.19.0): rungs priced from one side of the book are bounds (P <= ask, P >= bid), kept out of the PAVA fit by
+  // buildSnapshotRecord. Supplementary: raw_inputs are unchanged (D2).
+  const bound_only = raw_inputs.filter((r) => isBoundSource(r.midpoint_source))
+    .map((r) => ({ threshold: r.threshold, label: labelByToken.get(r.token_id), bound: boundSide(r.midpoint_source), value: Number(r.midpoint) }));
+
   return {
     fetched_at: fetchedAt,
     endpoints: [config ? gammaUrl(config.event_slug) : ENDPOINTS.gamma, ENDPOINTS.midpoints, ENDPOINTS.prices],
@@ -395,6 +401,7 @@ export async function fetchLiveSnapshot(config = null) {
     markets,
     status,
     midpoint_fallback,
+    ...(bound_only.length ? { bound_only } : {}),
     // Windowed volume (Increment 1) — null on a frozen/price-only replay (legs lack the fields)
     // → derived.liquidity omitted → SpaceX parity byte-identical. by_threshold keyed by rung.
     liquidity: aggregateLiquidity(meta, (l) => l.threshold),
