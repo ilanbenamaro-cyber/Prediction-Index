@@ -26,13 +26,33 @@ export interface Card {
   /** always null: awaiting resolution needs gamma data the page does not read */
   awaiting: number | null;
   byFamily: { family: string; scored: number }[] | null;
+  /** Wilson 95% interval on promisedMetOrWon; null when nothing is scored */
+  hitRate: Interval | null;
+  /** mean per-share (outcome − price paid − fee), in points of the $1 payout, with a 95% t-interval */
+  alpha: MeanCI | null;
+  /** "Too early to call (n = 36)" unless n ≥ MIN_N_TO_CALL and the CI excludes 0; null when nothing is scored */
+  verdict: Verdict | null;
 }
+
+export interface Interval { k: number; n: number; rate: number; lo: number; hi: number }
+export interface MeanCI { n: number; mean: number; sd: number | null; lo: number | null; hi: number | null }
+export interface Verdict { call: 'too_early' | 'ahead' | 'behind'; text: string }
+export declare const Z95: number;
+export declare const MIN_N_TO_CALL: number;
+export declare function wilson(k: number, n: number, z?: number): Interval | null;
+export declare function t975(df: number): number;
+export declare function meanCI(xs: number[]): MeanCI | null;
+export declare function alphaPerShare(r: { shares: unknown; paid: unknown; cost: unknown; fees: unknown }): number | null;
+export declare function verdict(alpha: MeanCI | null, n: number): Verdict | null;
 
 export interface BinRow {
   binsVersion: string;
   binKey: string;
   predicted: { rate: number | null; lo: number | null; hi: number | null };
-  observed: { k: number; n: number; rate: number };
+  /** observed YES rate with its Wilson 95% interval */
+  observed: { k: number; n: number; rate: number; lo: number; hi: number };
+  /** mean implied-YES ask paid by the bin's scored signals (YES ask, or 1 − NO ask), before fees; null if unknown */
+  meanAsk: number | null;
 }
 
 export interface TableRow {

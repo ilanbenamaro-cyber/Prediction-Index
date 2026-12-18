@@ -142,7 +142,8 @@ test('no field outside per-row entries is a dollar amount summed across rows (O4
   const v = buildTrackRecord(fixture());
   assert.deepEqual(Object.keys(v).sort(),
     ['binsHeld', 'guaranteed', 'lastScoredAt', 'missingDisplay', 'notCounted', 'notCountedLogged', 'scored', 'statistical', 'tableMissing']);
-  const cardKeys = ['awaiting', 'byFamily', 'excluded', 'excludedReasons', 'medianReturn', 'open', 'promisedMetOrWon', 'scored', 'void'];
+  const cardKeys = ['alpha', 'awaiting', 'byFamily', 'excluded', 'excludedReasons', 'hitRate', 'medianReturn', 'open',
+    'promisedMetOrWon', 'scored', 'verdict', 'void'];
   assert.deepEqual(Object.keys(v.guaranteed).sort(), cardKeys);
   assert.deepEqual(Object.keys(v.statistical).sort(), cardKeys);
   const money = /pnl|paid|cost|fee|usd|total|sum|dollar/i;
@@ -210,8 +211,12 @@ test('binsHeld: one row per (binsVersion, binKey), predicted from the payload bi
   ];
   const v = buildTrackRecord({ scores, logs, nowMs: NOW });
   assert.deepEqual(v.binsHeld, [
-    { binsVersion: 'bv1', binKey: 'sports|1|H1', predicted: { rate: 0.19, lo: 0.16, hi: 0.22 }, observed: { k: 1, n: 2, rate: 0.5 } },
-    { binsVersion: 'bv2', binKey: 'sports|1|H1', predicted: { rate: 0.2, lo: 0.18, hi: 0.23 }, observed: { k: 1, n: 1, rate: 1 } },
+    // observed lo/hi = Wilson 95% (test/record-metrics.test.js); meanAsk = implied YES of cost/shares 98/100 (YES 0.98,
+    // NO 1 − 0.98), averaged per bin
+    { binsVersion: 'bv1', binKey: 'sports|1|H1', predicted: { rate: 0.19, lo: 0.16, hi: 0.22 },
+      observed: { k: 1, n: 2, rate: 0.5, lo: 0.094531, hi: 0.905469 }, meanAsk: 0.5 },
+    { binsVersion: 'bv2', binKey: 'sports|1|H1', predicted: { rate: 0.2, lo: 0.18, hi: 0.23 },
+      observed: { k: 1, n: 1, rate: 1, lo: 0.206549, hi: 1 }, meanAsk: 0.02 },
   ]);
 });
 

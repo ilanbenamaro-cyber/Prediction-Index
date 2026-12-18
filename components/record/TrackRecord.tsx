@@ -14,6 +14,37 @@ const pct0 = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(0)}
 const tone = (v: number | null) => (v == null ? 'muted' : v > 0 ? 'tone-g' : v < 0 ? 'tone-r' : 'muted');
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
 const shares = (v: number | null) => (v == null ? '—' : Number.isInteger(v) ? String(v) : v.toFixed(2));
+// per-share means are shown in percentage points of the $1 payout (a mean, never a dollar total)
+const pp = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)} pp`;
+
+/** Hit rate with its Wilson interval, the per-share alpha with its t-interval, and the small-n verdict (PR 4.5). */
+function Stats({ kind, c }: { kind: 'guaranteed' | 'statistical'; c: Card }) {
+  const g = kind === 'guaranteed';
+  if (c.scored === 0) return null;
+  const h = c.hitRate;
+  const a = c.alpha;
+  return (
+    <div className="rec-stats" data-field={`stats-${kind}`}>
+      {c.verdict && (
+        <div className="rec-note" data-field={`verdict-${kind}`}>
+          <b className={c.verdict.call === 'ahead' ? 'tone-g' : c.verdict.call === 'behind' ? 'tone-r' : undefined}>{c.verdict.text}</b>
+        </div>
+      )}
+      {h && (
+        <div className="rec-note num" data-field={`hit-rate-${kind}`}>
+          {g ? 'Paid ≥ promised' : 'Won'} {pct0(h.rate)} (95% Wilson interval {pct0(h.lo)}–{pct0(h.hi)})
+        </div>
+      )}
+      {a && (
+        <div className="rec-note num" data-field={`alpha-${kind}`}>
+          {g ? 'Margin' : 'Alpha'} per share {pp(a.mean)}
+          {a.lo != null && a.hi != null ? ` (95% CI ${pp(a.lo)} to ${pp(a.hi)})` : ' (no interval below 2 signals)'}
+          <span className="rec-faint"> · mean of outcome − price paid − fee</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -44,6 +75,7 @@ export function RecordCard({ kind, c }: { kind: 'guaranteed' | 'statistical'; c:
         </Kpi>
         <Kpi label="Open · void">{c.open} · <span className={c.void > 0 ? 'tone-s' : undefined}>{c.void}</span></Kpi>
       </div>
+      <Stats kind={kind} c={c} />
       {c.excluded > 0 && (
         <div className="rec-note" data-field={`excluded-${kind}`}>
           {c.excluded} excluded ({c.excludedReasons.map((r) => (r.n > 1 ? `${r.reason} ×${r.n}` : r.reason)).join('; ')}) · not in these counts
@@ -65,20 +97,26 @@ export function BinsHeld({ bins }: { bins: BinRow[] }) {
   return (
     <section className="rec-card is-stat" data-field="bins-held">
       <div className="rec-card-head"><b className="tone-s">Did the bins hold?</b>
-        <span className="muted">predicted YES rate (interval) vs what our counted signals resolved</span></div>
+        <span className="muted">observed YES rate (95% Wilson interval) vs the mean implied-YES ask we paid, before fees</span></div>
       {bins.length === 0 ? <div className="rec-note">Collecting: no counted calibration signal has resolved yet.</div> : (
         <div className="rec-bins">
           {bins.map((b) => {
-            const iv = binInterval(b.predicted); // null => no interval bar (never drawn from a fallback)
+            // bar = the observed YES rate's Wilson interval; marker = the mean ask paid (PR 4.5: the comparison is
+            // against what we paid, not the bin's rate). No marker when the ask is unknown (never a fallback value).
+            const iv = binInterval(b.observed);
             return (
               <div key={`${b.binsVersion}|${b.binKey}`} className="rec-bin">
                 <div className="rec-bin-line num">
                   <span>{b.binKey} <span className="rec-faint">· bins {b.binsVersion}</span></span>
-                  <span>predicted {pct0(b.predicted.rate)} ({pct0(b.predicted.lo)}–{pct0(b.predicted.hi)}) · observed {b.observed.k}/{b.observed.n} = {pct0(b.observed.rate)}</span>
+                  <span>
+                    observed {b.observed.k}/{b.observed.n} = {pct0(b.observed.rate)} ({pct0(b.observed.lo)}–{pct0(b.observed.hi)})
+                    {' · '}mean ask paid {pct0(b.meanAsk)}
+                    <span className="rec-faint"> · bin predicted {pct0(b.predicted.rate)} ({pct0(b.predicted.lo)}–{pct0(b.predicted.hi)})</span>
+                  </span>
                 </div>
                 <div className="rec-calbar" aria-hidden="true">
                   {iv && <i style={{ left: `${iv.lo * 100}%`, width: `${Math.max(0.5, (iv.hi - iv.lo) * 100)}%` }} />}
-                  <b style={{ left: `${b.observed.rate * 100}%` }} />
+                  {b.meanAsk != null && <b style={{ left: `${b.meanAsk * 100}%` }} />}
                 </div>
               </div>
             );
