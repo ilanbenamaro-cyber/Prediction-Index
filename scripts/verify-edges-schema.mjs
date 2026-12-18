@@ -58,13 +58,17 @@ const MUTATING = new Set(['insert', 'update', 'upsert', 'delete']);
 /**
  * Structural read-only guard. isProd=false → the client unchanged. isProd=true → a wrapper whose rpc()
  * and every mutating query-builder call (insert/update/upsert/delete) THROW before any request is built;
- * select (and the filters chained on it) pass through. Pure: no I/O of its own.
+ * select (and the filters chained on it) pass through. `allowRpc` names read-only (`stable`, no-write) functions
+ * that rpc() may call; any other name throws. Pure: no I/O of its own.
  */
-export function readOnlyGuard(client, isProd) {
+export function readOnlyGuard(client, isProd, { allowRpc = [] } = {}) {
   if (!isProd) return client;
   const deny = (what) => () => { throw new Error(`verify-edges-schema: ${what} refused — --prod is read-only`); };
   return {
-    rpc: deny('rpc'),
+    rpc: (name, ...rest) => {
+      if (!allowRpc.includes(name)) return deny(`rpc ${name}`)();
+      return client.rpc(name, ...rest);
+    },
     from(table) {
       const builder = client.from(table);
       return new Proxy(builder, {

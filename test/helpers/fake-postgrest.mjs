@@ -1,7 +1,8 @@
 // test/helpers/fake-postgrest.mjs — in-memory supabase-js fake that honours the SELECT LIST like PostgREST does, so
 // projection tests see exactly the columns a query asked for. Subset in use by the stores: select (plain columns, `*`,
-// `alias:col->key`, `alias:col->>key`, `alias:col->N`), eq / in / gt / gte / lt / order / range / limit, insert,
-// upsert (onConflict, ignoreDuplicates), delete, maxRows cap (1,000), missing tables (PGRST205).
+// `alias:col->key`, `alias:col->>key`, `alias:col->N`, nested `alias:col->a->0->b`), eq / in / gt / gte / lt / order /
+// range / limit, insert (+ `.select(cols)` = return=representation), upsert (onConflict, ignoreDuplicates), delete,
+// maxRows cap (1,000), missing tables (PGRST205), rpc (opts.rpcs: name -> (T, args) => data; else PGRST202).
 // Every response goes through JSON (like the wire); `log` records table, op, select list, filters and response bytes.
 
 const SERIALS = { edge_events: 'seq', calibration_events: 'seq', signal_scores: 'id' };
@@ -10,22 +11,30 @@ const PK = {
   calibration_bins: ['version'], calibration_samples: ['market_id', 'horizon'], calibration_markets: ['market_id'],
 };
 
-/** Parse a PostgREST select list. @returns {{name:string, col:string, path:null|{op:'->'|'->>', key:string}}[] | null} null = `*` */
+/** Parse a PostgREST select list. `path.key` is the FIRST key; `path.keys` every key (nested paths).
+ *  @returns {{name:string, col:string, path:null|{op:'->'|'->>', key:string, keys:string[]}}[] | null} null = `*` */
 export function parseSelect(cols = '*') {
   const items = String(cols).split(',').map((x) => x.trim()).filter(Boolean);
   if (items.length === 1 && items[0] === '*') return null;
   return items.map((raw) => {
-    const m = /^(?:(\w+):)?(\w+)(?:(->>|->)(\w+))?$/.exec(raw);
+    const m = /^(?:(\w+):)?(\w+)((?:->>?\w+)*)$/.exec(raw);
     if (!m) throw new Error(`fake-postgrest: unsupported select item "${raw}"`);
-    const [, alias, col, op, key] = m;
-    return { name: alias ?? key ?? col, col, path: op ? { op, key } : null };
+    const [, alias, col, rest] = m;
+    if (!rest) return { name: alias ?? col, col, path: null };
+    const steps = [...rest.matchAll(/(->>?)(\w+)/g)].map((x) => ({ op: x[1], key: x[2] }));
+    if (steps.slice(0, -1).some((x) => x.op === '->>')) throw new Error(`fake-postgrest: ->> before the last step in "${raw}"`);
+    const keys = steps.map((x) => x.key);
+    return { name: alias ?? keys[keys.length - 1], col, path: { op: steps[steps.length - 1].op, key: keys[0], keys } };
   });
 }
 
-const jsonPath = (v, { op, key }) => {
-  let out = null;
-  if (/^\d+$/.test(key)) out = Array.isArray(v) && v[Number(key)] !== undefined ? v[Number(key)] : null;
-  else if (v && typeof v === 'object' && !Array.isArray(v) && v[key] !== undefined) out = v[key];
+const step = (v, key) => {
+  if (/^\d+$/.test(key)) return Array.isArray(v) && v[Number(key)] !== undefined ? v[Number(key)] : null;
+  return v && typeof v === 'object' && !Array.isArray(v) && v[key] !== undefined ? v[key] : null;
+};
+const jsonPath = (v, { op, key, keys }) => {
+  let out = v;
+  for (const k of keys ?? [key]) { out = step(out, k); if (out === null) break; }
   if (op === '->>' && out !== null) out = typeof out === 'string' ? out : JSON.stringify(out);
   return out;
 };
@@ -50,16 +59,16 @@ export function pathKeys(cols, col) {
   return items.filter((i) => i.path && i.col === col).map((i) => i.path.key);
 }
 
-export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {} } = {}) {
+export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {}, rpcs = {} } = {}) {
   const T = structuredClone(seed);
   const log = [];
   const serial = {};
   const tbl = (t) => (T[t] ??= []);
   const from = (t) => {
-    const q = { op: 'select', cols: '*', rows: null, opts: {}, filters: [], desc: [], ord: [], rng: null, lim: null };
+    const q = { op: 'select', cols: '*', rows: null, opts: {}, filters: [], desc: [], ord: [], rng: null, lim: null, returning: null };
     const f = (kind, c, v, fn) => { q.filters.push(fn); q.desc.push([kind, c, v]); return b; };
     const b = {
-      select(cols = '*') { if (q.op === 'select') q.cols = cols; return b; },
+      select(cols = '*') { if (q.op === 'select') q.cols = cols; else q.returning = cols; return b; },
       insert(rows) { q.op = 'insert'; q.rows = Array.isArray(rows) ? rows : [rows]; return b; },
       upsert(rows, opts) { q.op = 'upsert'; q.rows = Array.isArray(rows) ? rows : [rows]; q.opts = opts ?? {}; return b; },
       delete() { q.op = 'delete'; return b; },
@@ -81,6 +90,7 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {} } =
       if (hookErr) return { data: null, error: hookErr };
       const rows = tbl(t);
       if (q.op === 'insert') {
+        const added = [];
         for (const r of q.rows) {
           const s = SERIALS[t];
           const add = structuredClone(r);
@@ -89,8 +99,12 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {} } =
             add[s] = ++serial[t];
           }
           rows.push(add);
+          added.push(add);
         }
-        return { data: null, error: null };
+        if (q.returning == null) return { data: null, error: null };
+        const body = JSON.stringify(added.map((r) => project(q.returning, r)));
+        entry.bytes = Buffer.byteLength(body);
+        return { data: JSON.parse(body), error: null };
       }
       if (q.op === 'upsert') {
         const keys = q.opts.onConflict ? q.opts.onConflict.split(',').map((x) => x.trim()) : PK[t];
@@ -125,5 +139,15 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], hooks = {} } =
     }
     return b;
   };
-  return { from, T, log, rpc: () => { throw new Error('fake-postgrest: rpc not supported'); } };
+  const rpc = (name, args) => Promise.resolve().then(() => {
+    const entry = { t: `rpc:${name}`, op: 'rpc', cols: null, desc: [], lim: null, rng: null, bytes: 0, rows: 0 };
+    log.push(entry);
+    const hookErr = hooks[`rpc:${name}`]?.(T, args);
+    if (hookErr) return { data: null, error: hookErr };
+    if (!rpcs[name]) return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} without parameters in the schema cache` } };
+    const body = JSON.stringify(rpcs[name](T, args));
+    entry.bytes = Buffer.byteLength(body);
+    return { data: JSON.parse(body), error: null };
+  });
+  return { from, T, log, rpc };
 }

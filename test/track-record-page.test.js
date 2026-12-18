@@ -1,0 +1,39 @@
+// test/track-record-page.test.js — static guards for /track-record (PR 1.5): cached display read, "as of HH:MM UTC",
+// ErrorState with a safeError ref (no raw error text in JSX), and the shared ErrorState component.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+
+test('page: reads the cached page model only, shows "as of", renders ErrorState with a safeError ref', () => {
+  const src = read('app/(app)/track-record/page.tsx');
+  assert.match(src, /import \{ readTrackRecordPage \} from '@\/lib\/record-read\.mjs';/);
+  assert.doesNotMatch(src, /readTrackRecord\b|readSignalLogs|record-store|record-page-read/);
+  assert.match(src, /const \{ ref \} = safeError\(e, 'track-record'\);/);
+  assert.match(src, /<ErrorState title="Track record unavailable" errorRef=\{ref\} retryHref="\/track-record" \/>/);
+  assert.doesNotMatch(src, /\.message|\{error\}|String\(e\)/); // no raw error text anywhere in the page
+  assert.match(src, /as of \{asOfUtc\(v\.asOf\) \?\? '—'\}/);
+  assert.match(src, /data-field="record-display-pending"/);
+});
+
+test('record-read: unstable_cache with a 5-minute revalidate around the display read; server-only', () => {
+  const src = read('lib/record-read.mjs');
+  assert.match(src, /^import 'server-only';$/m);
+  assert.match(src, /import \{ unstable_cache \} from 'next\/cache';/);
+  assert.match(src, /export const TRACK_RECORD_REVALIDATE_S = 300;/);
+  assert.match(src, /\{ revalidate: TRACK_RECORD_REVALIDATE_S, tags: \[TRACK_RECORD_TAG\] \}/);
+  assert.match(src, /readTrackRecordData\(db\(\)\)/);
+  assert.match(src, /cachedPage\(pageParam\(p\), pageParam\(np\)\)/); // clamped keys: no cache-key explosion
+  assert.doesNotMatch(src, /readSignalLogs|edge_events|calibration_events/);
+});
+
+test('ErrorState: title, the ref, a retry link; no error-message prop', () => {
+  const src = read('components/ui/ErrorState.tsx');
+  assert.match(src, /export function ErrorState\(\{ title, errorRef, retryHref, hint \}: Props\)/);
+  assert.match(src, /role="alert"/);
+  assert.match(src, /<code data-field="error-ref">\{errorRef\}<\/code>/);
+  assert.match(src, /<a href=\{retryHref\} data-field="error-retry">Try again<\/a>/);
+  const code = src.replace(/\/\/.*$/gm, '').replace(/\/\*\*?[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(code, /message|\berror\??\s*:|Error\b/); // no message / error prop, no Error object
+});
