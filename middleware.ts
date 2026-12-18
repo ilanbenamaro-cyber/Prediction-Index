@@ -3,8 +3,8 @@
 // blocks unauthenticated access to the app.
 //
 // NEGATIVE guarantee (the security-critical half — see scripts/verify-2c1-authgate.mjs):
-//   no session + a protected route  → 307 redirect to /login (renders no dashboard).
-//   session + /login                → redirect to /  (already in).
+//   no session + a protected route  → 307 redirect to /login?next=<path+query> (renders no dashboard; FE P1-10).
+//   session + /login                → redirect to a same-origin `next` (lib/safe-next.mjs), else /  (already in).
 // Non-session API exceptions (the middleware must NOT redirect these to /login —
 // each governs its own auth, exact paths only): /api/market (session or CRON_SECRET
 // bearer, checked in the handler), the CRON_SECRET-bearer cron routes, and the public
@@ -17,6 +17,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient, type SetAllCookies } from '@supabase/ssr';
 import { isNonSessionApiPath } from '@/lib/cron-route-status.mjs';
+import { loginNextParam, safeNext } from '@/lib/safe-next.mjs';
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -46,10 +47,14 @@ export async function middleware(request: NextRequest) {
     },
   );
 
-  // IMPORTANT: getUser() validates the JWT with the auth server (don't trust a
-  // local getSession() for an authorization decision).
-  const { data: { user } } = await supabase.auth.getUser();
-  const { pathname } = request.nextUrl;
+  // getClaims() VERIFIES the access token (never trust a bare getSession() for an authorization decision): locally
+  // against the project's JWKS when the token is asymmetrically signed (both projects list an ES256 key, checked
+  // 2026-12-18), otherwise by a live getUser() call. Like getUser() it refreshes an expired session first (setAll
+  // above writes the new cookies). It cannot see a session revoked elsewhere until the JWT expires; mutations keep
+  // their own live getUser() check (FE P1-4).
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const user = !claimsError && claimsData?.claims?.sub ? claimsData.claims : null;
+  const { pathname, search } = request.nextUrl;
   const isAuthRoute = pathname === '/login' || pathname.startsWith('/login/')
     || pathname === '/signup' || pathname.startsWith('/signup/'); // invite-acceptance (Enh 6)
   // Routes whose OWN auth governs them (not the session cookie) — see lib/cron-route-status.mjs.
@@ -58,12 +63,14 @@ export async function middleware(request: NextRequest) {
   if (!user && !isAuthRoute && !isNonSessionApi) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
+    loginUrl.search = ''; // stray params never leak onto /login; the deep link travels only as `next`
+    const next = loginNextParam(pathname, search);
+    if (next) loginUrl.searchParams.set('next', next);
     return NextResponse.redirect(loginUrl);
   }
   if (user && isAuthRoute) {
-    const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = '/';
-    return NextResponse.redirect(homeUrl);
+    const target = safeNext(request.nextUrl.searchParams.get('next'));
+    return NextResponse.redirect(new URL(target, request.nextUrl.origin));
   }
   return response;
 }
