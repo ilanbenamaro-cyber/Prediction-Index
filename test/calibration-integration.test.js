@@ -11,7 +11,7 @@ const NOW = Date.parse('2026-12-01T12:00:00Z');
 const END = new Date(NOW + 7 * 86_400_000).toISOString(); // H2
 const fee5 = (p) => 0.05 * p * (1 - p);
 const LIVE = {
-  'sports|10|H2': { n: 500, k: 475, rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.92, direction: 'over' },
+  'sports|10|H2': { n: 500, k: 475, rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.91, direction: 'over' },
   'sports|11|H2': { n: 500, k: 477, rate: 0.955, lo: 0.94, hi: 0.965, meanPrice: 0.97, direction: 'under' },
 };
 const mkt = (id, extra = {}) => ({
@@ -38,7 +38,9 @@ test('findCandidates: eligibility (C5, C6, Yes/No, fee) and the gamma prefilter 
 
 test('findCandidates: margin boundary, missing bestBid skips only NO, tag precedence, cap', () => {
   // YES score = lo − ask − fee: .93 − ask − fee(ask) vs −0.01
-  const at = (ask) => findCandidates([evt('e', [mkt('m', { bestAsk: ask, bestBid: undefined })])], LIVE, opts).candidates.length;
+  // a bin whose mean sits at these asks, so only the margin decides (the price-gap guard has its own test)
+  const near = { ...LIVE, 'sports|10|H2': { ...LIVE['sports|10|H2'], meanPrice: 0.94 } };
+  const at = (ask) => findCandidates([evt('e', [mkt('m', { bestAsk: ask, bestBid: undefined })])], near, opts).candidates.length;
   assert.equal(at(0.935), 1); // .93 − .935 − .0030 = −.0080 > −.01
   assert.equal(at(0.945), 0); // −.0176
   const p = findCandidates([evt('e', [mkt('m')], ['Politics', 'Sports'])], LIVE, opts);

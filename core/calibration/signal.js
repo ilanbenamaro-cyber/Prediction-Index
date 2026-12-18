@@ -9,6 +9,10 @@
 // Direction guard (owner decision 2026-12-07, plan open question 1 (a)): a side is rated only when it agrees with
 // the bin's measured bias — YES only in an 'over' bin (YES resolves more often than priced), NO only in an 'under'
 // bin. Without it a wide band rates where an ask sits inside the band, not the bin's bias.
+// Price-gap guard (PR 1.11 stopgap for DQ P0-3, owner knob maxGapFromBinMean): a level is rated only when its
+// implied YES price is within maxGapFromBinMean of bin.meanPrice — a bin's rate belongs to the prices its samples
+// were taken at, not to the whole band. Enforced in walkSide, the findCandidates prefilter and verify-calibration's
+// checkSignal through the one predicate nearBinMean.
 import { createHash } from 'node:crypto';
 import { normalizeAsks } from '../edges/book.js';
 import { canonicalJson } from '../edges/detect.js';
@@ -22,6 +26,17 @@ const EPS = 1e-9;
 const r6 = (x) => Math.round(x * 1e6) / 1e6;
 /** Owner decision (a): the only side a bin's measured bias supports. null (no direction) -> neither. */
 export const sideAgreesWithBin = (side, bin) => (side === 'YES' ? bin?.direction === 'over' : bin?.direction === 'under');
+/**
+ * Price-gap guard (PR 1.11): is a level's implied YES price within cfg.maxGapFromBinMean of the bin's mean sample
+ * price? No mean price -> false (never rated). A missing/invalid knob throws: the guard must never silently vanish.
+ */
+export function nearBinMean(impliedYes, bin, cfg = CONFIG) {
+  const gap = cfg.maxGapFromBinMean;
+  if (typeof gap !== 'number' || !Number.isFinite(gap) || gap < 0) throw new TypeError(`calibration config: maxGapFromBinMean must be a number >= 0, got ${gap}`);
+  const mean = bin?.meanPrice;
+  if (typeof mean !== 'number' || !Number.isFinite(mean) || !Number.isFinite(impliedYes)) return false;
+  return Math.abs(impliedYes - mean) <= gap + EPS;
+}
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 
 export const signalId = (marketId, side) => sha256(`calibration|${marketId}|${side}`).slice(0, 16);
@@ -44,7 +59,8 @@ export function openHorizon(candidate, nowMs, cfg = CONFIG) {
 }
 
 /**
- * Size walk for one side. Exported for the verify gate's replay.
+ * Size walk for one side. Exported for the verify gate's replay. Stops at the first level that fails the bound,
+ * leaves the band, or sits more than maxGapFromBinMean from the bin mean (implied YES: p for YES, 1 − p for NO).
  * @returns {null | {levels:{price:number,size:number}[], shares, perShareCost, perShareFee, evPerShare, edgeAtBound}}
  */
 export function walkSide({ ladder, side, band, bin, feeFn, maxLevels = CONFIG.maxLevels, cfg = CONFIG }) {
@@ -57,6 +73,7 @@ export function walkSide({ ladder, side, band, bin, feeFn, maxLevels = CONFIG.ma
     const f = feeFn(lv.price);
     if (!(bound - lv.price - f > EPS)) break;
     if (bandOf(implied(lv.price), cfg) !== band) break;
+    if (!nearBinMean(implied(lv.price), bin, cfg)) break; // price-gap guard (PR 1.11)
     levels.push({ price: lv.price, size: lv.size });
     shares += lv.size;
     cost += lv.size * lv.price;

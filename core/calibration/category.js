@@ -37,6 +37,10 @@ export function categoryOfTags(tags, cfg = CONFIG) {
 
 /** The constants hashed into the bins version: a change to any of them (incl. a tag list) is a new version. */
 export function ownerKnobs(cfg = CONFIG) {
-  const { startDate, splitDate, minN, historyMinVolume, z, horizons, bands, categories } = cfg;
-  return { startDate, splitDate, minN, historyMinVolume, z, horizons, bands, categories };
+  const { startDate, splitDate, minN, historyMinVolume, z, horizons, bands, categories, maxGapFromBinMean } = cfg;
+  return { startDate, splitDate, minN, historyMinVolume, z, horizons, bands, categories, maxGapFromBinMean };
 }
+
+/** Hashed knobs that rate signals but play no part in building bins (buildBins never reads them). A stored bins
+ *  version built before one of these changed still reproduces from its aggregates under its own stored knobs. */
+export const SIGNAL_ONLY_KNOBS = Object.freeze(['maxGapFromBinMean']);

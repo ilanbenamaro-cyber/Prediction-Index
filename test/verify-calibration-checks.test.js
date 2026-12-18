@@ -43,7 +43,7 @@ test('universe cal must match the live keys of its stored bins version', () => {
 });
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
-const BIN = { n: 500, k: 475, rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.92, direction: 'over' };
+const BIN = { n: 500, k: 475, rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.91, direction: 'over' };
 const info = { feesEnabled: true, feeSchedule: { rate: 0.05, exponent: 1, takerOnly: true } };
 function realSignal() {
   const cand = { marketId: 'm1', eventId: 'e1', question: 'Q', endDate: new Date(NOW + 7 * 86_400_000).toISOString(), category: 'sports', volume: 50_000, outcomes: '["Yes", "No"]', yesToken: 'y', noToken: 'n', fee: 0 };

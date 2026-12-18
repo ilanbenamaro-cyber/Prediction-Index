@@ -73,8 +73,17 @@ export function buildBins(aggs, cfg = CONFIG) {
       }
     }
   }
-  const version = sha256(canonicalJson({ aggs: norm, knobs: ownerKnobs(cfg) })).slice(0, 16);
-  return { version, bins };
+  return { version: versionOf(norm, ownerKnobs(cfg)), bins };
+}
+
+const versionOf = (sortedNormAggs, knobs) => sha256(canonicalJson({ aggs: sortedNormAggs, knobs })).slice(0, 16);
+
+/** The bins version for these aggregates under an explicit knobs record (e.g. a stored bins row's `config`). */
+export function binsVersionOf(aggs, knobs) {
+  const norm = aggs.map(normAgg);
+  const k = (a) => `${binKey(a.category, a.band, a.horizon)}|${a.split}`;
+  norm.sort((x, y) => (k(x) < k(y) ? -1 : k(x) > k(y) ? 1 : 0));
+  return versionOf(norm, knobs);
 }
 
 /** The live subset as the compact record the scan carries: { [key]: {n,k,rate,lo,hi,meanPrice,direction} }. */

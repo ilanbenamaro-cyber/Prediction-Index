@@ -10,9 +10,9 @@ const NOW = Date.parse('2026-12-01T12:00:00Z');
 const END = new Date(NOW + 7 * 86_400_000).toISOString(); // H2
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} !~ ${b}`);
 const liveBins = {
-  'sports|10|H2': { n: 500, k: 475, rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.92, direction: 'over' },
+  'sports|10|H2': { n: 500, k: 475, rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.91, direction: 'over' },
   'sports|11|H2': { n: 500, k: 477, rate: 0.955, lo: 0.94, hi: 0.965, meanPrice: 0.97, direction: 'under' },
-  'sports|9|H2': { n: 500, k: 465, rate: 0.93, lo: 0.915, hi: 0.945, meanPrice: 0.86, direction: 'over' },
+  'sports|9|H2': { n: 500, k: 465, rate: 0.93, lo: 0.915, hi: 0.945, meanPrice: 0.89, direction: 'over' },
 };
 const cand = (over = {}) => ({
   marketId: 'm1', eventId: 'e1', question: 'Q?', endDate: END, category: 'sports', volume: 50_000,
@@ -38,7 +38,9 @@ test('YES signal: exact EV and bound edge at one level; schema-valid', () => {
 });
 
 test('YES ask at the bound: no signal', () => {
-  assert.equal(run({ y1: book([[0.93, 100]]) }).length, 0);
+  // a bin mean at the ask, so only the bound decides
+  const atMean = { ...liveBins, 'sports|10|H2': { ...liveBins['sports|10|H2'], meanPrice: 0.93 } };
+  assert.equal(run({ y1: book([[0.93, 100]]) }, cand(), opts({ liveBins: atMean })).length, 0);
 });
 
 test('size walk: per-level fees, stops when the bound fails', () => {
@@ -88,7 +90,7 @@ test('band comes from the book, not the candidate quote', () => {
 });
 
 test('NO ask 0.80 is rated in band 3 (float 1 − 0.8 rounding), and a deeper level never crosses bands', () => {
-  const bin = { n: 500, k: 50, rate: 0.1, lo: 0.08, hi: 0.15, meanPrice: 0.25, direction: 'under' };
+  const bin = { n: 500, k: 50, rate: 0.1, lo: 0.08, hi: 0.15, meanPrice: 0.205, direction: 'under' };
   const c = cand({ category: 'politics' });
   const o = opts({ liveBins: { 'politics|3|H2': bin, 'politics|2|H2': bin }, feeFnOf: () => () => 0 });
   const [s] = run({ n1: book([[0.8, 10]]) }, c, o);
