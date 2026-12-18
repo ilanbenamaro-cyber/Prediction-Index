@@ -12,6 +12,7 @@ import { marketShapeFromEvent, survivalUnitFromMarkets, parseClobTokenIds } from
 import { parseMoney } from '../../core/money.js';
 import { requestJson } from '../../lib/ingest/http.mjs';
 import { PINNED_CONFIGS } from '../../core/markets/manifest.mjs';
+import { SURVIVAL_PARSE_RE } from '../../core/market-config.js';
 
 const UA = 'prediction-index/1.0 (stored shape scan, read-only)';
 const argv = process.argv.slice(2);
@@ -30,7 +31,7 @@ for (let from = 0; ; from += 1000) {
   if (data.length < 1000) break;
 }
 const pinned = new Set(PINNED_CONFIGS.map((c) => c.event_slug));
-const DOLLAR = /\$(\d+\.?\d*)/;
+const DOLLAR = SURVIVAL_PARSE_RE;
 const TOUCH = /\((?:LOW|HIGH)\)/;
 const legacyMantissa = (q) => { const m = String(q).match(DOLLAR); return m ? parseFloat(m[1]) : null; };
 

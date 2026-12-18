@@ -11,8 +11,8 @@
 // INPUT to buildFreshness (core stays pure and config-driven, D3: it never reads
 // vercel.json or a workflow file itself). Two pipelines exist:
 //
-//   V1_ACTIONS    — the retired v1 GitHub Actions cron that produced the SpaceX v1 record.
-//                   DEFAULT, so the v1/SpaceX path (and parity Gate 2, which deep-equals
+//   V1_ACTIONS    — the retired v1 GitHub Actions cron that produced the pinned v1 record.
+//                   DEFAULT, so the v1/pinned path (and parity Gate 2, which deep-equals
 //                   derived.freshness) is byte-identical.
 //   HOSTED_VERCEL — the hosted product's Vercel `/api/snapshot` crons. Built by lib/
 //                   (lib/freshness-schedule.mjs) from vercel.json via hostedScheduleFromCrons.

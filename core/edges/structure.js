@@ -7,6 +7,7 @@
 
 import { parseByDeadline } from '../categorical.js';
 import { parseBucketLeg } from '../bucket.js';
+import { SURVIVAL_PARSE_RE } from '../market-config.js';
 import { parseClobTokenIds, ladderShapeFromMarkets } from '../fetch.js';
 
 // Question/description masks live in core/text/templates.js (shared with the compute router); re-exported here.
@@ -314,7 +315,7 @@ function wordedDirection(q) {
 // The edge classifier keeps the PRE-1.17.0 router verdict: every leg $-worded and not touch / bucket. The compute
 // router's stricter survival test (distinct thresholds, one template, no conjunction) is not an edge rule; this
 // classifier runs its own template / direction / distinct-key checks below.
-const DOLLAR_RE = /\$(\d+\.?\d*)/;
+const DOLLAR_RE = SURVIVAL_PARSE_RE;
 function allDollarLadder(markets) {
   const shape = ladderShapeFromMarkets(markets);
   return shape !== 'directional_touch' && shape !== 'bucket_pmf' && markets.every((m) => DOLLAR_RE.test(m?.question ?? ''));

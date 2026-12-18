@@ -67,7 +67,7 @@ function isotonicProbs(markets) {
 
 /**
  * Resolve the thin-book volume floor. A pinned market supplies an absolute USD
- * floor (SpaceX: 50_000). A generic market (floor == null) scales it to its own
+ * floor (pinned market: 50_000). A generic market (floor == null) scales it to its own
  * book — 10% of the median non-zero rung volume — so a small market is not judged
  * entirely "thin" against a large-market absolute. Falls back to the legacy floor
  * when there is no volume to scale against.

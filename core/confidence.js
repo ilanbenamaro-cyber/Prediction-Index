@@ -24,7 +24,7 @@ export const isBoundSource = (source) => source === 'best_bid' || source === 'be
 /** 'upper' (P <= ask) | 'lower' (P >= bid) | null. */
 export const boundSide = (source) => (source === 'best_ask' ? 'upper' : source === 'best_bid' ? 'lower' : null);
 /** Reliability cap from the priced legs' midpoint_source: MEDIUM when any leg is bound-only, LOW when more than
- *  half are; null when none is (records without midpoint_source, e.g. the frozen SpaceX replay, are untouched). */
+ *  half are; null when none is (records without midpoint_source, e.g. the frozen pinned replay, are untouched). */
 export function boundOnlySignal(rawInputs) {
   const rows = Array.isArray(rawInputs) ? rawInputs : [];
   const n = rows.filter((r) => isBoundSource(r?.midpoint_source)).length;
@@ -41,7 +41,7 @@ export function worstTier(tiers) {
 /** Collapse a split confidence { reliability, liquidity } back to the LEGACY single worst tier.
  *  The old single confidence tier was the worst of all signals; splitting partitions those signals
  *  into two dimensions, so the old tier is recoverable as the worst of the two independent tiers.
- *  Used for the legacy DB column (back-compat) and the SpaceX parity faithfulness proof. */
+ *  Used for the legacy DB column (back-compat) and the pinned-record parity faithfulness proof. */
 export function collapseConfidenceTier(confidence) {
   if (!confidence) return null;
   const r = confidence.reliability?.tier, l = confidence.liquidity?.tier;
@@ -77,7 +77,7 @@ const DEPTH_MEDIUM = 10_000;
 /**
  * Book-depth liquidity signal from a derived.liquidity object's `book_depth` (max per-leg resting
  * order $). Returns { tier, reason } (reason null for HIGH) or NULL when no depth is present, so the
- * caller leaves the tier unchanged — the null path keeps SpaceX's frozen replay byte-identical (a
+ * caller leaves the tier unchanged — the null path keeps the pinned market's frozen replay byte-identical (a
  * resolved market carries no gamma liquidity field → book_depth omitted → null signal).
  */
 export function bookDepthSignal(liquidity) {
@@ -96,7 +96,7 @@ export function bookDepthSignal(liquidity) {
  *   LOW    : below both
  * Returns { tier, reason } (reason null for HIGH — no caveat) or NULL when no windowed data is
  * present, so callers fall back to the all-time tier and leave the score/tier UNCHANGED. The null
- * path is what keeps SpaceX's frozen confidence byte-identical (its replay carries no windowed volume).
+ * path is what keeps the pinned market's frozen confidence byte-identical (its replay carries no windowed volume).
  */
 export function windowedVolumeSignal(liquidity) {
   if (!liquidity) return null;
@@ -131,7 +131,7 @@ export function windowedVolumeSignal(liquidity) {
  * illiquidity. So we WIDEN the spread thresholds as expiry approaches:
  *   > 90d (or unknown) → ×1.0 (standard) · 30–90d → ×1.5 · 7–30d → ×2.5 · < 7d → ×2.5
  * (< 7d's pinned-rung case is additionally handled by the near-settlement carve-out.) The multiplier
- * NEVER tightens, so a far-dated market (SpaceX, ~550d → ×1.0) is byte-identical.
+ * NEVER tightens, so a far-dated market (the pinned market, ~550d → ×1.0) is byte-identical.
  */
 export function spreadToleranceMultiplier(daysToExpiry) {
   if (daysToExpiry == null || daysToExpiry > 90) return 1.0;
@@ -220,14 +220,14 @@ export function scoreConfidence({
   const spread = meanSpread(rawInputs);
   const priceOnly = spread == null;
   // A non-OPEN market's "closed" rungs are its expected terminal condition, not a
-  // data-quality anomaly — don't let them drag the tier (SpaceX is OPEN → no effect).
+  // data-quality anomaly — don't let them drag the tier (the pinned market is OPEN → no effect).
   const settled = lifecycle != null && lifecycle.state != null && lifecycle.state !== 'OPEN';
   // Bug 3 recalibration (CONFINED to the near-settlement path): once the outcome is decided
   // (expiring ≤7d, rungs pinned to ~0/~1), the large monotonicity adjustments and last-trade-priced
   // legs are the EXPECTED signature of a winding-down book, not data-quality red flags — so they
   // must not drag RELIABILITY to LOW. (LIQUIDITY stays genuinely low near settlement — you can't
   // trade it — but that reads through the windowed-volume signal, not the carve-out.) `expected`
-  // gates the reliability carve-outs; a normal market (incl. frozen SpaceX, ~18mo out → nearSettled
+  // gates the reliability carve-outs; a normal market (incl. the frozen pinned market, ~18mo out → nearSettled
   // false) is byte-identical. A genuinely missing price (skippedCount) is still a real CDF hole.
   const expected = settled || nearSettled;
 
@@ -267,7 +267,7 @@ export function scoreConfidence({
 
   // R3) Spread — how well-defined the displayed midpoint is. Tolerance WIDENS near expiry
   //    (Increment 3): a wide spread on a market expiring soon is MMs exiting, not a noisy price.
-  //    SpaceX (~550d → ×1.0, tight spread → HIGH, no reason) is byte-identical.
+  //    The pinned market (~550d → ×1.0, tight spread → HIGH, no reason) is byte-identical.
   const spreadMult = spreadToleranceMultiplier(daysToExpiry);
   const sHigh = SPREAD_HIGH * spreadMult;
   const sMedium = SPREAD_MEDIUM * spreadMult;
@@ -293,7 +293,7 @@ export function scoreConfidence({
   // R5) Midpoint fallback — rungs priced from the last trade (no live book) or excluded for want of
   //    any price. A price off a stale trade is a RELIABILITY detractor (the displayed number's
   //    provenance), not a liquidity one (the can't-trade aspect is covered by volume/spread). Null/
-  //    zero on the normal path → no effect (SpaceX has none → frozen reliability unchanged).
+  //    zero on the normal path → no effect (the pinned market has none → frozen reliability unchanged).
   if (midpointFallback) {
     if (midpointFallback.lastTradeCount > 0) {
       // Expected near settlement (winding-down book) — say "settled", don't read as a defect.
@@ -338,14 +338,14 @@ export function scoreConfidence({
   }
 
   // L3) Windowed volume (Increment 1) — recent flow is the primary "can you trade this" signal.
-  //    Absent (frozen replay) it's a no-op → SpaceX byte-identical.
+  //    Absent (frozen replay) it's a no-op → pinned record byte-identical.
   const winVol = windowedVolumeSignal(windowedVolume);
   if (winVol) {
     liqTiers.push(winVol.tier);
     if (winVol.reason) liqReasons.push(winVol.reason);
   }
   // L4) Book depth (Increment C) — can you transact at SIZE right now, worst-of with windowed volume.
-  //    Absent (frozen replay / resolved) → no-op → SpaceX byte-identical.
+  //    Absent (frozen replay / resolved) → no-op → pinned record byte-identical.
   const depth = bookDepthSignal(windowedVolume);
   if (depth) {
     liqTiers.push(depth.tier);

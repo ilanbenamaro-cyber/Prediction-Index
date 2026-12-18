@@ -7,12 +7,14 @@
 //   1. Gamma  — event + market metadata (questions, token IDs, volume)
 //   2. CLOB   — live midpoint prices (probability of YES) for each threshold
 
-const EVENT_SLUG = 'spacex-ipo-closing-market-cap-above';
+import { loadMarketConfig, SURVIVAL_PARSE_RE as THRESHOLD_RE } from './core/market-config.js';
+
+// The market this legacy CLI client tracks, from its pinned config (no hardcoded slug, CQ P1-3).
+const EVENT_SLUG = loadMarketConfig('spacex').event_slug;
 const GAMMA_EVENTS_URL = `https://gamma-api.polymarket.com/events?slug=${EVENT_SLUG}`;
 const CLOB_MIDPOINTS_URL = 'https://clob.polymarket.com/midpoints';
 
-// Threshold value lives inside the question text, e.g. "...above $1.8T?".
-const THRESHOLD_RE = /\$(\d+\.?\d*)/;
+// Threshold value lives inside the question text, e.g. "...above $1.8T?" (THRESHOLD_RE, imported above).
 
 // Set false after the live CLOB response shape has been confirmed in logs.
 // TODO: remove this raw-response logging once structure is verified in prod.

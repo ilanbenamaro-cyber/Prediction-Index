@@ -103,7 +103,7 @@ test('narrative claims are all backed by components; trend gated on confidence',
     dispersion: { trend: 'converging' },
   };
   const { narrative, narrative_components } = buildNarrative({
-    derived, analytics, density: [{ label: '$2–2.2T', prob: 0.3 }],
+    derived, analytics, density: [{ label: '$2–2.2T', prob: 0.3 }], config: SPACEX_CFG,
   });
   assert.equal(narrative_components.dispersion_trend, null); // low confidence → no trend claim
   assert.ok(!/converging|narrowing/.test(narrative));

@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { pava, adjustSnapshot, medianBand, meanSensitivity } from '../core/stats.js';
 import { computeImpliedMedian } from '../core/metrics.js';
 import { scoreConfidence } from '../core/confidence.js';
+import { loadMarketConfig } from '../core/market-config.js';
 import { scoreBinaryConfidence } from '../core/binary.js';
 import { buildNarrative } from '../core/narrative.js';
 import { validateRecord } from '../core/validate.js';
@@ -173,7 +174,7 @@ test('narrative asserts nothing absent from narrative_components', () => {
     },
   };
   const density = [{ label: '$2–2.2T', prob: 0.3 }, { label: '$1.8–2T', prob: 0.2 }];
-  const { narrative, narrative_components } = buildNarrative({ derived, prior7d: 2.0, prior30d: 2.05, density });
+  const { narrative, narrative_components } = buildNarrative({ derived, prior7d: 2.0, prior30d: 2.05, density, config: loadMarketConfig('spacex') });
   assert.ok(narrative_components.dominant_bucket.label === '$2–2.2T');
   assert.ok(/\$2–2.2T/.test(narrative)); // dominant bucket claim backed
   assert.ok(/Confidence is medium/.test(narrative)); // caveat backed by tier
