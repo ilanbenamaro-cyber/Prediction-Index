@@ -7,6 +7,7 @@ export declare function fmtNum(v: Num, o?: { digits?: number; sign?: boolean }):
 export declare function fmtUsd(v: Num, o?: { digits?: number; sign?: boolean; floor?: boolean }): string;
 export declare function fmtUsdCompact(v: Num): string;
 export declare function fmtPct(p: Num, o?: { digits?: number; sign?: boolean; floor?: boolean }): string;
+export declare function fmtRate(p: Num): string;
 export declare function fmtPp(delta: Num, o?: { digits?: number; sign?: boolean; space?: boolean }): string;
 export declare function fmtCents(v: Num, o?: { digits?: number }): string;
 export declare function fmtShares(v: Num): string;

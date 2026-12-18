@@ -3,7 +3,7 @@
 // a median return; dollar amounts appear only per row. Every value comes from a stored score row (lib/record-format.mjs).
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { fmtUsd, fmtPct, fmtPp, fmtShares, fmtDay } from '@/lib/fmt.mjs';
+import { fmtUsd, fmtPct, fmtRate, fmtPp, fmtShares, fmtDay } from '@/lib/fmt.mjs';
 import type { Card, BinRow, TableRow } from '@/lib/record-format.mjs';
 import { binInterval } from '@/lib/record-format.mjs';
 
@@ -103,9 +103,9 @@ export function BinsHeld({ bins }: { bins: BinRow[] }) {
                 <div className="rec-bin-line num">
                   <span>{b.binKey} <span className="rec-faint">· bins {b.binsVersion}</span></span>
                   <span>
-                    observed {b.observed.k}/{b.observed.n} = {fmtPct(b.observed.rate)} ({fmtPct(b.observed.lo)}–{fmtPct(b.observed.hi)})
-                    {' · '}mean ask paid {fmtPct(b.meanAsk)}
-                    <span className="rec-faint"> · bin predicted {fmtPct(b.predicted.rate)} ({fmtPct(b.predicted.lo)}–{fmtPct(b.predicted.hi)})</span>
+                    observed {b.observed.k}/{b.observed.n} = {fmtRate(b.observed.rate)} ({fmtRate(b.observed.lo)}–{fmtRate(b.observed.hi)})
+                    {' · '}mean ask paid {fmtRate(b.meanAsk)}
+                    <span className="rec-faint"> · bin predicted {fmtRate(b.predicted.rate)} ({fmtRate(b.predicted.lo)}–{fmtRate(b.predicted.hi)})</span>
                   </span>
                 </div>
                 <div className="rec-calbar" aria-hidden="true">

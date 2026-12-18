@@ -4,7 +4,7 @@
 // back button and shared links work. Guaranteed and statistical items are rendered in separate sections and never
 // summed or ranked together (lib/opportunities-format.mjs).
 import Link from 'next/link';
-import { fmtCents, fmtDays, fmtPct, fmtAge, fmtUsd, fmtDec, fmtNum, fmtShares, fmtMinutes } from '@/lib/fmt.mjs';
+import { fmtCents, fmtDays, fmtPct, fmtRate, fmtAge, fmtUsd, fmtDec, fmtNum, fmtShares, fmtMinutes } from '@/lib/fmt.mjs';
 import { historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import { oppHref, MISSING_TEXT } from '@/lib/opportunities-format.mjs';
 import { LABEL } from '@/lib/calibration-format.mjs';
@@ -61,7 +61,7 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
         ))}
       </div>
       {g ? <Stability it={it} /> : (
-        <div className="opp-stab muted">similar markets: {fmtPct(it.bin.rate)} [{fmtPct(it.bin.lo)}–{fmtPct(it.bin.hi)}], n = {fmtNum(it.bin.n)}</div>
+        <div className="opp-stab muted">similar markets: {fmtRate(it.bin.rate)} [{fmtRate(it.bin.lo)}–{fmtRate(it.bin.hi)}], n = {fmtNum(it.bin.n)}</div>
       )}
       {!it.tradable && <div className={`opp-stab ${untradableLine(it).cls}`} data-field={it.missing ? 'missing' : undefined}>{untradableLine(it).text}</div>}
       <div className="opp-actions">
@@ -170,7 +170,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
           </>
         ) : (
           <>
-            <div>similar markets resolved {rec.side === 'NO' ? 'NO' : 'YES'} {fmtPct(it?.bin?.rate ?? null)} [{fmtPct(it?.bin?.lo ?? null)}–{fmtPct(it?.bin?.hi ?? null)}] · n = {rec.bin?.n}</div>
+            <div>similar markets resolved {rec.side === 'NO' ? 'NO' : 'YES'} {fmtRate(it?.bin?.rate ?? null)} [{fmtRate(it?.bin?.lo ?? null)}–{fmtRate(it?.bin?.hi ?? null)}] · n = {rec.bin?.n}</div>
             <div>expected {fmtCents(rec.evPerShare)}/sh × {fmtShares(rec.shares)} sh = <span className={it?.missing ? '' : 'tone-s'}>{fmtUsd(rec.evPerShare * rec.shares, { floor: true })}</span></div>
             <div className="muted">pessimistic bound still beats ask + fee by {fmtCents(rec.edgeAtBound)}/sh · bins v{rec.binsVersion}</div>
           </>

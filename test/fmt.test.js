@@ -11,6 +11,7 @@ import {
   fmtUsd,
   fmtUsdCompact,
   fmtPct,
+  fmtRate,
   fmtPp,
   fmtCents,
   fmtShares,
@@ -167,6 +168,39 @@ test('fmtPct snapshot: "<1%" below 1%, explicit precision where the UI shows dec
       [12.5, null, '1,250%'],
     ],
   );
+});
+
+test('fmtRate snapshot: calibration prices / rates keep explicit precision, never "<1%"', () => {
+  assert.deepEqual([0.534, 0.0053, 0.003, 0.01, 0.00995, 0.0099, 0.997, 1, 0, 0.00004, 0.00005, -0.0053, null, NaN].map(fmtRate), [
+    '53.4%',
+    '0.53%',
+    '0.30%',
+    '1.0%',
+    '1.00%', // 0.995%: two decimals below 1% round up at the boundary
+    '0.99%',
+    '99.7%',
+    '100.0%',
+    '0.00%',
+    '<0.01%',
+    '<0.01%', // 0.005%
+    '−0.53%',
+    '—',
+    '—',
+  ]);
+});
+
+test('calibration rates on the track record bins and the Opportunities card / drawer use fmtRate, not fmtPct', () => {
+  const tr = readFileSync(new URL('../components/record/TrackRecord.tsx', import.meta.url), 'utf8');
+  const bins = tr.split('\n').filter((l) => !/^\s*\/\//.test(l) && /observed \{b\.observed|mean ask paid|bin predicted/.test(l));
+  assert.equal(bins.length, 3);
+  for (const l of bins) assert.doesNotMatch(l, /fmtPct\(/, l.trim());
+  const opp = readFileSync(new URL('../components/opportunities/Opportunities.tsx', import.meta.url), 'utf8');
+  const similar = opp.split('\n').filter((l) => /similar markets.*\{fmt\w+\(/.test(l));
+  assert.equal(similar.length, 2);
+  for (const l of similar) {
+    assert.doesNotMatch(l, /fmtPct\(/, l.trim());
+    assert.match(l, /fmtRate\(/);
+  }
 });
 
 test('fmtPp / fmtCents / fmtShares / fmtDec / fmtUnit snapshots', () => {
