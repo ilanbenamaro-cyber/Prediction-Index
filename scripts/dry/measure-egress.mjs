@@ -1,0 +1,224 @@
+// scripts/dry/measure-egress.mjs — READ-ONLY yardstick: Supabase (PostgREST) response egress of each cron's and
+// page's SELECTs, replayed with the app's own query builders (supabase-js + the lib/ read functions, given a
+// client whose fetch is metered). Every call runs twice: Accept-Encoding identity, then gzip; WIRE body bytes are
+// counted before any decompression (node:https, manual decode). Writes are impossible: the metered fetch throws on
+// any method other than GET/HEAD, or POST to an allow-listed read-only RPC (assertReadOnly).
+//
+//   node scripts/dry/measure-egress.mjs [--prod] [--only <prefix>] [--downloads <n/day>] [--json <file>]
+//
+// dev (default) = shell env SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY; --prod = .env.prod (scripts/operator-env.mjs).
+// Exit 1 if any call errored (totals are then lower bounds), else 0.
+import https from 'node:https';
+import http from 'node:http';
+import zlib from 'node:zlib';
+import { writeFileSync } from 'node:fs';
+import { createClient } from '@supabase/supabase-js';
+import { resolveTarget } from '../operator-env.mjs';
+import { assertReadOnly, rowsFromContentRange, project, fmtBytes, toMiB, toGiB } from './egress-math.mjs';
+import { readCurrent } from '../../lib/edges-store.mjs';
+import { readCalCurrent, readLatestBins, readAggregates, countSamples, countMarketsWithSamples } from '../../lib/calibration-store.mjs';
+import { readLiveScores, readUnscoredSignalLogs, readSignalLogs } from '../../lib/record-store.mjs';
+import { readAllPages } from '../../lib/screener-format.mjs';
+
+const ALLOWED_RPC = ['calibration_aggregates']; // lib/calibration-store.mjs readAggregates — `language sql stable`
+
+const { rest, url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
+const opt = (k, d) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : d; };
+const ONLY = opt('--only', '');
+const JSON_OUT = opt('--json', null);
+const DOWNLOADS = Number(opt('--downloads', 96));
+if (!Number.isFinite(DOWNLOADS) || DOWNLOADS < 0) { console.error('--downloads must be a number >= 0'); process.exit(2); }
+
+// ── metered fetch ────────────────────────────────────────────────────────────────────────────────────────
+const meter = { on: false, enc: 'identity', bytes: 0, reqs: 0, rows: 0, inflight: 0 };
+
+function rawRequest(target, method, headers, body) {
+  const u = new URL(target);
+  const lib = u.protocol === 'http:' ? http : https;
+  return new Promise((resolve, reject) => {
+    const req = lib.request(u, { method, headers }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, raw: Buffer.concat(parts) }));
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.setTimeout(180_000, () => req.destroy(new Error('client timeout 180s')));
+    if (body != null) req.write(body);
+    req.end();
+  });
+}
+
+function decode(raw, enc) {
+  if (!raw.length || !enc || enc === 'identity') return raw;
+  if (enc === 'gzip') return zlib.gunzipSync(raw);
+  if (enc === 'br') return zlib.brotliDecompressSync(raw);
+  if (enc === 'deflate') return zlib.inflateSync(raw);
+  throw new Error(`unexpected content-encoding ${enc}`);
+}
+
+async function meteredFetch(input, init = {}) {
+  const target = typeof input === 'string' ? input : input.url;
+  const method = String(init.method ?? input.method ?? 'GET').toUpperCase();
+  assertReadOnly(method, target, ALLOWED_RPC);
+  const headers = Object.fromEntries(new Headers(init.headers ?? input.headers ?? {}).entries());
+  headers['accept-encoding'] = meter.enc;
+  const body = init.body == null ? null : typeof init.body === 'string' ? init.body : Buffer.from(await new Response(init.body).arrayBuffer());
+  if (body != null) headers['content-length'] = String(Buffer.byteLength(body));
+  meter.inflight++;
+  let res;
+  try { res = await rawRequest(target, method, headers, body); } finally { meter.inflight--; }
+  if (meter.on) { meter.bytes += res.raw.length; meter.reqs++; if (method !== 'HEAD') meter.rows += rowsFromContentRange(res.headers['content-range']); }
+  const out = new Headers();
+  for (const [k, v] of Object.entries(res.headers)) {
+    if (['content-encoding', 'content-length', 'transfer-encoding'].includes(k)) continue;
+    for (const x of [].concat(v)) out.append(k, x);
+  }
+  const nullBody = method === 'HEAD' || [204, 205, 304].includes(res.status);
+  return new Response(nullBody ? null : decode(res.raw, res.headers['content-encoding']), { status: res.status, headers: out });
+}
+
+const client = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: meteredFetch } });
+const ok = ({ data, error, count }) => { if (error) throw Object.assign(new Error(error.message), { code: error.code }); return data ?? count; };
+const quiet = async (fn) => { const was = meter.on; meter.on = false; try { return await fn(); } finally { meter.on = was; } };
+
+// ── shared context (read unmetered once, reused) ─────────────────────────────────────────────────────────
+const ctx = {};
+const pointer = () => ctx.pointer ??= quiet(async () => ok(await client.from('scan_universe')
+  .select('version,sha256,chunk_count,refreshed_at').eq('id', 1).maybeSingle()));
+const liveScores = () => ctx.live ??= quiet(() => readLiveScores(client));
+const watchedIds = () => ctx.watched ??= quiet(async () => {
+  const [pw, ow] = await Promise.all([client.from('personal_watchlist').select('market_id'), client.from('org_watchlist').select('market_id')]);
+  return [...new Set([...ok(pw), ...ok(ow)].map((r) => r.market_id))];
+});
+const reread = (table, loggedCol) => readAllPages((from, to) => client.from(table).select(`id,first_seen_at,${loggedCol}`).order('id').range(from, to));
+const opened = (table, idCol, since) => readAllPages((from, to) => client.from(table).select(`seq, ${idCol}`)
+  .eq('kind', 'opened').gte('at', since).order('seq').range(from, to));
+const SCORE_COLS = 'id, kind, signal_id, basis, event_seq, status, reason, legs, resolution_sha256, shares, cost, '
+  + 'fees, paid, pnl, ret, promised_met, won, scored_at, supersedes';
+const binsConfirm = async () => ok(await client.from('calibration_bins').select('version').order('built_at', { ascending: false }).limit(1));
+
+// ── the calls: [name, kind, perDay, fn, note?] ───────────────────────────────────────────────────────────
+const CALLS = [
+  // /api/scan, every minute (lib/scan-run.mjs -> lib/edges-store.mjs / lib/calibration-store.mjs)
+  ['scan.universe.pointer', 'cron', 1440, async () => ok(await client.from('scan_universe')
+    .select('version,sha256,chunk_count,refreshed_at').eq('id', 1).maybeSingle())],
+  ['scan.universe.chunks', 'cron', DOWNLOADS, async () => {
+    const p = await pointer();
+    if (!p?.version) throw new Error('no versioned universe pointer');
+    for (let from = 0; from < p.chunk_count; from += 5) {
+      ok(await client.from('scan_universe_chunks').select('idx,data').eq('version', p.version)
+        .order('idx', { ascending: true }).range(from, from + 4));
+    }
+  }, `per full download; ${DOWNLOADS}/day assumed (--downloads)`],
+  ['scan.edges.readCurrent', 'cron', 1440, () => readCurrent(client)],
+  ['scan.edges.writeScanReread', 'cron', 1440, () => reread('edges_current', 'logged_edge')],
+  ['scan.cal.readCurrent', 'cron', 1440, () => readCalCurrent(client), 'only with CALIBRATION_SCAN=on'],
+  ['scan.cal.writeScanReread', 'cron', 1440, () => reread('calibration_current', 'logged_signal'), 'only with CALIBRATION_SCAN=on'],
+  // /api/universe, every 15 min (lib/universe-run.mjs; writeUniverse's confirm reads replayed against the live version)
+  ['universe.readLatestBins', 'cron', 96, () => readLatestBins(client), 'only with CALIBRATION_SCAN=on'],
+  ['universe.writeConfirm', 'cron', 96, async () => {
+    const p = await pointer();
+    ok(await client.from('scan_universe_chunks').select('idx').eq('version', p?.version ?? ''));
+    ok(await client.from('scan_universe').select('version').eq('id', 1).maybeSingle());
+    ok(await client.from('scan_universe').select('version,chunk_count').eq('id', 1).maybeSingle());
+  }],
+  // /api/score, hourly (lib/score-run.mjs -> lib/record-store.mjs)
+  ['score.readLiveScores', 'cron', 24, async () => { ctx.live = Promise.resolve(await readLiveScores(client)); }],
+  ['score.readUnscoredLog', 'cron', 24, async () => readUnscoredSignalLogs(await liveScores(), client)],
+  ['score.insertReread', 'cron', 24, () => readLiveScores(client),
+    'insertScores re-reads live scores once per slice with rows; 1/run assumed (0..10 real)'],
+  // /api/calibration-refresh, daily (lib/calibration-refresh-run.mjs -> lib/calibration-store.mjs)
+  ['refresh.filterUnprocessed', 'cron', 1, async () => {
+    const ids = await quiet(async () => ok(await client.from('calibration_markets').select('market_id')
+      .order('market_id', { ascending: false }).limit(200)));
+    ok(await client.from('calibration_markets').select('market_id').in('market_id', ids.map((r) => String(r.market_id))));
+  }, 'ONE 200-id chunk with ledger ids (real ids come from gamma; chunk count varies)'],
+  ['refresh.readAggregates', 'cron', 1, () => readAggregates(client)],
+  ['refresh.counts', 'cron', 1, () => Promise.all([countSamples(client), countMarketsWithSamples(client)])],
+  ['refresh.writeBinsConfirm', 'cron', 1, binsConfirm],
+  // /api/snapshot, 2x daily (lib/market-history.mjs + lib/cache.mjs readCache per watched market)
+  ['snapshot.watchlists', 'cron', 2, async () => {
+    ok(await client.from('personal_watchlist').select('market_id'));
+    ok(await client.from('org_watchlist').select('market_id'));
+  }],
+  ['snapshot.dedupAndBackfill', 'cron', 2, async () => {
+    const ids = await watchedIds();
+    if (!ids.length) return;
+    ok(await client.from('market_history').select('market_id').eq('snapshot_date', new Date().toISOString().slice(0, 10))
+      .eq('snapshot_hour', 18).in('market_id', ids));
+    ok(await client.from('markets').select('id, backfill_status').in('id', ids));
+  }],
+  ['snapshot.readCache', 'cron', 2, async () => {
+    for (const id of await watchedIds()) {
+      await Promise.all([client.from('market_latest').select('*').eq('market_id', id).maybeSingle().then(ok),
+        client.from('markets').select('*').eq('id', id).maybeSingle().then(ok)]);
+    }
+  }, 'readCache for every watched market (cache-hit path; misses add Polymarket + writes)'],
+  // pages, per view
+  ['page.home.opportunities', 'page', 0, async () => {
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    await Promise.all([
+      readAllPages((from, to) => client.from('edges_current').select('id, edge, first_seen_at, updated_at').order('id').range(from, to)),
+      readAllPages((from, to) => client.from('calibration_current').select('id, signal, first_seen_at, updated_at').order('id').range(from, to)),
+      opened('edge_events', 'edge_id', since), opened('calibration_events', 'signal_id', since),
+      client.from('calibration_bins').select('version, market_count, bins').order('built_at', { ascending: false }).limit(1).then(ok),
+      client.from('edge_events').select('at').order('seq', { ascending: false }).limit(1).then(ok),
+    ]);
+  }],
+  ['page.trackRecord.scores', 'page', 0, () => readAllPages((from, to) => client.from('signal_scores').select(SCORE_COLS).order('id').range(from, to))],
+  ['page.trackRecord.signalLogs', 'page', 0, () => readSignalLogs(client)],
+  ['page.markets.calScreener', 'page', 0, async () => {
+    await readAllPages((from, to) => client.from('calibration_current').select('id, signal, updated_at').order('id').range(from, to));
+    ok(await client.from('calibration_bins').select('version,built_at,market_count,sample_count,watermark,config')
+      .order('built_at', { ascending: false }).limit(1));
+  }],
+].map(([name, kind, perDay, fn, note]) => ({ name, kind, perDay, fn, note }));
+
+// ── run ──────────────────────────────────────────────────────────────────────────────────────────────────
+async function measure(fn, enc) {
+  Object.assign(meter, { on: true, enc, bytes: 0, reqs: 0, rows: 0 });
+  const t0 = Date.now();
+  let error = null;
+  try { await fn(); } catch (e) { error = `${e?.code ? `${e.code} ` : ''}${e?.message ?? e}`; }
+  // a rejected Promise.all leaves sibling page loops running (as it would in the route): drain them into THIS call
+  for (let idle = 0; idle < 20; idle = meter.inflight ? 0 : idle + 1) await new Promise((r) => setTimeout(r, 25));
+  meter.on = false;
+  return { bytes: meter.bytes, reqs: meter.reqs, rows: meter.rows, ms: Date.now() - t0, error };
+}
+
+console.log(banner.replace(/ · links → .*/, ''));
+console.log(`Read-only egress measurement · ${new Date().toISOString()} · chunk downloads/day = ${DOWNLOADS}${ONLY ? ` · only ${ONLY}*` : ''}\n`);
+const results = [];
+for (const c of CALLS.filter((x) => x.name.startsWith(ONLY))) {
+  const plain = await measure(c.fn, 'identity');
+  const gz = await measure(c.fn, 'gzip');
+  const error = [plain.error && `[identity] ${plain.error}`, gz.error && `[gzip] ${gz.error}`].filter(Boolean).join(' ; ') || null;
+  results.push({ name: c.name, kind: c.kind, perDay: c.perDay, note: c.note ?? null, rows: plain.rows, reqs: plain.reqs,
+    plain: plain.bytes, gzip: gz.bytes, msPlain: plain.ms, msGzip: gz.ms, error });
+  process.stderr.write(`  ${c.name} ${error ? 'ERROR' : 'ok'}\n`);
+}
+
+const P = project(results);
+const pad = (s, n, left = false) => (left ? String(s).padEnd(n) : String(s).padStart(n));
+console.log(`${pad('call', 30, true)}${pad('rows', 9)}${pad('reqs', 6)}${pad('plain', 12)}${pad('gzip', 12)}${pad('ms', 8)}`
+  + `${pad('/day', 7)}${pad('plain/day', 12)}${pad('gzip/day', 12)}`);
+for (const r of P.rows) {
+  if (r.error) console.log(`${pad(r.name, 30, true)}  ERROR ${r.error}  (partial: ${fmtBytes(r.plain)} plain, ${r.reqs} req)`);
+  const day = r.kind === 'cron';
+  console.log(`${pad(r.name, 30, true)}${pad(r.rows, 9)}${pad(r.reqs, 6)}${pad(fmtBytes(r.plain), 12)}${pad(fmtBytes(r.gzip), 12)}`
+    + `${pad(r.msPlain, 8)}${pad(day ? r.perDay : 'view', 7)}${pad(day ? fmtBytes(r.plainDay) : '-', 12)}${pad(day ? fmtBytes(r.gzipDay) : '-', 12)}`
+    + `${r.note ? `   (${r.note})` : ''}`);
+}
+const lb = (x) => (x ? '  [LOWER BOUND: a call errored]' : '');
+console.log(`\nCRONS per day: plain ${toMiB(P.cron.plain).toFixed(1)} MiB = ${toGiB(P.cron.plain).toFixed(3)} GiB · `
+  + `gzip ${toMiB(P.cron.gzip).toFixed(1)} MiB = ${toGiB(P.cron.gzip).toFixed(3)} GiB${lb(P.cron.lowerBound)}`);
+for (const [g, v] of P.pages) console.log(`PAGE ${g} per view: plain ${fmtBytes(v.plain)} · gzip ${fmtBytes(v.gzip)}${lb(v.lowerBound)}`);
+
+if (JSON_OUT) {
+  writeFileSync(JSON_OUT, `${JSON.stringify({ target: banner.replace(/ · links → .*/, ''), at: new Date().toISOString(),
+    downloadsPerDay: DOWNLOADS, only: ONLY || null, results: P.rows, cron: P.cron,
+    pages: Object.fromEntries(P.pages), lowerBound: P.lowerBound }, null, 2)}\n`);
+  console.log(`wrote ${JSON_OUT}`);
+}
+process.exit(P.lowerBound ? 1 : 0);
