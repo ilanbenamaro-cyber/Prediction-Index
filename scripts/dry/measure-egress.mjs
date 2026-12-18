@@ -25,7 +25,7 @@ import { readOpportunitiesData, checkCacheEntrySize } from '../../lib/opportunit
 
 // lib/calibration-store.mjs readAggregates, lib/record-display-store.mjs readRecordCounts and the home page's
 // opened_counts / calibration_bins_summary (lib/opportunities-list-read.mjs, 0027) — all `language sql stable`
-const ALLOWED_RPC = ['calibration_aggregates', 'record_counts', 'opened_counts', 'calibration_bins_summary'];
+const ALLOWED_RPC = ['calibration_aggregates', 'calibration_counts', 'record_counts', 'opened_counts', 'calibration_bins_summary'];
 
 const { rest, url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
 const opt = (k, d) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : d; };
