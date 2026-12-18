@@ -149,6 +149,24 @@ export function buildDerived({ markets, rawInputs = null, anomalies = null, conf
 }
 
 /**
+ * Builder guard for a GENERIC survival ladder (1.17.0): strictly increasing parsed thresholds and a non-negative
+ * implied mean, else a typed 422 UNSUPPORTED_SHAPE (no write). A ladder that fails this is not a P(>X) curve
+ * (a unit was dropped, or the legs repeat one level); grading it would serve a plausible-but-wrong number.
+ * Called by the compute survival paths only (not the frozen SpaceX replay or the bucket shape).
+ */
+export function assertSurvivalLadder(record, id = null) {
+  const d = record?.snapshot?.derived ?? {};
+  const t = (d.markets ?? []).map((m) => m.threshold);
+  const increasing = t.every((x, i) => Number.isFinite(x) && (i === 0 || x > t[i - 1]));
+  const meanOk = d.implied_mean == null || d.implied_mean >= 0;
+  if (increasing && meanOk) return record;
+  const why = !increasing ? 'its parsed thresholds are not strictly increasing' : 'its implied mean is negative';
+  const e = new Error(`UNSUPPORTED_SHAPE: "${id ?? record?.asset?.id ?? 'market'}" can't be priced as a threshold ladder: ${why} — shown as unsupported rather than shown wrong`);
+  e.code = 422;
+  throw e;
+}
+
+/**
  * Build the full canonical record from a core/fetch.js live result.
  *   live: { fetched_at, endpoints, raw_inputs, raw_sha256, markets }
  *   anomalies: { stale, closedCount, liquidityDrop } (from orchestration)

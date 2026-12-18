@@ -77,6 +77,11 @@ export function defaultConfigForLadder(thresholds, meta = {}) {
 
   const prefix = meta.unit_prefix ?? '$';
   const suffix = meta.unit_suffix ?? '';
+  // 1.17.0: a quantity that cannot be negative (meta.nonnegative: a dollar ladder) keeps its below-lowest tail
+  // point inside [0, lowest]: when the gap-scaled offsets would reach below zero, the tail point is the midpoint
+  // of [0, lowest] and the sensitivity grid spans its quarter points. Otherwise unchanged.
+  const lowest = sorted.length ? sorted[0] : 0;
+  const clampBelow = meta.nonnegative === true && Number.isFinite(lowest) && lowest > 0 && 1.0 * gap > lowest;
 
   return {
     id: meta.id ?? meta.event_slug ?? 'market',
@@ -87,9 +92,9 @@ export function defaultConfigForLadder(thresholds, meta = {}) {
     event_slug: meta.event_slug ?? null,
     threshold: { parse_pattern: meta.parse_pattern ?? '\\$(\\d+\\.?\\d*)', unit_prefix: prefix, unit_suffix: suffix },
     mean: {
-      below_offset: 0.75 * gap,
+      below_offset: clampBelow ? 0.5 * lowest : 0.75 * gap,
       above_offset: 2.0 * gap,
-      grid_below: [0.5 * gap, 0.75 * gap, 1.0 * gap],
+      grid_below: clampBelow ? [0.25 * lowest, 0.5 * lowest, 0.75 * lowest] : [0.5 * gap, 0.75 * gap, 1.0 * gap],
       grid_above: [1.5 * gap, 2.0 * gap, 3.0 * gap],
     },
     // No absolute-dollar anchor for an unknown market: scale the thin-book floor

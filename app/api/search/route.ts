@@ -3,7 +3,7 @@
 // fragility, keeps the gamma URL/response shape out of the client, and normalizes the
 // heavy event payload down to the few fields the overlay needs. Read-only, public data,
 // no secrets, no auth — but it IS behind the app's middleware like every other route.
-import { marketShapeFromMarkets } from '@/core/fetch.js';
+import { marketShapeFromEvent } from '@/core/fetch.js';
 import { internalErrorBody } from '@/lib/safe-error.mjs';
 
 export const runtime = 'nodejs';
@@ -20,10 +20,10 @@ interface GammaEvent {
   closed?: boolean;
   active?: boolean;
   volume?: number;
-  markets?: Array<{ question?: string }>;
+  markets?: Array<Record<string, unknown> & { question?: string }>;
   tags?: GammaTag[];
 }
-export type MarketType = 'binary' | 'survival' | 'bucket_pmf' | 'directional_touch' | 'categorical' | 'unsupported';
+export type MarketType = 'binary' | 'survival' | 'bucket_pmf' | 'directional_touch' | 'categorical' | 'deadline_cdf' | 'unsupported';
 export interface SearchResult {
   slug: string;
   title: string;
@@ -34,12 +34,14 @@ export interface SearchResult {
   category: string | null; // first forceShow tag label (e.g. "Bitcoin")
 }
 
-/** Fine market shape from the search payload's markets[], or null if unclassifiable.
- *  Reuses the SAME classifier the compute pipeline routes on — no drift. */
-function classify(markets: Array<{ question?: string }> | undefined): MarketType | null {
-  if (!Array.isArray(markets) || markets.length === 0) return null;
+/** Fine market shape of a search result, or null if unclassifiable. Uses the SAME router compute uses
+ *  (marketShapeFromEvent: the D37 ladder proof first, then the text-only shapes) on the full event the search
+ *  payload carries (closed legs, rules and creation times included) — so the badge matches the page. A fresh
+ *  proof, never the stored sticky one: a badge, not a record. */
+function classify(e: GammaEvent): MarketType | null {
+  if (!Array.isArray(e?.markets) || e.markets.length === 0) return null;
   try {
-    return marketShapeFromMarkets(markets) as MarketType;
+    return marketShapeFromEvent(e, null, Date.now()).shape as MarketType;
   } catch {
     return null; // a leg with no parseable question etc. — don't guess
   }
@@ -79,7 +81,7 @@ export async function GET(req: Request): Promise<Response> {
       closed: !!e.closed,
       active: !!e.active,
       volume: typeof e.volume === 'number' ? e.volume : null,
-      type: classify(e.markets),
+      type: classify(e),
       category: category(e.tags),
     }))
     .filter((r) => r.slug && r.title && (includeClosed || !r.closed))

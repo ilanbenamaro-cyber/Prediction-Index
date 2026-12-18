@@ -154,7 +154,9 @@ test('NEGATIVE: bare "hit $X by <date>" multi-deadline stays out of touch (STRC,
     'Will STRC hit $100 by September 30?',
     'Will STRC hit $100 by December 31?',
   ]);
-  assert.equal(ladderShapeFromMarkets(m), 'survival'); // still mis-shaped — parked deadline-ladder gap, NOT fixed by verbs
+  // 1.17.0: legs that differ only by date are a time ladder, not a $ curve → categorical (shown raw) unless the
+  // D37 proof routes it to deadline_cdf first (marketShapeFromEvent). Still NOT touch — no verb was added.
+  assert.equal(ladderShapeFromMarkets(m), 'categorical');
 });
 
 test('NEGATIVE: "between" buckets stay bucket_pmf beside reach-free legs', () => {
@@ -175,7 +177,7 @@ test('NEGATIVE: "between" buckets stay bucket_pmf beside reach-free legs', () =>
 // distinct invariant of that conjunction. If your classifier change breaks one of
 // these, the change is wrong, not the test.
 
-test('WIDENING-CONTROL: all-boundary survival ladder ("$X or above"/"less than $X") stays survival', () => {
+test('WIDENING-CONTROL: all-boundary ladder ("$X or above"/"less than $X") never becomes bucket_pmf', () => {
   // LOAD-BEARING (INC 4, operator mandate): parseBucketLeg's single-bound fallback
   // parses EVERY '$X or above' leg ("hit $104" → {lo:104,hi:∞}), so a parse-only
   // quorum would route every survival ladder to bucket_pmf. This test permanently
@@ -188,7 +190,12 @@ test('WIDENING-CONTROL: all-boundary survival ladder ("$X or above"/"less than $
     'Will MSTR close at $120 or above on August 7?',
     'Will MSTR close at less than $90 on August 7?',
   ]);
-  assert.equal(ladderShapeFromMarkets(m), 'survival');
+  // The invariant here is "never bucket_pmf". 1.17.0: the legs don't share one template ("or above" vs
+  // "less than"), so the board is not a P(>X) curve either → unsupported (was survival).
+  assert.notEqual(ladderShapeFromMarkets(m), 'bucket_pmf');
+  assert.equal(ladderShapeFromMarkets(m), 'unsupported');
+  // the all-"or above" half of the same board IS a survival ladder
+  assert.equal(ladderShapeFromMarkets(q(['Will MSTR close at $104 or above on August 7?', 'Will MSTR close at $120 or above on August 7?'])), 'survival');
 });
 
 test('NEGATIVE: one stray "between" leg among categorical legs does not flip the board to bucket_pmf', () => {
@@ -224,19 +231,20 @@ test('real-board control: ≥2 parseable "between" legs classify bucket_pmf ($ a
   assert.equal(ladderShapeFromMarkets(percent), 'bucket_pmf');
 });
 
-test('ACCEPTED EDGE: a 1-between minimal bucket board falls below quorum → survival (characterization)', () => {
+test('ACCEPTED EDGE: a 1-between minimal bucket board falls below quorum → unsupported (characterization)', () => {
   // ACCEPTED TRADE-OFF (INC 4): a 1-between minimal bucket board fails the ≥2 quorum
   // and falls to the honest 5.5 chain — unobserved in the wild (census: every real
   // bucket board carries ≥5 between legs); the [shape-tripwire] monotonicity warn is
   // the instrument if one ever appears. Revisiting means re-deriving the quorum, not
-  // deleting this test. All three legs carry a $ threshold, so the 5.5 chain lands
-  // 'survival' (NOT bucket_pmf) — deliberate documentation, not a bug.
+  // deleting this test. All three legs carry a $ threshold, so the 5.5 chain used to land
+  // 'survival'; 1.17.0's survival test (one $ token per leg, one template) rejects it → 'unsupported'
+  // (still NOT bucket_pmf) — deliberate documentation, not a bug.
   const m = q([
     'Will the price of Bitcoin be between $62,000 and $64,000 on June 24?',
     'Will the price of Bitcoin be less than $56,000 on June 24?',
     'Will the price of Bitcoin be greater than $74,000 on June 24?',
   ]);
-  assert.equal(ladderShapeFromMarkets(m), 'survival');
+  assert.equal(ladderShapeFromMarkets(m), 'unsupported');
 });
 
 test('parseTouchLeg: verb sides — reach→HIGH, dip to→LOW; marker keeps precedence; unsideable→null', () => {

@@ -9,21 +9,9 @@ import { parseByDeadline } from '../categorical.js';
 import { parseBucketLeg } from '../bucket.js';
 import { parseClobTokenIds, ladderShapeFromMarkets } from '../fetch.js';
 
-const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
-const MASKS = [
-  /\$\s?\d[\d,]*(?:\.\d+)?\s?[kmbt]?\b/g,                                   // money
-  /-?\d+(?:\.\d+)?\s*%/g,                                                    // percent
-  new RegExp(`\\b${MONTH}\\.?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d))?(?:,?\\s*\\d{4})?\\b`, 'g'), // month [day] [year]
-  /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,                                     // numeric dates
-  /\bq[1-4](?:\s*,?\s*\d{4})?\b/g,                                           // quarters
-  /\b\d{4}\b/g,                                                              // bare years
-];
-
-function maskText(s) {
-  let t = String(s ?? '').toLowerCase();
-  for (const re of MASKS) t = t.replace(re, '§');
-  return t.replace(/§(?:\s*§)+/g, '§').replace(/\s+/g, ' ').trim();
-}
+// Question/description masks live in core/text/templates.js (shared with the compute router); re-exported here.
+export { dateMask, thresholdTemplate } from '../text/templates.js';
+import { MASKS, maskText, dateMask, thresholdTemplate } from '../text/templates.js';
 
 const rs = (m) => String(m?.resolutionSource ?? '').trim();
 
@@ -66,17 +54,7 @@ function isYesNo(m, tokens) {
 
 const NEGATION_RE = /\b(not|never|fail|fails|failed|no|nothing|neither|nor|cannot|can't|won't|doesn't|isn't|aren't|wasn't|without)\b|n't\b/i;
 const hasNegation = (rows) => rows.some((r) => NEGATION_RE.test(String(r.m.question ?? '')));
-const norm = (t) => t.replace(/§(?:\s*§)+/g, '§').replace(/\s+/g, ' ').trim();
-/** DEADLINE template: mask ONLY date-like tokens; money/percent must match exactly across legs. */
-const dateMask = (q) => norm(MASKS.slice(2).reduce((t, re) => t.replace(re, '§'), String(q ?? '').toLowerCase()));
 const sameDeadlineTemplate = (rows) => rows.every((r) => dateMask(r.m.question) === dateMask(rows[0].m.question));
-/** THRESHOLD template: exactly ONE $<number> token per leg, masked; everything else must match exactly. */
-function thresholdTemplate(q) {
-  const t = String(q ?? '').toLowerCase();
-  const re = new RegExp(MASKS[0].source, 'g');
-  if ((t.match(re) ?? []).length !== 1) return null;
-  return norm(t.replace(re, '§'));
-}
 const sameThresholdTemplate = (rows) => {
   const t = rows.map((r) => thresholdTemplate(r.m.question));
   return t[0] != null && t.every((x) => x === t[0]);
@@ -333,6 +311,15 @@ function wordedDirection(q) {
   return a === b ? null : (a ? 'above' : 'below');
 }
 
+// The edge classifier keeps the PRE-1.17.0 router verdict: every leg $-worded and not touch / bucket. The compute
+// router's stricter survival test (distinct thresholds, one template, no conjunction) is not an edge rule; this
+// classifier runs its own template / direction / distinct-key checks below.
+const DOLLAR_RE = /\$(\d+\.?\d*)/;
+function allDollarLadder(markets) {
+  const shape = ladderShapeFromMarkets(markets);
+  return shape !== 'directional_touch' && shape !== 'bucket_pmf' && markets.every((m) => DOLLAR_RE.test(m?.question ?? ''));
+}
+
 function tryThreshold(rows) {
   const qs = rows.map((r) => String(r.m.question ?? ''));
   if (hasNegation(rows) || !sameThresholdTemplate(rows)) return null;
@@ -343,7 +330,7 @@ function tryThreshold(rows) {
   if (ends.some((t) => !Number.isFinite(t)) || ends.some((t) => t !== ends[0])) return null;
   // Touch boards (P(touch), not P(>X)) are out of phase 1: a dip-to ladder runs the OPPOSITE way.
   if (qs.some((q) => TOUCH_WORD_RE.test(q))) return null;
-  if (ladderShapeFromMarkets(rows.map((r) => r.m)) !== 'survival') return null;
+  if (!allDollarLadder(rows.map((r) => r.m))) return null;
   const dirs = qs.map(wordedDirection);
   if (dirs.some((d) => d == null || d !== dirs[0])) return null;
   const parsed = rows.map((r) => singleBound(r.m.question));
@@ -374,7 +361,7 @@ export function classifyEventStructure(event) {
     // as 'survival' and are dropped here.
     // defence in depth: touch / survival-shaped boards are never an exclusive partition
     const shape = ladderShapeFromMarkets(real.map((r) => r.m));
-    if (shape === 'directional_touch' || shape === 'survival') return null;
+    if (shape === 'directional_touch' || allDollarLadder(real.map((r) => r.m))) return null;
     picked = { family: 'exclusive', rows: real.map((r, i) => ({ ...r, key: i })) };
   }
   if (!picked) return null;

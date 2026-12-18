@@ -1,6 +1,6 @@
 # Methodology
 
-**Version 1.16.0** (see `core/methodology.json` — the version of record, with full changelog) · source: Polymarket (public market data only)
+**Version 1.17.0** (see `core/methodology.json` — the version of record, with full changelog) · source: Polymarket (public market data only)
 
 ## Two tiers (the firewall)
 - **Tier 1 — market signal** (`derived` + `derived.market.analytics`): pure transforms of observed
@@ -166,6 +166,13 @@ The canonical record conforms to [`core/schema/record.schema.json`](core/schema/
 secondary-market (Forge, Caplight, EquityZen) data.
 
 ## Changelog
+- **1.17.0** (2026-12-18) — Survival router and absolute-dollar ladders. A board is a survival
+  curve only if every leg has one `$` token, the legs share one template once it is masked, the
+  thresholds are distinct and no leg joins two conditions. Date-only ladders go to the timing view
+  when proven, else to a raw categorical; other all-`$` boards are unsupported (typed 422).
+  Unpinned ladders read `$1B`/`$500M` as absolute dollars (SpaceX keeps its pinned parser). A
+  dollar ladder's below-lowest tail point stays at or above $0. A ladder with repeated thresholds
+  or a negative mean is refused. No schema change.
 - **1.16.0** (2026-12-18) — Freshness text per producing pipeline, **no formula change**. Hosted
   records' `expected_cadence` and `policy` now name the real hosted cron (02:00 and 18:00 UTC; 16h
   max gap + 1h jitter = 17h) instead of the retired v1 Actions cron. The v1 SpaceX record keeps its

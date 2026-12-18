@@ -1,5 +1,5 @@
 {
-  "version": "1.16.0",
+  "version": "1.17.0",
   "asset": "spacex-ipo-market-cap",
   "summary": "Derived valuation metrics from Polymarket 'closing market cap above $X' YES prices. Each 'above $X' market is a separate order book, so raw midpoints are arbitrage-adjusted (volume-weighted isotonic regression) into a monotone CDF before any metric is computed. Raw values are preserved alongside the adjusted ones. Two output tiers are kept strictly separate: TIER 1 (derived.market) are pure market transforms with no assumptions; TIER 2 (derived.scenarios) require external inputs and each carries a sourced, dated, ranged assumption (see assumptions.json). A scenario with no usable assumption renders 'input_required', never a fabricated number.",
   "metrics": {
@@ -180,6 +180,11 @@
     }
   },
   "changelog": [
+    {
+      "version": "1.17.0",
+      "date": "2026-12-18",
+      "change": "SURVIVAL ROUTER + ABSOLUTE-DOLLAR LADDERS. (1) An all-$ board routes 'survival' only when it is a P(>X) curve: every leg has exactly one $ token, the legs share one question template once that token is masked, the parsed absolute-dollar thresholds are strictly distinct, and no leg joins two conditions with and/or ('at or above/below' and 'or more/less/higher/lower/above/below/greater' are comparators, not conjunctions). A board whose legs differ only by date goes to deadline_cdf when the D37 proof holds, else to categorical shown raw (never de-vigged: an in-band sum is downgraded to the 'ambiguous' raw verdict). Anything else (repeated thresholds, conjunctions, range legs, mixed above/below wording) is 'unsupported' (typed 422, no write). Live router pass 2026-12-18 over 14,722 open events: 35 boards left survival (31 -> unsupported, 4 -> categorical), no other route changed. (2) Generic (unpinned) ladders parse thresholds with parseMoney (K/M/B/T suffixes, commas) and store them as mantissas in the ladder's own unit, as the bucket shape does ('$1B' was read as 1 next to '$500M' as 500). The pinned SpaceX config keeps its mantissa pattern. (3) A generic dollar ladder's below-lowest tail point stays inside [0, lowest]: when the gap-scaled offset would cross zero, the tail point is lowest/2 and the sensitivity grid spans lowest x [0.25, 0.5, 0.75]; unchanged otherwise. (4) Builder guard: a generic survival record with non-increasing thresholds or a negative implied mean is refused with a typed 422 instead of being graded. The edge classifier keeps its pre-1.17.0 verdicts (deadline allow-list and proofs identical on the same input). raw_inputs shape and hash recipe unchanged (generic ladders' threshold values change with the parser); no schema change; SpaceX parity 4/4 byte-identical."
+    },
     {
       "version": "1.16.0",
       "date": "2026-12-18",
