@@ -10,7 +10,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { wilson, wilsonDeff, bandOf } from '../core/calibration/stats.js';
 import {
-  aggregateSamplesV2, buildBinsV2, buildBins, aggregateSamples, statusPlan, binFlips, planOfStoredBins, binsVersionOfV2, liveBinsOf, inTailsV2,
+  aggregateSamplesV2,
+  buildBinsV2,
+  buildBins,
+  aggregateSamples,
+  statusPlan,
+  binFlips,
+  planOfStoredBins,
+  binsVersionOfV2,
+  liveBinsOf,
+  inTailsV2,
 } from '../core/calibration/bins.js';
 import { CONFIG, CONFIG_V1, ownerKnobs, ratingConfigOf, ratingKnobsOf, isV2Knobs } from '../core/calibration/category.js';
 import { detectCalibration, nearBinMean, walkSide } from '../core/calibration/signal.js';
@@ -28,7 +37,8 @@ const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} !~ ${
 // ── a faithful port of calibration_aggregates_v2 (0032) — kept independent of aggregateSamplesV2 on purpose ──────
 // Each step mirrors one SQL clause: WHERE tails; width_bucket; per_split GROUP BY (+anchor date); merged GROUP BY
 // without split; UNION ALL; final GROUP BY with count(*) and the squared sums.
-function widthBucket(op, thresholds) { // Postgres: number of thresholds <= op (0 below the first)
+function widthBucket(op, thresholds) {
+  // Postgres: number of thresholds <= op (0 below the first)
   let i = 0;
   while (i < thresholds.length && thresholds[i] <= op) i++;
   return i;
@@ -36,30 +46,75 @@ function widthBucket(op, thresholds) { // Postgres: number of thresholds <= op (
 const roundHalfAwayFromZero = (x) => Math.sign(x) * Math.round(Math.abs(x)); // numeric round(); prices are >= 0
 function sqlPort(rows, pBands) {
   const nb = pBands.length;
-  const s = rows.filter((x) => x.price > 0.002 && x.price < 0.998).map((x) => ({
-    cat: x.category, hz: x.horizon, sp: x.split, ad: x.anchor_date, yes: x.outcome,
-    micros: roundHalfAwayFromZero(x.price * 1000000), bd: Math.min(widthBucket(x.price, pBands), nb - 1) - 1,
-  }));
+  const s = rows
+    .filter((x) => x.price > 0.002 && x.price < 0.998)
+    .map((x) => ({
+      cat: x.category,
+      hz: x.horizon,
+      sp: x.split,
+      ad: x.anchor_date,
+      yes: x.outcome,
+      micros: roundHalfAwayFromZero(x.price * 1000000),
+      bd: Math.min(widthBucket(x.price, pBands), nb - 1) - 1,
+    }));
   const groupBy = (list, keyOf, init, add) => {
     const m = new Map();
-    for (const r of list) { const k = keyOf(r); if (!m.has(k)) m.set(k, init(r)); add(m.get(k), r); }
+    for (const r of list) {
+      const k = keyOf(r);
+      if (!m.has(k)) m.set(k, init(r));
+      add(m.get(k), r);
+    }
     return [...m.values()];
   };
-  const perSplit = groupBy(s, (r) => [r.cat, r.bd, r.hz, r.sp, r.ad].join('\u0000'),
+  const perSplit = groupBy(
+    s,
+    (r) => [r.cat, r.bd, r.hz, r.sp, r.ad].join('\u0000'),
     (r) => ({ cat: r.cat, bd: r.bd, hz: r.hz, sp: r.sp, ad: r.ad, m: 0, kk: 0, spm: 0 }),
-    (a, r) => { a.m += 1; a.kk += r.yes; a.spm += r.micros; });
-  const merged = groupBy(perSplit, (p) => [p.cat, p.bd, p.hz, p.ad].join('\u0000'),
+    (a, r) => {
+      a.m += 1;
+      a.kk += r.yes;
+      a.spm += r.micros;
+    },
+  );
+  const merged = groupBy(
+    perSplit,
+    (p) => [p.cat, p.bd, p.hz, p.ad].join('\u0000'),
     (p) => ({ cat: p.cat, bd: p.bd, hz: p.hz, sp: 'all', ad: p.ad, m: 0, kk: 0, spm: 0 }),
-    (a, p) => { a.m += p.m; a.kk += p.kk; a.spm += p.spm; });
+    (a, p) => {
+      a.m += p.m;
+      a.kk += p.kk;
+      a.spm += p.spm;
+    },
+  );
   const u = [...perSplit, ...merged];
-  return groupBy(u, (r) => [r.cat, r.bd, r.hz, r.sp].join('\u0000'),
+  return groupBy(
+    u,
+    (r) => [r.cat, r.bd, r.hz, r.sp].join('\u0000'),
     (r) => ({ category: r.cat, band: r.bd, horizon: r.hz, split: r.sp, n: 0, k: 0, sum_price_micros: 0, clusters: 0, sum_m2: 0, sum_k2: 0, sum_mk: 0 }),
-    (a, r) => { a.n += r.m; a.k += r.kk; a.sum_price_micros += r.spm; a.clusters += 1; a.sum_m2 += r.m * r.m; a.sum_k2 += r.kk * r.kk; a.sum_mk += r.m * r.kk; });
+    (a, r) => {
+      a.n += r.m;
+      a.k += r.kk;
+      a.sum_price_micros += r.spm;
+      a.clusters += 1;
+      a.sum_m2 += r.m * r.m;
+      a.sum_k2 += r.kk * r.kk;
+      a.sum_mk += r.m * r.kk;
+    },
+  );
 }
 // the store's row mapping (lib/calibration-store.mjs readAggregatesV2), applied to the port's SQL-shaped rows
 const fromSql = (r) => ({
-  category: r.category, band: Number(r.band), horizon: r.horizon, split: r.split, n: Number(r.n), k: Number(r.k),
-  sumPriceMicros: Number(r.sum_price_micros), clusters: Number(r.clusters), sumM2: Number(r.sum_m2), sumK2: Number(r.sum_k2), sumMK: Number(r.sum_mk),
+  category: r.category,
+  band: Number(r.band),
+  horizon: r.horizon,
+  split: r.split,
+  n: Number(r.n),
+  k: Number(r.k),
+  sumPriceMicros: Number(r.sum_price_micros),
+  clusters: Number(r.clusters),
+  sumM2: Number(r.sum_m2),
+  sumK2: Number(r.sum_k2),
+  sumMK: Number(r.sum_mk),
 });
 const byKey = (rows) => Object.fromEntries(rows.map((r) => [`${r.category}|${r.band}|${r.horizon}|${r.split}`, r]));
 // a calibration_samples row (snake) and its sampleFromRow shape (camel)
@@ -68,18 +123,27 @@ const camel = (r) => ({ category: r.category, horizon: r.horizon, split: r.split
 
 const EDGE_ROWS = [
   // tails: exactly at the literals excluded, just inside kept, 0 and 1 excluded
-  row('crypto', 'H2', 'train', 0.002, 0, '2024-05-01'), row('crypto', 'H2', 'train', 0.0021, 0, '2024-05-01'),
-  row('crypto', 'H2', 'test', 0.998, 1, '2025-08-01'), row('crypto', 'H2', 'test', 0.9979, 1, '2025-08-01'),
-  row('crypto', 'H2', 'test', 0, 0, '2025-08-01'), row('crypto', 'H2', 'test', 1, 1, '2025-08-01'),
+  row('crypto', 'H2', 'train', 0.002, 0, '2024-05-01'),
+  row('crypto', 'H2', 'train', 0.0021, 0, '2024-05-01'),
+  row('crypto', 'H2', 'test', 0.998, 1, '2025-08-01'),
+  row('crypto', 'H2', 'test', 0.9979, 1, '2025-08-01'),
+  row('crypto', 'H2', 'test', 0, 0, '2025-08-01'),
+  row('crypto', 'H2', 'test', 1, 1, '2025-08-01'),
   // band edges (lower bound inclusive)
-  row('sports', 'H1', 'train', 0.01, 0, '2024-01-02'), row('sports', 'H1', 'train', 0.03, 0, '2024-01-02'),
-  row('sports', 'H1', 'train', 0.05, 1, '2024-01-03'), row('sports', 'H1', 'train', 0.075, 0, '2024-01-03'),
-  row('sports', 'H1', 'test', 0.925, 1, '2025-09-09'), row('sports', 'H1', 'test', 0.0999999, 0, '2025-09-09'),
+  row('sports', 'H1', 'train', 0.01, 0, '2024-01-02'),
+  row('sports', 'H1', 'train', 0.03, 0, '2024-01-02'),
+  row('sports', 'H1', 'train', 0.05, 1, '2024-01-03'),
+  row('sports', 'H1', 'train', 0.075, 0, '2024-01-03'),
+  row('sports', 'H1', 'test', 0.925, 1, '2025-09-09'),
+  row('sports', 'H1', 'test', 0.0999999, 0, '2025-09-09'),
   // one anchor date on both sides of the split: two clusters per half, ONE in 'all'
-  row('politics', 'H3', 'train', 0.041, 1, '2025-06-20'), row('politics', 'H3', 'test', 0.042, 0, '2025-06-20'),
-  row('politics', 'H3', 'test', 0.043, 1, '2025-06-21'), row('politics', 'H3', 'train', 0.044, 0, '2025-06-19'),
+  row('politics', 'H3', 'train', 0.041, 1, '2025-06-20'),
+  row('politics', 'H3', 'test', 0.042, 0, '2025-06-20'),
+  row('politics', 'H3', 'test', 0.043, 1, '2025-06-21'),
+  row('politics', 'H3', 'train', 0.044, 0, '2025-06-19'),
   // half-micro rounding (numeric round is half away from zero; JS Math.round agrees for positive values)
-  row('other', 'H2', 'train', 0.4000005, 1, '2024-02-02'), row('other', 'H2', 'train', 0.1234565, 0, '2024-02-02'),
+  row('other', 'H2', 'train', 0.4000005, 1, '2024-02-02'),
+  row('other', 'H2', 'train', 0.1234565, 0, '2024-02-02'),
 ];
 
 test('v2 twin: aggregateSamplesV2 == the SQL port on edge rows (tails, band edges, split-spanning dates, rounding)', () => {
@@ -87,17 +151,46 @@ test('v2 twin: aggregateSamplesV2 == the SQL port on edge rows (tails, band edge
   const sql = byKey(sqlPort(EDGE_ROWS, CONFIG.bands).map(fromSql));
   assert.deepEqual(js, sql);
   // the politics band-3 (3–5¢) bin: 2+1+1 dates → 3 train/test clusters, the 06-20 date merges in 'all'
-  assert.deepEqual(js['politics|3|H3|train'], { category: 'politics', band: 3, horizon: 'H3', split: 'train', n: 2, k: 1, sumPriceMicros: 85000, clusters: 2, sumM2: 2, sumK2: 1, sumMK: 1 });
-  assert.deepEqual(js['politics|3|H3|all'], { category: 'politics', band: 3, horizon: 'H3', split: 'all', n: 4, k: 2, sumPriceMicros: 170000, clusters: 3, sumM2: 6, sumK2: 2, sumMK: 3 });
+  assert.deepEqual(js['politics|3|H3|train'], {
+    category: 'politics',
+    band: 3,
+    horizon: 'H3',
+    split: 'train',
+    n: 2,
+    k: 1,
+    sumPriceMicros: 85000,
+    clusters: 2,
+    sumM2: 2,
+    sumK2: 1,
+    sumMK: 1,
+  });
+  assert.deepEqual(js['politics|3|H3|all'], {
+    category: 'politics',
+    band: 3,
+    horizon: 'H3',
+    split: 'all',
+    n: 4,
+    k: 2,
+    sumPriceMicros: 170000,
+    clusters: 3,
+    sumM2: 6,
+    sumK2: 2,
+    sumMK: 3,
+  });
   // tails: only the two just-inside prices survive in crypto
   assert.equal(js['crypto|0|H2|all'].n, 1);
   assert.equal(js['crypto|19|H2|all'].n, 1);
-  assert.equal(Object.values(js).filter((a) => a.split === 'all').reduce((t, a) => t + a.n, 0), EDGE_ROWS.length - 4);
+  assert.equal(
+    Object.values(js)
+      .filter((a) => a.split === 'all')
+      .reduce((t, a) => t + a.n, 0),
+    EDGE_ROWS.length - 4,
+  );
 });
 
 test('v2 twin: equal on a seeded random fixture of 5,000 samples; train + test = all per bin', () => {
   let seed = 20261218;
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const cats = ['sports', 'crypto', 'politics', 'finance_econ', 'culture_tech', 'other'];
   const rows = [];
   for (let i = 0; i < 5000; i++) {
@@ -105,13 +198,23 @@ test('v2 twin: equal on a seeded random fixture of 5,000 samples; train + test =
     const price = tail ? (rnd() < 0.5 ? Math.round(rnd() * 2000) / 1e6 : 1 - Math.round(rnd() * 2000) / 1e6) : Math.round(rnd() * 1e6) / 1e6;
     const day = Math.floor(rnd() * 60);
     const date = new Date(Date.parse('2025-06-01') + day * 86_400_000).toISOString().slice(0, 10);
-    rows.push(row(cats[Math.floor(rnd() * cats.length)], ['H1', 'H2', 'H3'][Math.floor(rnd() * 3)], day < 30 ? 'train' : (rnd() < 0.2 ? 'train' : 'test'), price, rnd() < price ? 1 : 0, date));
+    rows.push(
+      row(
+        cats[Math.floor(rnd() * cats.length)],
+        ['H1', 'H2', 'H3'][Math.floor(rnd() * 3)],
+        day < 30 ? 'train' : rnd() < 0.2 ? 'train' : 'test',
+        price,
+        rnd() < price ? 1 : 0,
+        date,
+      ),
+    );
   }
   const js = aggregateSamplesV2(rows.map(camel));
   assert.deepEqual(byKey(js), byKey(sqlPort(rows, CONFIG.bands).map(fromSql)));
   const b = byKey(js);
   for (const a of js.filter((x) => x.split === 'all')) {
-    const t = b[`${a.category}|${a.band}|${a.horizon}|train`], s = b[`${a.category}|${a.band}|${a.horizon}|test`];
+    const t = b[`${a.category}|${a.band}|${a.horizon}|train`],
+      s = b[`${a.category}|${a.band}|${a.horizon}|test`];
     assert.equal((t?.n ?? 0) + (s?.n ?? 0), a.n);
     assert.equal((t?.k ?? 0) + (s?.k ?? 0), a.k);
     assert.ok(a.clusters <= (t?.clusters ?? 0) + (s?.clusters ?? 0));
@@ -127,8 +230,10 @@ test('the SQL carries the same tail literals and band rule as config.json', () =
   const up = readFileSync(new URL('../supabase/migrations/0032_calibration_v2.sql', import.meta.url), 'utf8');
   assert.match(up, new RegExp(`where x\\.price > ${CONFIG.tailExclusion.atOrBelow} and x\\.price < ${CONFIG.tailExclusion.atOrAbove}`));
   assert.match(up, /least\(width_bucket\(x\.price, p_bands\), nb - 1\) - 1 as bd/);
-  assert.equal(inTailsV2(0.002), true); assert.equal(inTailsV2(0.0021), false);
-  assert.equal(inTailsV2(0.998), true); assert.equal(inTailsV2(0.9979), false);
+  assert.equal(inTailsV2(0.002), true);
+  assert.equal(inTailsV2(0.0021), false);
+  assert.equal(inTailsV2(0.998), true);
+  assert.equal(inTailsV2(0.9979), false);
 });
 
 // ── clustered interval ──────────────────────────────────────────────────────────────────────────────────────
@@ -136,8 +241,10 @@ test('wilsonDeff against a hand-computed fixture (2 anchor dates: 4/5 and 1/5 YE
   // p = .5; Σk² = 17, Σmk = 25, Σm² = 50 → Σ(k − p·m)² = 4.5; V_cl = 2/1 · 4.5/100 = .09; V_srs = .25/10 = .025
   // deff = 3.6, n_eff = 2.7778; Wilson(.5, 2.7778) = [.119094, .880906] (hand / calculator)
   const w = wilsonDeff({ n: 10, k: 5, clusters: 2, sumM2: 50, sumK2: 17, sumMK: 25 });
-  near(w.deff, 3.6); near(w.nEff, 10 / 3.6);
-  near(w.lo, 0.11909428, 1e-7); near(w.hi, 0.88090572, 1e-7);
+  near(w.deff, 3.6);
+  near(w.nEff, 10 / 3.6);
+  near(w.lo, 0.11909428, 1e-7);
+  near(w.hi, 0.88090572, 1e-7);
   // the iid interval is much narrower: the design effect widens, never narrows
   const iid = wilson(5, 10);
   assert.ok(w.lo < iid.lo && w.hi > iid.hi);
@@ -150,7 +257,9 @@ test('wilsonDeff edge cases: deff floored at 1 (= iid Wilson), p = 0 / 1 snap, o
   assert.deepEqual([flat.lo, flat.hi], [wilson(6, 12).lo, wilson(6, 12).hi]);
   near(flat.lo, 0.25377817, 1e-7);
   const zero = wilsonDeff({ n: 50, k: 0, clusters: 5, sumM2: 500, sumK2: 0, sumMK: 0 });
-  assert.equal(zero.lo, 0); assert.equal(zero.deff, 1); near(zero.hi, wilson(0, 50).hi);
+  assert.equal(zero.lo, 0);
+  assert.equal(zero.deff, 1);
+  near(zero.hi, wilson(0, 50).hi);
   const all = wilsonDeff({ n: 50, k: 50, clusters: 5, sumM2: 500, sumK2: 500, sumMK: 500 });
   assert.equal(all.hi, 1);
   const one = wilsonDeff({ n: 40, k: 10, clusters: 1, sumM2: 1600, sumK2: 100, sumMK: 400 });
@@ -162,10 +271,11 @@ test('wilsonDeff edge cases: deff floored at 1 (= iid Wilson), p = 0 / 1 snap, o
 // one bin's train + test from per-date (m, k) lists, priced at `price`
 function binSamples({ category = 'sports', price, horizon = 'H2', train, test }) {
   const out = [];
-  const add = (split, dates, base) => dates.forEach(([m, k], i) => {
-    const d = new Date(Date.parse(base) + i * 86_400_000).toISOString().slice(0, 10);
-    for (let j = 0; j < m; j++) out.push({ category, horizon, split, price, outcome: j < k ? 1 : 0, anchorDate: d });
-  });
+  const add = (split, dates, base) =>
+    dates.forEach(([m, k], i) => {
+      const d = new Date(Date.parse(base) + i * 86_400_000).toISOString().slice(0, 10);
+      for (let j = 0; j < m; j++) out.push({ category, horizon, split, price, outcome: j < k ? 1 : 0, anchorDate: d });
+    });
   add('train', train, '2024-03-01');
   add('test', test, '2025-09-01');
   return out;
@@ -174,20 +284,39 @@ function binSamples({ category = 'sports', price, horizon = 'H2', train, test })
 test('the live gate uses the clustered halves: iid says live, clustering says unconfirmed', () => {
   // each half: 4 dates × 50 at 52¢ (band 10, 50–60¢), YES 50, 50, 10, 10 → p = .6; iid Wilson [.531, .665] excludes
   // the mean .52 ("over"), but Σ(k − .6·50)² = 1600 → deff 44.4, n_eff 4.5 → [.218, .890] includes it
-  const samples = binSamples({ price: 0.52, train: [[50, 50], [50, 50], [50, 10], [50, 10]], test: [[50, 50], [50, 50], [50, 10], [50, 10]] });
+  const samples = binSamples({
+    price: 0.52,
+    train: [
+      [50, 50],
+      [50, 50],
+      [50, 10],
+      [50, 10],
+    ],
+    test: [
+      [50, 50],
+      [50, 50],
+      [50, 10],
+      [50, 10],
+    ],
+  });
   const v2 = buildBinsV2(aggregateSamplesV2(samples)).bins.find((b) => b.key === 'sports|10|H2');
   assert.equal(v2.status, 'unconfirmed');
   near(v2.train.deff, 44.44444444, 1e-6);
-  near(v2.train.lo, 0.21831371, 1e-7); near(v2.train.hi, 0.88957926, 1e-7);
+  near(v2.train.lo, 0.21831371, 1e-7);
+  near(v2.train.hi, 0.88957926, 1e-7);
   // the same samples under v1 (iid): live — the difference is exactly the design effect
   const v1samples = samples.map((s) => ({ ...s, band: bandOf(s.price, CONFIG_V1) }));
   assert.equal(buildBins(aggregateSamples(v1samples)).bins.find((b) => b.key === 'sports|6|H2').status, 'live'); // v1 band 6 = 50–60¢
   // spread evenly over 40 dates instead (5 per date, 3 YES each): deff ≈ 1 → live, served interval = iid at n 400
   const even = binSamples({ price: 0.52, train: Array(40).fill([5, 3]), test: Array(40).fill([5, 3]) });
   const e = buildBinsV2(aggregateSamplesV2(even)).bins.find((b) => b.key === 'sports|10|H2');
-  assert.equal(e.status, 'live'); assert.equal(e.direction, 'over'); assert.equal(e.deff, 1);
+  assert.equal(e.status, 'live');
+  assert.equal(e.direction, 'over');
+  assert.equal(e.deff, 1);
   assert.deepEqual([e.lo, e.hi], [wilson(240, 400).lo, wilson(240, 400).hi]);
-  near(e.meanPrice, 0.52); assert.equal(e.bandLo, 0.5); assert.equal(e.bandHi, 0.6);
+  near(e.meanPrice, 0.52);
+  assert.equal(e.bandLo, 0.5);
+  assert.equal(e.bandHi, 0.6);
   assert.deepEqual(Object.keys(liveBinsOf(buildBinsV2(aggregateSamplesV2(even)).bins)), ['sports|10|H2']);
 });
 
@@ -196,33 +325,63 @@ test('buildBinsV2: 360 bins, v2 knobs hashed (methodologyVersion, bands, tails, 
   const a = buildBinsV2(aggs);
   assert.equal(a.bins.length, 360);
   assert.equal(buildBinsV2([...aggs].reverse()).version, a.version);
-  for (const [k, v] of [['methodologyVersion', '2.0.1'], ['maxGapBandFraction', 0.4], ['tailExclusion', { atOrBelow: 0.001, atOrAbove: 0.999 }]]) {
+  for (const [k, v] of [
+    ['methodologyVersion', '2.0.1'],
+    ['maxGapBandFraction', 0.4],
+    ['tailExclusion', { atOrBelow: 0.001, atOrAbove: 0.999 }],
+  ]) {
     assert.notEqual(buildBinsV2(aggs, { ...CONFIG, [k]: v }).version, a.version, k);
   }
   assert.equal(binsVersionOfV2(aggs, ownerKnobs(CONFIG), { mode: 'baseline', held: null }), a.version);
   assert.equal(ownerKnobs(CONFIG).methodologyVersion, '2.0.0');
   // v1 knobs hash exactly as before v2 (no new keys leak into the v1 record)
-  assert.deepEqual(Object.keys(ownerKnobs(CONFIG_V1)), ['startDate', 'splitDate', 'minN', 'historyMinVolume', 'z', 'horizons', 'bands', 'categories', 'maxGapFromBinMean']);
+  assert.deepEqual(Object.keys(ownerKnobs(CONFIG_V1)), [
+    'startDate',
+    'splitDate',
+    'minN',
+    'historyMinVolume',
+    'z',
+    'horizons',
+    'bands',
+    'categories',
+    'maxGapFromBinMean',
+  ]);
 });
 
 // ── 4.7¢: only the 3–5¢ band rates it ───────────────────────────────────────────────────────────────────────
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const END = new Date(NOW + 7 * 86_400_000).toISOString(); // H2
-const cand = { marketId: 'eth900', eventId: 'e', question: 'Will Ethereum dip to $900 in December?', endDate: END, category: 'crypto', volume: 50_000, outcomes: '["Yes", "No"]', yesToken: 'y', noToken: 'n', fee: 0 };
+const cand = {
+  marketId: 'eth900',
+  eventId: 'e',
+  question: 'Will Ethereum dip to $900 in December?',
+  endDate: END,
+  category: 'crypto',
+  volume: 50_000,
+  outcomes: '["Yes", "No"]',
+  yesToken: 'y',
+  noToken: 'n',
+  fee: 0,
+};
 const noBook = (levels) => new Map([['n', { asks: levels.map(([p, s]) => ({ price: String(p), size: String(s) })).reverse() }]]);
 const info = { feesEnabled: false };
 const zeroFee = () => 0;
 // a sub-cent band-0 bin (the v1 failure mode) AND a 3–5¢ band-3 bin, both 'under' (NO side)
 const B0 = { n: 900, k: 1, rate: 0.0011, lo: 0.0002, hi: 0.006, meanPrice: 0.005, direction: 'under' };
 const B3 = { n: 400, k: 4, rate: 0.01, lo: 0.004, hi: 0.025, meanPrice: 0.038, direction: 'under' };
-const detectV2 = (liveBins, levels) => detectCalibration(cand, noBook(levels), { liveBins, binsVersion: 'v2', now: NOW, feeFnOf: () => zeroFee, feeInfoOf: () => info }, CONFIG);
+const detectV2 = (liveBins, levels) =>
+  detectCalibration(cand, noBook(levels), { liveBins, binsVersion: 'v2', now: NOW, feeFnOf: () => zeroFee, feeInfoOf: () => info }, CONFIG);
 
 test('a 4.7¢ (implied YES) ask is rated only by the 3–5¢ band', () => {
-  assert.equal(bandOf(0.047), 3); assert.equal(bandLabel(3, CONFIG.bands), '3–5%');
+  assert.equal(bandOf(0.047), 3);
+  assert.equal(bandLabel(3, CONFIG.bands), '3–5%');
   const [s, ...rest] = detectV2({ 'crypto|0|H2': B0, 'crypto|3|H2': B3 }, [[0.953, 1000]]);
   assert.equal(rest.length, 0);
-  assert.equal(s.binKey, 'crypto|3|H2'); assert.equal(s.band, 3); assert.equal(s.bin.meanPrice, 0.038);
-  assert.equal(s.side, 'NO'); near(s.edgeAtBound, 1 - B3.hi - 0.953, 1e-6);
+  assert.equal(s.binKey, 'crypto|3|H2');
+  assert.equal(s.band, 3);
+  assert.equal(s.bin.meanPrice, 0.038);
+  assert.equal(s.side, 'NO');
+  near(s.edgeAtBound, 1 - B3.hi - 0.953, 1e-6);
   assert.deepEqual(validateSignal(s), { ok: true });
   // band 3 not live → NO signal; the sub-cent band-0 bin is never borrowed
   assert.deepEqual(detectV2({ 'crypto|0|H2': B0 }, [[0.953, 1000]]), []);
@@ -241,20 +400,40 @@ test('v2 price-gap guard = ½ band width: 3–5¢ band (half = 1¢) around its m
   assert.equal(nearBinMean(0.0874, { meanPrice: 0.075 }, CONFIG, 5), true);
   assert.equal(nearBinMean(0.0876, { meanPrice: 0.075 }, CONFIG, 5), false);
   // the walk stops at the first level past the gap (implied 4.85¢ is 1.05¢ from 3.8¢)
-  const w = walkSide({ ladder: [{ price: 0.953, size: 10 }, { price: 0.9515, size: 10 }], side: 'NO', band: 3, bin: B3, feeFn: zeroFee, cfg: CONFIG });
-  assert.deepEqual(w.levels.map((l) => l.price), [0.953]);
+  const w = walkSide({
+    ladder: [
+      { price: 0.953, size: 10 },
+      { price: 0.9515, size: 10 },
+    ],
+    side: 'NO',
+    band: 3,
+    bin: B3,
+    feeFn: zeroFee,
+    cfg: CONFIG,
+  });
+  assert.deepEqual(
+    w.levels.map((l) => l.price),
+    [0.953],
+  );
   // a v2 config without a valid band throws (the guard never silently vanishes)
   assert.throws(() => nearBinMean(0.047, B3, CONFIG), /band/);
   assert.throws(() => nearBinMean(0.047, B3, { ...CONFIG, maxGapBandFraction: -1 }, 3), /maxGapBandFraction/);
 });
 
 test('rating follows the bins: v1 knobs → 12 bands + 1¢; v2 knobs → 20 bands + ½ band; the prefilter and gate agree', () => {
-  const v1 = ratingConfigOf(null), v2 = ratingConfigOf(ownerKnobs(CONFIG));
-  assert.equal(v1.bands.length, 13); assert.equal(v1.maxGapFromBinMean, 0.01); assert.equal(v1.maxGapBandFraction, undefined);
-  assert.equal(v2.bands.length, 21); assert.equal(v2.maxGapBandFraction, 0.5); assert.equal(v2.maxGapFromBinMean, undefined);
+  const v1 = ratingConfigOf(null),
+    v2 = ratingConfigOf(ownerKnobs(CONFIG));
+  assert.equal(v1.bands.length, 13);
+  assert.equal(v1.maxGapFromBinMean, 0.01);
+  assert.equal(v1.maxGapBandFraction, undefined);
+  assert.equal(v2.bands.length, 21);
+  assert.equal(v2.maxGapBandFraction, 0.5);
+  assert.equal(v2.maxGapFromBinMean, undefined);
   assert.deepEqual(ratingKnobsOf(ownerKnobs(CONFIG)), { methodologyVersion: '2.0.0', bands: CONFIG.bands, maxGapBandFraction: 0.5 });
   assert.deepEqual(ratingConfigOf(ratingKnobsOf(ownerKnobs(CONFIG))).bands, CONFIG.bands);
-  assert.equal(isV2Knobs(ownerKnobs(CONFIG)), true); assert.equal(isV2Knobs(ownerKnobs(CONFIG_V1)), false); assert.equal(isV2Knobs(null), false);
+  assert.equal(isV2Knobs(ownerKnobs(CONFIG)), true);
+  assert.equal(isV2Knobs(ownerKnobs(CONFIG_V1)), false);
+  assert.equal(isV2Knobs(null), false);
   // prefilter: YES bid 4.7¢ is the NO side's implied YES → band 3 under v2
   const mkt = { id: 'm', question: 'Q', endDate: END, outcomes: '["Yes", "No"]', volumeNum: 50_000, clobTokenIds: ['y', 'n'], bestAsk: 0.06, bestBid: 0.047 };
   const opts = { now: NOW, feeFnOfMarket: () => zeroFee, feeIndexOf: () => 0 };
@@ -266,14 +445,19 @@ test('rating follows the bins: v1 knobs → 12 bands + 1¢; v2 knobs → 20 band
   assert.deepEqual(checkSignal(s, { binsOfVersion: binsV2, rowId: s.id }).failures, []);
   const asV1 = checkSignal(s, { binsOfVersion: { ...binsV2, config: ownerKnobs(CONFIG_V1) }, rowId: s.id }).failures;
   // (v1 band 3 is 20–30¢: an implied 4.7¢ level is outside it, so the replay under v1 bands finds no edge)
-  assert.ok(asV1.some((f) => /replay: no edge/.test(f)), asV1.join('\n'));
+  assert.ok(
+    asV1.some((f) => /replay: no edge/.test(f)),
+    asV1.join('\n'),
+  );
 });
 
 // ── monthly status review, flips, baseline ──────────────────────────────────────────────────────────────────
 const LIVE_EVEN = binSamples({ price: 0.52, train: Array(40).fill([5, 3]), test: Array(40).fill([5, 3]) }); // sports|10|H2 live
 const NOT_YET = binSamples({ price: 0.52, train: Array(40).fill([5, 3]), test: Array(30).fill([5, 3]) }); // test n 150 → collecting
 const KEY = 'sports|10|H2';
-const D1 = Date.parse('2027-01-01T03:30:00Z'), D2 = Date.parse('2027-01-02T03:30:00Z'), D15 = Date.parse('2026-12-15T03:30:00Z');
+const D1 = Date.parse('2027-01-01T03:30:00Z'),
+  D2 = Date.parse('2027-01-02T03:30:00Z'),
+  D15 = Date.parse('2026-12-15T03:30:00Z');
 const stored = (built, builtAt, config = ownerKnobs(CONFIG)) => ({ version: built.version, builtAt, config, bins: new Map(built.bins.map((b) => [b.key, b])) });
 
 test('statusPlan: baseline without a v2 prior (none, or a v1 row); review on the 1st (UTC); held otherwise', () => {
@@ -284,7 +468,8 @@ test('statusPlan: baseline without a v2 prior (none, or a v1 row); review on the
   assert.equal(statusPlan(prior, Date.parse('2027-01-01T23:59:59Z')).mode, 'review');
   assert.equal(statusPlan(prior, Date.parse('2026-12-31T23:59:59Z')).mode, 'held');
   const held = statusPlan(prior, D2);
-  assert.equal(held.mode, 'held'); assert.equal(held.held.get(KEY).status, 'collecting');
+  assert.equal(held.mode, 'held');
+  assert.equal(held.held.get(KEY).status, 'collecting');
   assert.throws(() => statusPlan(prior, NaN), /nowMs/);
 });
 
@@ -296,7 +481,10 @@ test('flips are logged only by the build on the 1st: held days carry the status 
   const heldPlan = statusPlan(prior, D2);
   const held = buildBinsV2(aggs, CONFIG, heldPlan);
   const hb = held.bins.find((b) => b.key === KEY);
-  assert.equal(hb.status, 'collecting'); assert.equal(hb.reviewStatus, 'live'); assert.equal(hb.statusBasis, 'held'); assert.equal(hb.rate, null);
+  assert.equal(hb.status, 'collecting');
+  assert.equal(hb.reviewStatus, 'live');
+  assert.equal(hb.statusBasis, 'held');
+  assert.equal(hb.rate, null);
   assert.deepEqual(binFlips(prior, held.bins, 'held'), []);
   assert.deepEqual(Object.keys(liveBinsOf(held.bins)), []);
   // Jan 1 (review): live, one flip with its reason
@@ -307,11 +495,14 @@ test('flips are logged only by the build on the 1st: held days carry the status 
   const livePrior = stored(review, '2027-01-01T03:30:00Z');
   const keep = buildBinsV2(aggregateSamplesV2(NOT_YET), CONFIG, statusPlan(livePrior, D2));
   const kb = keep.bins.find((b) => b.key === KEY);
-  assert.equal(kb.status, 'live'); assert.equal(kb.direction, 'over'); assert.ok(kb.rate > 0);
+  assert.equal(kb.status, 'live');
+  assert.equal(kb.direction, 'over');
+  assert.ok(kb.rate > 0);
   const demote = buildBinsV2(aggregateSamplesV2(NOT_YET), CONFIG, statusPlan(livePrior, Date.parse('2027-02-01T03:30:00Z')));
   assert.deepEqual(binFlips(livePrior, demote.bins, 'review'), [{ binKey: KEY, oldStatus: 'live', newStatus: 'collecting', reason: 'n_below_min' }]);
   // a status change that does not cross the live line is not a flip
-  const unconf = new Map(prior.bins); unconf.set(KEY, { ...prior.bins.get(KEY), status: 'unconfirmed' });
+  const unconf = new Map(prior.bins);
+  unconf.set(KEY, { ...prior.bins.get(KEY), status: 'unconfirmed' });
   assert.deepEqual(binFlips({ ...prior, bins: unconf }, buildBinsV2(aggregateSamplesV2(NOT_YET), CONFIG, { mode: 'review', held: null }).bins, 'review'), []);
   // held statuses are hashed: same data, different carried status → different version
   assert.notEqual(held.version, review.version);
@@ -344,7 +535,8 @@ test('gate: rebuild under the stored plan; status rule and flip rows checked aga
   const heldOk = stored(buildBinsV2(aggs, CONFIG, statusPlan(prior, D2)), '2027-01-02T03:30:00Z');
   assert.deepEqual(checkStatusPlan(heldOk, prior).failures, []);
   assert.deepEqual(checkBinsVersion({ latest: heldOk, aggs: [], aggsV2: aggs }).failures, []);
-  const tampered = new Map(heldOk.bins); tampered.set(KEY, { ...heldOk.bins.get(KEY), status: 'live' });
+  const tampered = new Map(heldOk.bins);
+  tampered.set(KEY, { ...heldOk.bins.get(KEY), status: 'live' });
   assert.match(checkStatusPlan({ ...heldOk, bins: tampered }, prior).failures.join(), /held bin sports\|10\|H2 is live/);
   assert.equal(checkFlips(heldOk, prior, []).failures.length, 0);
   // baseline while a same-methodology prior exists fails
@@ -362,12 +554,23 @@ function fakeStore({ v2 = aggregateSamplesV2(LIVE_EVEN), prior = null } = {}) {
   return {
     calls,
     store: {
-      readAggregates: async () => { calls.push(['readAggregates']); return aggregateSamples(LIVE_EVEN.map((s) => ({ ...s, band: bandOf(s.price, CONFIG_V1) }))); },
-      readAggregatesV2: async (bands) => { calls.push(['readAggregatesV2', bands.length]); return v2; },
+      readAggregates: async () => {
+        calls.push(['readAggregates']);
+        return aggregateSamples(LIVE_EVEN.map((s) => ({ ...s, band: bandOf(s.price, CONFIG_V1) })));
+      },
+      readAggregatesV2: async (bands) => {
+        calls.push(['readAggregatesV2', bands.length]);
+        return v2;
+      },
       readLatestBins: async () => prior,
       readCounts: async () => ({ samples: 480, marketsWithSamples: 480, source: 'rpc' }),
-      writeBinFlips: async (f, meta) => { calls.push(['writeBinFlips', f, meta]); return { written: f.length }; },
-      writeBins: async (b) => { calls.push(['writeBins', b]); },
+      writeBinFlips: async (f, meta) => {
+        calls.push(['writeBinFlips', f, meta]);
+        return { written: f.length };
+      },
+      writeBins: async (b) => {
+        calls.push(['writeBins', b]);
+      },
     },
   };
 }
@@ -376,8 +579,12 @@ test('rebuildAndWriteBins: baseline flips are written BEFORE the bins row, with 
   const { store, calls } = fakeStore();
   const logs = [];
   const r = await rebuildAndWriteBins(store, (...a) => logs.push(a.join(' ')), { nowMs: D15, watermark: 'w' });
-  assert.equal(r.binsMethod, 'v2'); assert.equal(r.statusMode, 'baseline');
-  assert.deepEqual(calls.map((c) => c[0]), ['readAggregatesV2', 'writeBinFlips', 'writeBins']);
+  assert.equal(r.binsMethod, 'v2');
+  assert.equal(r.statusMode, 'baseline');
+  assert.deepEqual(
+    calls.map((c) => c[0]),
+    ['readAggregatesV2', 'writeBinFlips', 'writeBins'],
+  );
   const [, flips, meta] = calls[1];
   assert.deepEqual(flips, [{ binKey: KEY, oldStatus: null, newStatus: 'live', reason: 'baseline' }]);
   const bins = calls[2][1];
@@ -391,11 +598,17 @@ test('rebuildAndWriteBins: a held day writes no flips; the 1st writes the review
   const prior = stored(buildBinsV2(aggregateSamplesV2(NOT_YET)), '2026-12-31T03:30:00Z');
   let f = fakeStore({ prior });
   await rebuildAndWriteBins(f.store, () => {}, { nowMs: D2, watermark: null });
-  assert.deepEqual(f.calls.map((c) => c[0]), ['readAggregatesV2', 'writeBins']);
+  assert.deepEqual(
+    f.calls.map((c) => c[0]),
+    ['readAggregatesV2', 'writeBins'],
+  );
   assert.equal(f.calls[1][1].bins.find((b) => b.key === KEY).status, 'collecting');
   f = fakeStore({ prior });
   await rebuildAndWriteBins(f.store, () => {}, { nowMs: D1, watermark: null });
-  assert.deepEqual(f.calls.map((c) => c[0]), ['readAggregatesV2', 'writeBinFlips', 'writeBins']);
+  assert.deepEqual(
+    f.calls.map((c) => c[0]),
+    ['readAggregatesV2', 'writeBinFlips', 'writeBins'],
+  );
   assert.deepEqual(f.calls[1][1], [{ binKey: KEY, oldStatus: 'collecting', newStatus: 'live', reason: 'bias_confirmed' }]);
 });
 
@@ -406,11 +619,17 @@ test('deploy order: v2 RPC missing (null) or no v2 store → LOUD log and the v1
     const logs = [];
     const r = await rebuildAndWriteBins(store, (...a) => logs.push(a.join(' ')), { nowMs: D15, watermark: 'w' });
     assert.equal(r.binsMethod, 'v1_fallback');
-    assert.ok(logs.some((l) => /CALIBRATION V2 RPC MISSING/.test(l)), variant);
+    assert.ok(
+      logs.some((l) => /CALIBRATION V2 RPC MISSING/.test(l)),
+      variant,
+    );
     const bins = calls.find((c) => c[0] === 'writeBins')[1];
     assert.deepEqual(bins.config, ownerKnobs(CONFIG_V1));
     assert.equal(bins.bins.length, 216);
-    assert.equal(calls.some((c) => c[0] === 'writeBinFlips'), false);
+    assert.equal(
+      calls.some((c) => c[0] === 'writeBinFlips'),
+      false,
+    );
     // and it is the exact v1 version the old code would have built
     assert.equal(bins.version, buildBins(await store.readAggregates(), CONFIG_V1).version);
   }
@@ -419,7 +638,10 @@ test('deploy order: v2 RPC missing (null) or no v2 store → LOUD log and the v1
 test('a v2 build with flips but no writeBinFlips store fails loud (no silent loss of the flip log)', async () => {
   const { store } = fakeStore();
   delete store.writeBinFlips;
-  await assert.rejects(rebuildAndWriteBins(store, () => {}, { nowMs: D15, watermark: null }), /writeBinFlips/);
+  await assert.rejects(
+    rebuildAndWriteBins(store, () => {}, { nowMs: D15, watermark: null }),
+    /writeBinFlips/,
+  );
 });
 
 test('runCalibrationRefresh reports binsMethod / statusMode / flips from the rebuild', async () => {
@@ -430,7 +652,10 @@ test('runCalibrationRefresh reports binsMethod / statusMode / flips from the reb
     log: () => {},
   };
   const r = await runCalibrationRefresh(deps, { walks: [{ source: 'closedEvents' }], budgetMs: 60_000, clock: () => D15 });
-  assert.equal(r.binsMethod, 'v2'); assert.equal(r.statusMode, 'baseline'); assert.equal(r.flips, 1); assert.equal(r.live, 1);
+  assert.equal(r.binsMethod, 'v2');
+  assert.equal(r.statusMode, 'baseline');
+  assert.equal(r.flips, 1);
+  assert.equal(r.live, 1);
 });
 
 // ── store helpers ───────────────────────────────────────────────────────────────────────────────────────────
@@ -439,10 +664,43 @@ function rpcClient(reply) {
 }
 
 test('readAggregatesV2: passes the bands, coerces bigint strings; missing RPC → null + loud log; other errors throw', async () => {
-  const data = [{ category: 'sports', band: '10', horizon: 'H2', split: 'all', n: '400', k: '240', sum_price_micros: '208000000', clusters: '80', sum_m2: '2000', sum_k2: '720', sum_mk: '1200' }];
+  const data = [
+    {
+      category: 'sports',
+      band: '10',
+      horizon: 'H2',
+      split: 'all',
+      n: '400',
+      k: '240',
+      sum_price_micros: '208000000',
+      clusters: '80',
+      sum_m2: '2000',
+      sum_k2: '720',
+      sum_mk: '1200',
+    },
+  ];
   let seen;
-  const c = { rpc: async (fn, args) => { seen = [fn, args]; return { data, error: null }; } };
-  assert.deepEqual(await readAggregatesV2(CONFIG.bands, c), [{ category: 'sports', band: 10, horizon: 'H2', split: 'all', n: 400, k: 240, sumPriceMicros: 208000000, clusters: 80, sumM2: 2000, sumK2: 720, sumMK: 1200 }]);
+  const c = {
+    rpc: async (fn, args) => {
+      seen = [fn, args];
+      return { data, error: null };
+    },
+  };
+  assert.deepEqual(await readAggregatesV2(CONFIG.bands, c), [
+    {
+      category: 'sports',
+      band: 10,
+      horizon: 'H2',
+      split: 'all',
+      n: 400,
+      k: 240,
+      sumPriceMicros: 208000000,
+      clusters: 80,
+      sumM2: 2000,
+      sumK2: 720,
+      sumMK: 1200,
+    },
+  ]);
   assert.deepEqual(seen, ['calibration_aggregates_v2', { p_bands: CONFIG.bands }]);
   for (const code of ['PGRST202', '42883']) {
     const logs = [];
@@ -456,15 +714,27 @@ function flipsDb({ dropKeys = [] } = {}) {
   const rows = [];
   const upserts = [];
   return {
-    rows, upserts,
+    rows,
+    upserts,
     from: () => ({
       upsert: async (part, opts) => {
         upserts.push(opts);
-        for (const r of part) if (!dropKeys.includes(r.bin_key) && !rows.some((x) => x.bins_version === r.bins_version && x.bin_key === r.bin_key)) rows.push({ id: rows.length + 1, ...r });
+        for (const r of part)
+          if (!dropKeys.includes(r.bin_key) && !rows.some((x) => x.bins_version === r.bins_version && x.bin_key === r.bin_key))
+            rows.push({ id: rows.length + 1, ...r });
         return { error: null };
       },
       select: () => {
-        const q = { _v: null, eq(_c, v) { q._v = v; return q; }, order() { return Promise.resolve({ data: rows.filter((r) => r.bins_version === q._v), error: null }); } };
+        const q = {
+          _v: null,
+          eq(_c, v) {
+            q._v = v;
+            return q;
+          },
+          order() {
+            return Promise.resolve({ data: rows.filter((r) => r.bins_version === q._v), error: null });
+          },
+        };
         return q;
       },
     }),
@@ -483,34 +753,47 @@ test('writeBinFlips: ignore-duplicates insert keyed (bins_version, bin_key), re-
   await assert.rejects(writeBinFlips(flips, { binsVersion: 'w', builtAt: 't' }, flipsDb({ dropKeys: [KEY] })), /not stored/);
 });
 
-test('writeBins stores the caller\'s builtAt (flips and bins share one build time)', async () => {
+test("writeBins stores the caller's builtAt (flips and bins share one build time)", async () => {
   const rows = [];
   const c = {
     from: () => ({
-      upsert: async (r) => { rows.push(r); return { error: null }; },
+      upsert: async (r) => {
+        rows.push(r);
+        return { error: null };
+      },
       select: () => ({ order: () => ({ limit: async () => ({ data: [{ version: 'v' }], error: null }) }) }),
     }),
   };
-  assert.deepEqual(await writeBins({ version: 'v', bins: [], sampleCount: 0, marketCount: 0, config: {}, builtAt: '2027-01-01T03:30:00.000Z' }, c), { builtAt: '2027-01-01T03:30:00.000Z' });
+  assert.deepEqual(await writeBins({ version: 'v', bins: [], sampleCount: 0, marketCount: 0, config: {}, builtAt: '2027-01-01T03:30:00.000Z' }, c), {
+    builtAt: '2027-01-01T03:30:00.000Z',
+  });
   assert.equal(rows[0].built_at, '2027-01-01T03:30:00.000Z');
 });
 
 // ── display + migration statics ─────────────────────────────────────────────────────────────────────────────
-test('bandLabel names a band from its bins\' own bands', () => {
+test("bandLabel names a band from its bins' own bands", () => {
   assert.equal(bandLabel(0, CONFIG.bands), '0–1%');
   assert.equal(bandLabel(5, CONFIG.bands), '7.5–10%');
   assert.equal(bandLabel(15, CONFIG.bands), '92.5–95%');
   assert.equal(bandLabel(19, CONFIG.bands), '99–100%');
   assert.equal(bandLabel(0, CONFIG_V1.bands), '0–5%');
-  assert.equal(bandLabel(20, CONFIG.bands), null); assert.equal(bandLabel(null, CONFIG.bands), null);
+  assert.equal(bandLabel(20, CONFIG.bands), null);
+  assert.equal(bandLabel(null, CONFIG.bands), null);
 });
 
-const sql = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/--.*$/gm, '').replace(/\s+/g, ' ').toLowerCase();
+const sql = (p) =>
+  readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
+    .replace(/--.*$/gm, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
 const UP = sql('supabase/migrations/0032_calibration_v2.sql');
 const DOWN = sql('supabase/migrations/0032_calibration_v2_down.sql');
 
 test('0032: flip log is insert-only for service_role, unique per (bins_version, bin_key), RLS on, no client grants', () => {
-  assert.match(UP, /create table if not exists public\.calibration_bin_flips \( id bigserial primary key, bin_key text not null, old_status text check \(old_status in \('live', 'unconfirmed', 'collecting'\)\), new_status text not null check \(new_status in \('live', 'unconfirmed', 'collecting'\)\), reason text not null check \(reason in \('baseline', 'bias_confirmed', 'n_below_min', 'bias_not_repeated'\)\), bins_version text not null, built_at timestamptz not null, logged_at timestamptz not null default now\(\), unique \(bins_version, bin_key\) \);/);
+  assert.match(
+    UP,
+    /create table if not exists public\.calibration_bin_flips \( id bigserial primary key, bin_key text not null, old_status text check \(old_status in \('live', 'unconfirmed', 'collecting'\)\), new_status text not null check \(new_status in \('live', 'unconfirmed', 'collecting'\)\), reason text not null check \(reason in \('baseline', 'bias_confirmed', 'n_below_min', 'bias_not_repeated'\)\), bins_version text not null, built_at timestamptz not null, logged_at timestamptz not null default now\(\), unique \(bins_version, bin_key\) \);/,
+  );
   assert.match(UP, /alter table public\.calibration_bin_flips enable row level security;/);
   assert.doesNotMatch(UP, /create policy/);
   assert.match(UP, /revoke all on public\.calibration_bin_flips from public, anon, authenticated;/);
@@ -522,24 +805,41 @@ test('0032: flip log is insert-only for service_role, unique per (bins_version, 
 });
 
 test('0032: the RPC takes the bands, returns the columns the store reads, is service-role only; ends with the ledger row', () => {
-  assert.match(UP, /create or replace function public\.calibration_aggregates_v2\(p_bands numeric\[\]\) returns table \(category text, band int, horizon text, split text, n bigint, k bigint, sum_price_micros bigint, clusters bigint, sum_m2 bigint, sum_k2 bigint, sum_mk bigint\) language plpgsql stable security invoker set search_path = ''/);
+  assert.match(
+    UP,
+    /create or replace function public\.calibration_aggregates_v2\(p_bands numeric\[\]\) returns table \(category text, band int, horizon text, split text, n bigint, k bigint, sum_price_micros bigint, clusters bigint, sum_m2 bigint, sum_k2 bigint, sum_mk bigint\) language plpgsql stable security invoker set search_path = ''/,
+  );
   assert.match(UP, /raise exception 'calibration_aggregates_v2: p_bands must rise strictly from 0 to 1, got %', p_bands;/);
   assert.match(UP, /from public\.calibration_samples x where x\.price > 0\.002 and x\.price < 0\.998/);
   assert.doesNotMatch(UP, /x\.band\b/); // the stored v1 band column is never read
   assert.match(UP, /revoke execute on function public\.calibration_aggregates_v2\(numeric\[\]\) from public, anon, authenticated;/);
   assert.match(UP, /grant execute on function public\.calibration_aggregates_v2\(numeric\[\]\) to service_role;/);
-  assert.match(UP, /notify pgrst, 'reload schema'; insert into public\.schema_migrations \(version, name, checksum\) values \('0032', '0032_calibration_v2', '[0-9a-f]{64}'\) on conflict \(version\) do nothing;\s*$/);
+  assert.match(
+    UP,
+    /notify pgrst, 'reload schema'; insert into public\.schema_migrations \(version, name, checksum\) values \('0032', '0032_calibration_v2', '[0-9a-f]{64}'\) on conflict \(version\) do nothing;\s*$/,
+  );
   assert.deepEqual(PROBES['0032'], { kind: 'function', fn: 'calibration_aggregates_v2' });
 });
 
 test('0032 down: drops the RPC and the flip log, reloads, removes its ledger row', () => {
-  assert.equal(DOWN.trim(), "drop function if exists public.calibration_aggregates_v2(numeric[]); drop table if exists public.calibration_bin_flips; notify pgrst, 'reload schema'; delete from public.schema_migrations where version = '0032';");
+  assert.equal(
+    DOWN.trim(),
+    "drop function if exists public.calibration_aggregates_v2(numeric[]); drop table if exists public.calibration_bin_flips; notify pgrst, 'reload schema'; delete from public.schema_migrations where version = '0032';",
+  );
 });
 
 test('the sampler keeps writing the stored band column with the v1 bands (CHECK 0..11)', async () => {
   const { sampleMarket } = await import('../core/calibration/sample.js');
   const hist = [{ t: Date.parse('2025-03-24T00:00:05Z') / 1000, p: 0.047 }];
-  const m = { id: 'x', outcomes: '["Yes", "No"]', outcomePrices: '["0", "1"]', closedTime: '2025-03-31 18:00:51+00', endDate: '2025-03-31T12:00:00Z', volumeNum: 25000, clobTokenIds: '["y", "n"]' };
+  const m = {
+    id: 'x',
+    outcomes: '["Yes", "No"]',
+    outcomePrices: '["0", "1"]',
+    closedTime: '2025-03-31 18:00:51+00',
+    endDate: '2025-03-31T12:00:00Z',
+    volumeNum: 25000,
+    clobTokenIds: '["y", "n"]',
+  };
   const { samples } = sampleMarket(m, hist, { category: 'crypto' });
   assert.equal(samples.length, 1);
   assert.equal(samples[0].band, 0); // v1 band 0 (0–5¢); v2 would say 3

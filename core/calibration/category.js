@@ -43,7 +43,9 @@ const KNOB_KEYS = Object.freeze([
   'methodologyVersion', 'tailExclusion', 'interval', 'statusReview', 'maxGapBandFraction',
 ]);
 
-/** The constants hashed into the bins version: a change to any of them (incl. a tag list) is a new version. */
+/** The constants hashed into the bins version: a change to any of them (incl. a tag list) is a new version.
+ * @param {any} [cfg] a v2 config.json or the frozen v1 config-v1.json
+ * @returns {Record<string, any>} */
 export function ownerKnobs(cfg = CONFIG) {
   const out = {};
   for (const k of KNOB_KEYS) if (cfg[k] !== undefined) out[k] = cfg[k];
@@ -73,6 +75,7 @@ export function ratingKnobsOf(storedKnobs) {
  */
 export function ratingConfigOf(knobs, base = CONFIG) {
   const r = ratingKnobsOf(knobs);
+  /** @type {any} */
   const out = { ...base, bands: r.bands, methodologyVersion: r.methodologyVersion ?? null };
   delete out.maxGapBandFraction;
   delete out.maxGapFromBinMean;

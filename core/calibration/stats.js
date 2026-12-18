@@ -51,7 +51,8 @@ export function wilsonDeff({ n, k, clusters, sumM2, sumK2, sumMK }, z = CONFIG.z
   return { lo: k === 0 ? 0 : clamp(c - h), hi: k === n ? 1 : clamp(c + h), deff, nEff };
 }
 
-/** Band index 0..(bands − 2) of a YES price (lower bound inclusive; the last band includes 1.0); null when out of range. */
+/** Band index 0..(bands − 2) of a YES price (lower bound inclusive; the last band includes 1.0); null when out of range.
+ * @param {any} p @param {{bands: number[]}} [cfg] */
 export function bandOf(p, cfg = CONFIG) {
   if (typeof p !== 'number' || !Number.isFinite(p) || p < 0 || p > 1) return null;
   const b = cfg.bands;

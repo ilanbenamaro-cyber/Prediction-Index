@@ -38,6 +38,7 @@ export const sideAgreesWithBin = (side, bin) => (side === 'YES' ? bin?.direction
  * cfg.maxGapBandFraction (v2) the limit is that fraction of the width of `band` (cfg.bands[band + 1] − cfg.bands[band]);
  * otherwise cfg.maxGapFromBinMean (v1, absolute). No mean price -> false (never rated). A missing/invalid knob or band
  * throws: the guard must never silently vanish.
+ * @param {number} impliedYes @param {any} bin @param {any} [cfg] rating config (ratingConfigOf) @param {number} [band]
  */
 export function nearBinMean(impliedYes, bin, cfg = CONFIG, band = undefined) {
   let gap;

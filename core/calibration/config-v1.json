@@ -27,21 +27,7 @@
       "anchorDays": 30
     }
   ],
-  "bands": [
-    0,
-    0.05,
-    0.1,
-    0.2,
-    0.3,
-    0.4,
-    0.5,
-    0.6,
-    0.7,
-    0.8,
-    0.9,
-    0.95,
-    1
-  ],
+  "bands": [0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1],
   "categories": [
     {
       "id": "sports",
@@ -102,19 +88,7 @@
     },
     {
       "id": "crypto",
-      "tags": [
-        "Crypto",
-        "Crypto Prices",
-        "cryptocurrency",
-        "Bitcoin",
-        "Ethereum",
-        "Solana",
-        "XRP",
-        "Ripple",
-        "Dogecoin",
-        "Memecoins",
-        "$TRUMP"
-      ]
+      "tags": ["Crypto", "Crypto Prices", "cryptocurrency", "Bitcoin", "Ethereum", "Solana", "XRP", "Ripple", "Dogecoin", "Memecoins", "$TRUMP"]
     },
     {
       "id": "finance_econ",

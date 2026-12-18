@@ -48,7 +48,7 @@ export async function GET(req: Request): Promise<Response> {
           store: {
             filterUnprocessed, upsertSamples, recordMarkets, readAggregates, readCounts: () => readCalibrationCounts(), writeBins,
             readAggregatesV2: (bands: number[]) => readAggregatesV2(bands), readLatestBins: () => readLatestBins(),
-            writeBinFlips: (flips: any[], meta: { binsVersion: string; builtAt: string }) => writeBinFlips(flips, meta),
+            writeBinFlips: (flips: Parameters<typeof writeBinFlips>[0], meta: Parameters<typeof writeBinFlips>[1]) => writeBinFlips(flips, meta),
           },
           log: console.log,
         },
