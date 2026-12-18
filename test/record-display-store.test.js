@@ -186,11 +186,11 @@ test('runScore: a store without display functions behaves exactly as before (no 
   assert.equal(s.scored, 3);
 });
 
-test('the /api/score route wires insertDisplays + backfillDisplays into runScore', () => {
+test('the /api/score route wires the settled-first reads + insertDisplays + backfillDisplays into runScore', () => {
   const { readFileSync } = require_('node:fs');
   const src = readFileSync(new URL('../app/api/score/route.ts', import.meta.url), 'utf8');
   assert.match(src, /import \{ insertDisplays, backfillDisplays \} from '@\/lib\/record-display-store\.mjs';/);
-  assert.match(src, /store: \{ readUnscoredSignalLogs, readLiveScores, insertScores, insertDisplays, backfillDisplays \}/);
+  assert.match(src, /store: \{ readUnscoredLegs, readSignalLogsFor, readLiveScores, insertScores, insertDisplays, backfillDisplays \}/);
 });
 import { createRequire } from 'node:module';
 const require_ = createRequire(import.meta.url);

@@ -117,7 +117,7 @@ const READ_GATES = ['scripts/verify-edges.mjs', 'scripts/verify-migrations.mjs',
   'scripts/verify-plausibility.mjs', 'scripts/verify-grants.mjs', 'scripts/calibration-candidates-dry.mjs',
   'scripts/survey-plausibility.mjs', 'scripts/check-backfill-status.mjs', 'scripts/diag-c2.mjs',
   'scripts/dry/measure-egress.mjs', 'scripts/dry/measure-track-record.mjs', 'scripts/dry/stored-shape-changes.mjs',
-  'scripts/dry/close-grace-replay.mjs'];
+  'scripts/dry/close-grace-replay.mjs', 'scripts/dry/score-settled-compare.mjs'];
 // operator mutations with a dry run: operatorClients mode 'apply' (read-only unless --apply)
 const APPLY_TOOLS = ['scripts/gc-browse-markets.mjs', 'scripts/record-supersede.mjs', 'scripts/reconstruct-guarded-history.mjs',
   'scripts/calibration-backfill.mjs'];

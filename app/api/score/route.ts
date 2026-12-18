@@ -1,5 +1,5 @@
 // app/api/score/route.ts — signal record cron (hourly): score every published edge/calibration signal whose markets
-// have resolved, insert-once into signal_scores, plus each new score's display row (signal_score_display, migration 0024)
+// have resolved (settled-first: events are read only for signals whose legs gamma says settled, perf 2.8), insert-once into signal_scores, plus each new score's display row (signal_score_display, migration 0024)
 // and a back-fill of up to 300 older scores without one (lib/record-display-store.mjs).
 //
 // THIN SHELL over lib/score-run.mjs (pure, injected deps, unit-tested). Auth mirrors /api/scan:
@@ -14,7 +14,7 @@ import { createPoller } from '@/lib/ingest/poller.mjs';
 import { httpStatusForScore } from '@/lib/cron-route-status.mjs';
 import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
 import { runScore } from '@/lib/score-run.mjs';
-import { readUnscoredSignalLogs, readLiveScores, insertScores } from '@/lib/record-store.mjs';
+import { readUnscoredLegs, readSignalLogsFor, readLiveScores, insertScores } from '@/lib/record-store.mjs';
 import { insertDisplays, backfillDisplays } from '@/lib/record-display-store.mjs';
 
 export const runtime = 'nodejs';
@@ -36,7 +36,7 @@ export async function GET(req: Request): Promise<Response> {
   const { status, body } = await withCronJob('score', CRON_LEASE_TTL_S.score, async () => {
     try {
       const summary = await runScore(
-        { ingest: createPoller(), store: { readUnscoredSignalLogs, readLiveScores, insertScores, insertDisplays, backfillDisplays }, log: console.log },
+        { ingest: createPoller(), store: { readUnscoredLegs, readSignalLogsFor, readLiveScores, insertScores, insertDisplays, backfillDisplays }, log: console.log },
         { budgetMs: BUDGET_MS, now: Date.now() },
       );
       const status = httpStatusForScore(summary);

@@ -15,6 +15,10 @@
 // walks 15 min apart: 8 and 5 of 65 pieces changed -> 96 × 6.5 / 65 ≈ 9.6). Without 0030 the manifest / cal calls
 // are skipped and say so (the combined layout then carries cal inside the chunks).
 //
+// Score read path (perf 2.8, settled-first): score.readUnscoredLegs (anchors + anchor-event leg ids) and
+// score.readChosenLogs (events only for the signals gamma says are settled; the gamma pass is a public GET, not
+// metered); score.readUnscoredLogOld (perDay 0) is the replaced whole-log read, kept as the before figure.
+//
 // dev (default) = shell env SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY; --prod = .env.prod (scripts/operator-env.mjs).
 // Exit 1 if any call errored (totals are then lower bounds), else 0.
 import https from 'node:https';
@@ -26,7 +30,9 @@ import { assertReadOnly, rowsFromContentRange, project, fmtBytes, toMiB, toGiB }
 import { readCurrent, isMissingTable } from '../../lib/edges-store.mjs';
 import { isSharded } from '../../lib/universe-codec.mjs';
 import { readCalCurrent, readLatestBins, readAggregates, readCalibrationCounts } from '../../lib/calibration-store.mjs';
-import { readLiveScores, readUnscoredSignalLogs, readSignalLogs } from '../../lib/record-store.mjs';
+import { readLiveScores, readUnscoredSignalLogs, readUnscoredLegs, readSignalLogsFor, readSignalLogs } from '../../lib/record-store.mjs';
+import { chooseSettled } from '../../lib/score-run.mjs';
+import { createPoller } from '../../lib/ingest/poller.mjs';
 import { readAllPages } from '../../lib/screener-format.mjs';
 import { keysetAll, readDisplays, readRecordCounts, planDisplayBackfill } from '../../lib/record-display-store.mjs';
 import { SCORE_LIGHT_COLS } from '../../lib/record-page-read.mjs';
@@ -119,6 +125,16 @@ const calRow = () => ctx.calRow ??= quiet(async () => {
 });
 const noCalTable = () => console.error('  scan_universe_cal missing (0030 not applied): split-layout cal call skipped, cal rides in the chunks');
 const liveScores = () => ctx.live ??= quiet(() => readLiveScores(client));
+// the settled-first choice (perf 2.8): leg ids (unmetered) + ONE gamma pass (public GET, not Supabase egress)
+const scoreChosen = () => ctx.chosen ??= (async () => {
+  const live = await liveScores();
+  const legs = await quiet(() => readUnscoredLegs(live, client));
+  const ids = [...new Set(legs.flatMap((g) => g.legIds ?? []))];
+  const markets = await createPoller().getClosedMarkets(ids);
+  const pick = chooseSettled(legs, live, markets, new Set(ids), Date.now());
+  console.error(`  score: ${legs.length} unscored anchored signals, ${ids.length} leg ids, ${pick.chosen.size} chosen, ${pick.skippedOpen} open`);
+  return pick.chosen;
+})();
 const watchedIds = () => ctx.watched ??= quiet(async () => {
   const [pw, ow] = await Promise.all([client.from('personal_watchlist').select('market_id'), client.from('org_watchlist').select('market_id')]);
   return [...new Set([...ok(pw), ...ok(ow)].map((r) => r.market_id))];
@@ -201,7 +217,13 @@ const CALLS = [
   }, 'lib/edges-store.mjs writeUniverseSplit reads (writes are not egress)'],
   // /api/score, hourly (lib/score-run.mjs -> lib/record-store.mjs)
   ['score.readLiveScores', 'cron', 24, async () => { ctx.live = Promise.resolve(await readLiveScores(client)); }],
-  ['score.readUnscoredLog', 'cron', 24, async () => readUnscoredSignalLogs(await liveScores(), client)],
+  // settled-first (perf 2.8): anchors + the anchor events' leg ids (->>marketId windows), then events for the chosen only
+  ['score.readUnscoredLegs', 'cron', 24, async () => readUnscoredLegs(await liveScores(), client),
+    'anchors + leg market ids of every unscored anchored signal'],
+  ['score.readChosenLogs', 'cron', 24, async () => { const only = await scoreChosen(); return readSignalLogsFor(await liveScores(), only, client); },
+    'light events + chosen full payloads, ONLY for signals with every leg settled (or a live pending row)'],
+  ['score.readUnscoredLogOld', 'cron', 0, async () => readUnscoredSignalLogs(await liveScores(), client),
+    'reference: the pre-2.8 whole-log read (every unscored signal), no longer run'],
   ['score.insertReread', 'cron', 24, () => readLiveScores(client),
     'insertScores re-reads live scores once per slice with rows; 1/run assumed (0..10 real)'],
   ['score.displayBackfill', 'cron', 24, () => planDisplayBackfill({}, client),
