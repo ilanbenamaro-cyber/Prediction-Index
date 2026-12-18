@@ -259,3 +259,21 @@ test('legacy deadline edge (no deadlineVerified key) is not recomputed even if t
   const legacy = mkEdge({ family: 'deadline', tradable: false, reason: 'deadline_unverified' });
   assert.deepEqual(checkEdge(legacy, { tokenFeeFn: feeZero, structureOf: buildStructureIndex({ structures: [dlStructure()] }) }).failures, []);
 });
+
+// ── close grace (R2, 0028) ──
+import { checkAbsent, MAX_ABSENT_SCANS } from '../lib/verify-edges-checks.mjs';
+test('checkAbsent: 0..2 pass, 3 / negative / non-integer fail; pre-0028 rows (no column) are ignored', () => {
+  assert.equal(MAX_ABSENT_SCANS, 2);
+  const ok = checkAbsent([{ id: 'a', absent_scans: 0 }, { id: 'b', absent_scans: 1 }, { id: 'c', absent_scans: 2 }, { id: 'd' }]);
+  assert.deepEqual(ok.failures, []); assert.equal(ok.absent, 2);
+  const bad = checkAbsent([{ id: 'x', absent_scans: 3 }, { id: 'y', absent_scans: -1 }, { id: 'z', absent_scans: 1.5 }]);
+  assert.equal(bad.failures.length, 3); assert.match(bad.failures[0], /x: absent_scans 3 outside 0\.\.2/);
+});
+test('checkEdge absent: a tradable edge whose fee left the universe is not failed (replay skipped); stored invariants still run', () => {
+  const unknown = new Map();
+  assert.ok(checkEdge(mkEdge(), { tokenFeeFn: unknown }).failures.length > 0);
+  const r = checkEdge(mkEdge(), { tokenFeeFn: unknown, absent: true });
+  assert.deepEqual(r.failures, []); assert.equal(r.replaySkipped, true);
+  const tampered = mkEdge(); tampered.booksSha256 = 'x';
+  assert.ok(checkEdge(tampered, { tokenFeeFn: unknown, absent: true }).failures.some((f) => /booksSha256/.test(f)));
+});

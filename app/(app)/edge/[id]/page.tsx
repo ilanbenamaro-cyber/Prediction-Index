@@ -23,6 +23,9 @@ export default async function EdgePage({ params }: { params: Promise<{ id: strin
       events={r.events as EdgeEvent[]}
       canonical={canonicalJson(edge.booksUsed)}
       nowMs={Date.now()}
+      olderOmitted={r.olderOmitted}
+      absentScans={r.absentScans}
+      gaps={r.gaps}
     />
   );
 }

@@ -5,8 +5,8 @@
 // summed or ranked together (lib/opportunities-format.mjs).
 import Link from 'next/link';
 import { fmtCents, fmtDays, fmtPct, fmtAge } from '@/lib/screener-format.mjs';
-import { fmtUsd2, fmtMinutes, historySpells, mathsLine, RESOLUTION_RISK_NOTE } from '@/lib/edge-format.mjs';
-import { oppHref } from '@/lib/opportunities-format.mjs';
+import { fmtUsd2, fmtMinutes, historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT } from '@/lib/edge-format.mjs';
+import { oppHref, MISSING_TEXT } from '@/lib/opportunities-format.mjs';
 import { LABEL } from '@/lib/calibration-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
 import { LiveQuote } from './LiveQuote';
@@ -19,6 +19,14 @@ const money = (v: number) => (v > 0 && v < 0.01 ? '<$0.01' : fmtUsd2(v));
 const signed = (v: number) => (v > 0 ? `+${money(v)}` : money(v));
 const ask = (v: number | null) => (v == null ? '—' : Number(v).toFixed(3));
 const openFor = (m: number | null) => (m == null ? null : `open ${fmtMinutes(m)}`);
+// kind colour (green guaranteed / amber statistical) only while the item is not missing from the last scan (R2, R3)
+const kindTone = (it: Item) => (it.missing ? '' : it.kind === 'guaranteed' ? 'tone-g' : 'tone-s');
+/** Why an item is not tradable now: missing from the last scan(s) and stale are neutral; else the stored reason. */
+function untradableLine(it: Item, sentence = false) {
+  if (it.missing) return { cls: 'muted', text: sentence ? `${MISSING_TEXT[0].toUpperCase()}${MISSING_TEXT.slice(1)}: not tradable now.` : `${MISSING_TEXT}: not tradable now` };
+  if (it.stale) return { cls: 'tone-s', text: sentence ? 'Stale quote: not tradable now.' : 'stale quote: not tradable now' };
+  return { cls: 'tone-s', text: sentence ? `Untradable: ${it.reason ?? 'unknown'}.` : `untradable: ${it.reason ?? 'unknown'}` };
+}
 
 export function Badge({ kind, short = false }: { kind: 'guaranteed' | 'statistical'; short?: boolean }) {
   const g = kind === 'guaranteed';
@@ -30,7 +38,7 @@ function Stability({ it }: { it: Item }) {
   const s = it.stability;
   return (
     <div className="opp-stab">
-      <span className={s.label === 'flickering' ? 'tone-s' : 'tone-g'}>{s.label}</span>
+      <span className={it.missing ? 'muted' : s.label === 'flickering' ? 'tone-s' : 'tone-g'}>{s.label}</span>
       <span className="muted"> · {s.label === 'flickering' ? `reopened ${s.reopens}× in 24h` : openFor(s.openForMin) ?? 'open'}</span>
     </div>
   );
@@ -44,7 +52,7 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
         <span className="opp-card-title" title={it.title}>{it.title}</span>
         <Badge kind={it.kind} />
       </div>
-      <div className={`opp-value num ${g ? 'tone-g' : 'tone-s'}`}>
+      <div className={`opp-value num ${kindTone(it)}`}>
         {signed(it.valueUsd)}{!g && <span className="opp-value-note">expected</span>}
       </div>
       <div className="opp-sub num muted">
@@ -58,7 +66,7 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
       {g ? <Stability it={it} /> : (
         <div className="opp-stab muted">similar markets: {fmtPct(it.bin.rate)} [{fmtPct(it.bin.lo)}–{fmtPct(it.bin.hi)}], n = {it.bin.n?.toLocaleString('en-US')}</div>
       )}
-      {!it.tradable && <div className="opp-stab tone-s">{it.stale ? 'stale quote: not tradable now' : `untradable: ${it.reason ?? 'unknown'}`}</div>}
+      {!it.tradable && <div className={`opp-stab ${untradableLine(it).cls}`} data-field={it.missing ? 'missing' : undefined}>{untradableLine(it).text}</div>}
       <div className="opp-actions">
         {it.url
           ? <LiveQuote href={it.url} kind={it.kind} tradable={it.tradable} stale={it.stale} computedAt={it.computedAt} field="trade" />
@@ -112,11 +120,11 @@ export function OppTable({ items, sp }: { items: Item[]; sp: SP }) {
                 <Link href={oppHref(sp, { open: it.key })} scroll={false} className="opp-row-title">{it.title}</Link>
                 <div className="muted num opp-row-trade">{it.trade}</div>
               </td>
-              <td className={`r num ${it.kind === 'guaranteed' ? 'tone-g' : 'tone-s'}`}>{money(it.valueUsd)}{it.kind === 'statistical' ? ' exp.' : ''}</td>
+              <td className={`r num ${kindTone(it)}`}>{money(it.valueUsd)}{it.kind === 'statistical' ? ' exp.' : ''}</td>
               <td className="r num">{fmtCents(it.perShare)}</td>
               <td className="r num">{money(it.sizeUsd)}</td>
               <td className="r num">{fmtDays(it.days)}</td>
-              <td>{it.kind === 'guaranteed' ? <span className={it.stability.label === 'flickering' ? 'tone-s' : 'tone-g'}>{it.stability.label}</span> : <span className="muted">—</span>}</td>
+              <td>{it.missing ? <span className="muted" data-field="missing">{MISSING_TEXT}</span> : it.kind === 'guaranteed' ? <span className={it.stability.label === 'flickering' ? 'tone-s' : 'tone-g'}>{it.stability.label}</span> : <span className="muted">—</span>}</td>
               <td className="r">{it.url ? <LiveQuote href={it.url} kind={it.kind} tradable={it.tradable} stale={it.stale} computedAt={it.computedAt} variant="ext" field="row-trade" /> : null}</td>
             </tr>
           ))}
@@ -131,7 +139,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
   const close = oppHref(sp, { open: undefined });
   const g = d.kind === 'guaranteed';
   const rec = g ? d.edge : d.signal;
-  const spells = historySpells(d.events ?? []);
+  const spells = historySpells(d.events ?? [], { openGaps: d.gaps ?? 0 });
   const m = g ? mathsLine(rec) : null;
   const legs = it?.legs ?? (g ? rec.legs.map((l: any) => ({ side: l.side, label: l.question, ask: null, url: null })) : []);
   const tradeUrl = it?.url ?? null;
@@ -166,7 +174,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
         ) : (
           <>
             <div>similar markets resolved {rec.side === 'NO' ? 'NO' : 'YES'} {fmtPct(it?.bin?.rate ?? null)} [{fmtPct(it?.bin?.lo ?? null)}–{fmtPct(it?.bin?.hi ?? null)}] · n = {rec.bin?.n}</div>
-            <div>expected {fmtCents(rec.evPerShare)}/sh × {rec.shares} sh = <span className="tone-s">{money(rec.evPerShare * rec.shares)}</span></div>
+            <div>expected {fmtCents(rec.evPerShare)}/sh × {rec.shares} sh = <span className={it?.missing ? '' : 'tone-s'}>{money(rec.evPerShare * rec.shares)}</span></div>
             <div className="muted">pessimistic bound still beats ask + fee by {fmtCents(rec.edgeAtBound)}/sh · bins v{rec.binsVersion}</div>
           </>
         )}
@@ -176,11 +184,11 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
         <div className="label">History</div>
         {spells.length === 0 ? <div className="muted">No logged events.</div> : spells.slice(0, 4).map((s: any, i: number) => (
           <div key={i} className="num muted opp-spell">
-            {s.truncated ? '… ' : ''}{s.from.slice(5, 16)} → {s.open ? <span className="tone-g">still open</span> : `${s.to!.slice(5, 16)} (${fmtMinutes(s.minutes)})`}
-            {s.reopens ? ` · reopened ${s.reopens}×` : ''}{s.resizes ? ` · ${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : ''}
+            {s.truncated ? '… ' : ''}{s.from.slice(5, 16)} → {s.open ? (d.absentScans > 0 ? <span className="muted">still open · {MISSING_TEXT}</span> : <span className="tone-g">still open</span>) : `${s.to!.slice(5, 16)} (${fmtMinutes(s.minutes)})`}
+            {s.reopens ? ` · reopened ${s.reopens}×` : ''}{s.resizes ? ` · ${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : ''}{gapsText(s.gaps) ? ` · ${gapsText(s.gaps)}` : ''}
           </div>
         ))}
-        {d.events?.length >= 200 && <div className="muted">Latest 200 events only.</div>}
+        {d.olderOmitted && <div className="muted" data-field="older-omitted">Latest 200 events shown; {OLDER_OMITTED_TEXT}.</div>}
       </div>
 
       {canonical && rec.booksSha256 && (
@@ -195,7 +203,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
       {tradeUrl && (
         <LiveQuote href={tradeUrl} kind={g ? 'guaranteed' : 'statistical'} tradable={tradable} stale={it?.stale ?? true} computedAt={it?.computedAt ?? null} variant="drawer" legs={legs.length} field="drawer-trade" />
       )}
-      {it && !tradable && <div className="tone-s opp-stab">{it.stale ? 'Stale quote: not tradable now.' : `Untradable: ${it.reason ?? 'unknown'}.`}</div>}
+      {it && !tradable && <div className={`${untradableLine(it, true).cls} opp-stab`}>{untradableLine(it, true).text}</div>}
       <div className="opp-drawer-foot muted">
         <Link href={g ? `/edge/${rec.id}` : `/calibration/${encodeURIComponent(rec.marketId)}`}>Open full page</Link>
         {it?.stale ? ' · quote is stale' : ''}

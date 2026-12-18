@@ -47,11 +47,12 @@ test('complete scan writes once with the right diff and logs tokens + ms', async
   assert.ok(calls.logs.some((l) => /tokens/.test(JSON.stringify(l)) && /ms/.test(JSON.stringify(l))));
 });
 
-test('edge present in prev but gone now -> closed event carries logged edge', async () => {
+test('edge present in prev but gone now (store without 0028: grace off) -> closed event carries logged edge', async () => {
   const seed = mk();
   await runScan(seed.deps, opts());
   const edge = [...seed.calls.write[0].next.values()][0];
   const prev = new Map([[edge.id, { edge, logged: edge }]]);
+  prev.graceColumns = false;
   const { deps, calls } = mk({ prev, books: () => new Map([['y1', book(0.6)], ['n2', book(0.55)]]) });
   const r = await runScan(deps, opts());
   assert.equal(r.status, 'complete');

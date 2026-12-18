@@ -164,7 +164,10 @@ test('0027 applied: no bins JSON, no event rows, narrow list columns, nothing th
   assert.ok(!db.log.some((q) => q.t === 'calibration_bins'), 'calibration_bins is never selected');
   const ev = db.log.filter((q) => q.t === 'edge_events' || q.t === 'calibration_events');
   assert.deepEqual(ev.map((q) => [q.t, q.cols, q.lim]), [['edge_events', 'at', 1]], 'only the one-row last-event read');
-  assert.ok(!db.log.some((q) => q.t === 'edges_current' || q.t === 'calibration_current'));
+  // the current tables are read only for 0028's absent ids (close grace): id + absent_scans, absent_scans > 0
+  for (const q of db.log.filter((x) => x.t === 'edges_current' || x.t === 'calibration_current')) {
+    assert.equal(q.cols, 'id, absent_scans'); assert.deepEqual(q.desc, [['gt', 'absent_scans', 0]]);
+  }
   assert.deepEqual(db.log.filter((q) => q.t.endsWith('_list')).map((q) => [q.t, q.cols]).sort(), [['calibration_list', CAL_LIST_COLS], ['edges_list', EDGE_LIST_COLS]]);
   assert.equal(EDGE_LIST_COLS, 'packed, leg_asks, first_seen_at');
   assert.equal(CAL_LIST_COLS, 'packed, first_seen_at');

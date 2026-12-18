@@ -8,7 +8,8 @@
 // no tradable edge with net<=0 / unknown fee / daysToResolution<=0; every `opened` id has an earliest-seq anchor;
 // logged_edge non-null; row.id === edge.id; tradable === (net>0 && fee known && !pastEnd && family!=='deadline'
 // && !belowMin) and reason is the precedence-first one; replay matches shares/perShareCost/gross/net/fees;
-// count:'exact' on edges_current equals the paged total. No writes anywhere.
+// count:'exact' on edges_current equals the paged total; close grace (0028): absent_scans in 0..2, and rows missing at
+// the last scan skip the universe-dependent replay (pre-0028: the column is absent, a note says so). No writes anywhere.
 // Final line: "PASS (N edges, M anchors, universe vX)" or "FAIL (...)".
 // Exit (D19): 0 all passed · 1 real failure · 2 not run by design (env / tables missing) + recipe.
 
@@ -16,6 +17,7 @@ import { operatorClients } from './operator-env.mjs';
 import { decodeUniverse } from '../lib/universe-codec.mjs';
 import {
   checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine,
+  checkAbsent,
 } from '../lib/verify-edges-checks.mjs';
 
 const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors', 'scan_universe_chunks'];
@@ -72,7 +74,15 @@ try {
   totals.version = pointer?.version ?? null;
 
   // edges_current
-  const rows = await pageAll(() => sr.from('edges_current').select('id,edge,logged_edge,updated_at').order('id'));
+  let rows;
+  try {
+    rows = await pageAll(() => sr.from('edges_current').select('id,edge,logged_edge,updated_at,absent_scans').order('id'));
+  } catch (e) {
+    if (!/absent_scans.*does not exist|column .*absent_scans/.test(e.message)) throw e;
+    notes.push('edges_current.absent_scans missing: migration 0028 not applied (close grace off; every row checked in full)');
+    rows = await pageAll(() => sr.from('edges_current').select('id,edge,logged_edge,updated_at').order('id'));
+  }
+  absorb(checkAbsent(rows));
   totals.edges = rows.length;
   const exact = await sr.from('edges_current').select('id', { count: 'exact', head: true });
   if (exact.error) failures.push(`edges_current exact count: ${exact.error.message}`);
@@ -84,7 +94,7 @@ try {
   if (!u.decoded && rows.length) notes.push('universe unreadable: fee replay skipped for all edges');
   let skipped = 0;
   for (const r of rows) {
-    const c = checkEdge(r.edge, { tokenFeeFn, logged: r.logged_edge, rowId: r.id, structureOf });
+    const c = checkEdge(r.edge, { tokenFeeFn, logged: r.logged_edge, rowId: r.id, structureOf, absent: r.absent_scans > 0 });
     failures.push(...c.failures);
     if (c.replaySkipped) skipped++;
   }

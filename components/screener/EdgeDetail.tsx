@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { fmtCents, fmtPct, fmtDays, polymarketUrl } from '@/lib/screener-format.mjs';
 import {
   mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, historySpells, fmtMinutes, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
+  gapsText, OLDER_OMITTED_TEXT, HISTORY_LIMIT,
 } from '@/lib/edge-format.mjs';
 
 /** "0.2¢" or "0.2–0.3¢"-style range; "—" when unknown. */
@@ -26,15 +27,16 @@ export interface EdgeEvent { seq: number; kind: string; at: string; edge: EdgeDa
 
 const TONE: Record<string, string> = { up: 'is-up', warn: 'conf-med', neutral: 'faint' };
 
-export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, canonical, nowMs }: {
+export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, canonical, nowMs, olderOmitted = false, absentScans = 0, gaps = 0 }: {
   edge: EdgeData; current: boolean; firstSeenAt: string; updatedAt: string; events: EdgeEvent[]; canonical: string; nowMs: number;
+  olderOmitted?: boolean; absentScans?: number; gaps?: number;
 }) {
   const m = mathsLine(edge);
-  const st = edgeStatus(edge, { current, nowMs });
+  const st = edgeStatus(edge, { current, nowMs, absentScans });
   const live = st.tone === 'up'; // green only for a current, fresh, tradable edge
   const netCls = (v: number) => (m.feesUnknown ? '' : v > 0 ? (live ? 'is-up' : '') : 'is-down');
   const hist = historyRows(events);
-  const spells = historySpells(events);
+  const spells = historySpells(events, { openGaps: gaps });
   return (
     <section className="ed">
       <div className="ed-nav"><Link href="/" className="mono">← Opportunities</Link></div>
@@ -122,15 +124,15 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
               {spells.map((s, i) => (
                 <tr key={i}>
                   <td className="mono">{s.truncated ? '… ' : ''}{s.from}</td>
-                  <td className="mono">{s.open ? <span className="is-up">still open</span> : <>{s.to} <span className="faint">({fmtMinutes(s.minutes)})</span></>}</td>
+                  <td className="mono">{s.open ? (absentScans > 0 ? <span className="faint">still open · missing at last scan</span> : <span className="is-up">still open</span>) : <>{s.to} <span className="faint">({fmtMinutes(s.minutes)})</span></>}</td>
                   <td className="r mono">{range(s.netMin, s.netMax, fmtCents)}{s.feesUnknown && <span className="conf-med"> fees unknown</span>}</td>
                   <td className="r mono">{range(s.sizeMin, s.sizeMax, fmtUsd2)}</td>
-                  <td className="mono faint">{[s.reopens ? `reopened ${s.reopens}×` : null, s.resizes ? `${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || '—'}</td>
+                  <td className="mono faint">{[s.reopens ? `reopened ${s.reopens}×` : null, s.resizes ? `${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : null, gapsText(s.gaps)].filter(Boolean).join(' · ') || '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <div className="faint mono ed-note">Openings less than 10 minutes apart are one spell. {events.length >= 200 ? 'Only the latest 200 events are shown. ' : ''}Every logged event is kept below.</div>
+          <div className="faint mono ed-note">Openings less than 10 minutes apart are one spell. {olderOmitted ? `Only the latest ${HISTORY_LIMIT} events are shown; ${OLDER_OMITTED_TEXT}. ` : ''}Every logged event is kept below.</div>
           <details className="ed-raw">
             <summary className="mono faint">Raw event log ({hist.length})</summary>
           <table className="ed-table" data-field="history">

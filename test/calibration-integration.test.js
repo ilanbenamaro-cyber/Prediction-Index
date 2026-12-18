@@ -170,6 +170,7 @@ test('diffCalibration: bin gone -> closed bin_not_live; bins version change -> r
   const s = (id, binsVersion, extra = {}) => ({ id, binKey: 'sports|10|H2', binsVersion, shares: 10, netPerShare: 0.05, ...extra });
   const prev = new Map([['a', { edge: s('a', 'v1'), logged: s('a', 'v1') }], ['b', { edge: s('b', 'v1'), logged: s('b', 'v1') }], ['c', { edge: s('c', 'v1', { binKey: 'sports|2|H2' }), logged: s('c', 'v1', { binKey: 'sports|2|H2' }) }]]);
   const next = new Map([['a', s('a', 'v2')]]);
+  prev.graceColumns = false; // close on the first miss (pre-0028); the grace path is test/scan-close-grace.test.js
   const { diff, closeReasons } = diffCalibration(prev, next, LIVE);
   assert.deepEqual(diff.resized.map((x) => x.id), ['a']);
   assert.equal(closeReasons.get('b'), 'no_longer_qualifies');

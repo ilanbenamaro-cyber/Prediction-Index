@@ -14,6 +14,7 @@ export interface CalMarketData {
   sides: Side[]; booksAt: string | null; booksError: string | null; /* a safeError ref, never error text */
   binsMeta: { version: string; marketCount: number; splitDate: string | null; builtAt?: string | null } | null;
   current: any[]; events: { seq: number; kind: string; reason: string | null; at: string; books_sha256: string | null }[];
+  olderOmitted?: boolean;
 }
 
 const p3 = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(3));
@@ -68,7 +69,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
       <h2 className="label scr-note">On the list now</h2>
       {d.current.length === 0 ? <div className="faint mono">Not on the calibration list.</div> : (
         <ul className="mono">
-          {d.current.map((s) => <li key={s.id}>{s.side} at {s.ask.toFixed(3)} · EV {fmtCents(s.evPerShare)}/sh · {s.shares} sh · bins v{s.binsVersion}{s.binsBuiltAt ? ` as of ${fmtBinsAsOf(s.binsBuiltAt)}` : ''}</li>)}
+          {d.current.map((s) => <li key={s.id}>{s.side} at {s.ask.toFixed(3)} · EV {fmtCents(s.evPerShare)}/sh · {s.shares} sh · bins v{s.binsVersion}{s.binsBuiltAt ? ` as of ${fmtBinsAsOf(s.binsBuiltAt)}` : ''}{s.missingAtLastScan ? <span className="faint" data-field="missing"> · missing at last scan: not tradable now</span> : null}</li>)}
         </ul>
       )}
       <h2 className="label scr-note">Signal log</h2>
@@ -79,6 +80,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
           ))}
         </tbody></table>
       )}
+      {d.olderOmitted && <div className="faint mono scr-detail" data-field="older-omitted">Latest 200 events shown; older events omitted.</div>}
       <div className="faint mono scr-detail"><Link href="/how-it-works" className="scr-link">How calibration works</Link></div>
     </section>
   );
