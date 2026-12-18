@@ -23,8 +23,9 @@ import { keysetAll, readDisplays, readRecordCounts, planDisplayBackfill } from '
 import { SCORE_LIGHT_COLS } from '../../lib/record-page-read.mjs';
 import { readOpportunitiesData, checkCacheEntrySize } from '../../lib/opportunities-list-read.mjs';
 
-// lib/calibration-store.mjs readAggregates and lib/record-display-store.mjs readRecordCounts — both `language sql stable`
-const ALLOWED_RPC = ['calibration_aggregates', 'record_counts'];
+// lib/calibration-store.mjs readAggregates, lib/record-display-store.mjs readRecordCounts and the home page's
+// opened_counts / calibration_bins_summary (lib/opportunities-list-read.mjs, 0027) — all `language sql stable`
+const ALLOWED_RPC = ['calibration_aggregates', 'record_counts', 'opened_counts', 'calibration_bins_summary'];
 
 const { rest, url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
 const opt = (k, d) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : d; };
@@ -162,9 +163,10 @@ const CALLS = [
     }
   }, 'readCache for every watched market (cache-hit path; misses add Polymarket + writes)'],
   // pages, per view
-  // / (lib/opportunities-list-read.mjs, PR 1.4): edges_list / calibration_list (no booksUsed) + 24 h opened counts +
-  // bins summary + last event; one 30 s cached entry shared by /, /markets and every market sidebar, so this runs at
-  // most twice a minute per instance, not per view. Without migration 0023 it measures the loud fallback (old tables).
+  // / (lib/opportunities-list-read.mjs, 0027): narrowed edges_list / calibration_list + opened_counts() (24 h, current
+  // ids, grouped in SQL) + calibration_bins_summary() + last event; one 30 s cached entry shared by /, /markets and
+  // every market sidebar, so this runs at most twice a minute per instance, not per view. Without 0027 (or 0023) it
+  // measures the loud fallback (old reads), logged as OPPORTUNITIES FALLBACK.
   ['page.home.opportunities', 'page', 0, async () => {
     const d = await readOpportunitiesData(client, { log: (m) => console.error(`  ${m}`) });
     const bytes = checkCacheEntrySize(d, (m) => console.error(`  ${m}`));
