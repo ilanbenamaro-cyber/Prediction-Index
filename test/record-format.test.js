@@ -141,7 +141,7 @@ test('median return ignores void, excluded, superseded and anchor rows', () => {
 test('no field outside per-row entries is a dollar amount summed across rows (O4)', () => {
   const v = buildTrackRecord(fixture());
   assert.deepEqual(Object.keys(v).sort(),
-    ['binsHeld', 'guaranteed', 'lastScoredAt', 'notCounted', 'notCountedLogged', 'scored', 'statistical', 'tableMissing']);
+    ['binsHeld', 'guaranteed', 'lastScoredAt', 'missingDisplay', 'notCounted', 'notCountedLogged', 'scored', 'statistical', 'tableMissing']);
   const cardKeys = ['awaiting', 'byFamily', 'excluded', 'excludedReasons', 'medianReturn', 'open', 'promisedMetOrWon', 'scored', 'void'];
   assert.deepEqual(Object.keys(v.guaranteed).sort(), cardKeys);
   assert.deepEqual(Object.keys(v.statistical).sort(), cardKeys);

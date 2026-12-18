@@ -73,9 +73,40 @@ export interface TrackRecord {
   lastScoredAt: string | null;
   /** signal_scores table missing (migration 0021 not applied) */
   tableMissing: boolean;
+  /** display read only: listed live rows whose display row is not written yet (labels fall back to the id) */
+  missingDisplay: number;
+}
+
+/** record_counts() (migration 0024), as lib/record-display.mjs countsFromRpc / recordCounts return it. */
+export interface RecordCounts {
+  edgeOpen: number;
+  calibrationOpen: number;
+  notCountedLogged: number;
+  missingDisplay: number | null;
+  countedAnchorKeys: string[];
+}
+
+export interface PageOf<T> { rows: T[]; page: number; pages: number }
+
+/** One cached /track-record page: the model with ONE page of each table. */
+export interface TrackRecordPage extends Omit<TrackRecord, 'scored' | 'notCounted'> {
+  scoredTotal: number;
+  scored: PageOf<TableRow>;
+  notCountedTotal: number;
+  notCounted: PageOf<TableRow>;
+  /** when the data was read (ISO) */
+  asOf: string;
+  /** 'display' = signal_score_display read; 'events' = the old full read (migration 0024 missing) */
+  source: 'display' | 'events';
 }
 
 export declare function rowLabel(kind: string, payload: unknown, signalId?: string): string;
 export declare function median(xs: number[]): number | null;
-export declare function buildTrackRecord(input: { scores: unknown[]; logs: SignalLog[]; nowMs?: number; tableMissing?: boolean }): TrackRecord;
-export declare function pageSlice<T>(rows: T[], page: unknown, size?: number): { rows: T[]; page: number; pages: number };
+export declare function buildTrackRecord(input: {
+  scores: unknown[]; logs?: SignalLog[]; displays?: Map<number, unknown> | null; counts?: RecordCounts | null;
+  nowMs?: number; tableMissing?: boolean;
+}): TrackRecord;
+export declare function pageSlice<T>(rows: T[], page: unknown, size?: number): PageOf<T>;
+export declare function pageParam(v: unknown): number;
+export declare function trackRecordPage(v: TrackRecord, p: unknown, np: unknown, meta: { asOf: string; source: 'display' | 'events' }): TrackRecordPage;
+export declare function asOfUtc(iso: string | null | undefined): string | null;

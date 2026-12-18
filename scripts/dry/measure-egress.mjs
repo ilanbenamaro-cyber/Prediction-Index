@@ -19,8 +19,11 @@ import { readCurrent } from '../../lib/edges-store.mjs';
 import { readCalCurrent, readLatestBins, readAggregates, readCalibrationCounts } from '../../lib/calibration-store.mjs';
 import { readLiveScores, readUnscoredSignalLogs, readSignalLogs } from '../../lib/record-store.mjs';
 import { readAllPages } from '../../lib/screener-format.mjs';
+import { keysetAll, readDisplays, readRecordCounts, planDisplayBackfill } from '../../lib/record-display-store.mjs';
+import { SCORE_LIGHT_COLS } from '../../lib/record-page-read.mjs';
 
-const ALLOWED_RPC = ['calibration_aggregates']; // lib/calibration-store.mjs readAggregates — `language sql stable`
+// lib/calibration-store.mjs readAggregates and lib/record-display-store.mjs readRecordCounts — both `language sql stable`
+const ALLOWED_RPC = ['calibration_aggregates', 'record_counts'];
 
 const { rest, url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
 const opt = (k, d) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : d; };
@@ -128,6 +131,8 @@ const CALLS = [
   ['score.readUnscoredLog', 'cron', 24, async () => readUnscoredSignalLogs(await liveScores(), client)],
   ['score.insertReread', 'cron', 24, () => readLiveScores(client),
     'insertScores re-reads live scores once per slice with rows; 1/run assumed (0..10 real)'],
+  ['score.displayBackfill', 'cron', 24, () => planDisplayBackfill({}, client),
+    'read half of the 300-row display back-fill (0024); 0 once every score has a display row'],
   // /api/calibration-refresh, daily (lib/calibration-refresh-run.mjs -> lib/calibration-store.mjs)
   ['refresh.filterUnprocessed', 'cron', 1, async () => {
     const ids = await quiet(async () => ok(await client.from('calibration_markets').select('market_id')
@@ -166,8 +171,13 @@ const CALLS = [
       client.from('edge_events').select('at').order('seq', { ascending: false }).limit(1).then(ok),
     ]);
   }],
-  ['page.trackRecord.scores', 'page', 0, () => readAllPages((from, to) => client.from('signal_scores').select(SCORE_COLS).order('id').range(from, to))],
-  ['page.trackRecord.signalLogs', 'page', 0, () => readSignalLogs(client)],
+  // /track-record (lib/record-page-read.mjs): light score rows + display rows + record_counts(); cached 5 min
+  ['page.trackRecord.scores', 'page', 0, () => keysetAll(client, 'signal_scores', 'id', SCORE_LIGHT_COLS)],
+  ['page.trackRecord.displays', 'page', 0, () => readDisplays(client)],
+  ['page.trackRecord.counts', 'page', 0, () => readRecordCounts(client)],
+  // the pre-0024 read (the page's loud fallback while 0024 is not applied)
+  ['page.trackRecordOld.scores', 'page', 0, () => readAllPages((from, to) => client.from('signal_scores').select(SCORE_COLS).order('id').range(from, to))],
+  ['page.trackRecordOld.signalLogs', 'page', 0, () => readSignalLogs(client)],
   ['page.markets.calScreener', 'page', 0, async () => {
     await readAllPages((from, to) => client.from('calibration_current').select('id, signal, updated_at').order('id').range(from, to));
     ok(await client.from('calibration_bins').select('version,built_at,market_count,sample_count,watermark,config')

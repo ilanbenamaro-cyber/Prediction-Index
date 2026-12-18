@@ -1,12 +1,16 @@
 // app/(app)/track-record/page.tsx — the signal record (phase 3, spec §6, layout A). Reads stored, insert-once scores
 // only (no gamma): summary cards first (guaranteed and statistical kept apart, never a dollar total, O4), then "did the
 // bins hold", the scored table (newest first, paged with ?p=) and the collapsed "not counted" list (paged with ?np=).
-import { readTrackRecord } from '@/lib/record-read.mjs';
-import {
-  buildTrackRecord, pageSlice, RECORD_SUB_LEAD, NOT_COUNTED_NOTE, TABLE_MISSING_NOTE,
-} from '@/lib/record-format.mjs';
+// The data is the cached page model (lib/record-read.mjs: signal_scores + signal_score_display + record_counts(), never
+// the event logs; 5-min cache), so the sub-line says when it was read ("as of HH:MM UTC"). A read error shows ErrorState
+// with a reference (lib/safe-error.mjs), never the raw message.
+import { readTrackRecordPage } from '@/lib/record-read.mjs';
+import { RECORD_SUB_LEAD, NOT_COUNTED_NOTE, TABLE_MISSING_NOTE, asOfUtc } from '@/lib/record-format.mjs';
+import type { TrackRecordPage as Model } from '@/lib/record-format.mjs';
 import { fmtUtc } from '@/lib/edge-format.mjs';
+import { safeError } from '@/lib/safe-error.mjs';
 import { RecordCard, BinsHeld, RecordTable, Pager } from '@/components/record/TrackRecord';
+import { ErrorState } from '@/components/ui/ErrorState';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,25 +19,21 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function TrackRecordPage({ searchParams }: { searchParams: Promise<SP> }) {
   const raw = await searchParams;
-  const nowMs = Date.now();
+  const npRaw = one(raw.np);
 
-  let data: Awaited<ReturnType<typeof readTrackRecord>> | null = null;
-  let error: string | null = null;
+  let v: Model;
   try {
-    data = await readTrackRecord();
+    v = await readTrackRecordPage(one(raw.p), npRaw);
   } catch (e) {
-    error = e instanceof Error ? e.message : 'unknown error';
-  }
-  if (error || !data) {
+    const { ref } = safeError(e, 'track-record');
     return (
       <div className="page-inner">
         <h1 className="page-title">Track record</h1>
-        <div className="opp-state" role="alert"><div className="tone-r">Track record unavailable</div><div className="muted">{error}</div></div>
+        <ErrorState title="Track record unavailable" errorRef={ref} retryHref="/track-record" />
       </div>
     );
   }
 
-  const v = buildTrackRecord({ scores: data.scores, logs: data.logs, nowMs, tableMissing: data.scoresTableMissing });
   if (v.tableMissing) {
     return (
       <div className="page-inner">
@@ -42,9 +42,7 @@ export default async function TrackRecordPage({ searchParams }: { searchParams: 
       </div>
     );
   }
-  const scored = pageSlice(v.scored, one(raw.p));
-  const npRaw = one(raw.np);
-  const notCounted = pageSlice(v.notCounted, npRaw);
+  const { scored, notCounted } = v;
   const href = (p: number, np: number) => {
     const q = new URLSearchParams();
     if (p > 1) q.set('p', String(p));
@@ -58,7 +56,16 @@ export default async function TrackRecordPage({ searchParams }: { searchParams: 
       <h1 className="page-title">Track record</h1>
       <div className="muted rec-sub" data-field="record-sub">
         {RECORD_SUB_LEAD} Scored hourly · last {v.lastScoredAt ? fmtUtc(v.lastScoredAt) : '—'}
+        {' · '}<span data-field="record-as-of">as of {asOfUtc(v.asOf) ?? '—'}</span>
       </div>
+      {v.missingDisplay > 0 && (
+        <div className="rec-note" data-field="record-display-pending">
+          {v.missingDisplay} recently scored row{v.missingDisplay === 1 ? '' : 's'} still being indexed: shown by id until the next hourly run.
+        </div>
+      )}
+      {v.source === 'events' && (
+        <div className="rec-note" data-field="record-fallback">Read from the full signal log (the faster record index is not set up yet).</div>
+      )}
 
       <div className="rec-cards">
         <RecordCard kind="guaranteed" c={v.guaranteed} />
@@ -67,7 +74,7 @@ export default async function TrackRecordPage({ searchParams }: { searchParams: 
       <BinsHeld bins={v.binsHeld} />
 
       <section className="opp-sec">
-        <div className="opp-sec-head"><span>Scored · {v.scored.length}</span>
+        <div className="opp-sec-head"><span>Scored · {v.scoredTotal}</span>
           <span className="muted">each row is its own trade; rows share legs, so P&amp;L is never added up</span></div>
         {scored.rows.length ? <RecordTable rows={scored.rows} /> : <div className="opp-empty muted">Collecting: nothing has resolved yet.</div>}
         <Pager page={scored.page} pages={scored.pages} href={(p) => href(p, notCounted.page)} />
