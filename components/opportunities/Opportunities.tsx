@@ -5,7 +5,7 @@
 // summed or ranked together (lib/opportunities-format.mjs).
 import Link from 'next/link';
 import { fmtCents, fmtDays, fmtPct, fmtAge } from '@/lib/screener-format.mjs';
-import { fmtUsd2, fmtMinutes, historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT } from '@/lib/edge-format.mjs';
+import { fmtUsd2, fmtMinutes, historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import { oppHref, MISSING_TEXT } from '@/lib/opportunities-format.mjs';
 import { LABEL } from '@/lib/calibration-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
@@ -189,6 +189,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
           </div>
         ))}
         {d.olderOmitted && <div className="muted" data-field="older-omitted">Latest 200 events shown; {OLDER_OMITTED_TEXT}.</div>}
+        {spells.length > 0 && <div className="muted" data-field="log-cadence">{LOG_CADENCE_NOTE}</div>}
       </div>
 
       {canonical && rec.booksSha256 && (

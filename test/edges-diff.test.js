@@ -29,7 +29,7 @@ test('net/share 0.130 -> 0.134 not resized; -> 0.136 resized', () => {
 });
 test('unchanged edge emits nothing', () => {
   const d = diffEdges(pm(e('a')), m(e('a')));
-  assert.deepEqual(d, { opened: [], resized: [], closed: [], absent: new Map(), returned: new Set() });
+  assert.deepEqual(d, { opened: [], resized: [], closed: [], absent: new Map(), returned: new Set(), cooled: [] });
 });
 test('drift: logged 100, scans 90/81/73 -> resized only at 73', () => {
   const prev = new Map([['a', { edge: e('a', 100), logged: e('a', 100) }]]);

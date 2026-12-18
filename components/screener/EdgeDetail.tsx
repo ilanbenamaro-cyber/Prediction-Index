@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { fmtCents, fmtPct, fmtDays, polymarketUrl } from '@/lib/screener-format.mjs';
 import {
   mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, historySpells, fmtMinutes, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
-  gapsText, OLDER_OMITTED_TEXT, HISTORY_LIMIT,
+  gapsText, OLDER_OMITTED_TEXT, HISTORY_LIMIT, LOG_CADENCE_NOTE,
 } from '@/lib/edge-format.mjs';
 
 /** "0.2¢" or "0.2–0.3¢"-style range; "—" when unknown. */
@@ -132,7 +132,7 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
               ))}
             </tbody>
           </table>
-          <div className="faint mono ed-note">Openings less than 10 minutes apart are one spell. {olderOmitted ? `Only the latest ${HISTORY_LIMIT} events are shown; ${OLDER_OMITTED_TEXT}. ` : ''}Every logged event is kept below.</div>
+          <div className="faint mono ed-note">Openings less than 10 minutes apart are one spell. {olderOmitted ? `Only the latest ${HISTORY_LIMIT} events are shown; ${OLDER_OMITTED_TEXT}. ` : ''}Every logged event is kept below. <span data-field="log-cadence">{LOG_CADENCE_NOTE}</span></div>
           <details className="ed-raw">
             <summary className="mono faint">Raw event log ({hist.length})</summary>
           <table className="ed-table" data-field="history">
