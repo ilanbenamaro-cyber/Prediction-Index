@@ -101,7 +101,9 @@ test('dry run writes only to the sink and builds bins from it', async () => {
   const r = await runCalibrationRefresh(deps, { ...opts, dryRun: true, sink });
   assert.equal(r.status, 'complete');
   assert.equal(written.flatMap((w) => w.samples).length, 6);
-  assert.equal(r.bins.length, 216);
+  assert.equal(r.bins.length, 360); // calibration v2: 6 × 20 bands × 3
+  assert.equal(r.binsMethod, 'v2');
+  assert.equal(r.statusMode, 'baseline');
   assert.equal(calls.bins.length, 0);
 });
 

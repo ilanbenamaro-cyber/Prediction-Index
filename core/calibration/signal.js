@@ -9,10 +9,12 @@
 // Direction guard (owner decision 2026-12-07, plan open question 1 (a)): a side is rated only when it agrees with
 // the bin's measured bias — YES only in an 'over' bin (YES resolves more often than priced), NO only in an 'under'
 // bin. Without it a wide band rates where an ask sits inside the band, not the bin's bias.
-// Price-gap guard (PR 1.11 stopgap for DQ P0-3, owner knob maxGapFromBinMean): a level is rated only when its
-// implied YES price is within maxGapFromBinMean of bin.meanPrice — a bin's rate belongs to the prices its samples
-// were taken at, not to the whole band. Enforced in walkSide, the findCandidates prefilter and verify-calibration's
-// checkSignal through the one predicate nearBinMean.
+// Price-gap guard (DQ P0-3): a level is rated only when its implied YES price is near bin.meanPrice — a bin's rate
+// belongs to the prices its samples were taken at, not to the whole band. v2 (calibration methodology 2.x, owner knob
+// maxGapBandFraction): within that fraction (½) of the bin's band width. v1 bins (PR 1.11 stopgap): within
+// maxGapFromBinMean (1¢). The rule comes from the config the caller rates with — ratingConfigOf(the bins' stored
+// knobs) — so a v1 bins row is never rated with v2 bands or vice versa. Enforced in walkSide, the findCandidates
+// prefilter and verify-calibration's checkSignal through the one predicate nearBinMean.
 // Fee model (PR 4.2, owner item O4): the buy fee may be charged in USDC (rate·p·(1−p)) or taken in shares
 // (rate·(1−p) shares per share bought, so a winning share pays 1 − rate·(1−p)). Until a real fill settles it the order
 // is topped up (owner ruling): buy enough that `shares` remain under the share model; EV and the bound are per
@@ -32,12 +34,23 @@ const r6 = (x) => Math.round(x * 1e6) / 1e6;
 /** Owner decision (a): the only side a bin's measured bias supports. null (no direction) -> neither. */
 export const sideAgreesWithBin = (side, bin) => (side === 'YES' ? bin?.direction === 'over' : bin?.direction === 'under');
 /**
- * Price-gap guard (PR 1.11): is a level's implied YES price within cfg.maxGapFromBinMean of the bin's mean sample
- * price? No mean price -> false (never rated). A missing/invalid knob throws: the guard must never silently vanish.
+ * Price-gap guard: is a level's implied YES price close enough to the bin's mean sample price? With
+ * cfg.maxGapBandFraction (v2) the limit is that fraction of the width of `band` (cfg.bands[band + 1] − cfg.bands[band]);
+ * otherwise cfg.maxGapFromBinMean (v1, absolute). No mean price -> false (never rated). A missing/invalid knob or band
+ * throws: the guard must never silently vanish.
  */
-export function nearBinMean(impliedYes, bin, cfg = CONFIG) {
-  const gap = cfg.maxGapFromBinMean;
-  if (typeof gap !== 'number' || !Number.isFinite(gap) || gap < 0) throw new TypeError(`calibration config: maxGapFromBinMean must be a number >= 0, got ${gap}`);
+export function nearBinMean(impliedYes, bin, cfg = CONFIG, band = undefined) {
+  let gap;
+  if (cfg.maxGapBandFraction !== undefined && cfg.maxGapBandFraction !== null) {
+    const f = cfg.maxGapBandFraction;
+    if (typeof f !== 'number' || !Number.isFinite(f) || f < 0) throw new TypeError(`calibration config: maxGapBandFraction must be a number >= 0, got ${f}`);
+    const b = cfg.bands;
+    if (!Number.isInteger(band) || !Array.isArray(b) || band < 0 || band >= b.length - 1) throw new TypeError(`nearBinMean: band ${band} is not a band of the rating config`);
+    gap = f * (b[band + 1] - b[band]);
+  } else {
+    gap = cfg.maxGapFromBinMean;
+    if (typeof gap !== 'number' || !Number.isFinite(gap) || gap < 0) throw new TypeError(`calibration config: maxGapFromBinMean must be a number >= 0, got ${gap}`);
+  }
   const mean = bin?.meanPrice;
   if (typeof mean !== 'number' || !Number.isFinite(mean) || !Number.isFinite(impliedYes)) return false;
   return Math.abs(impliedYes - mean) <= gap + EPS;
@@ -71,7 +84,8 @@ export function worstBoundEdge(bound, p, feeFn) {
 
 /**
  * Size walk for one side. Exported for the verify gate's replay. Stops at the first level that fails the bound,
- * leaves the band, or sits more than maxGapFromBinMean from the bin mean (implied YES: p for YES, 1 − p for NO).
+ * leaves the band, or fails the price-gap guard (implied YES: p for YES, 1 − p for NO; v2: also an implied price in
+ * an excluded tail). `cfg` is the rating config of the bins version (ratingConfigOf).
  * `topUp` (PR 4.2 owner ruling; every new signal): each level is bought whole and delivers size·(1 − f_s) shares if the
  * fee is taken in shares (f_s = fee(p)/p = rate·(1−p)); `shares` = delivered, `buyShares` = bought. Per delivered
  * share: perShareCost = cost/shares, perShareFee = USDC fee of the bought shares/shares, and
@@ -95,7 +109,7 @@ export function walkSide({ ladder, side, band, bin, feeFn, maxLevels = CONFIG.ma
     if (!(keep > EPS)) break;
     if (!(bound - (lv.price + f) / keep > EPS)) break;
     if (bandOf(implied(lv.price), cfg) !== band) break;
-    if (!nearBinMean(implied(lv.price), bin, cfg)) break; // price-gap guard (PR 1.11)
+    if (!nearBinMean(implied(lv.price), bin, cfg, band)) break; // price-gap guard
     levels.push({ price: lv.price, size: lv.size });
     shares += lv.size * keep;
     bought += lv.size;

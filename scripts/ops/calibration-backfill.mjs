@@ -17,10 +17,9 @@
 
 import { mkdirSync, existsSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs';
 import { createPoller } from '../../lib/ingest/poller.mjs';
-import { runCalibrationRefresh } from '../../lib/calibration-refresh-run.mjs';
+import { runCalibrationRefresh, rebuildAndWriteBins } from '../../lib/calibration-refresh-run.mjs';
 import * as store from '../../lib/calibration-store.mjs';
-import { aggregateSamples, buildBins } from '../../core/calibration/bins.js';
-import { categoryOfTags, ownerKnobs, CONFIG } from '../../core/calibration/category.js';
+import { categoryOfTags, CONFIG } from '../../core/calibration/category.js';
 import { operatorClients } from '../operator-env.mjs';
 
 const argv = process.argv.slice(2);
@@ -44,7 +43,7 @@ const dryFile = opt('--dry-file', `.calibration-dry/${target}-${from ?? 'all'}-$
 function client() {
   // read-only unless --apply (operator-env mode 'apply'): a dry run cannot write by construction
   const { banner, sr } = operatorClients([...(PROD ? ['--prod'] : []), ...(APPLY ? ['--apply'] : [])],
-    { mode: 'apply', label: 'calibration-backfill', allowRpc: ['calibration_aggregates'], options: { auth: { persistSession: false } } });
+    { mode: 'apply', label: 'calibration-backfill', allowRpc: ['calibration_aggregates', 'calibration_aggregates_v2', 'calibration_counts'], options: { auth: { persistSession: false } } });
   console.log(`[calibration-backfill] ${banner}`);
   return sr;
 }
@@ -55,6 +54,9 @@ const bind = (c) => ({
   readAggregates: () => store.readAggregates(c),
   readCounts: () => store.readCalibrationCounts(c),
   writeBins: (b) => store.writeBins(b, c),
+  readAggregatesV2: (bands) => store.readAggregatesV2(bands, c),
+  readLatestBins: () => store.readLatestBins(c),
+  writeBinFlips: (f, meta) => store.writeBinFlips(f, meta, c),
 });
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -93,19 +95,15 @@ function printBins(bins) {
   }
   const live = bins.filter((b) => b.status === 'live');
   if (live.length) {
-    console.log('\nlive bins (key · n · rate [lo, hi] vs mean price · direction):');
-    for (const b of live) console.log(`  ${b.key.padEnd(22)} n=${String(b.n).padStart(6)}  ${b.rate.toFixed(3)} [${b.lo.toFixed(3)}, ${b.hi.toFixed(3)}] vs ${b.meanPrice.toFixed(3)}  ${b.direction}`);
+    console.log('\nlive bins (key · n · rate [lo, hi] vs mean price · direction · deff):');
+    for (const b of live) console.log(`  ${b.key.padEnd(22)} n=${String(b.n).padStart(6)}  ${b.rate == null ? '—' : `${b.rate.toFixed(3)} [${b.lo.toFixed(3)}, ${b.hi.toFixed(3)}] vs ${b.meanPrice.toFixed(3)}`}  ${b.direction}${b.deff != null ? `  deff ${b.deff.toFixed(2)}` : ''}`);
   }
 }
 
 async function rebuildAndWrite(c, watermark) {
-  const s = bind(c);
-  const aggs = await s.readAggregates();
-  const { version, bins } = buildBins(aggs);
-  const { samples: sampleCount, marketsWithSamples: marketCount } = await s.readCounts();
-  await s.writeBins({ version, bins, sampleCount, marketCount, watermark, config: ownerKnobs(CONFIG) });
-  console.log(`[calibration-backfill] bins ${version} written (${sampleCount} samples, ${marketCount} markets, watermark ${watermark ?? 'none'})`);
-  printBins(bins);
+  const r = await rebuildAndWriteBins(bind(c), console.error, { nowMs: Date.now(), watermark });
+  console.log(`[calibration-backfill] bins ${r.version} written (${r.binsMethod}${r.statusMode ? `, status ${r.statusMode}, ${r.flips.length} flip(s)` : ''}; ${r.sampleCount} samples, ${r.marketCount} markets, watermark ${watermark ?? 'none'})`);
+  printBins(r.bins);
 }
 
 async function main() {

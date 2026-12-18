@@ -7,6 +7,7 @@ import {
 import { aggregateSamples, buildBins } from '../core/calibration/bins.js';
 import { detectCalibration } from '../core/calibration/signal.js';
 import { feeFnFromSchedule } from '../lib/ingest/fees.mjs';
+import { ratingConfigOf } from '../core/calibration/category.js';
 
 const sample = (i, extra = {}) => ({ marketId: `m${i}`, category: 'sports', band: 10, horizon: 'H2', split: i % 2 ? 'test' : 'train', price: 0.9, outcome: 1, ...extra });
 
@@ -48,7 +49,7 @@ const info = { feesEnabled: true, feeSchedule: { rate: 0.05, exponent: 1, takerO
 function realSignal() {
   const cand = { marketId: 'm1', eventId: 'e1', question: 'Q', endDate: new Date(NOW + 7 * 86_400_000).toISOString(), category: 'sports', volume: 50_000, outcomes: '["Yes", "No"]', yesToken: 'y', noToken: 'n', fee: 0 };
   const books = new Map([['y', { asks: [{ price: '0.92', size: '50' }, { price: '0.9', size: '100' }] }]]);
-  const [s] = detectCalibration(cand, books, { liveBins: { 'sports|10|H2': BIN }, binsVersion: 'bv', now: NOW, feeFnOf: () => feeFnFromSchedule(info), feeInfoOf: () => info });
+  const [s] = detectCalibration(cand, books, { liveBins: { 'sports|10|H2': BIN }, binsVersion: 'bv', now: NOW, feeFnOf: () => feeFnFromSchedule(info), feeInfoOf: () => info }, ratingConfigOf(null)); // v1 bins
   return s;
 }
 const binsOf = (status = 'live') => ({ bins: new Map([['sports|10|H2', { key: 'sports|10|H2', status, ...BIN }]]) });

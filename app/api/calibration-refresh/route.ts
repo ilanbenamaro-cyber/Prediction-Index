@@ -14,6 +14,7 @@ import { runCalibrationRefresh } from '@/lib/calibration-refresh-run.mjs';
 import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
 import {
   filterUnprocessed, upsertSamples, recordMarkets, readAggregates, readCalibrationCounts, writeBins, readLatestBinsHead,
+  readAggregatesV2, readLatestBins, writeBinFlips,
 } from '@/lib/calibration-store.mjs';
 
 export const runtime = 'nodejs';
@@ -44,7 +45,11 @@ export async function GET(req: Request): Promise<Response> {
       const summary = await runCalibrationRefresh(
         {
           ingest,
-          store: { filterUnprocessed, upsertSamples, recordMarkets, readAggregates, readCounts: () => readCalibrationCounts(), writeBins },
+          store: {
+            filterUnprocessed, upsertSamples, recordMarkets, readAggregates, readCounts: () => readCalibrationCounts(), writeBins,
+            readAggregatesV2: (bands: number[]) => readAggregatesV2(bands), readLatestBins: () => readLatestBins(),
+            writeBinFlips: (flips: any[], meta: { binsVersion: string; builtAt: string }) => writeBinFlips(flips, meta),
+          },
           log: console.log,
         },
         { walks: [{ source: 'closedEvents', closedSince }, { source: 'openEvents' }], budgetMs: BUDGET_MS, watermark: latest.watermark },

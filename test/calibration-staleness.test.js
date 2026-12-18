@@ -12,6 +12,7 @@ import { detectCalibration } from '../core/calibration/signal.js';
 import { validateSignal, SIGNAL_SCHEMA_VERSION } from '../core/calibration/validate.js';
 import { checkUniverseCal } from '../lib/verify-calibration-checks.mjs';
 import { fmtBinsAsOf } from '../lib/calibration-format.mjs';
+import { ratingConfigOf } from '../core/calibration/category.js';
 
 const H = 3_600_000;
 const NOW = Date.parse('2026-12-18T12:00:00Z');
@@ -142,10 +143,10 @@ const cand = { marketId: 's1', eventId: 'single', question: 'Qs1', endDate: END,
 const books = new Map([['ys1', { asks: [{ price: '0.9', size: '100' }] }]]);
 const detect = (extra) => detectCalibration(cand, books, {
   liveBins: { [LIVE_BIN.key]: LIVE_BIN }, binsVersion: 'bv1', now: NOW, feeFnOf: () => (p) => 0.05 * p * (1 - p), ...extra,
-});
+}, ratingConfigOf(null)); // v1 bins
 
-test('binsBuiltAt: stamped when known, key omitted when absent; both validate; schema 1.2.0 (PR 4.2 fee models)', () => {
-  assert.equal(SIGNAL_SCHEMA_VERSION, '1.2.0');
+test('binsBuiltAt: stamped when known, key omitted when absent; both validate; schema 1.3.0 (PR 4.2 fee models + band 0..19)', () => {
+  assert.equal(SIGNAL_SCHEMA_VERSION, '1.3.0');
   const [withIt] = detect({ binsBuiltAt: ago(5) });
   assert.equal(withIt.binsBuiltAt, ago(5));
   assert.deepEqual(validateSignal(withIt), { ok: true });
