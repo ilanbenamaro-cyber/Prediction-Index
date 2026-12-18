@@ -7,8 +7,8 @@
 //   session + /login                → redirect to /  (already in).
 // Non-session API exceptions (the middleware must NOT redirect these to /login —
 // each governs its own auth, exact paths only): /api/market (session or CRON_SECRET
-// bearer, checked in the handler) and the CRON_SECRET-bearer cron routes — see
-// lib/cron-route-status.mjs.
+// bearer, checked in the handler), the CRON_SECRET-bearer cron routes, and the public
+// /api/health (ages only; exact path) — see lib/cron-route-status.mjs.
 // Uses the ANON key only; never the service-role key.
 //
 // RUNTIME: Node.js (not Edge). Edge middleware did not materialize NEXT_PUBLIC_*

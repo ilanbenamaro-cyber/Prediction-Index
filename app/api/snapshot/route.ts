@@ -17,8 +17,11 @@
 // soft time budget, the start-then-final ledger writes — lives in lib/cron-batch.mjs
 // (runSnapshotBatch), pure of I/O and unit-tested with injected fakes. This route only does
 // auth, builds the id list, wires the real deps, and returns the batch's summary.
+//
+// Lease + heartbeat: lib/cron-run.mjs withCronJob (an overlapping run answers 200 skipped_locked and writes nothing).
 
-import { timingSafeEqual } from 'node:crypto';
+import { isCronBearer } from '@/lib/cron-auth.mjs';
+import { withCronJob, CRON_LEASE_TTL_S } from '@/lib/cron-run.mjs';
 import { DEPS } from '@/lib/market-deps.mjs';
 import { serveMarket } from '@/lib/serve-market.mjs';
 import { allWatchedMarketIds, marketsSnapshottedOn, writeHistory, marketsNeedingBackfill, insertCronRunStart, updateCronRunFinal } from '@/lib/market-history.mjs';
@@ -44,18 +47,18 @@ const SOFT_BUDGET_MS = (maxDuration - 5) * 1000;
 /** Timing-safe `Authorization: Bearer <CRON_SECRET>` check. Fails CLOSED when the secret
  *  is unset (never run unauthenticated) or on any length/content mismatch. */
 function authorized(req: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false; // fail closed — no secret configured ⇒ no run
-  const got = Buffer.from(req.headers.get('authorization') ?? '');
-  const want = Buffer.from(`Bearer ${secret}`);
-  return got.length === want.length && timingSafeEqual(got, want);
+  return isCronBearer(req.headers.get('authorization'), process.env.CRON_SECRET);
 }
 
 export async function GET(req: Request): Promise<Response> {
   if (!authorized(req)) {
     return Response.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE });
   }
+  const { status, body } = await withCronJob('snapshot', CRON_LEASE_TTL_S.snapshot, () => runSnapshot());
+  return Response.json(body, { status, headers: NO_STORE });
+}
 
+async function runSnapshot(): Promise<{ status: number; body: object; summary?: object }> {
   const startedAt = new Date().toISOString();
   const today = startedAt.slice(0, 10); // UTC date
   // Increment 2: two daily crons (02:00 + 18:00 UTC) — the run hour keys the history row so both
@@ -66,7 +69,7 @@ export async function GET(req: Request): Promise<Response> {
   try {
     ids = await allWatchedMarketIds();
   } catch (e) {
-    return Response.json(internalErrorBody(e, 'snapshot: watchlist read failed'), { status: 500, headers: NO_STORE });
+    return { status: 500, body: internalErrorBody(e, 'snapshot: watchlist read failed') };
   }
 
   const secret = process.env.CRON_SECRET as string; // authorized() passed ⇒ secret is set
@@ -102,10 +105,10 @@ export async function GET(req: Request): Promise<Response> {
       },
     });
   } catch (e) {
-    return Response.json(internalErrorBody(e, 'snapshot: snapshot batch failed'), { status: 500, headers: NO_STORE });
+    return { status: 500, body: internalErrorBody(e, 'snapshot: snapshot batch failed') };
   }
 
   // Observable in Vercel deployment logs (success/failed/skipped counts + per-market errors).
   console.log('[snapshot]', JSON.stringify(summary));
-  return Response.json(summary, { status: 200, headers: NO_STORE });
+  return { status: 200, body: summary, summary };
 }
