@@ -33,6 +33,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
+import { assertDevTarget } from './operator-env.mjs';
 import { writeRecord } from '../lib/cache.mjs';
 import { hashRawInputs } from '../core/fetch.js';
 
@@ -204,6 +205,7 @@ const RESOLVES = '2027-12-31';
 async function main() {
   loadDotenvLocal();
   const URL = process.env.SUPABASE_URL;
+  assertDevTarget(URL, 'seed-history-dev'); // dev-only: writes fixture rows; exit 2 on a prod target
   const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const EMAIL = process.env.DEV_LOGIN_EMAIL;
   if (!EMAIL) {

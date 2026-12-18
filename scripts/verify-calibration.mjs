@@ -15,8 +15,7 @@
 // calibration outcome parser must equal our stored settled counts; zero comparable -> not run.
 // Final line: "PASS (...)" or "FAIL (...)". Exit (D19): 0 all passed · 1 real failure · 2 not run by design + recipe.
 
-import { createClient } from '@supabase/supabase-js';
-import { resolveTarget } from './operator-env.mjs';
+import { operatorClients } from './operator-env.mjs';
 import { decodeUniverse } from '../lib/universe-codec.mjs';
 import { readAllPages } from '../lib/screener-format.mjs';
 import { readAggregates, readLatestBins, readBins, sampleFromRow } from '../lib/calibration-store.mjs';
@@ -30,9 +29,8 @@ import {
 
 const TABLES = ['calibration_markets', 'calibration_samples', 'calibration_bins', 'calibration_current', 'calibration_events', 'calibration_anchors'];
 const argv = process.argv.slice(2);
-const { url, serviceKey, banner } = resolveTarget(argv.includes('--prod') ? ['--prod'] : []);
+const { banner, sr: c } = operatorClients(argv.includes('--prod') ? ['--prod'] : [], { label: 'verify-calibration', allowRpc: ['calibration_aggregates'] });
 console.log(`[verify-calibration] ${banner} (read-only)`);
-const c = createClient(url, serviceKey, { auth: { persistSession: false } });
 
 const absent = [], probeErrors = [];
 for (const t of TABLES) {

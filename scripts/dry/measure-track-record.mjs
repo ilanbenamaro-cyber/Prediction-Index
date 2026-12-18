@@ -9,30 +9,26 @@
 // Before 0024 is applied on the target, the display rows and the counts are SIMULATED from the old read (buildDisplay /
 // recordCounts, the same functions the scorer and the RPC's JS twin use) and their response size is the JSON PostgREST
 // would return for them; the run says so. Writes are impossible: the fetch throws on anything but GET/HEAD or a POST to
-// the read-only record_counts RPC (assertReadOnly). Exit 1 on a parity mismatch or a read error, else 0.
+// the read-only record_counts RPC (lib/read-only-client.mjs via operatorClients). Exit 1 on a parity mismatch or a read error, else 0.
 import { gzipSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
-import { createClient } from '@supabase/supabase-js';
-import { resolveTarget } from '../operator-env.mjs';
-import { assertReadOnly } from './egress-math.mjs';
+import { operatorClients } from '../operator-env.mjs';
 import { readTrackRecordEvents, SCORE_LIGHT_COLS } from '../../lib/record-page-read.mjs';
 import { keysetAll, readDisplays, readRecordCounts, planDisplayBackfill, BACKFILL_LIMIT } from '../../lib/record-display-store.mjs';
 import { buildDisplay, recordCounts } from '../../lib/record-display.mjs';
 import { buildTrackRecord, trackRecordPage } from '../../lib/record-format.mjs';
 
-const { url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
-console.log(banner.replace(/ · links → .*/, ''));
+
 
 const meter = { bytes: 0, gzip: 0, reqs: 0 };
 const metered = async (input, init = {}) => {
-  const target = typeof input === 'string' ? input : input.url;
-  assertReadOnly(String(init.method ?? input.method ?? 'GET').toUpperCase(), target, ['record_counts']);
   const res = await fetch(input, init);
   const buf = Buffer.from(await res.arrayBuffer());
   meter.bytes += buf.length; meter.gzip += buf.length ? gzipSync(buf).length : 0; meter.reqs++;
   return new Response([204, 205, 304].includes(res.status) ? null : buf, { status: res.status, statusText: res.statusText, headers: res.headers });
 };
-const client = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: metered } });
+const { banner, sr: client } = operatorClients(process.argv.slice(2), { label: 'measure-track-record', allowRpc: ['record_counts'], fetch: metered });
+console.log(banner.replace(/ · links → [^·]*/, ''));
 
 async function measure(name, fn) {
   Object.assign(meter, { bytes: 0, gzip: 0, reqs: 0 });

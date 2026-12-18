@@ -16,6 +16,7 @@
 // Exit: 0 pass · 1 a check failed · 2 not run (missing creds).
 
 import { createHash } from 'node:crypto';
+import { assertDevTarget } from './operator-env.mjs';
 import { serveMarket } from '../lib/serve-market.mjs';
 import { DEPS } from '../lib/market-deps.mjs';
 import { canonicalizeRawInputs } from '../core/fetch.js';
@@ -30,6 +31,7 @@ let failures = 0;
 const ok = (c, m) => { console.log(`${c ? '  ✓' : '  ✗ FAIL:'} ${m}`); if (!c) failures++; };
 
 async function run() {
+  assertDevTarget(process.env.SUPABASE_URL, 'verify-2c3-detail'); // dev-only: serveMarket writes the cache; exit 2 on a prod target
   console.log(`\nPhase 2c.3 detail data-layer gate → ${process.env.SUPABASE_URL}\n`);
   const { status, body } = await serveMarket({ id: SPACEX, deps: DEPS });
   ok(status === 200, `serveMarket(SpaceX) → 200 (got ${status})`);

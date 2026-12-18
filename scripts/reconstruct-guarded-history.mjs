@@ -16,16 +16,15 @@
 // Default is DRY-RUN (prints what would change). --prod targets .env.prod via the
 // shared resolveTarget (dev = shell env). Exit: 0 done · 1 error · 2 not run.
 
-import { createClient } from '@supabase/supabase-js';
-import { resolveTarget } from './operator-env.mjs';
+import { operatorClients } from './operator-env.mjs';
 import { assessExclusivity, buildCategoricalRecord } from '../core/categorical.js';
 import { HOSTED_VERCEL } from '../lib/freshness-schedule.mjs';
 
-const APPLY = process.argv.includes('--apply');
-const argv = process.argv.slice(2).filter((a) => a !== '--apply');
-const target = resolveTarget(argv);
+// dry run = read-only client by construction; writes only with --apply (operator-env mode 'apply')
+const target = operatorClients(process.argv.slice(2), { mode: 'apply', label: 'reconstruct-guarded-history' });
+const APPLY = target.apply;
 console.log(`${target.banner} · ${APPLY ? 'APPLY' : 'DRY-RUN'}`);
-const svc = createClient(target.url, target.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const svc = target.sr;
 
 /** label → { question, leg_end_date } from current gamma (labels are stable across a board's life). */
 async function legMap(slug) {

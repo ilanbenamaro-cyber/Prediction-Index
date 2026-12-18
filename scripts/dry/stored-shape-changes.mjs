@@ -7,9 +7,7 @@
 // text route is not 'survival'. A threshold change: a generic (unpinned) survival ladder whose legacy mantissa parse
 // ('$1B' → 1) differs from the absolute-dollar parse in the ladder's unit.
 import { writeFileSync } from 'node:fs';
-import { createClient } from '@supabase/supabase-js';
-import { resolveTarget } from '../operator-env.mjs';
-import { readOnlyGuard } from '../verify-edges-schema.mjs';
+import { operatorClients } from '../operator-env.mjs';
 import { marketShapeFromEvent, survivalUnitFromMarkets, parseClobTokenIds } from '../../core/fetch.js';
 import { parseMoney } from '../../core/money.js';
 import { PINNED_CONFIGS } from '../../core/markets/manifest.mjs';
@@ -19,10 +17,9 @@ const argv = process.argv.slice(2);
 const jsonAt = argv.indexOf('--json');
 const out = jsonAt >= 0 ? argv[jsonAt + 1] : null;
 if (jsonAt >= 0 && (!out || out.startsWith('--'))) { console.error('--json needs a path'); process.exit(2); }
-const { url, serviceKey, banner } = resolveTarget(argv.filter((a, i) => a !== '--json' && i !== jsonAt + 1));
+const { banner, sr } = operatorClients(argv.filter((a, i) => a !== '--json' && i !== jsonAt + 1), { label: 'stored-shape-changes' });
 console.log(`[stored-shape-changes] ${banner}`);
-console.log('[stored-shape-changes] read-only: select on public.markets only (readOnlyGuard on), gamma GET only');
-const sr = readOnlyGuard(createClient(url, serviceKey, { auth: { persistSession: false } }), true);
+console.log('[stored-shape-changes] read-only: select on public.markets only (read-only client), gamma GET only');
 
 const rows = [];
 for (let from = 0; ; from += 1000) {

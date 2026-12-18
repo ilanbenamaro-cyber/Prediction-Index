@@ -30,9 +30,7 @@
 // objects are missing, everything else is still checked: a failure exits 1, otherwise exit 2 with the 0024 recipe.
 
 import { gzipSync } from 'node:zlib';
-import { createClient } from '@supabase/supabase-js';
-import { resolveTarget } from './operator-env.mjs';
-import { readOnlyGuard } from './verify-edges-schema.mjs';
+import { operatorClients } from './operator-env.mjs';
 import { classifyProbe } from '../lib/verify-edges-checks.mjs';
 import {
   readSignalLogsLight, readSignalLogsAfter, readFullPayloads, chainTails, liveSummary, scoreKey,
@@ -65,10 +63,9 @@ const metered = async (input, init) => {
   return new Response(res.status === 204 || res.status === 205 || res.status === 304 ? null : buf, { status: res.status, statusText: res.statusText, headers: res.headers });
 };
 
-const { url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
+const { url, banner, sr } = operatorClients(process.argv.slice(2), { label: 'verify-scores', allowRpc: ['record_counts'], fetch: metered });
 console.log(`[verify-scores] ${banner}`);
-console.log('[verify-scores] read-only: selects only (readOnlyGuard on; rpc: record_counts only), gamma GET only');
-const sr = readOnlyGuard(createClient(url, serviceKey, { auth: { persistSession: false }, global: { fetch: metered } }), true, { allowRpc: ['record_counts'] });
+console.log('[verify-scores] read-only: selects only (lib/read-only-client.mjs guard; rpc: record_counts only), gamma GET only');
 
 // exit 2 ONLY for a genuinely missing table; any other probe error is a real failure (exit 1) with the URL.
 const absent = [], probeErrors = [];

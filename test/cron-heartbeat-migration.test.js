@@ -1,9 +1,8 @@
-// test/cron-heartbeat-migration.test.js — static guards for migration 0026 and the cron wiring that depends on it.
+// test/cron-heartbeat-migration.test.js — static guards for migration 0026 (cron wiring: test/cron-wiring.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { EXPECTED } from '../lib/verify-grants-checks.mjs';
-import { CRON_LEASE_TTL_S } from '../lib/cron-run.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const sql = (p) => read(p).replace(/--.*$/gm, '').replace(/\s+/g, ' ').toLowerCase();
@@ -76,34 +75,5 @@ test('0024 stays free for the other branch; 0026 is the only new migration numbe
   assert.equal(files.filter((f) => f.startsWith('0026_')).length, 2);
 });
 
-// ── wiring: every cron route runs through withCronJob ────────────────────────────────────────────────────
-const VERCEL = JSON.parse(read('vercel.json'));
-const routeFile = (path) => `app${path}/route.ts`;
-const jobOf = (path) => path.replace(/^\/api\//, '');
-
-test('every route in vercel.json crons (and /api/backfill) uses withCronJob with its own job key and TTL', () => {
-  const paths = [...new Set(VERCEL.crons.map((c) => c.path)), '/api/backfill'];
-  assert.deepEqual(paths.map(jobOf).sort(), Object.keys(CRON_LEASE_TTL_S).sort(), 'one TTL per cron route');
-  for (const p of paths) {
-    const src = read(routeFile(p));
-    const job = jobOf(p);
-    assert.match(src, /import \{ withCronJob, CRON_LEASE_TTL_S \} from '@\/lib\/cron-run\.mjs';/, p);
-    const calls = [...src.matchAll(/withCronJob\('([a-z-]+)', CRON_LEASE_TTL_S(?:\.([a-z]+)|\['([a-z-]+)'\])/g)];
-    assert.ok(calls.length >= 1, `${p} calls withCronJob`);
-    for (const c of calls) {
-      assert.equal(c[1], job, `${p} heartbeat key`);
-      assert.equal(c[2] ?? c[3], job, `${p} TTL key`);
-    }
-    // the bearer check runs BEFORE the lease (an unauthenticated call must not take the lease or write a heartbeat)
-    assert.ok(src.indexOf('if (!authorized(req))') < src.indexOf('withCronJob('), `${p} auth before lease`);
-    assert.match(src, /isCronBearer\(req\.headers\.get\('authorization'\), process\.env\.CRON_SECRET\)/, `${p} shared bearer check`);
-    assert.doesNotMatch(src, /timingSafeEqual/, `${p} no hand-rolled bearer compare`);
-  }
-});
-
-test('backfill leases per market and keeps the lease through after()', () => {
-  const src = read('app/api/backfill/route.ts');
-  assert.match(src, /const leaseKey = `backfill:\$\{id\}`;/);
-  assert.match(src, /schedule: \(task\) => after\(task\)/);
-  assert.equal((src.match(/withCronJob\(/g) ?? []).length, 2, 'wait and async modes both wrapped');
-});
+// The cron-route wiring tests (vercel.json ↔ route files ↔ withCronJob / isCronBearer ↔ middleware exemptions)
+// live in test/cron-wiring.test.js.

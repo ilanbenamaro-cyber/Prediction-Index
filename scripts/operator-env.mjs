@@ -1,8 +1,18 @@
-// scripts/operator-env.mjs — target resolution for the operator MINT scripts
-// (create-invite-code / create-org-code). Exists so a minted code can never carry
-// a link pointing at the WRONG environment: the resolver both prints the target
-// (project ref + env label) and refuses the two clear mismatch signatures
-// (--prod with a localhost link; dev with a non-localhost link).
+// scripts/operator-env.mjs — target resolution + client factory for every operator script and gate.
+//
+// resolveTarget(argv): which Supabase project (dev shell env, or --prod via .env.prod) + the public link base.
+// It refuses the two clear mismatch signatures (--prod with a localhost link; dev with a non-localhost link),
+// so a minted invite code can never carry a link to the WRONG environment.
+//
+// operatorClients(argv, { mode }) — the ONLY way a gate gets a Supabase client (CQ P1-10, test/read-only-gates):
+//   mode 'read'      (gates, dry runs): ALWAYS read-only (lib/read-only-client.mjs, client + transport guard);
+//                    `--apply` is refused (exit 2): a gate has nothing to apply.
+//   mode 'apply'     (operator mutations with a dry run): read-only UNLESS `--apply` is passed, so a dry run is
+//                    read-only by construction, not by convention.
+//   mode 'dev-write' (fixture gates that create + clean up rows): raw clients on dev; a prod target (--prod, or a
+//                    URL that is the prod project) gets read-only clients if `prodReadOnly`, else exit 2.
+// assertDevTarget(url): for dev-only fixture scripts that build their own clients from the shell env: exit 2 when
+// the URL is the prod project.
 //
 // Two targets:
 //   default  → dev, from the shell env (same pattern as every verify script):
@@ -13,6 +23,8 @@
 //              PROD_PUBLIC_APP_URL (all three required — fail loudly otherwise).
 
 import { readFileSync, existsSync } from 'node:fs';
+import { createClient } from '@supabase/supabase-js';
+import { createReadOnlyClient } from '../lib/read-only-client.mjs';
 
 /** Minimal KEY=VALUE parser (comments/blank lines skipped, optional `export `/quotes). */
 function parseEnvFile(text) {
@@ -75,4 +87,98 @@ export function resolveTarget(argv) {
   try { ref = new URL(url).hostname.split('.')[0]; }
   catch { die(`invalid Supabase URL for this target: "${url}"`); }
   return { rest, url, serviceKey, appUrl, banner: `Target: ${label} · project ${ref} · links → ${appUrl}` };
+}
+
+/** Prod project ref (CONTEXT.md: prod ref). */
+export const PROD_REF = 'pcmdavmstcwxjpmpmhce';
+
+const normUrl = (u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase();
+function hostOf(u) {
+  try { return new URL(String(u)).hostname.toLowerCase(); } catch { return ''; }
+}
+
+/** PROD_SUPABASE_URL from .env.prod, or null (no file / no key). */
+export function prodUrlFromEnvFile(file = '.env.prod') {
+  if (!existsSync(file)) return null;
+  return parseEnvFile(readFileSync(file, 'utf8')).PROD_SUPABASE_URL ?? null;
+}
+
+/**
+ * Is this target the prod project? ON when --prod is passed, OR the URL's host starts with the prod ref, OR the
+ * URL equals PROD_SUPABASE_URL from .env.prod. Pure.
+ * @param {{argv?: string[], url?: string, prodUrl?: string | null}} a
+ * @returns {{readOnly: boolean, reason: string | null}}
+ */
+export function isProdTarget({ argv = [], url, prodUrl = null }) {
+  if (argv.includes('--prod')) return { readOnly: true, reason: '--prod flag' };
+  if (hostOf(url).startsWith(PROD_REF)) return { readOnly: true, reason: `URL host matches the prod ref ${PROD_REF}` };
+  if (prodUrl && url && normUrl(url) === normUrl(prodUrl)) return { readOnly: true, reason: 'URL equals PROD_SUPABASE_URL from .env.prod' };
+  return { readOnly: false, reason: null };
+}
+
+/** Dev-only fixture scripts: exit 2 (not run) when `url` is the prod project. */
+export function assertDevTarget(url, label = 'script') {
+  const t = isProdTarget({ argv: process.argv.slice(2), url, prodUrl: prodUrlFromEnvFile() });
+  if (t.readOnly) die(`[${label}] NOT RUN: dev-only (it writes fixture rows) and the target is prod (${t.reason}).`);
+}
+
+/** PROD_SUPABASE_ANON_KEY (--prod, from .env.prod) or NEXT_PUBLIC_SUPABASE_ANON_KEY (dev shell env). */
+function anonKeyFor(prod) {
+  if (!prod) return process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!existsSync('.env.prod')) return undefined;
+  return parseEnvFile(readFileSync('.env.prod', 'utf8')).PROD_SUPABASE_ANON_KEY;
+}
+
+const MODES = ['read', 'apply', 'dev-write'];
+
+/**
+ * Pure decision: does this run get read-only clients? Exported for the tests.
+ * @returns {{ readOnly: boolean, refuse: string | null, reason: string }}
+ */
+export function clientPolicy({ mode, apply, prodTarget, prodReadOnly = false }) {
+  if (!MODES.includes(mode)) throw new Error(`operatorClients: unknown mode "${mode}"`);
+  if (mode === 'read') {
+    if (apply) return { readOnly: true, refuse: 'this gate is read-only; --apply is not a flag it takes', reason: '' };
+    return { readOnly: true, refuse: null, reason: 'read-only gate' };
+  }
+  if (mode === 'apply') {
+    return apply ? { readOnly: false, refuse: null, reason: '--apply: WRITES ENABLED' }
+      : { readOnly: true, refuse: null, reason: 'dry run (no --apply)' };
+  }
+  // dev-write
+  if (apply) return { readOnly: true, refuse: 'this gate takes no --apply', reason: '' };
+  if (!prodTarget) return { readOnly: false, refuse: null, reason: 'dev target: fixture writes enabled' };
+  if (prodReadOnly) return { readOnly: true, refuse: null, reason: 'prod target: read-only' };
+  return { readOnly: true, refuse: 'dev-only (it writes fixture rows) and the target is prod', reason: '' };
+}
+
+/**
+ * Resolve the target and build its clients under the mode's policy.
+ * @param {string[]} argv
+ * @param {{ mode?: 'read'|'apply'|'dev-write', allowRpc?: string[], anon?: boolean, fetch?: typeof fetch,
+ *           prodReadOnly?: boolean, label?: string, options?: object }} [o]
+ * @returns {{ rest: string[], url: string, banner: string, apply: boolean, readOnly: boolean, reason: string,
+ *             prod: boolean, sr: any, anon: any | null, anonKey: string | undefined }}
+ */
+export function operatorClients(argv, { mode = 'read', allowRpc = [], anon = false, fetch, prodReadOnly = false, label = 'gate', options = {} } = {}) {
+  const apply = argv.includes('--apply');
+  const target = resolveTarget(argv); // rest keeps --apply (scripts that parse their own flags see it)
+  const prod = argv.includes('--prod');
+  const prodTarget = isProdTarget({ argv, url: target.url, prodUrl: prodUrlFromEnvFile() });
+  const policy = clientPolicy({ mode, apply, prodTarget: prodTarget.readOnly, prodReadOnly });
+  if (policy.refuse) die(`[${label}] NOT RUN: ${policy.refuse}.`);
+  const reason = policy.readOnly && prodTarget.readOnly && mode !== 'read' ? `${policy.reason} (${prodTarget.reason})` : policy.reason;
+  const base = { auth: { persistSession: false, autoRefreshToken: false }, ...options };
+  if (fetch) base.global = { ...(base.global ?? {}), fetch };
+  const make = (key) => (policy.readOnly
+    ? createReadOnlyClient(createClient, target.url, key, base, { allowRpc, label })
+    : createClient(target.url, key, base));
+  const anonKey = anon ? anonKeyFor(prod) : undefined;
+  return {
+    rest: target.rest, url: target.url, apply, readOnly: policy.readOnly, reason, prod,
+    banner: `${target.banner} · ${policy.readOnly ? `READ-ONLY (${reason}${allowRpc.length ? `; rpc: ${allowRpc.join(', ')}` : ''})` : reason}`,
+    sr: make(target.serviceKey),
+    anon: anon && anonKey ? make(anonKey) : null,
+    anonKey,
+  };
 }

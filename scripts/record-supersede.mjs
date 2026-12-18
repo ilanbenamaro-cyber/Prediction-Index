@@ -11,8 +11,7 @@
 // that would be appended is printed.
 // Exit: 0 ok · 1 failure · 2 not run (bad args / env / not found / refused).
 
-import { createClient } from '@supabase/supabase-js';
-import { resolveTarget } from './operator-env.mjs';
+import { operatorClients } from './operator-env.mjs';
 import { readSignalLogs, chainTails, insertScores, toRow, scoreKey } from '../lib/record-store.mjs';
 import { readAllPages } from '../lib/screener-format.mjs';
 import { createPoller } from '../lib/ingest/poller.mjs';
@@ -21,13 +20,13 @@ import { parseSupersedeArgs, buildSupersede, planExclusion } from '../lib/record
 
 const die = (m, code = 2) => { console.error(`[record-supersede] NOT RUN: ${m}`); process.exit(code); };
 
-const { rest, url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
+// dry run = read-only client by construction; writes only with --apply (operator-env mode 'apply')
+const { rest, banner, sr: client } = operatorClients(process.argv.slice(2), { mode: 'apply', label: 'record-supersede' });
 let args;
 try { args = parseSupersedeArgs(rest); } catch (e) { die(e.message); }
 console.log(`[record-supersede] ${banner}`);
 console.log(`[record-supersede] ${args.apply ? 'APPLY' : 'DRY RUN (nothing written; add --apply after owner OK)'}`);
 
-const client = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const legIds = (kind, p) => (kind === 'calibration' ? [String(p.marketId)] : p.legs.map((l) => String(l.marketId)));
 
 try {

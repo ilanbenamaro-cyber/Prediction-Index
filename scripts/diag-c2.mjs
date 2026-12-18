@@ -10,6 +10,7 @@
 //   node scripts/diag-c2.mjs
 
 import { createClient } from '@supabase/supabase-js';
+import { createReadOnlyClient } from '../lib/read-only-client.mjs';
 
 const BASE = process.env.BASE_URL;
 const URL = process.env.SUPABASE_URL;
@@ -20,7 +21,7 @@ if (!BASE || !URL || !KEY || !CRON_BEARER) {
   console.error('Set BASE_URL + CRON_SECRET + SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY');
   process.exit(2);
 }
-const db = createClient(URL, KEY, { auth: { persistSession: false } });
+const db = createReadOnlyClient(createClient, URL, KEY, { auth: { persistSession: false } }, { label: 'diag-c2' });
 
 const getFn = async () => {
   const res = await fetch(`${BASE}/api/market?id=${encodeURIComponent(OPEN_MARKET)}`, { headers: { authorization: `Bearer ${CRON_BEARER}` } });

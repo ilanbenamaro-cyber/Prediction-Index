@@ -12,8 +12,7 @@
 // Final line: "PASS (N edges, M anchors, universe vX)" or "FAIL (...)".
 // Exit (D19): 0 all passed · 1 real failure · 2 not run by design (env / tables missing) + recipe.
 
-import { createClient } from '@supabase/supabase-js';
-import { resolveTarget } from './operator-env.mjs';
+import { operatorClients } from './operator-env.mjs';
 import { decodeUniverse } from '../lib/universe-codec.mjs';
 import {
   checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine,
@@ -21,9 +20,8 @@ import {
 
 const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors', 'scan_universe_chunks'];
 
-const { url, serviceKey, banner } = resolveTarget(process.argv.slice(2));
+const { url, banner, sr } = operatorClients(process.argv.slice(2), { label: 'verify-edges' }); // read-only clients
 console.log(`[verify-edges] ${banner}`);
-const sr = createClient(url, serviceKey, { auth: { persistSession: false } });
 
 // exit 2 ONLY for a genuinely missing table (PGRST205 / 42P01 / "does not exist"); a bare 404 (wrong URL,
 // project paused) is a real failure (exit 1) and prints the URL + error.

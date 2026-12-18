@@ -9,7 +9,6 @@
 // OPPOSITE their bin's measured direction (owner open question 1).
 // Exit (D19): 0 ran · 1 failure · 2 not run (no bins).
 
-import { createClient } from '@supabase/supabase-js';
 import { readFileSync, existsSync } from 'node:fs';
 import { createPoller } from '../lib/ingest/poller.mjs';
 import { feeFnFromSchedule } from '../lib/ingest/fees.mjs';
@@ -18,7 +17,7 @@ import { aggregateSamples, buildBins, liveBinsOf } from '../core/calibration/bin
 import { findCandidates } from '../core/calibration/candidates.js';
 import { detectCalibration } from '../core/calibration/signal.js';
 import { validateSignal } from '../core/calibration/validate.js';
-import { resolveTarget } from './operator-env.mjs';
+import { operatorClients } from './operator-env.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
@@ -31,9 +30,8 @@ async function loadBins() {
     const { version, bins } = buildBins(aggregateSamples(samples));
     return { version: `dry-${version}`, bins };
   }
-  const { url, serviceKey, banner } = resolveTarget(argv.includes('--prod') ? ['--prod'] : []);
+  const { banner, sr: c } = operatorClients(argv.includes('--prod') ? ['--prod'] : [], { label: 'cal-candidates-dry' });
   console.log(`[cal-candidates-dry] ${banner} (read-only)`);
-  const c = createClient(url, serviceKey, { auth: { persistSession: false } });
   const b = await store.readLatestBins(c);
   return b && { version: b.version, bins: [...b.bins.values()] };
 }
