@@ -26,7 +26,7 @@ export interface DispersionResult { status: string; direction?: string; change_p
 // change (2026-07-03), ANY viewed market — watchlisted or not — triggers a backfill on first view
 // (DetailData fires the same trigger addMarket uses), so a null status now always means "a backfill
 // is (about to be) in flight" regardless of watch status. The old `watched` gate is therefore gone.
-export interface HistoryUI { velocity: VelocityResult; dispersion: DispersionResult; points: HistoryPoint[]; kind: string; series?: ChartSeries | null; snapshotWindow?: 'us-hours' | 'off-peak' | null; synthesis?: string | null; backfillStatus?: string | null; }
+export interface HistoryUI { velocity: VelocityResult; dispersion: DispersionResult; points: HistoryPoint[]; kind: string; series?: ChartSeries | null; snapshotWindow?: 'us-hours' | 'off-peak' | null; synthesis?: string | null; backfillStatus?: string | null; readError?: boolean; }
 
 /** Velocity card: rate/direction of the headline value over the last 7 days, or an explicit
  *  "Collecting" state below the minimum. */
@@ -101,6 +101,16 @@ export function TrendHistorySection({ hist, unit, label }: { hist: HistoryUI; un
   // — no watch-status gate. ('failed' → neither null nor 'pending' → the plain Collecting state;
   // it self-heals on the next view, when needsBackfill re-fires the trigger.)
   const backfilling = hist.backfillStatus === 'pending' || hist.backfillStatus == null;
+  // `readError`: the history (or backfill-status) read FAILED. Say so; never a "Collecting"/"Backfilling" state or
+  // derived cards built from an empty series (audit 2026-12 CQ P1-4).
+  if (hist.readError) {
+    return (
+      <section className="detail-section" data-field="trend-history">
+        <h2 className="detail-h2">Trend &amp; history <span className="tier1-tag">Tier 1 · market-derived</span></h2>
+        <div className="empty tone-r" role="status" data-field="history-read-error">History unavailable (read error).</div>
+      </section>
+    );
+  }
   return (
     <section className="detail-section" data-field="trend-history">
       <h2 className="detail-h2">Trend &amp; history <span className="tier1-tag">Tier 1 · market-derived</span></h2>

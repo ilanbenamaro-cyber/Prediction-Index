@@ -5,8 +5,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { DetailData, DetailSkeleton } from '@/components/zones/MarketDetailView';
 import { readOpportunities } from '@/lib/opportunities-read.mjs';
-import { buildOpportunities, parseOppParams, forEvent } from '@/lib/opportunities-format.mjs';
-import { fmtUsd2 } from '@/lib/edge-format.mjs';
+import { buildOpportunities, parseOppParams, forEvent, sidebarLines } from '@/lib/opportunities-format.mjs';
 import { polymarketUrl } from '@/lib/screener-format.mjs';
 import { Badge, type Item } from '@/components/opportunities/Opportunities';
 
@@ -32,13 +31,12 @@ async function MarketOpportunities({ slug }: { slug: string }) {
         <div className="mkt-side-title">Opportunities in this market</div>
         {error ? <div className="tone-r">{error}</div>
           : items.length === 0 ? <div className="muted">None right now. Edges and calibration signals for this market appear here when they open.</div>
-          : items.map((it) => (
-            <Link key={it.key} href={`/?open=${encodeURIComponent(it.key)}&small=1`} className="mkt-opp">
+          : (() => { const lines = sidebarLines(items); return items.map((it, i) => (
+            <Link key={it.key} href={`/?open=${encodeURIComponent(it.key)}&small=1`} className="mkt-opp" data-field="market-opp">
               <Badge kind={it.kind} short />
-              <span className="mkt-opp-trade">{it.trade}</span>
-              <span className={`num ${it.kind === 'guaranteed' ? 'tone-g' : 'tone-s'}`}>+{fmtUsd2(it.valueUsd)}{it.kind === 'statistical' ? ' exp.' : ''}</span>
+              <span className="mkt-opp-trade num">{lines[i]}</span>
             </Link>
-          ))}
+          )); })()}
         <a className="mkt-pm" href={polymarketUrl(slug) ?? '#'} target="_blank" rel="noopener noreferrer">Open on Polymarket ↗</a>
       </div>
     </aside>

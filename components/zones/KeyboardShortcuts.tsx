@@ -7,11 +7,14 @@
 //   H → verify hash · Esc → close search / deselect · ? → this legend (⌘K is the
 //   search island's own).
 // Guards: never hijack typing (input/textarea/select/contentEditable), never override
-// modifier combos (so ⌘K reaches MarketSearch), and only act on Enter when nothing
-// interactive is focused (so a focused button/link keeps its native Enter).
+// modifier combos (so ⌘K reaches MarketSearch). The single-key shortcuts are scoped by the pure
+// keyInScope (lib/kbd-scope.mjs): only on the pages that use them, only when the target is the
+// body or the rail, and switchable off from the `?` legend (WCAG 2.1.1 / 2.1.4, audit FE P0-1).
+// Everywhere else ↑/↓ keep their native scroll.
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { KBD, emit } from './kbd';
+import { keyInScope, shortcutsEnabled, KBD_STORAGE_KEY } from '@/lib/kbd-scope.mjs';
 
 const SHORTCUTS: Array<[string, string]> = [
   ['J  ↓', 'Next market'],
@@ -29,16 +32,26 @@ function isTyping(t: EventTarget | null): boolean {
   if (!el || !el.tagName) return false;
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 }
-function isInteractive(t: EventTarget | null): boolean {
+function targetOf(t: EventTarget | null) {
   const el = t as HTMLElement | null;
-  if (!el || !el.tagName) return false;
-  return el.tagName === 'BUTTON' || el.tagName === 'A' || isTyping(t);
+  if (!el || !el.tagName) return null;
+  return { tagName: el.tagName, isContentEditable: el.isContentEditable, inRail: !!el.closest?.('[data-zone="rail"]') };
+}
+function readEnabled(): boolean {
+  try { return shortcutsEnabled(window.localStorage.getItem(KBD_STORAGE_KEY)); } catch { return true; }
 }
 
 export function KeyboardShortcuts() {
   const router = useRouter();
   const pathname = usePathname() ?? '/';
   const [legend, setLegend] = useState(false);
+  const [enabled, setEnabled] = useState(true);
+  useEffect(() => { setEnabled(readEnabled()); }, []);
+  const toggleEnabled = () => {
+    const next = !enabled;
+    setEnabled(next);
+    try { window.localStorage.setItem(KBD_STORAGE_KEY, next ? 'on' : 'off'); } catch { /* private mode: session-only */ }
+  };
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -64,20 +77,20 @@ export function KeyboardShortcuts() {
       // Leave modifier combos (⌘K …) and typing to their own handlers.
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
 
+      if (!keyInScope({ key: e.key, pathname, search: window.location.search, enabled, target: targetOf(e.target) })) return;
+      e.preventDefault();
       switch (e.key) {
-        case 'j': case 'ArrowDown': e.preventDefault(); emit(KBD.nav, { dir: 1 }); break;
-        case 'k': case 'ArrowUp': e.preventDefault(); emit(KBD.nav, { dir: -1 }); break;
-        case 'r': case 'R': e.preventDefault(); emit(KBD.refresh); break;
-        case 'h': case 'H': e.preventDefault(); emit(KBD.hash); break;
-        case 'Enter':
-          if (!isInteractive(e.target)) { e.preventDefault(); emit(KBD.open); }
-          break;
+        case 'j': case 'ArrowDown': emit(KBD.nav, { dir: 1 }); break;
+        case 'k': case 'ArrowUp': emit(KBD.nav, { dir: -1 }); break;
+        case 'r': case 'R': emit(KBD.refresh); break;
+        case 'h': case 'H': emit(KBD.hash); break;
+        case 'Enter': emit(KBD.open); break;
         default: break;
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [legend, router, pathname]);
+  }, [legend, router, pathname, enabled]);
 
   if (!legend) return null;
   return (
@@ -89,7 +102,11 @@ export function KeyboardShortcuts() {
             <li key={k}><kbd>{k}</kbd><span>{d}</span></li>
           ))}
         </ul>
-        <div className="kbd-legend-foot faint">Esc or ? to close</div>
+        <label className="kbd-legend-toggle">
+          <input type="checkbox" checked={enabled} onChange={toggleEnabled} data-field="kbd-toggle" />
+          <span>Single-key shortcuts {enabled ? 'on' : 'off'}</span>
+        </label>
+        <div className="kbd-legend-foot faint">J/K/↑/↓/Enter work on the watchlist; R/H on the watchlist and market pages. Esc or ? to close</div>
       </div>
     </div>
   );
