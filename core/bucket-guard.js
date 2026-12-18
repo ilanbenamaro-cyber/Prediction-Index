@@ -29,6 +29,8 @@ export function weightlessReason({ prob, source }) {
  * buckets: [{ prob, source }] priced bucket legs (raw YES prices); excluded: [{ label, prob, source }] priced legs
  * that are not buckets. Returns null for an ordinary board (no excluded leg, mass in band), else
  * { verdict, raw_only, reason?, bucket_mass, total_mass?, condition? }.
+ * @returns {{ verdict: string, raw_only: boolean, reason?: string, bucket_mass: number, total_mass?: number,
+ *   condition?: { probability: number, excluded: object[] } } | null}
  */
 export function assessBucketMass(buckets, excluded = []) {
   const bucketMass = sum((buckets ?? []).map((b) => b.prob));

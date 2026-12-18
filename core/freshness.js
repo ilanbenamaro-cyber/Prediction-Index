@@ -111,6 +111,7 @@ const MS_PER_HOUR = 3_600_000;
  * that goes wrong the moment the file sits unchanged). `schedule` names the pipeline that
  * produced the snapshot (default V1_ACTIONS; hosted builders pass HOSTED_VERCEL). Pass `nowISO` (the live
  * clock, e.g. from the browser) to additionally evaluate `age_hours` + `stale`.
+ * @param {{ threshold_hours: number, expected_cadence: string, policy: (t: number) => string }} [schedule]
  */
 export function buildFreshness(asOfISO, nowISO = null, thresholdHours = undefined, lifecycle = null, schedule = V1_ACTIONS) {
   const sched = schedule ?? V1_ACTIONS;

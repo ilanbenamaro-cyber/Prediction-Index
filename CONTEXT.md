@@ -56,8 +56,10 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
   `scripts/operator-env.mjs` prints the target ref and refuses mismatches. Migrations `supabase/migrations/0001…0027`
   (+ `_down`) are applied by hand in the SQL editor: 0001–0022 on dev AND prod; 0023–0027 on dev only (2026-12-18).
   Ledger 0031 `schema_migrations`; every later migration ENDS with its ledger insert (`verify-migrations --ledger-line`).
-- **CI:** `.github/workflows/ci.yml`, the `hermetic-tests` job (`node --test` + `tsc --noEmit`, zero env or
-  secrets), is a REQUIRED check on `main`. Live `scripts/gates/verify-*` gates stay operator-run.
+- **CI:** `.github/workflows/ci.yml`, the `hermetic-tests` job, is a REQUIRED check on `main`: `npm audit --omit=dev
+  --audit-level=high`, `node --test`, `tsc --noEmit`, `tsc -p tsconfig.check.json` (checkJs, loose), eslint on changed
+  files + prettier on added files (no repo-wide reformat), `next build` with dummy public env; zero secrets. Actions
+  pinned by SHA; `.github/dependabot.yml` (npm weekly, actions monthly). Live `scripts/gates/verify-*` gates stay operator-run.
 - **Legacy v1:** GitHub Pages serves `docs/` (`index.html`, `note.html`, `docs/api/v1/*`): the frozen resolved SpaceX
   record, kept as static files (the public provenance anchor). The v1 pipeline (`update.yml`, root `*.js`, `renderers/`,
   SQLite/email deps) was deleted in 2026-12 (CQ P1-7); tests read byte-identical copies in `test/fixtures/v1-archive-*`.
@@ -153,6 +155,7 @@ ai-workspace 2026-12-01; it is its own git repo, so run git as `git -C Projects/
 
 ```bash
 npm test && npx tsc --noEmit  # node --test, hermetic (1625 on enh/integration; +PR 2.5/2.6 tests), parity 4/4; tsc 0 errors
+npx tsc -p tsconfig.check.json   # checkJs over core lib scripts app components: 0 errors (CI step)
 rm -rf .next && npx next build && npx next start -p <fresh-port>   # no "start" script; `npm run dev` predev guard (DEV_GUARD=off)
 # live gates (exit 0 pass / 1 fail / 2 not-run + recipe; operator-env clients READ-ONLY unless --apply), dev env loaded;
 # each gate is also `npm run gate:<name> -- <args>` (name = file minus verify-, e.g. gate:edges -- --prod):
@@ -185,7 +188,6 @@ The full gate table (runs-where, live-API dependency, "if red, check first") is 
 - ⚠ Enhancement Phase 1 open (2026-12-18): crons ≈ 1.18 GiB/day plain on prod data with the new code (target 0.9; the calibration carried-row re-read 351 MiB/day goes with PR 2.2's `log_scan` RPC, universe chunks 353 MiB/day with 2.3); every prod after-deploy check is pending the push queue.
 - ⚠ UI: the Details drawer doesn't move keyboard focus (5.3); deep-links to watchlist ids
   `/?m=<number>` go to `/watchlist` (slug ids to `/markets`).
-- ⚠ `lib/watchlist.d.ts` likely doesn't type `lib/watchlist.mjs` (needs `.d.mts`); pre-existing.
 - ⚠ `nba-lebron-james-next-team` (prod, browse): `markets` = resolved but latest snapshot is OPEN (R7 AMBER).
   Remediate with dry-run → owner OK → apply.
 - ⚠ Backfill `prices-history` swings: daily |Δ| up to 0.94 (cron max 0.34), e.g. the Senate board flipping

@@ -1,0 +1,7 @@
+node_modules
+.next
+docs
+notes
+test/fixtures
+supabase
+package-lock.json

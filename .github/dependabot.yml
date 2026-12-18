@@ -1,0 +1,13 @@
+# dependabot.yml — version updates (audit SEC S-13 / CQ P0-1). Security alerts and security updates are a repo
+# setting (owner step O3); this file only schedules the routine bumps.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

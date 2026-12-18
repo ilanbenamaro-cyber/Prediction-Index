@@ -7,6 +7,9 @@ import { isBoundSource, boundSide } from '../confidence.js';
 const ORDER_BREAK = 0.005; // more than 0.5 pp on raw probabilities of adjacent priced legs (1e-9 float slack at the edge)
 const MEDIAN_AT = 0.5;
 
+/** @typedef {Record<string, any>} CurveLeg  one priced leg of a proven ladder: { id, label, deadline:{iso,ms}, raw, bid, ask, … } */
+/** @typedef {Record<string, any>} Timing  the derived.timing block (schema-validated) */
+
 const weightOf = (v) => (v != null && v > 0 ? v : 1);
 
 // pava() enforces non-increasing; time wants non-decreasing, so run it over the reversed sequence.
@@ -35,6 +38,7 @@ export function buildTiming(legs, _fetchedAtMs) {
   const allPriced = sorted.filter((l) => rawOf(l) != null);
   const points = allPriced.filter((l) => !isBound(l));
   const priced = points.length >= 2 ? points : allPriced;
+  /** @type {Timing} */
   const out = { legs: sorted.map((l) => (isBound(l) ? { ...l, bound_only: boundSide(l.midpoint_source) } : { ...l })) };
 
   const yes = sorted.find((l) => l.settled === 'yes');

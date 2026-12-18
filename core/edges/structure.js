@@ -353,6 +353,7 @@ export function classifyEventStructure(event) {
     .filter((r) => isYesNo(r.m, r.tokens));
   if (rows.length < 2) return null;
 
+  /** @type {{ family: string, rows: any[], rulesWindow?: boolean, direction?: any } | null} */
   let picked = tryDeadline(rows) ?? tryThreshold(rows);
   if (!picked && event.negRisk === true) {
     const real = rows.filter((r) => !isPlaceholderLabel(r.m));
@@ -369,6 +370,7 @@ export function classifyEventStructure(event) {
 
   if (!sameRules(picked.rows.map((r) => r.m), picked.family)) return null;
 
+  /** @type {Array<ReturnType<typeof toLeg> & { createdLo?: number|null, createdHi?: number|null }>} deadline legs carry a creation range */
   const legs = picked.rows
     .map((r) => {
       const leg = toLeg(r.m, r.key, r.tokens);

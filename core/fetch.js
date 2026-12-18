@@ -330,7 +330,7 @@ export async function fetchLiveSnapshot(config) {
   // Fetch last-trade ONLY for the no-book rungs (small N) — never on the normal path.
   const needers = resolved.filter((r) => r.needsLastTrade);
   const lastTrades = await Promise.all(
-    needers.map(async (r) => [r.m.token_id, await fetchLastTradePrice(r.m.token_id)])
+    needers.map(async (r) => /** @type {[string, any]} */ ([r.m.token_id, await fetchLastTradePrice(r.m.token_id)]))
   );
   const lastTradeBy = new Map(lastTrades);
 
@@ -532,7 +532,7 @@ export async function fetchBinaryMeta(config) {
   if (!ids) {
     // A binary has ONE leg — a missing order book can't be skipped, so surface a clean 404-class
     // error (integer code → statusFor maps it to 404) instead of crashing on ids[0] (a 500).
-    const e = new Error(`Binary market "${config.event_slug ?? m.question}" has no tradeable order book`);
+    const e = /** @type {Error & { code?: any }} */ (new Error(`Binary market "${config.event_slug ?? m.question}" has no tradeable order book`));
     e.code = 404;
     throw e;
   }
@@ -900,7 +900,7 @@ export async function fetchTouchSnapshot(config) {
 
   const resolved = meta.legs.map((l) => ({ l, ...priceLeg(l, midRaw[l.token_id], priceRaw[l.token_id] || {}) }));
   const needers = resolved.filter((r) => r.needsLastTrade);
-  const lastTradeBy = new Map(await Promise.all(needers.map(async (r) => [r.l.token_id, await fetchLastTradePrice(r.l.token_id)])));
+  const lastTradeBy = new Map(await Promise.all(needers.map(async (r) => /** @type {[string, any]} */ ([r.l.token_id, await fetchLastTradePrice(r.l.token_id)]))));
 
   const lastTradeThresholds = [];
   const skippedThresholds = [];

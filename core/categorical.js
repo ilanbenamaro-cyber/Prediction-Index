@@ -393,6 +393,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
   if (live.unproven_date_ladder === true && exclusivity.verdict === 'exclusive') exclusivity = { verdict: 'ambiguous', basis: exclusivity.basis };
   const guarded = exclusivity.verdict !== 'exclusive';
 
+  /** @type {Record<string, any>} the derived block is open-ended (schema-validated), fields added per branch */
   let derived;
   if (!guarded) {
     // ── exclusive board: today's de-vig PMF path, byte-identical ──
