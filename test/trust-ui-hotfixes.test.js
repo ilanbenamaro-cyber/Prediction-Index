@@ -156,12 +156,24 @@ test('sidebar: groupItemTitle wins when present; a lone signal keeps its full qu
 });
 
 // --- history read error ------------------------------------------------------------------------------------------
-test('MarketDetailView: a failed history/backfill read is logged, skips the backfill kick, and renders unavailable', () => {
-  const src = readFileSync(new URL('../components/zones/MarketDetailView.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /catch \{ rows = \[\]; \}/);
-  assert.doesNotMatch(src, /catch \{ backfillStatus = null; \}/);
-  assert.match(src, /console\.error\(`\[detail\] history read failed for \$\{id\}:`/);
-  assert.match(src, /if \(!historyReadError && needsBackfill\(backfillStatus\)\)/);
+test('detail data: a failed history/backfill read is logged, skips the backfill kick, and renders unavailable', async () => {
+  // PR 3.6: the assembly moved to lib/detail-data.mjs; behavioural now (was a source grep of MarketDetailView.tsx).
+  const { loadDetailData } = await import('../lib/detail-data.mjs');
+  const logged = []; const kicked = [];
+  const d = await loadDetailData('m1', {
+    serve: async () => ({ status: 200, body: { record: { snapshot: { derived: { kind: 'binary' } } } } }),
+    readHistoryLean: async () => { throw new Error('db down'); },
+    readBackfillStatus: async () => null,
+    needsBackfill: () => true,
+    scheduleBackfill: (id) => kicked.push(id),
+    readDeadlineEdgesForEvent: async () => [],
+    readWatch: async () => ({ orgs: [], visible: [] }),
+    log: { error: (...a) => logged.push(String(a[0])) },
+  });
+  assert.equal(d.ok, true);
+  assert.equal(d.hist.readError, true);
+  assert.deepEqual(kicked, []);
+  assert.deepEqual(logged, ['[detail] history read failed for m1:']);
   const th = readFileSync(new URL('../components/zones/TrendHistory.tsx', import.meta.url), 'utf8');
   assert.match(th, /if \(hist\.readError\) \{[\s\S]*History unavailable \(read error\)\./);
 });

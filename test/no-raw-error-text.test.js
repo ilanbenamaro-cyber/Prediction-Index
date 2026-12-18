@@ -37,9 +37,9 @@ const ALLOW = [
   ['app/(app)/actions.ts', 'safeError(new Error(body?.error', 'into safeError: logged server-side, the user sees a ref'],
   ['app/(app)/actions.ts', "(body?.error ?? `compute failed (${status})`)", 'status < 500 only: serveMarket 4xx copy (invalid id, unsupported)'],
   ['app/(auth)/signup/page.tsx', 'mapSignupError(error.message)', 'mapped: hook refusals get plain copy; GoTrue password-policy text passes (lib/signup-errors.mjs)'],
-  ['components/zones/MarketDetailView.tsx', 'if (status >= 500 || !body?.error)', 'the branch test that sends >= 500 to ErrorState'],
-  ['components/zones/MarketDetailView.tsx', 'safeError(new Error(body?.error', 'into safeError: logged server-side, the page shows a ref'],
-  ['components/zones/MarketDetailView.tsx', 'message={body.error}', 'status < 500 only (the >= 500 branch returned above): serveMarket 4xx copy'],
+  // (MarketDetailView's serve-error branch moved to lib/detail-data.mjs in PR 3.6: >= 500 → safeError ref, 4xx → copy;
+  //  pinned by test/detail-data.test.js.)
+  ['components/zones/MarketDetailView.tsx', 'message={d.message}', 'lib/detail-data.mjs sets message only for status < 500 with serveMarket 4xx copy; >= 500 gets errorRef'],
   // B
   ['app/(auth)/login/page.tsx', '{error}', 'set only from mapLoginError (lib/login-errors.mjs)'],
   ['app/(auth)/signup/page.tsx', '{error}', 'set only from mapSignupError or local validation copy'],

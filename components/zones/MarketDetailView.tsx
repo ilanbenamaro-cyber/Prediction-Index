@@ -1,32 +1,25 @@
 // components/zones/MarketDetailView.tsx — Zone 2 (market detail), 2c.3.
 //
 // PORT-AND-GENERALIZE of docs/index.html into the terminal detail pane, fed by the
-// authoritative probed serve for the ONE selected market. DetailData runs serveMarket
-// DIRECTLY (same shared DEPS as /api/market — no drift, behavior-identical, no HTTP
-// hop) — the correctness layer, opposite of the rail's cached read. Render order puts
+// authoritative probed serve for the ONE selected market. lib/detail-data.mjs runs serveMarket
+// DIRECTLY (same shared DEPS as /api/market — no drift, no HTTP hop) and assembles everything;
+// this file only renders (TSX maps strings/booleans a format module computed). Render order puts
 // the TRUST band high (a fund's "can I trust this number" is co-equal with the number).
 // History-dependent sections (trends/Δ-columns/movers) are cut: /api/market carries no
 // history; analytics.velocity conveys movement. Tier-2 scenarios cut (locked 2c scope).
 // Defensive: optional-chaining + per-section fallbacks so a thin record degrades, never throws.
-import { serveMarket } from '@/lib/serve-market.mjs';
-import { safeError } from '@/lib/safe-error.mjs';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { DEPS } from '@/lib/market-deps.mjs';
-import { createClient } from '@/lib/supabase/server';
-import { listVisible } from '@/lib/watchlist.mjs';
-import { AddToWatchlist, type Membership } from './AddToWatchlist';
+import { AddToWatchlist } from './AddToWatchlist';
 import { ShapeNotice } from './ShapeNotice';
 import { BucketGuardNotice, RawBucketTable } from './BucketGuard';
 import { BoundOnlyList } from './BoundOnlyList';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
-import { after } from 'next/server';
-import { readHistoryLean, deriveLegMovement, headlineValue, deadlineCdfSegment, deriveVelocity, deriveDispersion, deriveDeltas, deriveBiggestMoves, deriveChartSeries, deriveTouchSeries, deriveCategoricalSeries, headlineChange, latestSnapshotWindow, deriveReliabilityTrend, readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
-import { triggerBackfill } from '@/lib/trigger-backfill.mjs';
-import { readDeadlineEdgesForEvent } from '@/lib/edge-read.mjs';
-import { unitFromLadder, fmtMoney, fmtRange, impliedMedianLabel, tailMeanNote, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, synthesizeSignals, platformLabel } from '@/lib/format-detail.mjs';
+import { loadDetailData, type NarrativeBits } from '@/lib/detail-data.mjs';
+import { DETAIL_DEPS } from '@/lib/detail-deps';
+import { unitFromLadder, fmtMoney, fmtRange, impliedMedianLabel, tailMeanNote, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { DistributionSVG } from './DistributionSVG';
 import { SettlementConsensus } from './SettlementConsensus';
-import { TrendHistorySection, type HistoryUI, type VelocityResult, type DispersionResult } from './TrendHistory';
+import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
 import { RefreshButton } from './RefreshButton';
@@ -39,15 +32,6 @@ import { CategoricalDetailView } from './CategoricalDetailView';
 import { DeadlineCdfDetailView } from './DeadlineCdfDetailView';
 import type { MarketRecord, ServeBody, Analytics, ResolvedLeg, LadderRow, ThresholdDelta, BiggestMoves, Mover, LegMovement } from './market-record';
 import { fmtDateTime, fmtRelative, fmtPct, fmtDec, fmtUnit } from '@/lib/fmt.mjs';
-
-// Shape for the Phase 1 history rows (lib/market-history.mjs is untyped JS; this types the
-// boundary readHistory returns). The derived velocity/dispersion/UI types live in TrendHistory.
-interface HistoryRow {
-  snapshot_date: string; kind: string;
-  implied_median: number | null; probability: number | null;
-  touch_range_lo: number | null; touch_range_hi: number | null;
-  record: MarketRecord;
-}
 
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
@@ -74,162 +58,19 @@ function resolvedBand(outcome: ResolvedLeg[] | undefined, unit: string): string 
   return null;
 }
 
-/* ── async data boundary: the authoritative serve for one market ── */
+/* ── async data boundary: the authoritative serve for one market. All assembly lives in lib/detail-data.mjs
+ *    (PR 3.6, CQ P2-6); this only renders its result. ── */
 export async function DetailData({ id, retryHref }: { id: string; retryHref?: string }) {
-  const { status, body } = (await serveMarket({ id, deps: DEPS })) as { status: number; body: ServeBody };
-  if (status !== 200 || !body?.record) {
-    // 4xx bodies are caller-safe copy written by serveMarket/compute (unsupported shape, not a market, invalid id); a
-    // server or upstream failure (>= 500) is logged under a ref and never printed (raw DB / upstream text).
-    if (status >= 500 || !body?.error) {
-      const { ref } = safeError(new Error(body?.error ?? `status ${status} without a record`), `market detail ${id}`);
-      return <DetailError id={id} status={status} errorRef={ref} retryHref={retryHref ?? `/markets?m=${encodeURIComponent(id)}`} />;
-    }
-    return <DetailError id={id} status={status} message={body.error} />;
+  const d = await loadDetailData(id, DETAIL_DEPS);
+  if (!d.ok) {
+    return d.errorRef
+      ? <DetailError id={id} status={d.status} errorRef={d.errorRef} retryHref={retryHref ?? `/markets?m=${encodeURIComponent(id)}`} />
+      : <DetailError id={id} status={d.status} message={d.message} />;
   }
-  // History layer (Phase 1): read the stored daily series and derive trend analytics +
-  // a LEAN chart series (the heavy record JSONB never ships to the client). Additive —
-  // a read failure degrades to empty, never breaking the authoritative serve.
-  const dk = body.record?.snapshot?.derived?.kind;
-  const chartKind = dk === 'binary' ? 'binary'
-    : dk === 'categorical' ? 'categorical'
-    : dk === 'deadline_cdf' ? 'deadline_cdf'
-    : dk === 'directional_touch' ? 'directional_touch' : 'ladder';
-  // Read up to a year of history so the chart's 90D/ALL toggle can show the FULL backfilled
-  // series (a backfill can write 180+ days; the old 90-day window hid most of it, and for a
-  // RESOLVED market whose data ends weeks ago the 90-day-from-today window caught only the tail).
-  // The velocity/dispersion/Δ/mover derivations look only at fixed horizons, so the wider read
-  // doesn't change them. Lean {date,value} points are shipped to the client — not the records.
-  // LEAN read (perf, 2026-07-02): the derivations consume ONLY derived.markets + derived.iqr from
-  // each record, so the projection happens in Postgres — full-JSONB 365-row reads measured 1.6MB /
-  // 287ms p50 vs 323KB / 75ms lean on a 180-day ladder. Every displayed field still flows.
-  // Shape-aware lean read: each shape projects only the record sub-paths its chart consumes
-  // (ladder: markets+iqr; touch: high/low series; categorical: outcomes; binary: scalars).
-  // A READ FAILURE is not "no history yet" (audit 2026-12 CQ P1-4): it is logged server-side with the market id and
-  // the page shows "History unavailable (read error)", never an empty / "Collecting" state, and no backfill is
-  // kicked (a DB outage must not fire a reconstruction on every view).
-  let rows: HistoryRow[] = [];
-  let historyReadError = false;
-  try { rows = (await readHistoryLean(id, 365, chartKind)) as HistoryRow[]; } catch (e) {
-    console.error(`[detail] history read failed for ${id}:`, e);
-    historyReadError = true;
-  }
-  // Backfill provenance: a freshly-added market whose CLOB reconstruction hasn't finished
-  // (status null/'pending') shows "Backfilling history…" instead of the bare "Collecting" state.
-  let backfillStatus: string | null = null;
-  try { backfillStatus = (await readBackfillStatus(id)) as string | null; } catch (e) {
-    console.error(`[detail] backfill-status read failed for ${id}:`, e);
-    historyReadError = true;
-  }
-  // BROWSE HISTORY (2026-07-03): any VIEWED market loads its full history, not just watchlisted
-  // ones. The serve above already created the markets row (writeRecord), so if this market has
-  // never been backfilled (status null) or previously failed, kick the reconstruction now — the
-  // SAME fire-and-forget /api/backfill trigger addMarket uses. Gated on needsBackfill so a
-  // done/pending market is a no-op (no re-fetch), and it self-heals a 'failed' status on re-view.
-  // Watched markets are unaffected (they're already 'done', or the cron retries them). This does
-  // NOT add the market to any watchlist/rail and does NOT enter the cron scope (allWatchedMarketIds
-  // reads the watchlist tables, not markets). Runs in after() → its own function budget; the first
-  // render already shows "Backfilling history…". A resolved market (e.g. SpaceX) is already 'done'
-  // → skips; backfill only ever writes market_history, never the frozen record.
-  if (!historyReadError && needsBackfill(backfillStatus)) {
-    after(() => triggerBackfill(id));
-  }
-  const hist: HistoryUI = {
-    velocity: deriveVelocity(rows) as VelocityResult,
-    dispersion: deriveDispersion(rows) as DispersionResult,
-    // deadline_cdf: only the trailing comparable run (no survival $ rows, no flip onto another leg) — F1/F2.
-    points: (deadlineCdfSegment(rows) as HistoryRow[]).map((r) => ({ date: r.snapshot_date, value: headlineValue(r) as number })).filter((p) => p.value != null),
-    kind: chartKind,
-    // Multi-line chart series, built server-side from the lean rows; only {date,value}[] per line
-    // ships to the client. Ladders: per-threshold P(>X) + median/mean (dual-axis, v1 ITEM 7) + the
-    // P25–P75 IQR band. Touch: P(touch ≥/≤ level) probability lines (Bug 3 — the chart plots
-    // probabilities, not the barrier price the headline midpoint tracks). Categorical: top-4
-    // outcome probability lines. Binary: null → single-line fallback (already correct).
-    series: chartKind === 'directional_touch'
-      ? (deriveTouchSeries(rows, { unit: body.record?.snapshot?.derived?.unit ?? body.record?.snapshot?.derived?.implied_range?.unit ?? '' }) as HistoryUI['series'])
-      : chartKind === 'categorical'
-        ? (deriveCategoricalSeries(rows) as HistoryUI['series'])
-        : chartKind === 'deadline_cdf'
-          ? null // the headline line (chance by the last date); per-date movement is shown on the bars
-          : deriveChartSeries(rows),
-    // Increment 2: capture window of the latest datapoint (US-hours vs off-peak) for the data note.
-    snapshotWindow: latestSnapshotWindow(rows) as 'us-hours' | 'off-peak' | null,
-    backfillStatus,
-    readError: historyReadError,
-  };
-  // Increment 5: the closing cross-signal synthesis sentence (velocity vs dispersion vs confidence
-  // trend), appended to whichever detail view's narrative. Null when signals agree / history < 7d.
-  hist.synthesis = synthesizeSignals({
-    velocity: hist.velocity,
-    dispersion: hist.dispersion,
-    confidenceTrend: deriveReliabilityTrend(rows),
-    currentConfidence: body.record?.snapshot?.derived?.confidence?.reliability?.tier ?? null,
-    kind: chartKind,
-  }) as string | null;
-  // Phase 3: per-threshold Δ columns + biggest movers, derived from the same daily series.
-  // Survival/PMF only (the ladder view owns the threshold table); the binary/touch/categorical
-  // views ignore these props. Thresholds come from the current served record so the Δ rows
-  // align 1:1 with the table; a horizon with no matching day stays null (rendered as "—").
-  const thresholds = (body.record?.snapshot?.derived?.markets ?? []).map((m) => m.threshold);
-  const deltas = deriveDeltas(rows, thresholds) as ThresholdDelta[];
-  const movers = deriveBiggestMoves(rows, 30) as BiggestMoves;
-  // deadline_cdf (R12): per-date 7d/30d change in the ADJUSTED chance, from the lean legs projection. Order breaks
-  // link to a current deadline screener edge of this event; a read failure degrades to plain text, never a broken page.
-  let legMovement: LegMovement | null = null;
-  let timingEdges: { id: string; legIds: string[] }[] = [];
-  if (chartKind === 'deadline_cdf') {
-    legMovement = historyReadError ? null : (deriveLegMovement(rows) as LegMovement); // no "collecting" for a failed read
-    const hasBreaks = ((body.record?.snapshot?.derived as { order_breaks?: unknown[] } | undefined)?.order_breaks ?? []).length > 0;
-    if (hasBreaks) {
-      try { timingEdges = (await readDeadlineEdgesForEvent(id)) as { id: string; legIds: string[] }[]; }
-      catch (e) { console.error('[detail] deadline edge lookup failed:', e); timingEdges = []; }
-    }
-  }
-  // v1 ITEM 1: history-derived narrative pieces. The 30d sentence needs a near-full month of data
-  // so a short window isn't mislabelled "past month"; the band direction needs dispersion (≥30d).
-  const daysHave = (hist.velocity as VelocityResult & { days_have?: number }).days_have ?? 0;
-  const narrativeBits: NarrativeBits = {
-    change7: daysHave >= 7 ? (headlineChange(rows, 7) as number | null) : null,
-    change30: daysHave >= 28 ? (headlineChange(rows, 30) as number | null) : null,
-    bandDirection: hist.dispersion.status === 'ok'
-      ? (hist.dispersion.direction === 'converging' ? 'narrowing' : hist.dispersion.direction === 'diverging' ? 'widening' : 'steady')
-      : null,
-  };
-  // Item 2: the header "Add to Watchlist" control. Fetch the user's orgs + this market's current
-  // membership (personal / which orgs) via the cookie-bound user client (RLS-scoped), and build the
-  // control here so it threads as one ready-made client element into every detail view's header. A
-  // read failure degrades to no control rather than breaking the authoritative serve.
-  let addControl: React.ReactNode = null;
-  try {
-    const supabase = await createClient();
-    const [orgsRes, visible] = await Promise.all([
-      supabase.from('organizations').select('id, name'),
-      listVisible(supabase),
-    ]);
-    const orgs = (orgsRes.data ?? []).map((o) => ({ id: o.id as string, name: (o.name as string) ?? 'Org' }));
-    const rows = (visible ?? []) as Array<{ market_id: string; scope: string; org_id: string | null }>;
-    const mine = rows.filter((v) => v.market_id === id);
-    const membership: Membership = {
-      personal: mine.some((v) => v.scope === 'personal'),
-      orgIds: [...new Set(mine.filter((v) => v.scope === 'org' && v.org_id).map((v) => v.org_id as string))],
-    };
-    // KEY the control on the current server-side membership. AddToWatchlist holds optimistic local
-    // state (the ✓/Add flip), and useState(initial.*) does NOT re-read `initial` on a re-render — so
-    // when membership changes EXTERNALLY (e.g. a remove from the rail revalidates the layout and
-    // re-runs this fetch with personal=false), a stable component would keep its stale ✓. Changing
-    // the key on a membership change forces a remount → useState re-initializes from fresh `initial`
-    // → the Add button reappears. (React's "reset state when a prop changes" via key.)
-    const membershipKey = `${id}|${membership.personal ? 'p' : '-'}|${[...membership.orgIds].sort().join(',')}`;
-    addControl = <AddToWatchlist key={membershipKey} slug={id} orgs={orgs} initial={membership} />;
-    // (No `hist.watched` gate anymore: since the browse-history change, EVERY viewed market triggers
-    // a backfill on first view, so a null/'pending' status shows "Backfilling…" regardless of watch
-    // status. The membership fetch above still feeds AddToWatchlist.)
-  } catch (e) {
-    console.error('[detail] add-to-watchlist membership read failed:', e);
-  }
-  return <MarketDetailView record={body.record} envelope={body} hist={hist} deltas={deltas} movers={movers} narrativeBits={narrativeBits} addControl={addControl} legMovement={legMovement} timingEdges={timingEdges} />;
+  // KEY the control on the server-side membership (useState in AddToWatchlist does not re-read `initial`).
+  const addControl = d.watch ? <AddToWatchlist key={d.watch.key} slug={id} orgs={d.watch.orgs} initial={d.watch.membership} /> : null;
+  return <MarketDetailView record={d.record} envelope={d.envelope} hist={d.hist} deltas={d.deltas} movers={d.movers} narrativeBits={d.narrativeBits} addControl={addControl} legMovement={d.legMovement} timingEdges={d.timingEdges} />;
 }
-
-interface NarrativeBits { change7: number | null; change30: number | null; bandDirection: 'narrowing' | 'widening' | 'steady' | null; }
 
 export function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBits, addControl, legMovement = null, timingEdges = [] }:
   { record: MarketRecord; envelope: ServeBody; hist: HistoryUI; deltas: ThresholdDelta[]; movers: BiggestMoves; narrativeBits: NarrativeBits; addControl?: React.ReactNode;
