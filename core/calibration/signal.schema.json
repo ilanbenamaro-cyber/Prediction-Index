@@ -2,6 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "prediction-index/calibration-signal",
   "title": "Calibration signal (statistical, not guaranteed)",
+  "version": "1.1.0",
+  "$comment": "Signal contract semver (D22), independent of methodology/record schema. 1.0.0 = phase-2 contract (unversioned until 1.1.0). 1.1.0 (PR 1.6, additive): optional binsBuiltAt = built_at of the bins that rated the signal, omitted when unknown.",
   "type": "object",
   "required": [
     "id",
@@ -92,6 +94,10 @@
       "type": "string"
     },
     "binsVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "binsBuiltAt": {
       "type": "string",
       "minLength": 1
     },

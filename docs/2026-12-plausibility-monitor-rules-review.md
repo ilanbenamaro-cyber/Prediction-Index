@@ -76,6 +76,13 @@ in the last 72h. The rule lists `failures[]`.
 across **4 consecutive** cron runs (2 days).
 - Survey: 0 hits. All 86 markets are `done`; 5 browse markets are null, meaning never attempted.
 
+**R16 — Calibration refresh heartbeat (added 2026-12-18, PR 1.6; prod only).** `RED` when the latest
+`calibration_bins.built_at` OR the newest `calibration_markets.processed_at` is more than **30h** old, when
+there is no bins row, or when the monitor could not load either value.
+- Reason: the refresh runs daily at 03:30 UTC, so 30h fires about 6h after one missed run. The refresh stalled
+  for 7 days (2026-12-10 → 12-17) while every gate stayed green (DQ P0-4).
+- Same rule and threshold as `verify-calibration`'s age check (`lib/calibration-age.mjs`), so the two gates agree.
+
 ### Freshness and lifecycle
 
 **R6 — S5 cron-clock (watched-since gate).** `RED` for a watched, non-resolved market whose newest cron

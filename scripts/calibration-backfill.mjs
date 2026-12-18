@@ -52,8 +52,7 @@ const bind = (c) => ({
   upsertSamples: (s) => store.upsertSamples(s, c),
   recordMarkets: (r) => store.recordMarkets(r, c),
   readAggregates: () => store.readAggregates(c),
-  countSamples: () => store.countSamples(c),
-  countMarketsWithSamples: () => store.countMarketsWithSamples(c),
+  readCounts: () => store.readCalibrationCounts(c),
   writeBins: (b) => store.writeBins(b, c),
 });
 
@@ -102,7 +101,7 @@ async function rebuildAndWrite(c, watermark) {
   const s = bind(c);
   const aggs = await s.readAggregates();
   const { version, bins } = buildBins(aggs);
-  const [sampleCount, marketCount] = await Promise.all([s.countSamples(), s.countMarketsWithSamples()]);
+  const { samples: sampleCount, marketsWithSamples: marketCount } = await s.readCounts();
   await s.writeBins({ version, bins, sampleCount, marketCount, watermark, config: ownerKnobs(CONFIG) });
   console.log(`[calibration-backfill] bins ${version} written (${sampleCount} samples, ${marketCount} markets, watermark ${watermark ?? 'none'})`);
   printBins(bins);

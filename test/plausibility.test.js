@@ -43,6 +43,7 @@ function world(over = {}) {
     history: series('m1', from, NOW - 4 * H, (i) => 0.4 + (i % 2) * 0.01),
     cronRuns: ledger(from),
     watchedSince: { m1: from - 24 * H },
+    calibration: { binsBuiltAt: iso(NOW - 3 * H), newestProcessedAt: iso(NOW - 3 * H) },
     ...over,
   };
 }
@@ -244,4 +245,27 @@ test('R15: identical value for >6 trailing cron slots on a watched OPEN market i
   assert.equal(only(evaluatePlausibility(world({ history: h })), 'R15')[0]?.severity, 'AMBER');
   h.at(-7).probability = 0.56;
   assert.equal(only(evaluatePlausibility(world({ history: h })), 'R15').length, 0);
+});
+
+// ---- R16 calibration refresh heartbeat (PR 1.6) ----
+const cal = (binsH, ledgerH) => ({ calibration: { binsBuiltAt: iso(NOW - binsH * H), newestProcessedAt: iso(NOW - ledgerH * H) } });
+test('R16: bins 29h old and ledger 29h old → quiet; threshold is the shared 30h', () => {
+  assert.equal(T.CAL_AGE_H, 30);
+  assert.equal(only(evaluatePlausibility(world(cal(29, 29))), 'R16').length, 0);
+});
+test('R16: bins built 31h ago → RED (ledger fresh)', () => {
+  const fs = only(evaluatePlausibility(world(cal(31, 1))), 'R16');
+  assert.deepEqual(rules(fs), ['R16:RED']); assert.match(fs[0].detail, /bins/);
+});
+test('R16: newest processed_at 31h ago → RED (bins fresh)', () => {
+  const fs = only(evaluatePlausibility(world(cal(1, 31))), 'R16');
+  assert.deepEqual(rules(fs), ['R16:RED']); assert.match(fs[0].detail, /processed_at/);
+});
+test('R16: no bins row, or freshness not loaded on prod → RED (fail loud)', () => {
+  assert.deepEqual(rules(only(evaluatePlausibility(world({ calibration: null })), 'R16')), ['R16:RED']);
+  assert.deepEqual(rules(only(evaluatePlausibility(world({ calibration: undefined })), 'R16')), ['R16:RED']);
+});
+test('R16 does not run on dev', () => {
+  assert.equal(only(evaluatePlausibility(world({ env: 'dev', ...cal(200, 200) })), 'R16').length, 0);
+  assert.equal(only(evaluatePlausibility(world({ env: 'dev', calibration: undefined })), 'R16').length, 0);
 });

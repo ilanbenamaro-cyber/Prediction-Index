@@ -8,7 +8,9 @@
 // stable order) and count:'exact' == paged == stored sample_count; every sample has a ledger row and every
 // category equals the current tag mapping; the stored universe's cal points at a stored bins version with the
 // same live keys; every calibration_current signal validates, re-hashes its books and replays from its own books +
-// bin + feeInfo, on a bin live in its version; every opened signal id has an earliest-seq anchor with bins_version.
+// bin + feeInfo, on a bin live in its version; every opened signal id has an earliest-seq anchor with bins_version;
+// AGE (PR 1.6): RED when the latest bins' built_at OR the newest calibration_markets.processed_at is > 30 h old
+// (lib/calibration-age.mjs; the same rule as plausibility R16).
 // --crosscheck: each markets row with resolution_status='resolved' -> gamma event by slug -> Yes/No counts from the
 // calibration outcome parser must equal our stored settled counts; zero comparable -> not run.
 // Final line: "PASS (...)" or "FAIL (...)". Exit (D19): 0 all passed · 1 real failure · 2 not run by design + recipe.
@@ -19,6 +21,7 @@ import { decodeUniverse } from '../lib/universe-codec.mjs';
 import { readAllPages } from '../lib/screener-format.mjs';
 import { readAggregates, readLatestBins, readBins, sampleFromRow } from '../lib/calibration-store.mjs';
 import { classifyProbe } from '../lib/verify-edges-checks.mjs';
+import { checkCalibrationAge } from '../lib/calibration-age.mjs';
 import { outcomeOf, isYesNoExact } from '../core/calibration/sample.js';
 import {
   checkBinsVersion, checkAggregates, checkCounts, checkCategories, checkUniverseCal, checkSignal, checkCalAnchors,
@@ -57,6 +60,11 @@ if (!latest) {
   console.error('[verify-calibration] NOT RUN: no calibration_bins yet\n  recipe: node scripts/calibration-backfill.mjs (dry) → review → --apply --from-file …, then re-run.');
   process.exit(2);
 }
+// age first: a stalled refresh is the failure this gate missed for 7 days (DQ P0-4)
+const { data: newest, error: nErr } = await c.from('calibration_markets').select('processed_at').order('processed_at', { ascending: false }).limit(1);
+if (nErr) failures.push(`newest processed_at: ${nErr.message}`);
+else take(checkCalibrationAge({ binsBuiltAt: latest.builtAt, newestProcessedAt: newest?.[0]?.processed_at ?? null, now: Date.now() }));
+
 const aggs = await readAggregates(c);
 take(checkBinsVersion({ latest, aggs }));
 
@@ -77,7 +85,7 @@ else if (ptr?.version) {
     const rows = await readAllPages((from, to) => c.from('scan_universe_chunks').select('idx,data').eq('version', ptr.version).order('idx').range(from, to));
     if (rows.length !== ptr.chunk_count) throw new Error(`${rows.length} chunks, pointer says ${ptr.chunk_count}`);
     const dec = decodeUniverse({ chunks: rows.map((r) => r.data), sha256: ptr.sha256 });
-    take(checkUniverseCal(dec.cal ?? null, dec.cal ? await readBins(dec.cal.binsVersion, c) : null));
+    take(checkUniverseCal(dec.cal ?? null, dec.cal ? await readBins(dec.cal.binsVersion, c) : null, dec.calSuppressed ?? null));
   } catch (e) { failures.push(`universe decode: ${e.message}`); }
 } else notes.push('no universe stored');
 

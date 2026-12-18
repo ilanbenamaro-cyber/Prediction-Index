@@ -68,7 +68,7 @@ const structEvent = { id: 'board', negRisk: true, tags: [], markets: [
   { id: 'a', question: 'Will A win?', description: 'd', resolutionSource: 's', active: true, closed: false, acceptingOrders: true, endDate: END, outcomes: '["Yes","No"]', clobTokenIds: ['ya', 'na'], feesEnabled: false },
   { id: 'b', question: 'Will B win?', description: 'd', resolutionSource: 's', active: true, closed: false, acceptingOrders: true, endDate: END, outcomes: '["Yes","No"]', clobTokenIds: ['yb', 'nb'], feesEnabled: false },
 ] };
-const binsRec = { version: 'bv1', bins: new Map([['sports|10|H2', { key: 'sports|10|H2', status: 'live', ...LIVE['sports|10|H2'] }], ['sports|3|H2', { key: 'sports|3|H2', status: 'collecting' }]]) };
+const binsRec = { version: 'bv1', builtAt: new Date(NOW - 3_600_000).toISOString(), bins: new Map([['sports|10|H2', { key: 'sports|10|H2', status: 'live', ...LIVE['sports|10|H2'] }], ['sports|3|H2', { key: 'sports|3|H2', status: 'collecting' }]]) };
 function uDeps({ readLatestBins } = {}) {
   const calls = { write: [], logs: [] };
   const store = { writeUniverse: async (x) => { calls.write.push(x); return {}; } };

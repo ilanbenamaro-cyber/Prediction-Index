@@ -21,8 +21,7 @@ function mk({ events = [ev('e1', [mkt('a'), mkt('b')])], processed = [], history
     upsertSamples: async (s) => { calls.upserts.push(s); calls.order.push('samples'); },
     recordMarkets: async (rows) => { calls.ledger.push(...rows); rows.forEach((r) => ledgerIds.add(r.market_id)); calls.order.push('ledger'); },
     readAggregates: async () => [],
-    countSamples: async () => 0,
-    countMarketsWithSamples: async () => 0,
+    readCounts: async () => ({ samples: 0, marketsWithSamples: 0, source: 'rpc' }),
     writeBins: async (b) => { calls.bins.push(b); },
   };
   const deps = {
@@ -135,4 +134,12 @@ test('a sub-range run (advanceWatermark false) never moves the watermark', async
   const { deps, calls, opts } = mk();
   await runCalibrationRefresh(deps, { ...opts, advanceWatermark: false, watermark: null });
   assert.equal(calls.bins[0].watermark, null);
+});
+
+test('bins counts come from store.readCounts (the 0023 RPC path) and its source is reported', async () => {
+  const { deps, calls, store, opts } = mk();
+  store.readCounts = async () => ({ samples: 11, marketsWithSamples: 4, source: 'exact_count_fallback' });
+  const r = await runCalibrationRefresh(deps, opts);
+  assert.equal(calls.bins[0].sampleCount, 11); assert.equal(calls.bins[0].marketCount, 4);
+  assert.equal(r.storedSamples, 11); assert.equal(r.countsSource, 'exact_count_fallback');
 });
