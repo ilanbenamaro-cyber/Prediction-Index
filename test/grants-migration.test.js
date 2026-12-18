@@ -34,7 +34,11 @@ test('0025 profiles: table update revoked, display_name column update granted, 8
 test('0025 revokes all client-role privileges on every relation, then grants authenticated exactly EXPECTED', () => {
   const up = sql(UP);
   const revokedFrom = { anon: new Set(), authenticated: new Set() };
-  for (const m of up.matchAll(/revoke all on ((?:public\.[a-z0-9_]+(?:, )?)+) from ([a-z, ]+);/g)) {
+  // Revokes may live in 0025 or in a later migration that creates a new relation (e.g. the 0023 views).
+  const allUp = readdirSync(new URL('../supabase/migrations/', import.meta.url))
+    .filter((f) => f.endsWith('.sql') && !f.endsWith('_down.sql') && f >= '0023').sort()
+    .map((f) => sql(`supabase/migrations/${f}`)).join('\n');
+  for (const m of allUp.matchAll(/revoke all on ((?:public\.[a-z0-9_]+(?:, )?)+) from ([a-z, ]+);/g)) {
     const roles = m[2].split(',').map((r) => r.trim());
     for (const t of list(m[1])) for (const r of roles) if (revokedFrom[r]) revokedFrom[r].add(t);
   }
