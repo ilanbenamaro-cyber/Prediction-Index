@@ -12,7 +12,8 @@
 -- cron keeps the live and the previous version, like the chunks. RLS on with no policies, every client privilege
 -- revoked, explicit service_role grants (gotchas 1 and 2).
 -- Deploy order is free: without this table the code writes and reads the combined layout and logs
--- "UNIVERSE SPLIT OFF" loudly. Apply as ONE unit in the SQL editor to DEV, then PROD.
+-- "UNIVERSE SPLIT OFF" loudly. Apply AFTER 0031 (the last statement writes the ledger row), as ONE unit in the SQL
+-- editor to DEV, then PROD.
 -- Reversible via 0030_scan_universe_cal_down.sql. Verify block at the bottom.
 
 create table if not exists public.scan_universe_cal (
@@ -29,6 +30,8 @@ revoke all on public.scan_universe_cal from public, anon, authenticated;
 grant select, insert, update, delete on public.scan_universe_cal to service_role;
 
 notify pgrst, 'reload schema';
+
+insert into public.schema_migrations (version, name, checksum) values ('0030', '0030_scan_universe_cal', '160cc21a83a45d88371daf5b27d72f5b87716c459985803d044621687126b5e2') on conflict (version) do nothing;
 
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 -- VERIFY (paste after applying; read-only)

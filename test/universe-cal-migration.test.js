@@ -19,9 +19,9 @@ test('0030: client roles revoked, explicit service_role grants, none to clients;
   assert.match(UP, /grant select, insert, update, delete on public\.scan_universe_cal to service_role;/);
   assert.doesNotMatch(UP, /grant [^;]* to [^;]*\b(anon|authenticated|public)\b/);
   assert.deepEqual(EXPECTED.scan_universe_cal, {});
-  assert.match(UP, /notify pgrst, 'reload schema';\s*$/);
+  assert.match(UP, /notify pgrst, 'reload schema'; insert into public\.schema_migrations \(version, name, checksum\) values \('0030', '0030_scan_universe_cal', '[0-9a-f]{64}'\) on conflict \(version\) do nothing;\s*$/);
 });
 
-test('0030 down: drops only the new table and reloads', () => {
-  assert.equal(DOWN.trim(), "drop table if exists public.scan_universe_cal; notify pgrst, 'reload schema';");
+test('0030 down: drops only the new table, reloads, removes its ledger row', () => {
+  assert.equal(DOWN.trim(), "drop table if exists public.scan_universe_cal; notify pgrst, 'reload schema'; delete from public.schema_migrations where version = '0030';");
 });

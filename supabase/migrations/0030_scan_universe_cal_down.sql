@@ -5,3 +5,5 @@
 drop table if exists public.scan_universe_cal;
 
 notify pgrst, 'reload schema';
+
+delete from public.schema_migrations where version = '0030';
