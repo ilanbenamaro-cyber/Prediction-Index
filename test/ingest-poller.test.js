@@ -209,17 +209,19 @@ test('walkResolvedMarkets: openEvents mode yields only already-closed legs', asy
   assert.deepEqual(seen.map((e) => e.markets.map((m) => m.id)), [['done']]);
 });
 
-test('getPriceHistory builds the exact URL and throws on 500 / missing history', async () => {
-  const f = fakeFetch(() => res({ history: [{ t: 1, p: 0.5 }] }));
-  assert.deepEqual(await createPoller({ fetchImpl: f }).getPriceHistory('123'), [{ t: 1, p: 0.5 }]);
-  assert.equal(f.calls[0].url, 'https://clob.polymarket.com/prices-history?market=123&fidelity=1440&interval=max');
+test('getPriceHistory: data-api v2 URL, daily {t,p} contract; throws on 500 / 410 / unexpected body', async () => {
+  const page = (data) => ({ data, pagination: { limit: 10000, offset: 0, has_more: false, next_cursor: null } });
+  const f = fakeFetch(() => res(page([{ timestamp: 86400 * 2, price: 0.6, resolution_seconds: 43200 }, { timestamp: 86400, price: 0.5, resolution_seconds: 43200 }, { timestamp: 86400 + 43200, price: 0.55, resolution_seconds: 43200 }])));
+  assert.deepEqual(await createPoller({ fetchImpl: f, userAgent: 'ua/test' }).getPriceHistory('123'), [{ t: 86400, p: 0.5 }, { t: 172800, p: 0.6 }]);
+  assert.equal(f.calls[0].url, 'https://data-api.polymarket.com/v2/prices-history?token_id=123&interval=max&bucket_seconds=43200');
+  assert.equal(f.calls[0].init.headers['User-Agent'], 'ua/test');
   const f500 = fakeFetch(() => res({}, 500));
   await assert.rejects(createPoller({ fetchImpl: f500, retryDelayMs: 0 }).getPriceHistory('1'), /prices-history/);
   assert.equal(f500.calls.length, 3); // bounded retry on 5xx, then fail loud
-  const f404 = fakeFetch(() => res({}, 404));
-  await assert.rejects(createPoller({ fetchImpl: f404, retryDelayMs: 0 }).getPriceHistory('1'), /404/);
-  assert.equal(f404.calls.length, 1); // 4xx is not retried
-  await assert.rejects(createPoller({ fetchImpl: fakeFetch(() => res({})) }).getPriceHistory('1'), /no history array/);
+  const f410 = fakeFetch(() => res({}, 410));
+  await assert.rejects(createPoller({ fetchImpl: f410, retryDelayMs: 0 }).getPriceHistory('1'), /410/);
+  assert.equal(f410.calls.length, 1); // 4xx is not retried
+  await assert.rejects(createPoller({ fetchImpl: fakeFetch(() => res({ history: [] })) }).getPriceHistory('1'), /no data array/);
 });
 
 test('getMarketContext: list-form market then event tags; null when unknown', async () => {
