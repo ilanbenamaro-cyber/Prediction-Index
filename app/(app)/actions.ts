@@ -4,9 +4,10 @@
 // Server actions run server-side with the right identity for each step: the COMPUTE
 // uses the service-role DEPS (writeRecord — never exposed to the client); the ADD/REMOVE
 // use the cookie-bound user client so RLS is the guard (lib/watchlist surfaces the DB's
-// decision as typed errors). After a mutation, revalidatePath('/', 'layout') re-renders
-// the LAYOUT segment — where the watchlist rail (a Server Component) lives — so the new
-// or removed market appears without a full reload or a client-state layer.
+// decision as typed errors). After a watchlist mutation, revalidatePath('/watchlist') re-renders
+// only the /watchlist route — where the rail (a Server Component in the page since D31) lives —
+// so the new or removed market appears without a full reload, and no other route's render is
+// invalidated for a rail change (FE P2-12). The detail-page Add control updates its own state.
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -74,7 +75,7 @@ export async function addMarket(slug: string, orgId: string | null): Promise<Act
     return { ok: false, error: actionError(e, 'could not add to watchlist', `addMarket ${id}`) };
   }
 
-  revalidatePath('/', 'layout'); // rail (layout-level Server Component) re-renders
+  revalidatePath('/watchlist'); // the rail lives on /watchlist only (FE P2-12)
 
   // 3. Backfill market_history from CLOB price history — fire-and-forget AFTER the response
   // flushes (the user already sees the market). The dedicated /api/backfill route ACKs 202 and
@@ -105,7 +106,7 @@ export async function removeMarket(marketId: string, orgId: string | null): Prom
     return { ok: false, error: actionError(e, 'could not remove from watchlist', `removeMarket ${id}`) };
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath('/watchlist');
   return { ok: true, slug: id };
 }
 

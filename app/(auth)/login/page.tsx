@@ -2,11 +2,17 @@
 // app/(auth)/login/page.tsx — login-only shell (2c.1). Email+password against the
 // invite-only Supabase Auth built in 2b. No public signup here — access is
 // allowlist-gated; a signup / invite-acceptance form is the fast-follow.
-import { useState } from 'react';
+// After sign-in the user goes to `?next=` (set by middleware for a deep link, FE P1-10) only when lib/safe-next.mjs
+// accepts it as a same-origin path; anything else lands on `/`. `next` is read from window.location (not
+// useSearchParams) so the page stays statically prerendered with the form in its HTML.
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { mapLoginError } from '@/lib/login-errors.mjs';
+import { safeNext } from '@/lib/safe-next.mjs';
+
+const nextFromLocation = () => safeNext(new URLSearchParams(window.location.search).get('next'));
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,6 +20,11 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [signupHref, setSignupHref] = useState('/signup');
+  useEffect(() => {
+    const next = nextFromLocation();
+    if (next !== '/') setSignupHref(`/signup?next=${encodeURIComponent(next)}`);
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,7 +38,7 @@ export default function LoginPage() {
       setBusy(false);
       return;
     }
-    router.push('/');
+    router.replace(nextFromLocation());
     router.refresh();
   }
 
@@ -55,7 +66,7 @@ export default function LoginPage() {
         <button className="login-btn" type="submit" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
-        <div className="login-foot faint">Have an invite? <Link href="/signup">Accept it here</Link></div>
+        <div className="login-foot faint">Have an invite? <Link href={signupHref}>Accept it here</Link></div>
       </form>
 
       <style>{`

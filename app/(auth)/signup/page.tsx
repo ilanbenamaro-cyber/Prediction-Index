@@ -12,16 +12,20 @@
 //   • rejected (any of the three code states, or the generic gate) → mapSignupError message;
 //   • confirm-email ON (prod) → no session returned → "check your email to confirm";
 //   • confirm-email OFF (dev) → a session is returned → straight into the app.
-// Mirrors the login page (anon browser client, never the service-role key).
+// Mirrors the login page (anon browser client, never the service-role key), including the same-origin `?next=`
+// deep link after a signed-in signup (lib/safe-next.mjs, FE P1-10).
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { mapSignupError } from '@/lib/signup-errors.mjs';
+import { safeNext } from '@/lib/safe-next.mjs';
 
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const next = safeNext(searchParams.get('next'));
+  const nextQuery = next === '/' ? '' : `?next=${encodeURIComponent(next)}`;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +39,7 @@ function SignupForm() {
     // pre-filled the field, strip it from the address bar so it doesn't linger in
     // browser history or get copy-pasted around with the URL.
     if (searchParams.get('code')) {
-      window.history.replaceState(null, '', '/signup');
+      window.history.replaceState(null, '', `/signup${nextQuery}`); // keep only the (validated) deep link
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -65,7 +69,7 @@ function SignupForm() {
     }
     if (data.session) {
       // confirm-email OFF (dev) — the hook accepted + provisioned; we're signed in.
-      router.push('/');
+      router.replace(next);
       router.refresh();
       return;
     }
@@ -119,7 +123,7 @@ function SignupForm() {
         )}
 
         <div className="login-foot faint">
-          Already have an account? <Link href="/login">Sign in</Link>
+          Already have an account? <Link href={`/login${nextQuery}`}>Sign in</Link>
         </div>
       </form>
 
