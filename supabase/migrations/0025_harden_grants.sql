@@ -16,13 +16,13 @@
 --
 -- Also: profiles.display_name gets the 80-char cap as a table constraint; a definer function lets an
 -- org's active admins read the login email of that org's pending members; a service-role-only
--- report function exposes the effective client privileges to scripts/verify-grants.mjs.
+-- report function exposes the effective client privileges to scripts/gates/verify-grants.mjs.
 --
 -- The previous ACLs of every touched relation and function are recorded first in
 -- migration_state.acl_baseline_0025 so 0025_harden_grants_down.sql restores them exactly on each project.
 --
 -- Apply as ONE unit in the SQL editor (it runs in a single transaction). Requires 0001–0022.
--- Verify after apply on dev AND prod: node scripts/verify-grants.mjs [--prod].
+-- Verify after apply on dev AND prod: node scripts/gates/verify-grants.mjs [--prod].
 -- Reversible via 0025_harden_grants_down.sql.
 
 -- ── 0. baseline of the current ACLs (read by the down migration) ──
@@ -112,7 +112,7 @@ $$;
 revoke execute on function public.pending_member_emails(uuid) from public, anon, authenticated;
 grant  execute on function public.pending_member_emails(uuid) to authenticated;
 
--- ── 6. effective client-role privileges on every relation in public (scripts/verify-grants.mjs).
+-- ── 6. effective client-role privileges on every relation in public (scripts/gates/verify-grants.mjs).
 --       Table-level rows for select/insert/update/delete, plus one row per column privilege a role
 --       holds without the table-level privilege, e.g. privilege = 'UPDATE(display_name)'. ──
 create function public.grants_report()

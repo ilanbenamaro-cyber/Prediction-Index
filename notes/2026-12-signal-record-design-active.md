@@ -153,7 +153,7 @@ match. Effective from deploy only.
 - **Hermetic tests (TDD):** qualifying-event selection (incl. re-open, untradable-then-tradable, flip-logged, dust);
   per-leg finality (closed/UMA/clean); void vs open; payout across all three families incl. deadline paying 2 and
   exclusive paying n; edge and calibration P&L; resolution hash; page formatting incl. zero states; `isResized` flip.
-- **`scripts/verify-scores.mjs [--prod]` (read-only, D19 exit contract):** every score row re-fetched from gamma,
+- **`scripts/gates/verify-scores.mjs [--prod]` (read-only, D19 exit contract):** every score row re-fetched from gamma,
   re-hashed and replayed (mismatch = fail, printed); no score with any leg not final; no qualifying signal with all
   legs final left unscored for > 24 h (R7); no duplicate live rows; the scored event really is the earliest qualifying one;
   counts cross-checked with `count:'exact'`.

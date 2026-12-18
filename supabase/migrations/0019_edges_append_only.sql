@@ -5,7 +5,7 @@
 -- authenticated and service_role (and service_role bypasses RLS). Revoke them explicitly so the log
 -- cannot be rewritten by any API role; re-grant exactly select, insert to service_role. The sequence
 -- grant (usage, select on edge_events_seq_seq) from 0017 is untouched.
--- Verify: scripts/verify-edges-schema.mjs asserts a service-role DELETE on both tables is denied (42501).
+-- Verify: scripts/gates/verify-edges-schema.mjs asserts a service-role DELETE on both tables is denied (42501).
 -- Reversible via 0019_edges_append_only_down.sql.
 
 revoke update, delete, truncate on public.edge_events, public.edge_anchors from anon, authenticated, service_role;

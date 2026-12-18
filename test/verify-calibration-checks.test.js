@@ -1,4 +1,4 @@
-// test/verify-calibration-checks.test.js — pure checks behind scripts/verify-calibration.mjs.
+// test/verify-calibration-checks.test.js — pure checks behind scripts/gates/verify-calibration.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

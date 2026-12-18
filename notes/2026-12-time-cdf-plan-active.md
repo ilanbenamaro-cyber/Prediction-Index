@@ -181,7 +181,7 @@ Each line has a named test in the owning task (Tasks 1, 2, 3, 5, 6).
 ### Task 8: Live dry run
 
 **Files:**
-- Create: `scripts/time-cdf-dry.mjs` (read-only, no env, no DB)
+- Create: `scripts/dry/time-cdf-dry.mjs` (read-only, no env, no DB)
 
 - [ ] **Step 1:** Walk the live universe; for each event with ≥ 2 legs print counts: proven boards, curve legs / all legs, boards whose shape differs from `marketShapeFromMarkets` today (list every one with old → new), and 10 sample records (title, curve legs with raw/adjusted, windows, median, order breaks) for by-eye reading.
 - [ ] **Step 2:** Run it. Pass = every shape change is old ∈ {categorical, survival, unsupported, directional_touch} → `deadline_cdf` and its board is in the proof set; proven count within ±10% of 242 (the 2026-12-17 count) or explained. Paste the summary into this plan's run log.
@@ -189,13 +189,13 @@ Each line has a named test in the owning task (Tasks 1, 2, 3, 5, 6).
 
 ### Task 9: Gates, docs, PR
 
-- [ ] **Step 1:** `npm test` (parity 4/4), `npx tsc --noEmit`, clean build, `node scripts/verify-plausibility.mjs` on dev (exit codes as D19), `node scripts/verify-edges.mjs` on dev (unchanged).
+- [ ] **Step 1:** `npm test` (parity 4/4), `npx tsc --noEmit`, clean build, `node scripts/gates/verify-plausibility.mjs` on dev (exit codes as D19), `node scripts/gates/verify-edges.mjs` on dev (unchanged).
 - [ ] **Step 2:** CONTEXT.md: decision D37 (this design), stack line, gotchas if any, known debt (abbreviated months, threshold-nested, phase 2 calibration).
 - [ ] **Step 3:** Ask the owner before push/PR; after merge, owner applies 0022 to prod; check one proven ladder on prod.
 
 ## Run log
 
-### Task 8: live dry run (2026-12-17, `node scripts/time-cdf-dry.mjs`, 42 s, read-only)
+### Task 8: live dry run (2026-12-17, `node scripts/dry/time-cdf-dry.mjs`, 42 s, read-only)
 
 Universe: 15,578 slim events from listUniverse; 6,766 with >= 2 open legs. Pre-filter (slim edge family `deadline`, or old
 shape categorical/survival/unsupported/directional_touch with "by"/"before" in a question) kept 992 candidates; skipped

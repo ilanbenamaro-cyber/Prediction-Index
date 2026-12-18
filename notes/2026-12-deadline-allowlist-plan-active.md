@@ -83,7 +83,7 @@ Rules for the functions (from the spec):
 ### Task 4: Gate — trust the flag, then recompute it
 
 **Files:**
-- Modify: `lib/verify-edges-checks.mjs` (+ its `.d.mts` if one exists), `scripts/verify-edges.mjs`
+- Modify: `lib/verify-edges-checks.mjs` (+ its `.d.mts` if one exists), `scripts/gates/verify-edges.mjs`
 - Test: `test/verify-edges-checks.test.js`
 
 **Interfaces:**
@@ -92,17 +92,17 @@ Rules for the functions (from the spec):
 
 - [ ] **Step 1:** Add the tests: `expectedReason` for a verified deadline (net>0) → null and for verified + below min → `below_min_order`; a legacy deadline edge with no flag → `deadline_unverified` passes `checkEdge`; a verified detected deadline edge passes `checkEdge` with a matching `structureOf`; the same edge checked against a structure with `rulesWindow: false` → exactly one failure naming the recompute; a forged `deadlineVerified: true, tradable: true` edge on an old structure (no `rulesWindow`) → fails.
 - [ ] **Step 2:** Run `node --test test/verify-edges-checks.test.js` → FAIL.
-- [ ] **Step 3:** Implement; in `scripts/verify-edges.mjs` pass `structureOf: buildStructureIndex(decoded)` (or null when the universe didn't decode).
+- [ ] **Step 3:** Implement; in `scripts/gates/verify-edges.mjs` pass `structureOf: buildStructureIndex(decoded)` (or null when the universe didn't decode).
 - [ ] **Step 4:** Run `npm test` → all PASS (count = 885 + new); `npx tsc --noEmit` → 0 errors.
 - [ ] **Step 5:** Commit `feat(verify-edges): deadline verdict replayed from the stored universe`.
 
 ### Task 5: Live proof + docs
 
 **Files:**
-- Create: `scripts/deadline-allowlist-dry.mjs` (read-only: `createPoller().listUniverse()` → classify → `getBooks` → `detectEdges`; prints boards, rulesWindow true/false, pairs verified/total, edges by reason, newly tradable edges with title/net. No env, no DB.)
+- Create: `scripts/dry/deadline-allowlist-dry.mjs` (read-only: `createPoller().listUniverse()` → classify → `getBooks` → `detectEdges`; prints boards, rulesWindow true/false, pairs verified/total, edges by reason, newly tradable edges with title/net. No env, no DB.)
 - Modify: `CONTEXT.md` (D28 line: "Deadline gated until a phase-2 allow-list" → the allow-list rule + design link; Known debt: remove the deadline allow-list item, add "bare 'by' deadline boards (~150) stay gated")
 
-- [ ] **Step 1:** `node scripts/deadline-allowlist-dry.mjs` → numbers are close to the prototype (≈165 boards, ≈478 pairs; the edges live at that moment). Spot-check 10 verified and 10 rejected boards' primary sentences by eye; any false allow → back to Task 2 with that live wording as a new failing test.
-- [ ] **Step 2:** `rm -rf .next && npx next build` → success. On dev: `next start -p <fresh port>` with `CRON_SECRET`, call `/api/universe` then `/api/scan`, then `node scripts/verify-edges.mjs` → PASS.
+- [ ] **Step 1:** `node scripts/dry/deadline-allowlist-dry.mjs` → numbers are close to the prototype (≈165 boards, ≈478 pairs; the edges live at that moment). Spot-check 10 verified and 10 rejected boards' primary sentences by eye; any false allow → back to Task 2 with that live wording as a new failing test.
+- [ ] **Step 2:** `rm -rf .next && npx next build` → success. On dev: `next start -p <fresh port>` with `CRON_SECRET`, call `/api/universe` then `/api/scan`, then `node scripts/gates/verify-edges.mjs` → PASS.
 - [ ] **Step 3:** Update CONTEXT.md as listed; commit `docs: deadline allow-list in CONTEXT + dry-scan script`.
 - [ ] **Step 4:** Ask the owner before pushing; open the PR with the dry-scan report in the body.

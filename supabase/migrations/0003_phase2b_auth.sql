@@ -16,7 +16,7 @@
 --   (or config.toml [auth.hook.before_user_created] enabled=true, uri=
 --   "pg-functions://postgres/public/hook_restrict_signup_to_allowlist").
 --   A created-but-not-enabled hook fails OPEN silently — the negative gate
---   (scripts/verify-phase2b-auth.mjs) is the proof it is both correct AND enabled.
+--   (scripts/gates/verify-phase2b-auth.mjs) is the proof it is both correct AND enabled.
 
 -- ── 1. signup gate (Before User Created hook) ──
 create function public.hook_restrict_signup_to_allowlist(event jsonb)

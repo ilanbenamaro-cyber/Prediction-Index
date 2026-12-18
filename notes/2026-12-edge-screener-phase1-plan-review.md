@@ -203,7 +203,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 
 - [ ] **Step 1: Write the failing diff tests**: new id → opened; gone id → closed; size 100 → 80 → not resized; 100 → 74 → resized; net 0.130 → 0.134 → not resized; → 0.136 → resized; an unchanged edge emits nothing.
 - [ ] **Step 2: Run** → FAIL. **Step 3:** implement `edges-diff.mjs`. **Step 4:** run → PASS.
-- [ ] **Step 5: Write the migration + down, and `scripts/verify-edges-schema.mjs`.** Migrations in this repo are applied by the owner in the Supabase SQL editor (no CLI or DB URL here), so do NOT apply it. Write the verify script (D19 exit contract; prints the target ref via `scripts/operator-env.mjs`, dev by default, `--prod` opt-in): with the service-role client it inserts then reads back a row in each table (using a `verify-` prefixed id), deletes its own rows (except `edge_events`, which is append-only: use one clearly-marked row and leave it), and with the anon key asserts a `select` on each table returns no rows / is denied. Exit 2 with the recipe when the tables don't exist yet (migration not applied).
+- [ ] **Step 5: Write the migration + down, and `scripts/gates/verify-edges-schema.mjs`.** Migrations in this repo are applied by the owner in the Supabase SQL editor (no CLI or DB URL here), so do NOT apply it. Write the verify script (D19 exit contract; prints the target ref via `scripts/operator-env.mjs`, dev by default, `--prod` opt-in): with the service-role client it inserts then reads back a row in each table (using a `verify-` prefixed id), deletes its own rows (except `edge_events`, which is append-only: use one clearly-marked row and leave it), and with the anon key asserts a `select` on each table returns no rows / is denied. Exit 2 with the recipe when the tables don't exist yet (migration not applied).
 - [ ] **Step 6: Implement `edges-store.mjs`.** `npm test` + `tsc` green.
 - [ ] **Step 7: Commit** `git commit -m "feat(edges): storage tables, event diff, store"`
 
@@ -266,7 +266,7 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 ### Task 9: Verification gate + prod rollout (owner-gated)
 
 **Files:**
-- Create: `scripts/verify-edges.mjs`
+- Create: `scripts/gates/verify-edges.mjs`
 
 **Interfaces:** exit 0 = pass / 1 = real failure / 2 = not run by design + recipe (D19). Read-only. `--prod` via `scripts/operator-env.mjs`.
 
@@ -275,5 +275,5 @@ This task produces measurements, not product code. **Gate:** the owner reads the
 - [ ] **Step 1:** implement; run on dev → exit 0 (after Task 6's live check has populated data).
 - [ ] **Step 2: Owner gate:** show the dev output; the owner OKs the prod migration. Dry-run → show → owner names the action → apply `0017` to prod, then verify-after-apply as in Task 5.
 - [ ] **Step 3: Owner gate:** push the branch and open a PR (CI `hermetic-tests` must be green); merge with `gh pr merge N --merge` and confirm with `gh pr view N --json state,mergeCommit` (D25).
-- [ ] **Step 4:** after deploy, `node scripts/verify-edges.mjs --prod` → exit 0. Add `verify-edges` to CONTEXT.md's verification commands and the gate inventory.
+- [ ] **Step 4:** after deploy, `node scripts/gates/verify-edges.mjs --prod` → exit 0. Add `verify-edges` to CONTEXT.md's verification commands and the gate inventory.
 - [ ] **Step 5: Commit** `git commit -m "feat(edges): verify-edges gate; phase 1 live"`

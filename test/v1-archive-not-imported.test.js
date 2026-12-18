@@ -14,15 +14,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIRS = ['core', 'lib', 'app', 'components', 'scripts'];
 const EXT = /\.(c|m)?(j|t)sx?$|\.json$/;
 
-// The retired v1 GitHub-Actions pipeline still writes/reads docs/api/v1. These scripts are
-// scheduled for deletion (audit CQ P1-7); until then they are the ONLY allowed readers.
+// The v1 pipeline that wrote docs/api/v1 was deleted (audit CQ P1-7). The one remaining reader is the one-time
+// seed of SpaceX's frozen RESOLVED record (it copies the archived latest.json into the cache, by design).
 // Do not add to this list: a new reader of docs/api/v1 is the bug this test exists to catch.
 const LEGACY_V1_SCRIPTS = new Set([
-  'scripts/backfill.js',
-  'scripts/seed-spacex.mjs',
-  'scripts/send-emails.js',
-  'scripts/snapshot.js',
-  'scripts/verify-accuracy.js',
+  'scripts/ops/seed-spacex.mjs',
 ]);
 
 // Literal path, or a path.join with separate segments ('docs', 'api', 'v1').

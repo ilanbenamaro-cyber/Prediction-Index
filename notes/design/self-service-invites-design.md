@@ -455,10 +455,10 @@ org's name (RLS), and we don't widen for a banner.
 
 ## 8. Operator tooling
 
-- `scripts/create-invite-code.mjs` — `--days 7` (default) `--note "for whom"`. Service-role:
+- `scripts/ops/create-invite-code.mjs` — `--days 7` (default) `--note "for whom"`. Service-role:
   `rpc('new_invite_token')` → INSERT → prints the dashed code + `/signup?code=…` link to stdout
   (interactive stdout, not a structured log). Env from shell, same pattern as seed scripts.
-- `scripts/create-org-code.mjs` — `--org <uuid|name>`. Resolves the org, `rpc('new_invite_token')`
+- `scripts/ops/create-org-code.mjs` — `--org <uuid|name>`. Resolves the org, `rpc('new_invite_token')`
   → upsert `org_join_codes` (rotation = same command; prints "previous code is now dead").
 
 ## 9. Invariants held
@@ -483,7 +483,7 @@ org's name (RLS), and we don't widen for a banner.
 
 ## 10. Test plan
 
-**New blocking gate — `scripts/verify-invite-flows.mjs`** (service-role seeds, anon signUp
+**New blocking gate — `scripts/gates/verify-invite-flows.mjs`** (service-role seeds, anon signUp
 exercises, finally-cleanup; same skeleton as verify-phase2b-auth):
 1. Garbage code → rejected "Invalid invite code", **no auth.users row**.
 2. Expired invite code → rejected "expired", no row; code left unconsumed.

@@ -24,7 +24,7 @@ test('0019 down restores 0017 grants and never re-grants update/delete/truncate'
 });
 
 test('schema gate: dev delete-denied probe, "0019 not applied" exit 2, prod skips every write, recipe names 0019', () => {
-  const src = read('scripts/verify-edges-schema.mjs');
+  const src = read('scripts/gates/verify-edges-schema.mjs');
   assert.match(src, /classifyDeleteProbe/);
   assert.match(src, /0019 not applied/);
   assert.match(src, /skipped on prod \(read-only\)/);
@@ -33,12 +33,12 @@ test('schema gate: dev delete-denied probe, "0019 not applied" exit 2, prod skip
   assert.match(src, /operatorClients\(process\.argv\.slice\(2\),\s*\{ mode: 'dev-write', prodReadOnly: true, anon: true/);
   assert.doesNotMatch(src, /createClient\(/);
   assert.match(src, /0019_edges_append_only\.sql/);
-  assert.match(read('scripts/verify-edges.mjs'), /0019_edges_append_only\.sql/);
+  assert.match(read('scripts/gates/verify-edges.mjs'), /0019_edges_append_only\.sql/);
 });
 
 test('isProdTarget: read-only when --prod OR the URL targets the prod project', async () => {
   const { isProdTarget, PROD_REF } = await import('../scripts/operator-env.mjs');
-  const reexport = await import('../scripts/verify-edges-schema.mjs');
+  const reexport = await import('../scripts/gates/verify-edges-schema.mjs');
   assert.equal(reexport.isProdTarget, isProdTarget);
   assert.equal(PROD_REF, 'pcmdavmstcwxjpmpmhce');
   const dev = 'https://dxoyxjxcfbgygvjvrrfk.supabase.co';
@@ -58,7 +58,7 @@ test('isProdTarget: read-only when --prod OR the URL targets the prod project', 
 });
 
 test('schema gate: guard and skips key off the resolved policy (prod target), not the --prod flag alone', () => {
-  const src = read('scripts/verify-edges-schema.mjs');
+  const src = read('scripts/gates/verify-edges-schema.mjs');
   assert.match(src, /readOnly: READ_ONLY, reason \} = operatorClients\(/);
   assert.match(src, /for \(const t of READ_ONLY \? \[\] : \['edge_events', 'edge_anchors'\]\)/);
   assert.match(src, /read-only mode: \$\{reason\}/);

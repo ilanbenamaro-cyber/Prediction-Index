@@ -304,7 +304,7 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
 - [ ] **Step 5:** Commit `feat(calibration): migration 0020 + store (shared signal-log writer)`.
 - [ ] **Step 6 (owner):** owner applies 0020 to **dev** in the SQL editor; verify with a real service-role insert/select
   on `calibration_samples`, a call of `calibration_aggregates`, and a denied delete on `calibration_events` (42501).
-  Then run one local dev scan through the refactored store and `node scripts/verify-edges.mjs` (dev) → PASS, as the
+  Then run one local dev scan through the refactored store and `node scripts/gates/verify-edges.mjs` (dev) → PASS, as the
   live proof that the extraction changed nothing. Prod waits until Task 11.
 
 ### Task 7: Ingest — keep single-market events, tags, volume; resolved-market walk + price history
@@ -401,7 +401,7 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
 ### Task 9: Backfill script + daily refresh route
 
 **Files:**
-- Create: `lib/calibration-refresh-run.mjs`, `scripts/calibration-backfill.mjs`, `scripts/calibration-candidates-dry.mjs`,
+- Create: `lib/calibration-refresh-run.mjs`, `scripts/ops/calibration-backfill.mjs`, `scripts/dry/calibration-candidates-dry.mjs`,
   `app/api/calibration-refresh/route.ts`
 - Modify: `vercel.json` (cron `{ "path": "/api/calibration-refresh", "schedule": "30 3 * * *" }`),
   `lib/cron-route-status.mjs` (`isNonSessionApiPath` exact match for `/api/calibration-refresh`, gotcha 9),
@@ -426,7 +426,7 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   (event `closedTime`, so a market is found whenever its event closes, however old its `endDate` — an `end_date` window
   would silently miss late resolutions), then `openEvents` (resolved legs of open events). No stored bins/watermark →
   `aborted: 'no_watermark'` (the operator backfill comes first). CRON_SECRET bearer, 503 on aborted.
-- Script: `node scripts/calibration-backfill.mjs [--prod] [--from 2023-01] [--to 2026-12] [--apply] [--from-file <jsonl>] [--recategorize]`;
+- Script: `node scripts/ops/calibration-backfill.mjs [--prod] [--from 2023-01] [--to 2026-12] [--apply] [--from-file <jsonl>] [--recategorize]`;
   default is a dry run. Windows by event `end_date`: with no `--from/--to` the list is one open-start window
   (`end_date_max` = 2022-12-31; late resolutions — eligibility still requires `closedTime ≥ startDate`), one window per
   month from 2023-01 to the current month, and one open-end window (`end_date_min` = next month; events that closed
@@ -439,7 +439,7 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   dry by default, then rebuild bins (Review Focus 6). Prints the summary per window and a final bins table
   (live/unconfirmed/collecting per category, n per bin). `--prod` uses `scripts/operator-env.mjs`; without `--apply` it never writes.
   On a complete `--apply` the watermark is the script's start time.
-- `scripts/calibration-candidates-dry.mjs [--prod]` (read-only, design §7 "dry candidate pass"): walk the live universe,
+- `scripts/dry/calibration-candidates-dry.mjs [--prod]` (read-only, design §7 "dry candidate pass"): walk the live universe,
   read latest bins, `findCandidates`, fetch their books, `detectCalibration`; print events, eligible markets, candidates
   (and dropped), book tokens, signals by category/side, tradable vs `below_min_order`, the EV distribution, wall time of
   the book fetch, and **how many signals sit on the side opposite their bin's `direction`** (open question 1). Writes nothing.
@@ -451,13 +451,13 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   writer; unmapped tags counted; `no_watermark` abort; middleware path test for `/api/calibration-refresh`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** `npm test`, tsc 0, clean build.
 - [ ] **Step 5:** Commit `feat(calibration): history backfill script + daily refresh cron`.
-- [ ] **Step 6 (live dry run, design §7):** on dev env run `node scripts/calibration-backfill.mjs --from 2025-10 --to 2025-10`
+- [ ] **Step 6 (live dry run, design §7):** on dev env run `node scripts/ops/calibration-backfill.mjs --from 2025-10 --to 2025-10`
   (dry). Show the owner: markets walked, eligible, exclusions by reason, unmapped tags, samples, bins preview. Fix the
   tag mapping (Task 2 config) if `other` is large. Then a full-range dry run (hours, run in background, resumable) and
   review with the owner: eligible count vs the design's 100–200k estimate, samples per horizon, `no_history` and
   `history_error` rates, resolved legs found in open events, and the live-bin count. Record results in the run log.
 - [ ] **Step 7 (dry candidate pass, design §7):** dev `--apply --from-file` of the reviewed dry run, then
-  `node scripts/calibration-candidates-dry.mjs`. Review with the owner **before Task 10**: candidates, extra book tokens
+  `node scripts/dry/calibration-candidates-dry.mjs`. Review with the owner **before Task 10**: candidates, extra book tokens
   and fetch time against the Task 1 headroom, and how many rows the list would show. Record in the run log.
 
 ### Task 10: Screener Calibration tab + market page
@@ -499,7 +499,7 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
 ### Task 11: Verify gate, methodology bump, prod rollout
 
 **Files:**
-- Create: `lib/verify-calibration-checks.mjs`, `scripts/verify-calibration.mjs`
+- Create: `lib/verify-calibration-checks.mjs`, `scripts/gates/verify-calibration.mjs`
 - Modify: `core/methodology.json` (1.14.0 → 1.15.0, `calibration` section listing the owner knobs), `CONTEXT.md`
   (via the `wrap-up` skill at the end, not by hand)
 - Test: `test/verify-calibration-checks.test.js`
@@ -521,15 +521,15 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
   stored record (D7). Any disagreement → FAIL; legs not comparable are counted; zero compared → exit 2 (not run).
 - [ ] **Step 1:** Failing tests for each pure check (pattern of `test/verify-edges-checks.test.js`). **Step 2:** FAIL.
 - [ ] **Step 3:** Implement; bump methodology. **Step 4:** full gates: `npm test`, tsc 0, clean build,
-  `node scripts/verify-calibration.mjs` on dev → PASS after the dev backfill (Task 9 Step 7) + one universe + one scan run
-  with `CALIBRATION_SCAN=on`; `node scripts/verify-edges.mjs` on dev still PASS.
+  `node scripts/gates/verify-calibration.mjs` on dev → PASS after the dev backfill (Task 9 Step 7) + one universe + one scan run
+  with `CALIBRATION_SCAN=on`; `node scripts/gates/verify-edges.mjs` on dev still PASS.
 - [ ] **Step 5:** Commit `feat(calibration): verify gate + methodology 1.15.0`.
 - [ ] **Step 6 (owner, prod):** owner applies 0020 to prod and it is verified there too (gotcha 1: service-role select on
   all six tables + the RPC); prod backfill dry-run → show output → owner names the action → `--apply --from-file`;
   PR via `gh` only with the owner's OK (D25), deployed with `CALIBRATION_SCAN` unset; owner sets it to `on`; after the next
   universe + scan: `/api/universe` and `/api/scan` duration and memory from Vercel recorded next to the Task 1 numbers
   (scan p95 > 45 s or any edge-scan abort → set the flag off and return to the owner);
-  `node scripts/verify-calibration.mjs --prod` PASS and `node scripts/verify-edges.mjs --prod` still PASS.
+  `node scripts/gates/verify-calibration.mjs --prod` PASS and `node scripts/gates/verify-edges.mjs --prod` still PASS.
 
 ## Open questions for the owner
 
@@ -606,7 +606,7 @@ The Vercel CLI is not installed here; the owner reads it from the Vercel dashboa
 - **Dev apply (2026-12-07):** `--apply --from-file .calibration-dry/full.jsonl` in 79 s: 191,975 samples / 114,324
   markets, bins `a7a12d1aa3198346` from the SQL RPC == the dry run's JS version, watermark `2026-12-07T02:16:36.583Z`.
 - **Prod apply: NOT RUN** — the session's permission classifier blocked the prod write; waits for the owner to run it
-  or allow it (`node scripts/calibration-backfill.mjs --prod --apply --from-file .calibration-dry/full.jsonl`).
+  or allow it (`node scripts/ops/calibration-backfill.mjs --prod --apply --from-file .calibration-dry/full.jsonl`).
 - **Dry candidate pass (2026-12-07, live gamma + CLOB, bins from the dry file — same version as prod will get, no DB):**
   16,638 events, 2,973 considered, 4 candidates, 8 book tokens fetched in 170 ms (walk 18 s, already part of the
   universe run). 2 signals, both tradable, both sports|0|H1 NO at ask .96, EV 1.0¢/share. **Both (2 of 2) sit on the

@@ -19,9 +19,9 @@
 //
 // Every threshold is DERIVED from schedule facts, never a free-standing literal (audit
 // P0-1: the old 50h literal desynced when the cadence changed). test/schedule-coupling
-// re-derives both gap profiles from the real cron sources and fails loudly on drift.
+// re-derives both gap profiles from the cron sources and fails loudly on drift.
 
-// V1: `.github/workflows/update.yml`, `0 0,12,14,16,18,20,22 * * *` — every 2h 12:00–22:00
+// V1: the retired `.github/workflows/update.yml` (deleted, CQ P1-7), `0 0,12,14,16,18,20,22 * * *` — every 2h 12:00–22:00
 // UTC plus 00:00, daily incl. weekends; the overnight pause (00:00 → 12:00) is the largest
 // scheduled gap. Threshold = max gap + one fully-missed run + Actions queue jitter = 17h.
 export const V1_ACTIONS = Object.freeze({
@@ -34,7 +34,7 @@ export const V1_ACTIONS = Object.freeze({
   policy: (t) => `Considered stale ${t}h after as_of (= max scheduled gap 12h overnight pause + 2h one missed run + 3h queue jitter). Live age = now − as_of; stale = now > stale_after.`,
 });
 
-/** Back-compat alias: the v1 schedule facts (scripts/verify-accuracy.js, tests). */
+/** Back-compat alias: the v1 schedule facts (tests). */
 export const SCHEDULE = V1_ACTIONS;
 
 /** Jitter allowance on a Vercel cron firing (Vercel runs crons within the scheduled minute-hour). */

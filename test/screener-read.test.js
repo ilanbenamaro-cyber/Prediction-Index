@@ -1,4 +1,4 @@
-// test/screener-read.test.js — pure helpers behind the screener page (lib/screener-read.mjs).
+// test/screener-read.test.js — pure screener helpers (lib/screener-format.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eventTitle, legLabels, tradeText, toRow, filterRows, sortRows, buildRows, parseParams, fmtAge, fmtCents, fmtPct, fmtDays, isStale, staleBanner, rowStatus, STALE_MS, SIZE_NOTE } from '../lib/screener-format.mjs';

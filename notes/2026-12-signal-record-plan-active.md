@@ -8,7 +8,7 @@ hashed resolution record, and show a `/track-record` page behind the login.
 **Architecture:** Pure scoring in `core/record/` (qualifying event, leg finality, payout, P&L, hash). An hourly cron
 `/api/score` (thin shell over `lib/score-run.mjs`, deps injected) reads the append-only event logs, asks gamma about
 leg markets through `lib/ingest/`, and writes insert-once rows to `signal_scores` (migration 0021). The page reads only
-those rows plus the event logs. `scripts/verify-scores.mjs` replays every score read-only.
+those rows plus the event logs. `scripts/gates/verify-scores.mjs` replays every score read-only.
 
 **Tech Stack:** Next.js App Router + TypeScript on Vercel, Supabase (service role, deny-all RLS), `node --test`.
 
@@ -68,7 +68,7 @@ those rows plus the event logs. `scripts/verify-scores.mjs` replays every score 
 - [ ] **Step 2:** `node --test test/record-value.test.js test/edges-diff.test.js` → FAIL (module missing / assertions).
 - [ ] **Step 3:** Implement `core/record/value.js`; make `lib/screener-format.mjs` `export { DUST_USD } from '../core/record/value.js'`; extend `isResized`.
 - [ ] **Step 4:** Run the two files → PASS. Then `npm test` (all green) and `npx tsc --noEmit` (0). Grep
-  `scripts/verify-edges*.mjs lib/verify-*-checks.mjs` for any replay of `isResized` thresholds; if one asserts the old
+  `scripts/gates/verify-edges*.mjs lib/verify-*-checks.mjs` for any replay of `isResized` thresholds; if one asserts the old
   rule, update it and its test in this task.
 - [ ] **Step 5:** Commit `feat(record): count rule in core; scan logs tradable flips and $1 crossings (O3)`.
 
@@ -195,7 +195,7 @@ All numbers `r6` (copy the one-liner from `core/edges/detect.js:7`).
 ### Task 6: Read-only gate `verify-scores`
 
 **Files:**
-- Create: `lib/verify-scores-checks.mjs`, `scripts/verify-scores.mjs`
+- Create: `lib/verify-scores-checks.mjs`, `scripts/gates/verify-scores.mjs`
 - Test: `test/verify-scores-checks.test.js`
 
 **Interfaces:**
@@ -204,7 +204,7 @@ All numbers `r6` (copy the one-liner from `core/edges/detect.js:7`).
   needed"); `checkQualifying(row, events)` (row.event_seq equals `qualifyingEvent(events).seq` for `qualified`, anchor
   seq for `anchor`); `checkUnscored(logs, live, marketsById, nowMs, scoredAtMax)` (all legs final, no live row, newest
   leg `closedTime` > 2 h ago ⇒ failure); `awaitingList(...)` (AMBER/INFO lines, not failures); `summaryLine`.
-- Script: mirrors `scripts/verify-edges.mjs` (exit 2 on missing table with recipe naming
+- Script: mirrors `scripts/gates/verify-edges.mjs` (exit 2 on missing table with recipe naming
   `0021_signal_scores.sql`; `--prod` via `resolveTarget`; only `select`s; `count:'exact'` cross-check; final line
   `PASS (N scored, V void, X excluded, O open, A awaiting)` or `FAIL (...)`).
 
@@ -216,14 +216,14 @@ All numbers `r6` (copy the one-liner from `core/edges/detect.js:7`).
 ### Task 7: Operator exclusions and corrections (O7)
 
 **Files:**
-- Create: `scripts/record-supersede.mjs`, `lib/record-supersede.mjs` (pure row builder)
+- Create: `scripts/ops/record-supersede.mjs`, `lib/record-supersede.mjs` (pure row builder)
 - Test: `test/record-supersede.test.js`
 
 **Interfaces:**
 - `buildSupersede({live, mode: 'exclude'|'correct', reason, rescored?}): row` — exclude copies the live row's numbers
   (would-be P&L kept), sets `status 'excluded'`, `reason`, `supersedes = live.id`; correct takes a fresh `scoreSignal`
   result. Throws on missing reason, on superseding an already-superseded row, on `correct` with identical hash.
-- Script: `node scripts/record-supersede.mjs --exclude <kind>:<signalId> --reason "<text>" [--prod] [--apply]` and
+- Script: `node scripts/ops/record-supersede.mjs --exclude <kind>:<signalId> --reason "<text>" [--prod] [--apply]` and
   `--correct <kind>:<signalId> [--prod] [--apply]`; dry by default (prints the row); `--apply` inserts and re-reads.
   `--exclude` with no live row yet writes an `excluded` row with null money fields and `event_seq` of the qualifying event.
 
@@ -264,17 +264,17 @@ All numbers `r6` (copy the one-liner from `core/edges/detect.js:7`).
 - [ ] **Step 1:** Dev env loaded (CONTEXT "Verification commands"); `next start` on a fresh port with `CRON_SECRET`;
   `curl -H "Authorization: Bearer $CRON_SECRET" localhost:<port>/api/score` → 200 with a summary; run it twice; the
   second run scores 0 new.
-- [ ] **Step 2:** `node scripts/verify-scores.mjs` (dev) → PASS line. `node scripts/verify-edges.mjs` → PASS.
+- [ ] **Step 2:** `node scripts/gates/verify-scores.mjs` (dev) → PASS line. `node scripts/gates/verify-edges.mjs` → PASS.
 - [ ] **Step 3:** Built-in browser on `/track-record` at 1440×900 and 375×812, 0 console errors; screenshot both
   (owner signs in themselves; never type a password).
 - [ ] **Step 4:** With owner permission, read-only prod sizing: counted signals, scored-if-run counts via
-  `node scripts/verify-scores.mjs --prod` (exit 2 until 0021 is on prod; then a read-only summary). Record numbers below.
+  `node scripts/gates/verify-scores.mjs --prod` (exit 2 until 0021 is on prod; then a read-only summary). Record numbers below.
 - [ ] **Step 5:** Update `CONTEXT.md` (stack line for `/api/score`, decision D33 = O1–O8 summary, verification command,
   gotcha on gamma `closed=true` id lookups + oracle `resolutionStatus`), keep it ≤ 200 lines. Commit.
 - [ ] **Step 6:** Whole-branch review (`superpowers:requesting-code-review`), fix findings, re-run gates.
 - [ ] **Step 7:** Ask the owner for OK → push, PR, CI green, `gh pr merge N --merge` (D25), verify merge commit.
 - [ ] **Step 8:** Owner applies 0021 on **prod**; verify-after-apply read-only; deploy; after the first hourly run
-  `node scripts/verify-scores.mjs --prod` → PASS. Record below.
+  `node scripts/gates/verify-scores.mjs --prod` → PASS. Record below.
 
 ## Run log
 
