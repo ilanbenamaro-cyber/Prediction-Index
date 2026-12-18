@@ -6,7 +6,7 @@ import { hashRawInputs } from '../core/fetch.js';
 import { validateRecord } from '../core/validate.js';
 import { SCHEMA_VERSION } from '../core/snapshot.js';
 import methodology from '../core/methodology.json' with { type: 'json' };
-import published from '../docs/api/v1/methodology.json' with { type: 'json' };
+import published from './fixtures/v1-archive-methodology.json' with { type: 'json' };
 
 const CONFIG = { id: 'x-by', name: 'X by ...?', platform: 'polymarket', market_url: 'u', resolves: '2027-12-31' };
 const QS = ['March 31, 2027', 'June 30, 2027', 'September 30, 2027', 'December 31, 2027'];
@@ -52,7 +52,7 @@ test('record passes validateRecord and carries schema 2.2.0 / methodology 1.15.0
   assert.equal(methodology.version, '1.15.0');
   assert.equal(methodology.changelog[0].version, '1.15.0');
   assert.match(methodology.changelog[0].change, /deadline_cdf/);
-  assert.deepEqual(published, methodology); // published copy is identical
+  assert.deepEqual(published, methodology); // frozen v1 archive copy (test/fixtures) is identical at 1.15.0
   const d = rec.snapshot.derived;
   assert.equal(d.kind, 'deadline_cdf');
   assert.equal(d.windows.length, 5);

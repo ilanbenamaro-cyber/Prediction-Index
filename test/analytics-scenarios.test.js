@@ -17,7 +17,7 @@ import { validateRecord } from '../core/validate.js';
 import { roundT, fmtSignedDeltaT } from '../core/format.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const LATEST = JSON.parse(readFileSync(join(__dirname, '../docs/api/v1/latest.json'), 'utf8'));
+const LATEST = JSON.parse(readFileSync(join(__dirname, 'fixtures/v1-archive-latest.json'), 'utf8'));
 
 const SNAP = [
   { threshold: 1.8, prob: 0.7 }, { threshold: 2.0, prob: 0.55 },

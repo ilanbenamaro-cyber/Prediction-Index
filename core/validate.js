@@ -3,7 +3,7 @@
 // Why this exists: a data product must fail loudly rather than publish a wrong
 // number. snapshot.js calls validateRecord() and aborts (non-zero exit) if any
 // invariant is broken. Two layers:
-//   1. JSON Schema (docs/api/v1/schema.json) via ajv — structural contract.
+//   1. JSON Schema (core/schema/record.schema.json) via ajv — structural contract.
 //   2. Statistical invariants the schema can't express — the adjusted CDF is
 //      non-increasing, every bucket_prob >= 0, buckets sum to 1.0, and each
 //      bucket_prob equals adjusted_i - adjusted_{i+1}.
@@ -11,7 +11,7 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 // Schema is IMPORTED (bundled into the JS), not read from disk — so the serverless
 // function never ENOENTs on an un-traced file (see core/markets/manifest.mjs).
-import schemaJson from '../docs/api/v1/schema.json' with { type: 'json' };
+import schemaJson from './schema/record.schema.json' with { type: 'json' };
 
 const BUCKET_SUM_EPSILON = 1e-6;
 const MONO_EPSILON = 1e-9;

@@ -66,8 +66,8 @@ test('detectSignificantMoves: ≥5% absolute move detected, smaller ignored', ()
 });
 
 test('buildDigestInputs: real published v1 files satisfy the digest shape', () => {
-  const latest = JSON.parse(readFileSync(join(ROOT, 'docs/api/v1/latest.json'), 'utf8'));
-  const history = JSON.parse(readFileSync(join(ROOT, 'docs/api/v1/history-full.json'), 'utf8'));
+  const latest = JSON.parse(readFileSync(join(ROOT, 'test/fixtures/v1-archive-latest.json'), 'utf8'));
+  const history = JSON.parse(readFileSync(join(ROOT, 'test/fixtures/v1-archive-history-full.json'), 'utf8'));
   const { current, prior } = buildDigestInputs(latest, history);
   assert.match(current.date, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(current.markets.length > 0);

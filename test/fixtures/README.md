@@ -17,3 +17,10 @@ against them is a real behavior change to investigate, not something to paper ov
 AND each frozen history day re-derived through generalized `core/` must match
 `spacex-reference-history.json`. Verified at freeze time: current code reproduces the hash, the
 record validates, and all 183 history days validate.
+
+## Frozen v1 archive copies (`v1-archive-*`)
+
+Byte-identical copies of `docs/api/v1/{latest,methodology,history-full}.json`, taken when the live
+record schema moved to `core/schema/record.schema.json` (audit CQ P0-2). `docs/api/v1/` is a frozen
+archive that GitHub Pages keeps serving; no live code reads it (`test/v1-archive-not-imported.test.js`).
+Tests read these copies instead. Never edit them.

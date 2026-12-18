@@ -27,8 +27,10 @@ const nextConfig = {
   outputFileTracingRoot: projectRoot,
   outputFileTracingIncludes: {
     // proven via .next/server/app/api/market/route.js.nft.json: this traces
-    // methodology.json, assumptions.json, markets/*.json, and schema.json.
-    '/api/market': ['./core/**', './docs/api/v1/schema.json'],
+    // methodology.json, assumptions.json, markets/*.json, and the live record schema
+    // core/schema/record.schema.json (also bundled via validate.js's JSON import).
+    // docs/api/v1/ is a frozen Pages archive: never traced, never imported.
+    '/api/market': ['./core/**'],
   },
   // Belt-and-suspenders: explicitly inline the two PUBLIC Supabase vars into
   // every bundle (incl. middleware) so middleware env can't silently differ on
