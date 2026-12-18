@@ -4,7 +4,13 @@
 // counted before any decompression (node:https, manual decode). Writes are impossible: the metered fetch throws on
 // any method other than GET/HEAD, or POST to an allow-listed read-only RPC (assertReadOnly).
 //
-//   node scripts/dry/measure-egress.mjs [--prod] [--only <prefix>] [--downloads <n/day>] [--json <file>]
+//   node scripts/dry/measure-egress.mjs [--prod] [--only <prefix>] [--downloads <n/day>] [--cal-downloads <n/day>] [--json <file>]
+//
+// Universe read path (plan 2.3, migration 0030): every minute the scan reads the pointer and the cal row filtered to
+// `version <> cached` (empty while cal is unchanged); the cal payload only when its version moved (--cal-downloads,
+// default 96 = every universe run) and the chunks only when the STRUCTURES version moved (--downloads; default 96,
+// the pre-split rate where every run changed the version). Without 0030 the cal calls are skipped and say so (the
+// combined layout then carries cal inside the chunks).
 //
 // dev (default) = shell env SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY; --prod = .env.prod (scripts/operator-env.mjs).
 // Exit 1 if any call errored (totals are then lower bounds), else 0.
@@ -14,7 +20,7 @@ import zlib from 'node:zlib';
 import { writeFileSync } from 'node:fs';
 import { resolveTarget, operatorClients } from '../operator-env.mjs';
 import { assertReadOnly, rowsFromContentRange, project, fmtBytes, toMiB, toGiB } from './egress-math.mjs';
-import { readCurrent } from '../../lib/edges-store.mjs';
+import { readCurrent, isMissingTable } from '../../lib/edges-store.mjs';
 import { readCalCurrent, readLatestBins, readAggregates, readCalibrationCounts } from '../../lib/calibration-store.mjs';
 import { readLiveScores, readUnscoredSignalLogs, readSignalLogs } from '../../lib/record-store.mjs';
 import { readAllPages } from '../../lib/screener-format.mjs';
@@ -33,6 +39,8 @@ const ONLY = opt('--only', '');
 const JSON_OUT = opt('--json', null);
 const DOWNLOADS = Number(opt('--downloads', 96));
 if (!Number.isFinite(DOWNLOADS) || DOWNLOADS < 0) { console.error('--downloads must be a number >= 0'); process.exit(2); }
+const CAL_DOWNLOADS = Number(opt('--cal-downloads', 96));
+if (!Number.isFinite(CAL_DOWNLOADS) || CAL_DOWNLOADS < 0) { console.error('--cal-downloads must be a number >= 0'); process.exit(2); }
 
 // ── metered fetch ────────────────────────────────────────────────────────────────────────────────────────
 const meter = { on: false, enc: 'identity', bytes: 0, reqs: 0, rows: 0, inflight: 0 };
@@ -91,6 +99,14 @@ const quiet = async (fn) => { const was = meter.on; meter.on = false; try { retu
 const ctx = {};
 const pointer = () => ctx.pointer ??= quiet(async () => ok(await client.from('scan_universe')
   .select('version,sha256,chunk_count,refreshed_at').eq('id', 1).maybeSingle()));
+// the live cal row (0030) for the pointer's version; null when the table is missing or holds no row for it
+const calRow = () => ctx.calRow ??= quiet(async () => {
+  const p = await pointer();
+  const r = await client.from('scan_universe_cal').select('version').eq('structures_version', p?.version ?? '').maybeSingle();
+  if (r.error && isMissingTable(r.error)) return { missing: true };
+  return { missing: false, row: ok(r) };
+});
+const noCalTable = () => console.error('  scan_universe_cal missing (0030 not applied): split-layout cal call skipped, cal rides in the chunks');
 const liveScores = () => ctx.live ??= quiet(() => readLiveScores(client));
 const watchedIds = () => ctx.watched ??= quiet(async () => {
   const [pw, ow] = await Promise.all([client.from('personal_watchlist').select('market_id'), client.from('org_watchlist').select('market_id')]);
@@ -124,7 +140,18 @@ const CALLS = [
       ok(await client.from('scan_universe_chunks').select('idx,data').eq('version', p.version)
         .order('idx', { ascending: true }).range(from, from + 4));
     }
-  }, `per full download; ${DOWNLOADS}/day assumed (--downloads)`],
+  }, `per full download; ${DOWNLOADS}/day assumed (--downloads; = structures-version changes/day after 0030)`],
+  ['scan.universe.calUnchanged', 'cron', 1440, async () => {
+    const p = await pointer(), cr = await calRow();
+    if (cr.missing) return noCalTable();
+    if (!cr.row) throw new Error('no scan_universe_cal row for the live version');
+    ok(await client.from('scan_universe_cal').select('version,sha256,data').eq('structures_version', p.version).neq('version', cr.row.version));
+  }, 'per-minute cal read while the cal version is unchanged (empty response)'],
+  ['scan.universe.calRow', 'cron', CAL_DOWNLOADS, async () => {
+    const p = await pointer(), cr = await calRow();
+    if (cr.missing) return noCalTable();
+    ok(await client.from('scan_universe_cal').select('version,sha256,data').eq('structures_version', p.version));
+  }, `cal payload when its version moved; ${CAL_DOWNLOADS}/day assumed (--cal-downloads)`],
   ['scan.edges.readCurrent', 'cron', 1440, () => readCurrent(client)],
   ['scan.edges.writeScanReread', 'cron', 1440, () => reread('edges_current', 'logged_edge'), flags.scanRpc ? 'log_scan RPC: 0' : 'JS writer (FLAG_SCAN_RPC=off)'],
   ['scan.cal.readCurrent', 'cron', 1440, () => readCalCurrent(client), 'only with CALIBRATION_SCAN=on'],
@@ -133,10 +160,13 @@ const CALLS = [
   ['universe.readLatestBins', 'cron', 96, () => readLatestBins(client), 'only with CALIBRATION_SCAN=on'],
   ['universe.writeConfirm', 'cron', 96, async () => {
     const p = await pointer();
-    ok(await client.from('scan_universe_chunks').select('idx').eq('version', p?.version ?? ''));
-    ok(await client.from('scan_universe').select('version').eq('id', 1).maybeSingle());
-    ok(await client.from('scan_universe').select('version,chunk_count').eq('id', 1).maybeSingle());
-  }],
+    const cr = await calRow();
+    if (!cr.missing) ok(await client.from('scan_universe_cal').select('structures_version').limit(1)); // layout probe
+    ok(await client.from('scan_universe').select('version,chunk_count').eq('id', 1).maybeSingle()); // previous pointer
+    ok(await client.from('scan_universe_chunks').select('idx').eq('version', p?.version ?? '')); // skip check / confirm
+    if (!cr.missing) ok(await client.from('scan_universe_cal').select('version').eq('structures_version', p?.version ?? '').maybeSingle());
+    ok(await client.from('scan_universe').select('version,chunk_count').eq('id', 1).maybeSingle()); // confirm pointer
+  }, 'lib/edges-store.mjs writeUniverseSplit reads (writes are not egress)'],
   // /api/score, hourly (lib/score-run.mjs -> lib/record-store.mjs)
   ['score.readLiveScores', 'cron', 24, async () => { ctx.live = Promise.resolve(await readLiveScores(client)); }],
   ['score.readUnscoredLog', 'cron', 24, async () => readUnscoredSignalLogs(await liveScores(), client)],
@@ -219,7 +249,7 @@ async function measure(fn, enc) {
 }
 
 console.log(banner.replace(/ · links → .*/, ''));
-console.log(`Read-only egress measurement · ${new Date().toISOString()} · chunk downloads/day = ${DOWNLOADS}${ONLY ? ` · only ${ONLY}*` : ''}\n`);
+console.log(`Read-only egress measurement · ${new Date().toISOString()} · chunk downloads/day = ${DOWNLOADS} · cal downloads/day = ${CAL_DOWNLOADS}${ONLY ? ` · only ${ONLY}*` : ''}\n`);
 const results = [];
 for (const c of CALLS.filter((x) => x.name.startsWith(ONLY))) {
   const plain = await measure(c.fn, 'identity');
@@ -248,7 +278,7 @@ for (const [g, v] of P.pages) console.log(`PAGE ${g} per view: plain ${fmtBytes(
 
 if (JSON_OUT) {
   writeFileSync(JSON_OUT, `${JSON.stringify({ target: banner.replace(/ · links → .*/, ''), at: new Date().toISOString(),
-    downloadsPerDay: DOWNLOADS, only: ONLY || null, results: P.rows, cron: P.cron,
+    downloadsPerDay: DOWNLOADS, calDownloadsPerDay: CAL_DOWNLOADS, only: ONLY || null, results: P.rows, cron: P.cron,
     pages: Object.fromEntries(P.pages), lowerBound: P.lowerBound }, null, 2)}\n`);
   console.log(`wrote ${JSON_OUT}`);
 }
