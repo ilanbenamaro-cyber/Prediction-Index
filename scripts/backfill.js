@@ -6,8 +6,8 @@
 // confidence (early sparse days fall to low). Idempotent: re-running rebuilds
 // from source. Does NOT touch latest.json (that's snapshot.js's job).
 //
-// Confirmed price-history shape: { history:[{t:<unix_s>, p:<0..1>}] }, fidelity
-// 1440 = one point/day. Thresholds start on different dates and have gaps; we
+// Price history comes from lib/ingest/price-history-v2.mjs (data-api v2; the CLOB
+// endpoint was retired in 2026-12): [{t:<unix_s>, p:<0..1>}], one point per UTC date. Thresholds start on different dates and have gaps; we
 // forward-fill within each token's active range and omit a token before its
 // first point.
 
@@ -15,11 +15,10 @@ import { buildHistoryEntry } from '../core/snapshot.js';
 import { validateHistoryEntry } from '../core/validate.js';
 import { loadMarketConfig, parseThreshold, labelGt } from '../core/market-config.js';
 import { writeHistory } from '../renderers/api.js';
+import { fetchDailyPriceHistory } from '../lib/ingest/price-history-v2.mjs';
 
 const CONFIG = loadMarketConfig('spacex'); // the market this entrypoint backfills
 const GAMMA_URL = `https://gamma-api.polymarket.com/events?slug=${CONFIG.event_slug}`;
-const HISTORY_URL = (token) =>
-  `https://clob.polymarket.com/prices-history?market=${token}&interval=max&fidelity=1440`;
 const REQUEST_DELAY_MS = 250;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -40,11 +39,9 @@ async function fetchMarketMeta() {
 }
 
 async function fetchTokenHistory(token) {
-  const res = await fetch(HISTORY_URL(token));
-  if (!res.ok) throw new Error(`price-history ${res.status} for ${token}`);
-  const json = await res.json();
+  const history = await fetchDailyPriceHistory(token, { userAgent: 'polymarket-tracker-backfill/1.0' });
   const byDate = new Map();
-  for (const pt of json.history || []) byDate.set(toDate(pt.t), pt.p); // last wins
+  for (const pt of history) byDate.set(toDate(pt.t), pt.p); // one point per date
   const dates = [...byDate.keys()].sort();
   return { firstDate: dates[0] ?? null, lastDate: dates[dates.length - 1] ?? null, byDate };
 }
