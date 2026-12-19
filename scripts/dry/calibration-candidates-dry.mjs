@@ -18,7 +18,7 @@ import { feeFnFromSchedule } from '../../lib/ingest/fees.mjs';
 import * as store from '../../lib/calibration-store.mjs';
 import { aggregateSamplesV2, buildBinsV2, liveBinsOf, inTailsV2 } from '../../core/calibration/bins.js';
 import { CONFIG, ratingConfigOf, ownerKnobs } from '../../core/calibration/category.js';
-import { readAllPages } from '../../lib/screener-format.mjs';
+import { readAllPages } from '../../lib/db/postgrest.mjs';
 import { findCandidates } from '../../core/calibration/candidates.js';
 import { detectCalibration } from '../../core/calibration/signal.js';
 import { validateSignal } from '../../core/calibration/validate.js';
