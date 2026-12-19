@@ -32,8 +32,8 @@ Rule: formulas live once, in `core/` (D3). `lib/` orchestrates and stores; the U
   `money.js`, `format.js`; Tier 2 only in `scenarios.js`; prose in `narrative.js`.
 - **Validation:** `validate.js` + `schema/record.schema.json` (firewall, invariants, hash). Versions in
   `methodology.json`, `assumptions.json`. Market configs in `markets/` (static manifest, no file reads at runtime).
-- **Edges** `core/edges/`: `structure.js` (text-only classifier), `book.js` (ask-side basket walk), `detect.js`,
-  `validate.js` + `edge.schema.json`.
+- **Edges** `core/edges/`: `structure.js` (text-only classifier), `book.js` (ask-side basket walk with fee top-up),
+  `fee-models.js` (worst of the USDC and share fee models), `detect.js`, `validate.js` + `edge.schema.json`.
 - **Calibration** `core/calibration/`: `sample.js` → `bins.js` (versioned bins, out-of-sample live gate) →
   `candidates.js` → `signal.js`; `stats.js` (Wilson, bands, horizons), `category.js`, `config.json` (owner knobs,
   hashed into the bins version), `validate.js`.
@@ -75,7 +75,7 @@ Rule: formulas live once, in `core/` (D3). `lib/` orchestrates and stores; the U
 
 ## components/
 
-- `opportunities/` (home list, live quote), `zones/` (market detail views per shape, watchlist, charts),
+- `opportunities/` (home view and list, live quote), `zones/` (market detail views per shape, watchlist, charts),
   `screener/` (edge and calibration detail), `record/` (track record), `shell/` (nav), `ui/` (`ErrorState`).
 
 ## scripts/
