@@ -73,6 +73,8 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     raw_probability: l.raw, ...(l.adjusted_probability != null ? { adjusted_probability: l.adjusted_probability } : {}),
     volume: l.volume, midpoint_source: l.midpoint_source, ...(l.settled ? { settled: l.settled } : {}),
     ...(l.bound_only ? { bound_only: l.bound_only } : {}), // R8: one-sided quote (omit-when-absent)
+    // 1.21.0: the leg's raw quote (omit-when-absent), so the page can bound each window's hazard display-side
+    ...(l.bid != null ? { bid: l.bid } : {}), ...(l.ask != null ? { ask: l.ask } : {}),
   }));
 
   const confidence = scoreCategoricalConfidence({

@@ -1,5 +1,5 @@
 {
-  "version": "1.20.0",
+  "version": "1.21.0",
   "asset": "spacex-ipo-market-cap",
   "summary": "Derived valuation metrics from Polymarket 'closing market cap above $X' YES prices. Each 'above $X' market is a separate order book, so raw midpoints are arbitrage-adjusted (volume-weighted isotonic regression) into a monotone CDF before any metric is computed. Raw values are preserved alongside the adjusted ones. Two output tiers are kept strictly separate: TIER 1 (derived.market) are pure market transforms with no assumptions; TIER 2 (derived.scenarios) require external inputs and each carries a sourced, dated, ranged assumption (see assumptions.json). A scenario with no usable assumption renders 'input_required', never a fabricated number.",
   "metrics": {
@@ -7,7 +7,8 @@
       "method": "Volume-weighted Pool Adjacent Violators (PAVA) enforces a non-increasing CDF across thresholds. On a violation (an earlier P(>X) below a later one), adjacent markets pool to their volume-weighted mean, pulling the estimate toward the more liquid quote. Each market stores raw_prob and adjusted_prob; all metrics use the adjusted curve.",
       "robust": true,
       "assumptions": [
-        "Weight = market volume (fallback 1 when volume is unavailable, e.g. price-only history)."
+        "Weight = market volume (fallback 1 when volume is unavailable, e.g. price-only history).",
+        "1.21.0: GENERIC survival ladders (threshold parser 'money') and deadline timing curves weight each leg by 1 / max(spread, 1 tick) (MIN_TICK 0.001, Polymarket's finest; a leg with no two-sided quote weighs 1, the widest spread); a price-only day with no two-sided quote on any rung keeps volume weights. Pinned configs (the frozen SpaceX record) keep volume weights (D2)."
       ],
       "sensitivity_note": "Removes negative-probability artifacts that arise because the markets are not jointly arbitrage-constrained. Per-snapshot monotonicity_violations and max_adjustment are published."
     },
@@ -188,6 +189,11 @@
     }
   },
   "changelog": [
+    {
+      "version": "1.21.0",
+      "date": "2026-12-19",
+      "change": "CURVE QUALITY (PR 4.7, DQ P2-1, P2-2, P1-10 hazard). (1) PAVA weights = 1 / max(spread, 1 tick) instead of lifetime $ volume for GENERIC survival ladders (median band too) and deadline timing curves (fit and median band); a leg with no two-sided quote weighs 1; pinned configs keep volume weights (SpaceX parity 4/4 byte-identical). (2) Each timing window carries bounds [bid_i - ask_(i-1), ask_i - bid_(i-1)] clamped to [0, 1] from the raw quotes (cumulative before the first live window = 0; the open last window [1 - ask_last, 1 - bid_last]); omitted when a needed quote is missing. Deadline legs carry their raw bid/ask (omit-when-absent). (3) Per-window hazard = window probability / (1 - cumulative before), computed display-side with bounds low = bounds.low / (1 - bid before), high = bounds.high / (1 - ask before); none for the open last window. No interpolation (D37). Schema 2.5.0 -> 2.6.0 (windows[].bounds, deadline legs bid/ask, all optional)."
+    },
     {
       "version": "1.20.0",
       "date": "2026-12-18",

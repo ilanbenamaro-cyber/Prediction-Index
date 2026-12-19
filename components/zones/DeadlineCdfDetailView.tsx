@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { boundText } from '@/lib/bounds-format.mjs';
 import { displayTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
-import { windowLabel, medianText, bandText, notComparableText, orderBreakItems } from '@/lib/deadline-cdf-format.mjs';
+import { windowLabel, medianText, bandText, notComparableText, orderBreakItems, windowHazards, windowBoundsText, hazardText } from '@/lib/deadline-cdf-format.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { ShapeNotice } from './ShapeNotice';
@@ -58,6 +58,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
   const lastCurveLeg = [...legs].reverse().find((l) => l.adjusted_probability != null) ?? null;
   const median = hasCurve ? medianText(d.median, windows) : null;
   const band = hasCurve ? bandText(d.band, windows) : null;
+  const hazards = hasCurve ? windowHazards(windows, d.legs ?? []) : [];
   const medianIdx = d.median && 'window_index' in d.median ? d.median.window_index : d.median ? windows.length - 1 : -1;
   const breaks = orderBreakItems(d.order_breaks, legs, edges ?? []);
   const notComparable = d.not_comparable ?? [];
@@ -213,6 +214,8 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
                 <span className="tl-win-label">{windowLabel(w)}</span>
                 <span className="tl-win-p num">{fmtPct(w.probability)}</span>
                 {i === medianIdx && <span className="tl-win-tag faint">median</span>}
+                {windowBoundsText(w) && <span className="tl-win-bounds faint num" data-field="window-bounds">{windowBoundsText(w)}</span>}
+                {hazardText(hazards[i]) && <span className="tl-win-hazard faint num" data-field="window-hazard">{hazardText(hazards[i])}</span>}
               </li>
             ))}
           </ul>
@@ -239,6 +242,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
           <li><b>Adjusted</b>: a later date can&apos;t be less likely than an earlier one, so prices that dip are smoothed into a never-falling curve, weighted by volume. The raw midpoints are what enter raw_inputs and the hash.</li>
           <li><b>Windows</b>: the chance it happens between two dates is the difference between them. Nothing is filled in between dates. &ldquo;After the last date or never&rdquo; is everything the last date does not cover.</li>
           <li><b>Median</b>: the first window where the chance reaches 50%. <b>Range</b>: the same reading on the bid and ask prices, shown as computed. <b>Order break</b>: a later date priced more than 0.5 pp below an earlier one.</li>
+          <li><b>Quotes allow</b>: the window&apos;s chance read from the bid and ask prices of its two dates (later bid − earlier ask to later ask − earlier bid). <b>If not before</b>: the chance it happens in that window given it has not happened earlier (window ÷ what is left), with the same range from the quotes. No values are filled in between dates.</li>
           <li><b>Movement</b>: change in the adjusted chance per date over 7 and 30 days, from stored daily snapshots; &ldquo;collecting&rdquo; until enough days exist. <b>Provenance</b>: re-verifiable sha256 (button above).</li>
         </ul>
       </details>

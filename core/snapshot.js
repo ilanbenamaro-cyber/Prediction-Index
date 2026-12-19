@@ -20,13 +20,28 @@ import { buildFreshness } from './freshness.js';
 import { labelLt, labelBetween, labelGt, assetOf } from './market-config.js';
 import { tailMass, tailUnbounded } from './tail-mass.js';
 
-export const SCHEMA_VERSION = '2.5.0';
+export const SCHEMA_VERSION = '2.6.0';
 
 // Config → derived-metric option slices. A null config means "legacy pinned-market
 // defaults" (the function-level defaults), keeping existing callers and the
 // pinned record byte-identical; a real config supplies the per-market values.
 function floorOpts(config) {
-  return config ? { liquidityFloor: config.liquidity_floor } : undefined;
+  return config ? { liquidityFloor: config.liquidity_floor, weighting: pavaWeighting(config) } : undefined;
+}
+/** PAVA weighting (1.21.0, DQ P2-1): GENERIC survival ladders (config.threshold.parser === 'money') weight each rung
+ *  by 1 / max(spread, 1 tick); pinned configs (the frozen pinned record, D2) keep volume weights. */
+export function pavaWeighting(config) {
+  return config?.threshold?.parser === 'money' ? 'spread' : 'volume';
+}
+/** Copy each rung's raw best_bid/best_ask (by threshold) onto the markets the isotonic step reads, so spread weights
+ *  can see them. Only for spread weighting; the volume path is untouched (byte-identical). */
+function withQuotes(markets, rawInputs, weighting) {
+  if (weighting !== 'spread' || !Array.isArray(rawInputs)) return markets;
+  const q = new Map(rawInputs.map((r) => [r.threshold, r]));
+  return markets.map((m) => {
+    const r = q.get(m.threshold);
+    return r ? { ...m, best_bid: r.best_bid ?? null, best_ask: r.best_ask ?? null } : m;
+  });
 }
 function meanOpts(config) {
   return config
@@ -80,7 +95,7 @@ function probAt(markets, threshold) {
  * anomaly inputs for confidence.
  */
 function buildDerivedCore({ markets, rawInputs = null, anomalies = null, config = null, lifecycle = null, midpointFallback = null, daysToExpiry = null, liquidity = null }) {
-  const adj = adjustSnapshot(markets, floorOpts(config)); // markets carry raw_prob + adjusted_prob + bucket_prob>=0
+  const adj = adjustSnapshot(withQuotes(markets, rawInputs, pavaWeighting(config)), floorOpts(config)); // markets carry raw_prob + adjusted_prob + bucket_prob>=0
   const adjusted = adj.markets;
   // SHAPE TRIPWIRE (INC 7 red-team, log-only — the record is untouched): a genuine survival
   // ladder is near-monotone by construction, so when the MAJORITY of adjacent rungs invert,
@@ -139,7 +154,7 @@ function buildDerivedCore({ markets, rawInputs = null, anomalies = null, config 
  *  @returns {Record<string, any>} open-ended (schema-validated); optional fields are added here and by callers */
 export function buildDerived({ markets, rawInputs = null, anomalies = null, config = null, lifecycle = null, midpointFallback = null, daysToExpiry = null, liquidity = null }) {
   const core = buildDerivedCore({ markets, rawInputs, anomalies, config, lifecycle, midpointFallback, daysToExpiry, liquidity });
-  const median = medianBand(rawInputs, core.implied_median);
+  const median = medianBand(rawInputs, core.implied_median, pavaWeighting(config));
   const mean = meanSensitivity(core.markets, sensitivityOpts(config));
   const { _adj, _nearSettled, _liquidity, ...clean } = core;
   /** @type {Record<string, any>} */

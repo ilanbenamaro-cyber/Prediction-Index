@@ -1,7 +1,7 @@
 // Implied timing curve for a proven deadline ladder: cumulative F(t) per leg (isotonic,
 // NON-DECREASING in time), the probability that lands in each window between dates, the
 // median window, a bid/ask median band, and order breaks. Pure; labels/copy live elsewhere.
-import { pava } from '../stats.js';
+import { pava, spreadWeight } from '../stats.js';
 import { isBoundSource, boundSide } from '../confidence.js';
 
 const ORDER_BREAK = 0.005; // more than 0.5 pp on raw probabilities of adjacent priced legs (1e-9 float slack at the edge)
@@ -10,7 +10,11 @@ const MEDIAN_AT = 0.5;
 /** @typedef {Record<string, any>} CurveLeg  one priced leg of a proven ladder: { id, label, deadline:{iso,ms}, raw, bid, ask, … } */
 /** @typedef {Record<string, any>} Timing  the derived.timing block (schema-validated) */
 
-const weightOf = (v) => (v != null && v > 0 ? v : 1);
+// 1.21.0 (DQ P2-1): PAVA weight = 1 / max(spread, 1 tick) (core/stats.js spreadWeight); a leg with no two-sided quote
+// (settled, last-trade, one-sided) weighs 1, the widest possible spread. Was lifetime $ volume.
+const weightOf = (l) => spreadWeight(l.bid, l.ask);
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const r9 = (x) => Math.round(x * 1e9) / 1e9;
 
 // pava() enforces non-increasing; time wants non-decreasing, so run it over the reversed sequence.
 function nonDecreasing(values, weights) {
@@ -48,7 +52,7 @@ export function buildTiming(legs, _fetchedAtMs) {
   }
   if (priced.length < 2) return out;
 
-  const adj = nonDecreasing(priced.map(rawOf), priced.map((l) => weightOf(l.volume)));
+  const adj = nonDecreasing(priced.map(rawOf), priced.map(weightOf));
   const adjById = new Map(priced.map((l, i) => [l.id, adj[i]]));
   out.legs = out.legs.map((l) => (adjById.has(l.id) ? { ...l, adjusted_probability: adjById.get(l.id) } : l));
 
@@ -69,12 +73,22 @@ export function buildTiming(legs, _fetchedAtMs) {
   const windows = [];
   let prevF = 0;
   let prevIso = start >= 0 ? priced[start].deadline.iso : null;
+  // 1.21.0 (DQ P2-2): each window carries the range its raw quotes allow, [bidᵢ − askᵢ₋₁, askᵢ − bidᵢ₋₁] clamped to
+  // [0, 1] (the cumulative before the first live window is 0: nothing, or a settled-'no' date); the open-ended last
+  // window is [1 − ask_last, 1 − bid_last]. Omitted when a needed bid or ask is missing (never filled in).
+  const quote = (l) => (l.bid != null && l.ask != null ? { bid: l.bid, ask: l.ask } : null);
+  let prevQ = { bid: 0, ask: 0 };
+  const boundsOf = (q, pq) => (q && pq ? { low: r9(clamp01(q.bid - pq.ask)), high: r9(clamp01(q.ask - pq.bid)) } : null);
   live.forEach((l, i) => {
-    windows.push({ from: prevIso, to: l.deadline.iso, probability: F[i] - prevF });
+    const q = quote(l);
+    const b = boundsOf(q, prevQ);
+    windows.push({ from: prevIso, to: l.deadline.iso, probability: F[i] - prevF, ...(b ? { bounds: b } : {}) });
     prevF = F[i];
     prevIso = l.deadline.iso;
+    prevQ = q;
   });
-  windows.push({ from: prevIso, to: null, probability: 1 - prevF });
+  const lastB = boundsOf({ bid: 1, ask: 1 }, prevQ);
+  windows.push({ from: prevIso, to: null, probability: 1 - prevF, ...(lastB ? { bounds: lastB } : {}) });
   out.windows = windows;
 
   const mi = medianIndex(F);
@@ -83,7 +97,7 @@ export function buildTiming(legs, _fetchedAtMs) {
   // Median band: needs a bid and an ask on every live priced leg (settled-'no' legs are not in `live`).
   const bidOk = live.every((l) => l.bid != null && l.ask != null);
   if (bidOk) {
-    const w = live.map((l) => weightOf(l.volume));
+    const w = live.map(weightOf);
     const bidF = nonDecreasing(live.map((l) => l.bid), w);
     const askF = nonDecreasing(live.map((l) => l.ask), w);
     out.band = { low_index: medianIndex(askF), high_index: medianIndex(bidF) };

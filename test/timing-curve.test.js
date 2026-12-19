@@ -51,9 +51,10 @@ test('inversion pools in the NON-DECREASING (time) direction and is reported pas
   near(ok.legs[1].adjusted_probability, 0.30);
 });
 
-test('volume weights the pool', () => {
-  const t = buildTiming(ladder([0.30, 0.20], (i) => ({ volume: i === 0 ? 300 : 100 })), NOW);
-  near(t.legs[0].adjusted_probability, 0.275);
+test('spread weights the pool (1.21.0): 1 / max(spread, 1 tick), volume ignored', () => {
+  // spreads 0.10 and 0.02 → weights 10 and 50; the busier leg (volume 300) no longer dominates
+  const t = buildTiming(ladder([0.30, 0.20], (i) => ({ volume: i === 0 ? 300 : 100, bid: i === 0 ? 0.25 : 0.19, ask: i === 0 ? 0.35 : 0.21 })), NOW);
+  near(t.legs[0].adjusted_probability, (0.30 * 10 + 0.20 * 50) / 60);
 });
 
 test('small inversion (0.3 pp) is pooled but not an order break', () => {

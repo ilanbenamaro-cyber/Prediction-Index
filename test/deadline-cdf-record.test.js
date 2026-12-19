@@ -44,11 +44,11 @@ const proofFor = (n = 4, extra = {}) => ({
 });
 const build = (live, proof = proofFor()) => buildDeadlineCdfRecord(live, '1.15.0', CONFIG, { state: 'OPEN' }, proof);
 
-test('record passes validateRecord and carries the current schema (2.5.0 since 1.20.0) / deadline_cdf since methodology 1.15.0', () => {
+test('record passes validateRecord and carries the current schema (2.6.0 since 1.21.0) / deadline_cdf since methodology 1.15.0', () => {
   const rec = build(liveFixture());
   assert.doesNotThrow(() => validateRecord(rec));
   assert.equal(rec.schema_version, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, '2.5.0');
+  assert.equal(SCHEMA_VERSION, '2.6.0');
   const dl = methodology.changelog.find((c) => c.version === '1.15.0');
   assert.ok(dl, 'methodology changelog keeps the 1.15.0 entry');
   assert.match(dl.change, /deadline_cdf/);
