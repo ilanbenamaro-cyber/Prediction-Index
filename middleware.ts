@@ -38,10 +38,13 @@ export async function middleware(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet: Parameters<SetAllCookies>[0]) {
+        setAll(cookiesToSet: Parameters<SetAllCookies>[0], headers: Parameters<SetAllCookies>[1]) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+          // @supabase/ssr (0.12.x) passes no-store cache headers with the first cookie write: a response that sets
+          // auth cookies must never be cached and replayed to another user.
+          Object.entries(headers ?? {}).forEach(([key, value]) => response.headers.set(key, value));
         },
       },
     },

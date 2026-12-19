@@ -30,7 +30,9 @@ export async function createClient() {
             cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
           } catch {
             // setAll from a Server Component is a no-op (read-only cookies);
-            // middleware.ts refreshes the session cookie instead.
+            // middleware.ts refreshes the session cookie instead (and sets the
+            // no-store headers @supabase/ssr passes as setAll's 2nd argument;
+            // next/headers cookies() cannot set response headers).
           }
         },
       },
