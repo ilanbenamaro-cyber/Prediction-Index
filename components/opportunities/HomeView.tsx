@@ -4,7 +4,7 @@
 import { ErrorState } from '@/components/ui/ErrorState';
 import { fmtAge, fmtUsd } from '@/lib/fmt.mjs';
 import { oppHref } from '@/lib/opportunities-format.mjs';
-import { OppCard, OppChips, OppTable, OppDrawer, HurdleNav, type Item } from './Opportunities';
+import { OppCard, OppChips, OppTable, OppDrawer, HurdleNav, StatGroups, type Item } from './Opportunities';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type SP = Record<string, string | undefined>;
@@ -89,7 +89,10 @@ export function HomeView({
           <section className="opp-sec">
             <div className="opp-sec-head">
               <span className="tone-s">Statistical · not guaranteed</span>
-              <span className="muted">based on how similar markets resolved</span>
+              <span className="muted">
+                based on how similar markets resolved
+                {v.exposureSummary && <span data-field="exposure-summary"> · {v.exposureSummary}</span>}
+              </span>
             </div>
             <div className="opp-grid">
               {v.statisticalCards.map((it: Item) => (
@@ -147,7 +150,10 @@ export function HomeView({
             </span>
           </div>
           {v.table.length ? (
-            <OppTable items={v.table} sp={sp} />
+            <>
+              <OppTable items={v.table.filter((it: Item) => it.kind === 'guaranteed')} sp={sp} />
+              <StatGroups groups={v.statGroups} sp={sp} />
+            </>
           ) : (
             <div className="opp-empty muted">Nothing passes these filters. Try &ldquo;Show under $1&rdquo;.</div>
           )}

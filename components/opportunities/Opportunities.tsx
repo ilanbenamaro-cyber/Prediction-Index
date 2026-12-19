@@ -81,6 +81,7 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
       {g ? <Stability it={it} /> : (
         <div className="opp-stab muted">similar markets: {fmtRate(it.bin.rate)} [{fmtRate(it.bin.lo)}–{fmtRate(it.bin.hi)}], n = {fmtNum(it.bin.n)}</div>
       )}
+      {it.exposureLine && <div className="opp-stab muted" data-field="exposure">{it.exposureLine}</div>}
       {!it.tradable && <div className={`opp-stab ${untradableLine(it).cls}`} data-field={it.missing ? 'missing' : undefined}>{untradableLine(it).text}</div>}
       <div className="opp-actions">
         {it.url
@@ -146,6 +147,32 @@ export function OppTable({ items, sp }: { items: Item[]; sp: SP }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * The statistical list, grouped (DQ P1-4): one <details> per driver ("12 signals ≈ 1 exposure (crypto, ≤ 3 days to
+ * end)"), and inside it one block per event. No client JS; a group shows counts only, never a summed $ or EV.
+ */
+export function StatGroups({ groups, sp }: { groups: any[]; sp: SP }) {
+  if (!groups.length) return null;
+  return (
+    <div className="opp-groups" data-field="exposure-groups">
+      {groups.map((g) => (
+        <details key={g.key} className="opp-group" data-field="exposure-group">
+          <summary>
+            <span className="opp-badge is-s">S</span> <span className="opp-group-title">{g.title}</span>
+            <span className="muted"> · {g.sub}</span>
+          </summary>
+          {g.events.map((ev: any) => (
+            <div key={ev.key} className="opp-group-event">
+              <div className="opp-group-event-head muted">{ev.head}</div>
+              <OppTable items={ev.items} sp={sp} />
+            </div>
+          ))}
+        </details>
+      ))}
     </div>
   );
 }
