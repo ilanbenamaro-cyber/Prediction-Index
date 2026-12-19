@@ -3,7 +3,7 @@
 // render, labelled with their time, never written); no ask -> "no executable ask", never a number.
 import Link from 'next/link';
 import { LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
-import { BAND_LABELS, HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel } from '@/lib/calibration-format.mjs';
+import { BAND_LABELS, HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel, calFeeLines } from '@/lib/calibration-format.mjs';
 import { polymarketUrl } from '@/lib/screener-format.mjs';
 import { fmtCents, fmtDateTime, fmtDec, fmtNum, fmtShares } from '@/lib/fmt.mjs';
 import { ScreenerStyles } from '@/components/screener/ScreenerStyles';
@@ -70,7 +70,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
       <h2 className="label scr-note">On the list now</h2>
       {d.current.length === 0 ? <div className="faint mono">Not on the calibration list.</div> : (
         <ul className="mono">
-          {d.current.map((s) => <li key={s.id}>{s.side} at {fmtDec(s.ask, 3)} · EV {fmtCents(s.evPerShare)}/sh · {fmtShares(s.shares)} sh · bins v{s.binsVersion}{s.binsBuiltAt ? ` as of ${fmtBinsAsOf(s.binsBuiltAt)}` : ''}{s.missingAtLastScan ? <span className="faint" data-field="missing"> · missing at last scan: not tradable now</span> : null}</li>)}
+          {d.current.map((s) => <li key={s.id}>{s.side} at {fmtDec(s.ask, 3)} · EV {fmtCents(s.evPerShare)}/sh · {fmtShares(s.shares)} sh · bins v{s.binsVersion}{s.binsBuiltAt ? ` as of ${fmtBinsAsOf(s.binsBuiltAt)}` : ''}{calFeeLines(s).map((t) => <span key={t.field} className={t.faint ? 'faint' : undefined} data-field={t.field}> · {t.text}</span>)}{s.missingAtLastScan ? <span className="faint" data-field="missing"> · missing at last scan: not tradable now</span> : null}</li>)}
         </ul>
       )}
       <h2 className="label scr-note">Signal log</h2>

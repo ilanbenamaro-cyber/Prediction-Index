@@ -144,8 +144,8 @@ const detect = (extra) => detectCalibration(cand, books, {
   liveBins: { [LIVE_BIN.key]: LIVE_BIN }, binsVersion: 'bv1', now: NOW, feeFnOf: () => (p) => 0.05 * p * (1 - p), ...extra,
 });
 
-test('binsBuiltAt: stamped when known, key omitted when absent; both validate; schema 1.1.0', () => {
-  assert.equal(SIGNAL_SCHEMA_VERSION, '1.1.0');
+test('binsBuiltAt: stamped when known, key omitted when absent; both validate; schema 1.2.0 (PR 4.2 fee models)', () => {
+  assert.equal(SIGNAL_SCHEMA_VERSION, '1.2.0');
   const [withIt] = detect({ binsBuiltAt: ago(5) });
   assert.equal(withIt.binsBuiltAt, ago(5));
   assert.deepEqual(validateSignal(withIt), { ok: true });

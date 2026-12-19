@@ -4,7 +4,7 @@
 // direction guard, price-gap guard).
 import { bandOf } from './stats.js';
 import { binKey } from './bins.js';
-import { openHorizon, sideAgreesWithBin, nearBinMean } from './signal.js';
+import { openHorizon, sideAgreesWithBin, nearBinMean, worstBoundEdge } from './signal.js';
 import { categoryOfTags } from './category.js';
 import CONFIG from './config.json' with { type: 'json' };
 
@@ -49,13 +49,13 @@ export function findCandidates(events, liveBins, { now, feeFnOfMarket, feeIndexO
       const ask = quote(m.bestAsk);
       if (ask !== null) {
         const bin = liveBins[binKey(category, bandOf(ask, cfg), horizon)];
-        if (bin && sideAgreesWithBin('YES', bin) && nearBinMean(ask, bin, cfg)) best = Math.max(best, bin.lo - ask - feeFn(ask));
+        if (bin && sideAgreesWithBin('YES', bin) && nearBinMean(ask, bin, cfg)) best = Math.max(best, worstBoundEdge(bin.lo, ask, feeFn));
       }
       const bid = quote(m.bestBid);
       if (bid !== null) {
         const noAsk = 1 - bid; // the NO ask implied by the YES bid (so the bid is the NO side's implied YES)
         const bin = liveBins[binKey(category, bandOf(bid, cfg), horizon)];
-        if (bin && sideAgreesWithBin('NO', bin) && nearBinMean(bid, bin, cfg)) best = Math.max(best, (1 - bin.hi) - noAsk - feeFn(noAsk));
+        if (bin && sideAgreesWithBin('NO', bin) && nearBinMean(bid, bin, cfg)) best = Math.max(best, worstBoundEdge(1 - bin.hi, noAsk, feeFn));
       }
       if (best > -cfg.prefilterMargin) scored.push({ cand, best });
     }

@@ -2,7 +2,8 @@
 // Never fabricates: legs without a valid ask ladder are left out / produce no edge.
 
 import { createHash } from 'node:crypto';
-import { normalizeAsks, walkBasket } from './book.js';
+import { normalizeAsks, walkBasketTopUp } from './book.js';
+import { FEE_MODEL } from './fee-models.js';
 
 const r6 = (x) => Math.round(x * 1e6) / 1e6;
 const DAY_MS = 86400000;
@@ -75,7 +76,8 @@ function minOrderOf(book) {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** Untradable reason, in precedence order; null when tradable (or net simply positive). */
+/** Untradable reason, in precedence order; null when tradable (or net simply positive). `netPositive` is the net
+ *  under the WORSE of the two fee models (PR 4.2): not positive there maps to `net_not_positive`. */
 function reasonOf({ feeUnknown, pastEnd, family, deadlineVerified, belowMin, netPositive }) {
   if (feeUnknown) return 'fee_unknown';
   if (pastEnd) return 'past_end_date';
@@ -113,7 +115,7 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
     const fns = tokens.map((t) => feeFnOf(t));
     const feeUnknown = fns.some((f) => typeof f !== 'function');
     const feeOfs = fns.map((f) => (typeof f === 'function' ? f : () => 0));
-    const walk = walkBasket(ls, payout, feeOfs);
+    const walk = walkBasketTopUp(ls, payout, feeOfs); // PR 4.2: top-up sizing, worst of two fee models
     if (!walk || !(walk.gross > 0)) continue;
 
     const legs = picks.map((p, i) => ({
@@ -143,8 +145,11 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
       shares: walk.shares,
       perShareCost: walk.perShareCost,
       gross: walk.gross,
-      net: walk.net,
+      net: walk.net, // the worse of the two fee models at top-up sizing (PR 4.2)
       netPerShare,
+      feeModel: FEE_MODEL, // marks the rule version (PR 4.2); the per-model nets are omitted when a fee is unknown
+      ...(feeUnknown ? {} : { netUsdcFee: walk.netUsdcFee, netShareFee: walk.netShareFee }),
+      legShares: walk.legShares, // shares to BUY per leg (≥ shares: the top-up for a fee taken in shares)
       annualized,
       daysToResolution,
       minOrderShares,

@@ -10,14 +10,17 @@
 // && !belowMin) and reason is the precedence-first one; replay matches shares/perShareCost/gross/net/fees;
 // count:'exact' on edges_current equals the paged total; close grace (0028): absent_scans in 0..2, and rows missing at
 // the last scan skip the universe-dependent replay (pre-0028: the column is absent, a note says so); no id has two
-// `opened` events in one minute in the last 48 h (overlapping scans, PR 2.2). No writes anywhere.
+// `opened` events in one minute in the last 48 h (overlapping scans, PR 2.2). Fee rule (PR 4.2): a row carrying
+// feeModel 'worst_of_two_topup' replays under that rule (top-up walk; net, netUsdcFee, netShareFee, legShares re-derived);
+// a row without it replays under the pre-4.2 USDC-only rule it was computed under, and a note counts the tradable
+// old rows the new rule would flip. No writes anywhere.
 // Final line: "PASS (N edges, M anchors, universe vX)" or "FAIL (...)".
 // Exit (D19): 0 all passed · 1 real failure · 2 not run by design (env / tables missing) + recipe.
 
 import { operatorClients } from '../operator-env.mjs';
 import { decodeUniverse, isSharded } from '../../lib/universe-codec.mjs';
 import {
-  checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine,
+  checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine, isWorstOfTwo,
   checkAbsent, checkDuplicateOpened,
 } from '../../lib/verify-edges-checks.mjs';
 
@@ -108,14 +111,23 @@ try {
   const tokenFeeFn = u.decoded ? buildTokenFeeFn(u.decoded) : new Map();
   const structureOf = u.decoded ? buildStructureIndex(u.decoded) : null;
   if (!u.decoded && rows.length) notes.push('universe unreadable: fee replay skipped for all edges');
-  let skipped = 0;
+  let skipped = 0, newRuleRows = 0, oldRuleRows = 0;
+  const flips = [];
   for (const r of rows) {
     const c = checkEdge(r.edge, { tokenFeeFn, logged: r.logged_edge, rowId: r.id, structureOf, absent: r.absent_scans > 0 });
     failures.push(...c.failures);
     if (c.replaySkipped) skipped++;
+    if (isWorstOfTwo(r.edge)) newRuleRows++; else oldRuleRows++;
+    if (c.newRule?.flips) flips.push({ id: r.edge.id, ...c.newRule });
   }
   notes.push(`${rows.length} edges checked (schema, hash, replay, tradable invariants, logged_edge)`);
   if (skipped) notes.push(`replay skipped (fee unknown): ${skipped} edge(s)`);
+  // PR 4.2: each row is replayed under the fee rule it was computed under (feeModel present = worst of two, top-up sizing)
+  notes.push(`fee rule: ${newRuleRows} row(s) worst_of_two_topup, ${oldRuleRows} row(s) pre-4.2 USDC-only (replayed under their own rule)`);
+  if (oldRuleRows) {
+    notes.push(`pre-4.2 tradable rows that the 4.2 rule (top-up, worst of two) would make untradable, on their stored books: ${flips.length}`);
+    for (const f of flips.slice(0, 10)) notes.push(`  would flip: edge ${f.id} net USDC ${f.netUsdcFee} / shares ${f.netShareFee} (${f.shares} sh)`);
+  }
 
   // anchors
   const events = await pageAll(() => sr.from('edge_events').select('edge_id,kind,seq,at').eq('kind', 'opened').order('seq'));

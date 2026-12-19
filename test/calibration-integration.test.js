@@ -37,11 +37,12 @@ test('findCandidates: eligibility (C5, C6, Yes/No, fee) and the gamma prefilter 
 });
 
 test('findCandidates: margin boundary, missing bestBid skips only NO, tag precedence, cap', () => {
-  // YES score = lo − ask − fee: .93 − ask − fee(ask) vs −0.01
+  // YES score (PR 4.2, top-up) = lo − (ask + fee(ask)) / (1 − fee(ask)/ask) vs −0.01
   // a bin whose mean sits at these asks, so only the margin decides (the price-gap guard has its own test)
   const near = { ...LIVE, 'sports|10|H2': { ...LIVE['sports|10|H2'], meanPrice: 0.94 } };
   const at = (ask) => findCandidates([evt('e', [mkt('m', { bestAsk: ask, bestBid: undefined })])], near, opts).candidates.length;
-  assert.equal(at(0.935), 1); // .93 − .935 − .0030 = −.0080 > −.01
+  assert.equal(at(0.933), 1); // .93 − (.933 + .0031256)/.99665 = −.009272 > −.01
+  assert.equal(at(0.935), 0); // .93 − (.935 + .0030388)/.99675 = −.011097 (was −.0080 under the USDC-only rule)
   assert.equal(at(0.945), 0); // −.0176
   const p = findCandidates([evt('e', [mkt('m')], ['Politics', 'Sports'])], LIVE, opts);
   assert.equal(p.candidates[0].category, 'sports');
