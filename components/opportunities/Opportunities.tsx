@@ -4,9 +4,9 @@
 // back button and shared links work. Guaranteed and statistical items are rendered in separate sections and never
 // summed or ranked together (lib/opportunities-format.mjs).
 import Link from 'next/link';
-import { fmtCents, fmtDays, fmtPct, fmtRate, fmtAge, fmtUsd, fmtDec, fmtNum, fmtShares, fmtMinutes } from '@/lib/fmt.mjs';
+import { fmtCents, fmtDays, fmtRate, fmtAge, fmtUsd, fmtDec, fmtNum, fmtShares, fmtMinutes } from '@/lib/fmt.mjs';
 import { historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
-import { oppHref, MISSING_TEXT, valueTone, stabilityTone, untradableLine } from '@/lib/opportunities-format.mjs';
+import { oppHref, MISSING_TEXT, valueTone, stabilityTone, untradableLine, hurdleLinks, HURDLE_LABEL, DUST_TEXT } from '@/lib/opportunities-format.mjs';
 import { LABEL } from '@/lib/calibration-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
 import { LiveQuote } from './LiveQuote';
@@ -17,6 +17,28 @@ export type Item = any;
 
 const openFor = (m: number | null) => (m == null ? null : `open ${fmtMinutes(m)}`);
 // The value / stability colours and the untradable line come from lib/opportunities-format.mjs (PR 3.6, CQ P2-9).
+
+/** R7: a guaranteed edge that does not clear the user's hurdle keeps its row, with this NEUTRAL chip (never the
+ *  kind's colour: it is the user's threshold, not a fault of the edge). Text from lib/opportunities-format.mjs. */
+export function HurdleChip({ it }: { it: Item }) {
+  if (!it.hurdleChip) return null;
+  return <span className="opp-chip-neutral" data-field="below-hurdle">{it.hurdleChip}</span>;
+}
+
+/** The hurdle control: server-rendered links (0/2/4/8 %/yr), the current one marked; `?hurdle=` takes any 0–50. */
+export function HurdleNav({ sp, apr }: { sp: SP; apr: number }) {
+  const { links, custom } = hurdleLinks(sp, apr);
+  return (
+    <nav className="opp-hurdle muted" aria-label="Your hurdle" data-field="hurdle">
+      <span>{HURDLE_LABEL}:</span>
+      {links.map((l) => (
+        <Link key={l.label} href={l.href} className={`chip ${l.on ? 'is-on' : ''}`} aria-current={l.on ? 'true' : undefined}>{l.label}</Link>
+      ))}
+      {custom && <span className="chip is-on" aria-current="true">{custom}</span>}
+      <span className="opp-hurdle-note">the best edge must earn at least this per year to headline</span>
+    </nav>
+  );
+}
 
 export function Badge({ kind, short = false }: { kind: 'guaranteed' | 'statistical'; short?: boolean }) {
   const g = kind === 'guaranteed';
@@ -43,11 +65,14 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
         <Badge kind={it.kind} />
       </div>
       <div className={`opp-value num ${valueTone(it)}`}>
-        {fmtUsd(it.valueUsd, { sign: true, floor: true })}{!g && <span className="opp-value-note">expected</span>}
+        {fmtUsd(it.valueUsd, { sign: true, floor: true })}
+        {g ? <span className="opp-value-note" data-field="annualized">{it.aprText}</span> : <span className="opp-value-note">expected</span>}
       </div>
       <div className="opp-sub num muted">
-        {fmtCents(it.perShare)}/sh · {fmtUsd(it.sizeUsd, { floor: true })} · {fmtDays(it.days)}d{it.annualized != null ? ` · ${fmtPct(it.annualized)} ann.` : ''}
+        {fmtCents(it.perShare)}/sh · {fmtUsd(it.sizeUsd, { floor: true })} · {fmtDays(it.days)}d
       </div>
+      {it.hurdleChip && <div className="opp-stab"><HurdleChip it={it} /></div>}
+      {it.lockText && <div className="opp-stab muted" data-field="locked-until">{it.lockText}</div>}
       <div className="opp-legs num">
         {it.legs.map((l: any, i: number) => (
           <span key={i}>{i > 0 && ' + '}{l.side} {g ? l.label : ''} @ {fmtDec(l.ask, 3)}</span>
@@ -100,7 +125,7 @@ export function OppTable({ items, sp }: { items: Item[]; sp: SP }) {
     <div className="opp-table-wrap">
       <table className="opp-table" data-field="opp-table">
         <thead>
-          <tr><th>Type</th><th>Market · trade</th><th className="r">Value</th><th className="r">Per share</th><th className="r">Size</th><th className="r">Days</th><th>Stability</th><th /></tr>
+          <tr><th>Type</th><th>Market · trade</th><th className="r">Value</th><th className="r">Annualized</th><th className="r">Per share</th><th className="r">Size</th><th className="r">Days</th><th>Stability</th><th /></tr>
         </thead>
         <tbody>
           {items.map((it) => (
@@ -108,9 +133,10 @@ export function OppTable({ items, sp }: { items: Item[]; sp: SP }) {
               <td><Badge kind={it.kind} short /></td>
               <td>
                 <Link href={oppHref(sp, { open: it.key })} scroll={false} className="opp-row-title">{it.title}</Link>
-                <div className="muted num opp-row-trade">{it.trade}</div>
+                <div className="muted num opp-row-trade">{it.trade}{it.dust ? <> <span className="opp-chip-neutral" data-field="dust">{DUST_TEXT}</span></> : null} <HurdleChip it={it} /></div>
               </td>
               <td className={`r num ${valueTone(it)}`}>{fmtUsd(it.valueUsd, { floor: true })}{it.kind === 'statistical' ? ' exp.' : ''}</td>
+              <td className="r num">{it.aprText}</td>
               <td className="r num">{fmtCents(it.perShare)}</td>
               <td className="r num">{fmtUsd(it.sizeUsd, { floor: true })}</td>
               <td className="r num">{fmtDays(it.days)}</td>

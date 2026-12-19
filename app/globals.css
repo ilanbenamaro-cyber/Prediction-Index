@@ -742,6 +742,10 @@ a:hover { text-decoration: underline; }
 .opp-sub { font-size: var(--fs-micro); }
 .opp-legs { font-size: var(--fs-micro); color: #b9c0cc; overflow-wrap: anywhere; }
 .opp-stab { font-size: var(--fs-micro); }
+.opp-chip-neutral { display: inline-block; font-size: var(--fs-micro); color: var(--text-muted); border: 1px solid var(--border-strong);
+  border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+.opp-hurdle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-tiny); margin-bottom: var(--sp-2); }
+.opp-hurdle-note { font-size: var(--fs-micro); }
 .opp-actions { display: flex; gap: var(--sp-2); margin-top: auto; padding-top: var(--sp-2); }
 .opp-actions .btn:first-child { flex: 1; }
 .opp-badge { font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-radius: 6px;
