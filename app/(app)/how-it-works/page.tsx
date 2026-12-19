@@ -17,7 +17,7 @@ export default function HowItWorksPage() {
         <h2><span className="opp-badge is-g">Guaranteed</span> Contradictions between related markets</h2>
         <p>Some markets in the same event must agree with each other: &ldquo;by June&rdquo; can&apos;t be less likely than &ldquo;by March&rdquo;; &ldquo;above $115k&rdquo; can&apos;t be more likely than &ldquo;above $110k&rdquo;; and at most one candidate can win an election. When their prices break that logic, buying the right combination of legs pays at least $1 per share whatever happens.</p>
         <ul>
-          <li>Priced at the <b>best asks</b> in the real order books (never midpoints), after Polymarket&apos;s taker fee.</li>
+          <li>Priced at the <b>best asks</b> in the real order books (never midpoints), after Polymarket&apos;s taker fee. Until a real fill confirms whether that fee is charged in USDC or taken out of the shares bought, each leg is bought with a small top-up (shown on the ticket) so it still holds the full basket if the fee is taken in shares, the edge is priced both ways at that size, and it counts as tradable only if it still pays under the worse one; taker rebates are not counted (conservative).</li>
           <li><b>Size</b> walks the books only while the trade still makes money. Edges share legs, so sizes don&apos;t add up across rows.</li>
           <li><b>Steady / flickering</b> says how often the edge reopened in the last 24 hours: a flickering edge may be gone by the time you trade.</li>
           <li>Resolution risk: the payout is only guaranteed if every leg resolves as its wording implies. Read each market&apos;s rules.</li>

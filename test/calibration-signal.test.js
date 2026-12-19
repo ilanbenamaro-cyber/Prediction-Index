@@ -27,7 +27,13 @@ test('YES signal: exact EV and bound edge at one level; schema-valid', () => {
   const [s, ...rest] = run({ y1: book([[0.9, 100]]) });
   assert.equal(rest.length, 0);
   assert.equal(s.side, 'YES'); assert.equal(s.band, 10); assert.equal(s.horizon, 'H2');
-  near(s.evPerShare, 0.0455); near(s.edgeAtBound, 0.0255);
+  // PR 4.2 top-up at ask .90, rate .05: USDC fee .0045, share fee .005 → buy 100, hold 99.5. Per held share:
+  // cost 90/99.5 = .904523, USDC fee .45/99.5 = .004523 → EV USDC .95 − .904523 − .004523 = .040955 (the worse),
+  // EV shares .95 − .904523 = .045477; bound .93 − .909045 = .020955.
+  assert.equal(s.shares, 99.5); assert.equal(s.buyShares, 100);
+  near(s.evUsdcFee, 0.040955); near(s.evShareFee, 0.045477);
+  near(s.evPerShare, 0.040955); near(s.edgeAtBound, 0.020955);
+  assert.equal(s.feeModel, 'worst_of_two_topup');
   assert.equal(s.netPerShare, s.evPerShare);
   assert.equal(s.binsVersion, 'v1'); assert.equal(s.bin.rate, 0.95);
   assert.deepEqual(s.feeInfo, { feesEnabled: true });
@@ -45,13 +51,16 @@ test('YES ask at the bound: no signal', () => {
 
 test('size walk: per-level fees, stops when the bound fails', () => {
   const [s] = run({ y1: book([[0.9, 100], [0.92, 50], [0.94, 10]]) });
-  assert.equal(s.shares, 150);
-  near(s.perShareCost, 0.906667); near(s.perShareFee, 0.004227); near(s.evPerShare, 0.039107);
+  // top-up: .92 still passes (.93 − (.92 + .00368)/.996 = .00261); held 99.5 + 49.8 = 149.3 for 150 bought;
+  // cost 136/149.3 = .910918, USDC fee .634/149.3 = .004246 → EV USDC .034836, EV shares .039082
+  assert.equal(s.shares, 149.3); assert.equal(s.buyShares, 150);
+  near(s.perShareCost, 0.910918); near(s.perShareFee, 0.004246);
+  near(s.evUsdcFee, 0.034836); near(s.evShareFee, 0.039082); near(s.evPerShare, 0.034836);
 });
 
 test('size walk stops at the band edge (Review Focus 7)', () => {
   const [s] = run({ y1: book([[0.895, 100], [0.905, 100]]) });
-  assert.equal(s.band, 9); assert.equal(s.shares, 100);
+  assert.equal(s.band, 9); assert.equal(s.buyShares, 100); assert.equal(s.shares, 99.475); // held: 100·(1 − .05·.105)
 });
 
 test('unknown fee -> no signal (Review Focus 1)', () => {
@@ -63,7 +72,9 @@ test('NO side rated from 1 − askNO (Review Focus 2)', () => {
   assert.equal(out.length, 1);
   const [s] = out;
   assert.equal(s.side, 'NO'); near(s.impliedYes, 0.97); assert.equal(s.band, 11); assert.equal(s.binKey, 'sports|11|H2');
-  near(s.evPerShare, 0.013545); near(s.edgeAtBound, 0.003545);
+  // top-up: USDC fee .05·.03·.97 = .001455, share fee .05·.97 = .0485 → hold 95.15 of 100 bought; per held share cost
+  // 3/95.15 = .031529, USDC fee .1455/95.15 = .001529 → EV .045 − .031529 − .001529 = .011942; bound .035 − .033058 = .001942
+  near(s.evPerShare, 0.011942); near(s.edgeAtBound, 0.001942); near(s.evShareFee, 0.013471);
 });
 
 test('eligibility: no live bin, C5 24 h, C6 volume, named outcomes, witness', () => {

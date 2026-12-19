@@ -5,7 +5,7 @@
 // summed or ranked together (lib/opportunities-format.mjs).
 import Link from 'next/link';
 import { fmtCents, fmtDays, fmtPct, fmtRate, fmtAge, fmtUsd, fmtDec, fmtNum, fmtShares, fmtMinutes } from '@/lib/fmt.mjs';
-import { historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
+import { historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE, feeModelLine, buyLines } from '@/lib/edge-format.mjs';
 import { oppHref, MISSING_TEXT, valueTone, stabilityTone, untradableLine } from '@/lib/opportunities-format.mjs';
 import { LABEL } from '@/lib/calibration-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
@@ -131,6 +131,8 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
   const rec = g ? d.edge : d.signal;
   const spells = historySpells(d.events ?? [], { openGaps: d.gaps ?? 0 });
   const m = g ? mathsLine(rec) : null;
+  const fl = feeModelLine(rec);
+  const tickets = buyLines(rec);
   const legs = it?.legs ?? (g ? rec.legs.map((l: any) => ({ side: l.side, label: l.question, ask: null, url: null })) : []);
   const tradeUrl = it?.url ?? null;
   const tradable = it?.tradable === true; // stale or untradable: a quiet "View", never a green "Trade" (review 2026-12-07)
@@ -168,6 +170,8 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
             <div className="muted">pessimistic bound still beats ask + fee by {fmtCents(rec.edgeAtBound)}/sh · bins v{rec.binsVersion}</div>
           </>
         )}
+        {tickets && tickets.map((t, i) => <div key={`b${i}`} data-field="buy-line">{t.text}</div>)}
+        {fl && <div className="muted" data-field="fee-line">{fl.line}</div>}
       </div>
 
       <div className="opp-drawer-sec">

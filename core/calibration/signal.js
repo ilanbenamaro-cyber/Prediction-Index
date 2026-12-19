@@ -13,9 +13,14 @@
 // implied YES price is within maxGapFromBinMean of bin.meanPrice — a bin's rate belongs to the prices its samples
 // were taken at, not to the whole band. Enforced in walkSide, the findCandidates prefilter and verify-calibration's
 // checkSignal through the one predicate nearBinMean.
+// Fee model (PR 4.2, owner item O4): the buy fee may be charged in USDC (rate·p·(1−p)) or taken in shares
+// (rate·(1−p) shares per share bought, so a winning share pays 1 − rate·(1−p)). Until a real fill settles it the order
+// is topped up (owner ruling): buy enough that `shares` remain under the share model; EV and the bound are per
+// delivered share and the worse of the two models (always the USDC one at that sizing). See walkSide.
 import { createHash } from 'node:crypto';
 import { normalizeAsks } from '../edges/book.js';
 import { canonicalJson } from '../edges/detect.js';
+import { FEE_MODEL, shareFeeOf } from '../edges/fee-models.js';
 import { bandOf, horizonOfDays } from './stats.js';
 import { isYesNoExact } from './sample.js';
 import { binKey } from './bins.js';
@@ -58,37 +63,52 @@ export function openHorizon(candidate, nowMs, cfg = CONFIG) {
   return horizonOfDays((endMs - nowMs) / DAY_MS, cfg);
 }
 
+/** One price's edge at the pessimistic bound per DELIVERED share under the worse fee model at top-up sizing
+ *  (PR 4.2): bound − (p + fee(p)) / (1 − fee(p)/p). Used by the findCandidates prefilter so it ranks like walkSide. */
+export function worstBoundEdge(bound, p, feeFn) {
+  return bound - (p + feeFn(p)) / (1 - shareFeeOf(feeFn)(p));
+}
+
 /**
  * Size walk for one side. Exported for the verify gate's replay. Stops at the first level that fails the bound,
  * leaves the band, or sits more than maxGapFromBinMean from the bin mean (implied YES: p for YES, 1 − p for NO).
- * @returns {null | {levels:{price:number,size:number}[], shares, perShareCost, perShareFee, evPerShare, edgeAtBound}}
+ * `topUp` (PR 4.2 owner ruling; every new signal): each level is bought whole and delivers size·(1 − f_s) shares if the
+ * fee is taken in shares (f_s = fee(p)/p = rate·(1−p)); `shares` = delivered, `buyShares` = bought. Per delivered
+ * share: perShareCost = cost/shares, perShareFee = USDC fee of the bought shares/shares, and
+ *   share model: evShareFee = rate − perShareCost        USDC model: evUsdcFee = rate − perShareCost − perShareFee
+ *   evPerShare = the smaller; edgeAtBound = bound − perShareCost − perShareFee; a level is rated only while
+ *   bound − (p + fee(p))/(1 − f_s) > 0.
+ * Without it: the pre-4.2 USDC-only rule, kept to replay signals stored under it.
+ * @returns {null | {levels:{price:number,size:number}[], shares, perShareCost, perShareFee, evPerShare, edgeAtBound,
+ *   evUsdcFee?, evShareFee?, buyShares?}}
  */
-export function walkSide({ ladder, side, band, bin, feeFn, maxLevels = CONFIG.maxLevels, cfg = CONFIG }) {
+export function walkSide({ ladder, side, band, bin, feeFn, maxLevels = CONFIG.maxLevels, cfg = CONFIG, topUp = false }) {
   const bound = side === 'YES' ? bin.lo : 1 - bin.hi;
   const rate = side === 'YES' ? bin.rate : 1 - bin.rate;
   const implied = (p) => (side === 'YES' ? p : r6(1 - p)); // r6: 1 − 0.8 is 0.19999… in floats (wrong band)
+  const shareFeeFn = shareFeeOf(feeFn);
   const levels = [];
-  let shares = 0, cost = 0, fees = 0;
+  let shares = 0, bought = 0, cost = 0, fees = 0;
   for (const lv of ladder.slice(0, maxLevels)) {
     const f = feeFn(lv.price);
-    if (!(bound - lv.price - f > EPS)) break;
+    const keep = topUp ? 1 - shareFeeFn(lv.price) : 1;
+    if (!(keep > EPS)) break;
+    if (!(bound - (lv.price + f) / keep > EPS)) break;
     if (bandOf(implied(lv.price), cfg) !== band) break;
     if (!nearBinMean(implied(lv.price), bin, cfg)) break; // price-gap guard (PR 1.11)
     levels.push({ price: lv.price, size: lv.size });
-    shares += lv.size;
+    shares += lv.size * keep;
+    bought += lv.size;
     cost += lv.size * lv.price;
     fees += lv.size * f;
   }
   if (!levels.length) return null;
   const perShareCost = cost / shares, perShareFee = fees / shares;
-  return {
-    levels,
-    shares: r6(shares),
-    perShareCost: r6(perShareCost),
-    perShareFee: r6(perShareFee),
-    evPerShare: r6(rate - perShareCost - perShareFee),
-    edgeAtBound: r6(bound - perShareCost - perShareFee),
-  };
+  const evUsdc = rate - perShareCost - perShareFee, boundUsdc = bound - perShareCost - perShareFee;
+  const base = { levels, shares: r6(shares), perShareCost: r6(perShareCost), perShareFee: r6(perShareFee), evPerShare: r6(evUsdc), edgeAtBound: r6(boundUsdc) };
+  if (!topUp) return base;
+  const evShares = rate - perShareCost;
+  return { ...base, evPerShare: r6(Math.min(evUsdc, evShares)), evUsdcFee: r6(evUsdc), evShareFee: r6(evShares), buyShares: r6(bought) };
 }
 
 /**
@@ -125,7 +145,7 @@ export function detectCalibration(candidate, books, { liveBins, binsVersion, bin
     const bin = liveBins[key];
     if (!bin) continue;
     if (!sideAgreesWithBin(side, bin)) continue; // direction guard (a)
-    const w = walkSide({ ladder, side, band, bin, feeFn, cfg });
+    const w = walkSide({ ladder, side, band, bin, feeFn, cfg, topUp: true });
     if (!w) continue;
     const minOrderShares = minOrderOf(book);
     const reason = minOrderShares !== null && w.shares < minOrderShares ? 'below_min_order' : null;
@@ -153,9 +173,13 @@ export function detectCalibration(candidate, books, { liveBins, binsVersion, bin
       shares: w.shares,
       perShareCost: w.perShareCost,
       perShareFee: w.perShareFee,
-      evPerShare: w.evPerShare,
+      evPerShare: w.evPerShare, // the worse of the two fee models (PR 4.2)
       netPerShare: w.evPerShare, // lets lib/edges-diff isResized work unchanged
       edgeAtBound: w.edgeAtBound,
+      feeModel: FEE_MODEL,
+      evUsdcFee: w.evUsdcFee,
+      evShareFee: w.evShareFee,
+      buyShares: w.buyShares, // shares to buy (≥ shares: the top-up for a fee taken in shares)
       daysToEnd: r6((endMs - nowMs) / DAY_MS),
       endDate: new Date(endMs).toISOString(),
       minOrderShares,

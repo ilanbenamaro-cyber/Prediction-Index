@@ -1,6 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Edge",
+  "version": "1.1.0",
+  "$comment": "Edge contract semver (D22), independent of methodology/record/signal schemas. 1.0.0 = phase-1 contract (unversioned until 1.1.0). 1.1.0 (PR 4.2, additive): optional feeModel 'worst_of_two_topup' + legShares (shares to buy per leg, topped up by 1/(1 − rate·(1−p)) so each leg delivers `shares` if the fee is taken in shares) + netUsdcFee / netShareFee (net under each fee model at that sizing; omitted when a leg's fee is unknown). With feeModel, shares = delivered shares per leg, perShareCost = cost of the shares bought / shares, net = the smaller net and tradable needs it > 0. Rows without feeModel were computed under the pre-4.2 USDC-only rule.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -179,6 +181,39 @@
     },
     "eventTitle": {
       "type": "string"
+    },
+    "feeModel": {
+      "const": "worst_of_two_topup"
+    },
+    "netUsdcFee": {
+      "type": "number"
+    },
+    "netShareFee": {
+      "type": "number"
+    },
+    "legShares": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
     }
+  },
+  "dependentRequired": {
+    "netUsdcFee": [
+      "feeModel",
+      "netShareFee"
+    ],
+    "netShareFee": [
+      "feeModel",
+      "netUsdcFee"
+    ],
+    "feeModel": [
+      "legShares"
+    ],
+    "legShares": [
+      "feeModel"
+    ]
   }
 }

@@ -5,7 +5,7 @@ import { polymarketUrl } from '@/lib/screener-format.mjs';
 import { fmtCents, fmtPct, fmtDays, fmtUsd, fmtShares, fmtDateTime, fmtRelative, fmtMinutes } from '@/lib/fmt.mjs';
 import {
   mathsLine, levelRows, historyRows, historySpells, legTitle, netClass, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
-  gapsText, OLDER_OMITTED_TEXT, HISTORY_LIMIT, LOG_CADENCE_NOTE,
+  gapsText, OLDER_OMITTED_TEXT, HISTORY_LIMIT, LOG_CADENCE_NOTE, feeModelLine, buyLines, heldNote,
 } from '@/lib/edge-format.mjs';
 
 /** "0.2¢" or "0.2–0.3¢"-style range; "—" when unknown. */
@@ -23,6 +23,7 @@ export interface EdgeData {
   shares: number; perShareCost: number; gross: number; net: number; netPerShare: number;
   annualized: number | null; daysToResolution: number | null; minOrderShares?: number | null; tradable: boolean; reason: string | null;
   booksSha256: string; booksUsed: Level[][]; computedAt: string;
+  feeModel?: 'worst_of_two_topup'; netUsdcFee?: number; netShareFee?: number; legShares?: number[];
 }
 export interface EdgeEvent { seq: number; kind: string; at: string; edge: EdgeData | null }
 
@@ -33,6 +34,8 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
   olderOmitted?: boolean; absentScans?: number; gaps?: number;
 }) {
   const m = mathsLine(edge);
+  const fl = feeModelLine(edge);
+  const tickets = buyLines(edge);
   const st = edgeStatus(edge, { current, nowMs, absentScans });
   const netCls = (v: number) => netClass(v, { feesUnknown: m.feesUnknown, live: st.tone === 'up' }); // lib/edge-format.mjs
   const hist = historyRows(events);
@@ -69,11 +72,19 @@ export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, cano
         </tbody>
       </table>
 
+      {tickets && (
+        <div className="ed-maths mono" data-field="buy-lines">
+          {tickets.map((t, i) => <div key={i}>{t.text}</div>)}
+          <div className="faint ed-key">{heldNote(edge)}</div>
+        </div>
+      )}
+
       <h2 className="ed-s label">The maths</h2>
       <div className="ed-maths mono" data-field="maths">
         <div><span className="faint">per share </span><span data-field="maths-ps">{m.text.perShare}</span></div>
         <div><span className="faint">total ({fmtShares(edge.shares)} sh) </span><span data-field="maths-total">{m.text.total}</span></div>
         <div className="faint ed-key">payout − cost − fees = {m.netLabel} · asks walked up to {edge.maxLevels} level{edge.maxLevels === 1 ? '' : 's'}</div>
+        {fl && <div className="faint ed-key" data-field="fee-line">{fl.line}</div>}
       </div>
       <dl className="ed-kv mono">
         <div><dt className="label">{m.feesUnknown ? 'Net before fees / share' : 'Net / share'}</dt><dd className={netCls(edge.netPerShare)}>{fmtCents(edge.netPerShare)}</dd></div>
