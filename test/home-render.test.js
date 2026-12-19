@@ -1,7 +1,7 @@
 // test/home-render.test.js — the Opportunities home page rendered hermetically (components/opportunities/HomeView.tsx
 // through scripts/dev/tsx-hooks.mjs + react-dom/server) with fixtures: the hurdle control and chips (R7), lock-up
-// dates, the dust count, and D31's "never a total": no rendered $ figure equals a sum of two or more other rendered
-// $ figures.
+// dates, the dust count, exposure groups (PR 4.4, DQ P1-4), and D31's "never a total": no rendered $ figure equals
+// a sum of two or more other rendered $ figures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
@@ -69,17 +69,30 @@ const calRow = (c, o = {}) => ({
   },
 });
 
+// Every money figure the fixtures produce ends in "1.03" (≡ 103 cents mod $10). A sum of k ≥ 2 such figures is
+// ≡ 103·k (mod 1000 cents), which equals 103 only when k ≡ 1 (mod 1000), and adding the page's static "$1"/"$5"
+// never lands back on it either: no figure can be a sum of others BY ACCIDENT, while a real rendered total (a sum
+// of rendered figures) is still caught. Shares are 100 (edges) or 1000 (signals) so the products are exact.
 const EDGE_ROWS = [
-  edgeRow('a', { net: 31.07, netPerShare: 0.0103, shares: 3017, perShareCost: 0.9741, annualized: 0.0098, daysToResolution: 379 }),
-  edgeRow('b', { net: 2.39, netPerShare: 0.0613, shares: 39, perShareCost: 0.9133, annualized: 0.061, daysToResolution: 40 }),
-  edgeRow('c', { net: -0.37, netPerShare: -0.0037, annualized: -0.046, shares: 113, tradable: false, reason: 'net_not_positive' }),
-  edgeRow('d', { net: -0.06, netPerShare: -0.0006, annualized: -0.0075, shares: 87, tradable: false, reason: 'net_not_positive' }),
+  edgeRow('a', { net: 31.03, netPerShare: 0.3103, shares: 100, perShareCost: 0.9103, annualized: 0.0098, daysToResolution: 379 }),
+  edgeRow('b', { net: 11.03, netPerShare: 0.1103, shares: 100, perShareCost: 0.8103, annualized: 0.061, daysToResolution: 40 }),
+  edgeRow('c', { net: -1.03, netPerShare: -0.0103, annualized: -0.046, shares: 100, perShareCost: 0.7103, tradable: false, reason: 'net_not_positive' }),
+  edgeRow('d', { net: -11.03, netPerShare: -0.1103, annualized: -0.0075, shares: 100, perShareCost: 0.6103, tradable: false, reason: 'net_not_positive' }),
 ];
-const CAL_ROWS = [calRow('e'), calRow('f', { evPerShare: 0.0427, shares: 181, perShareCost: 0.9127 })];
+const calFig = (i) => ({ shares: 1000, evPerShare: (10 * i + 1.03) / 1000, perShareCost: (9 - (i % 9)) / 10 + 0.01103 - 0.01 });
+const CAL_ROWS = [calRow('e', calFig(4)), calRow('f', calFig(5))];
 
-function render(sp = {}) {
+// 12 crypto signals resolving within 3 days across 4 events (one driver) + 1 sports signal
+const MANY_CAL = [
+  ...Array.from({ length: 12 }, (_, i) =>
+    calRow(String.fromCharCode(103 + i), { eventSlug: `crypto-ev-${i % 4}`, eventTitle: `Crypto event ${i % 4}`, ...calFig(6 + i) }),
+  ),
+  calRow('t', { binKey: 'sports|2|H1', eventSlug: 'nba-x', eventTitle: 'NBA X', ...calFig(18) }),
+];
+
+function render(sp = {}, calRows = CAL_ROWS) {
   const f = parseOppParams(sp);
-  const v = buildOpportunities({ edgeRows: EDGE_ROWS, calRows: CAL_ROWS, filters: f, nowMs: NOW });
+  const v = buildOpportunities({ edgeRows: EDGE_ROWS, calRows, filters: f, nowMs: NOW });
   const data = { bins: { live: 3, collecting: 40, unconfirmed: 7 } };
   return renderToStaticMarkup(createElement(HomeView, { data, v, f, sp }));
 }
@@ -95,7 +108,7 @@ test('the sum detector finds a total and ignores unrelated figures', () => {
 
 test('home: hurdle headline, neutral below-hurdle chip, annualized and lock-up on cards, hurdle links, dust count', () => {
   const html = render({});
-  assert.match(headlineOf(html), /\+\$2\.39/); // the 6.1 %/yr edge, not the 0.98 %/yr $31.07 one
+  assert.match(headlineOf(html), /\+\$11\.03/); // the 6.1 %/yr edge, not the 0.98 %/yr $31.03 one
   assert.match(html, /data-field="below-hurdle">below hurdle</);
   assert.doesNotMatch(html, /class="[^"]*tone-[gsr][^"]*" data-field="below-hurdle"/); // neutral, never kind-coloured
   assert.match(html, /data-field="annualized">0\.98%\/yr</);
@@ -106,13 +119,13 @@ test('home: hurdle headline, neutral below-hurdle chip, annualized and lock-up o
   for (const p of ['0', '2', '8']) assert.match(html, new RegExp(`href="/\\?hurdle=${p}"`));
   assert.match(html, /href="\/" class="chip is-on" aria-current="true">4%\/yr</); // the default is the bare URL
   assert.match(html, /data-field="dust-count">2 dust hidden/);
-  assert.doesNotMatch(html, /[-−]\$0\.37/); // dust rows are hidden by default
+  assert.doesNotMatch(html, /[-−]\$1\.03/); // dust rows are hidden by default
   const zero = render({ hurdle: '0' });
-  assert.match(headlineOf(zero), /\+\$31\.07/);
+  assert.match(headlineOf(zero), /\+\$31\.03/);
   assert.doesNotMatch(zero, /below hurdle/);
   assert.match(headlineOf(render({ hurdle: '8' })), /Nothing above your 8%\/yr hurdle/);
   const dust = render({ dust: '1' });
-  assert.match(dust, /[-−]\$0\.37/);
+  assert.match(dust, /[-−]\$1\.03/);
   assert.doesNotMatch(dust, /class="r num tone-g">[-−]\$/); // a negative net is never green
   assert.match(dust, /data-field="dust">dust: fees exceed the edge</);
   assert.match(dust, /data-field="dust-count">2 dust shown/);
@@ -122,6 +135,28 @@ test('home: no rendered $ figure is a sum of other rendered $ figures (D31: neve
   for (const sp of [{}, { hurdle: '0' }, { dust: '1', all: '1', small: '1' }, { type: 'statistical' }]) {
     const figs = dollarFigures(render(sp));
     assert.ok(figs.length >= 4, `figures rendered for ${JSON.stringify(sp)}`);
+    assert.deepEqual(summedFigures(figs), [], `summed figure in ${JSON.stringify(sp)}: ${figs}`);
+  }
+});
+
+test('home: statistical signals grouped by driver and event, expandable without JS, counts only', () => {
+  const html = render({}, MANY_CAL);
+  assert.match(html, /<details class="opp-group"[^>]*><summary>.*?12 signals ≈ 1 exposure \(crypto, ≤ 3 days to end\).*?4 events/);
+  assert.match(html, /1 signal ≈ 1 exposure \(sports, ≤ 3 days to end\)/);
+  assert.match(html, /data-field="exposure-summary"> · 13 signals listed ≈ 2 exposures/);
+  assert.match(html, /data-field="exposure">1 of 12 signals ≈ 1 exposure \(crypto, ≤ 3 days to end\)</);
+  assert.match(html, /Crypto event 0 · 3 signals/);
+  // a group's summary line carries no money at all
+  for (const m of html.matchAll(/<summary>(.*?)<\/summary>/g)) assert.doesNotMatch(m[1], /\$/);
+  // guaranteed edges are not in a group
+  assert.doesNotMatch(html.match(/data-field="exposure-groups">.*$/s)[0], /opp-badge is-g/);
+  // the check has teeth on this page: a group total (all 12 crypto EVs) slipped into a summary would be caught
+  const total = MANY_CAL.slice(0, 12).reduce((a, r) => a + Math.round(r.signal.evPerShare * r.signal.shares * 100), 0);
+  const leaked = html.replace('</summary>', ` · $${(total / 100).toFixed(2)}</summary>`);
+  assert.ok(summedFigures(dollarFigures(leaked)).includes(total));
+  for (const sp of [{}, { all: '1', small: '1' }, { type: 'statistical' }]) {
+    const figs = dollarFigures(render(sp, MANY_CAL));
+    assert.ok(figs.length >= 20, `figures rendered for ${JSON.stringify(sp)}`);
     assert.deepEqual(summedFigures(figs), [], `summed figure in ${JSON.stringify(sp)}: ${figs}`);
   }
 });
