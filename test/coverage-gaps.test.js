@@ -133,7 +133,7 @@ test('scoreTouchConfidence: last-trade legs read "settled" near settlement, a de
 test('scoreTouchConfidence: windowed volume replaces the all-time fallback (worst-of with depth)', () => {
   const r = scoreTouchConfidence({
     rawInputs: [{ best_bid: '0.48', best_ask: '0.50' }], totalVolume: 5_000_000, // all-time would be HIGH
-    windowedVolume: { volume_24hr: 100, volume_1wk: 500, book_depth: 2_000 },   // recent flow dead + thin book
+    windowedVolume: { volume_24hr: 100, volume_1wk: 500, depth: { mid: 0.49, spread: 0.02, bid_1c: 40, ask_1c: 60, bid_5c: 300, ask_5c: 500 } }, // dead flow + thin book
   });
   assert.equal(r.liquidity.tier, 'low');
   assert.ok(r.liquidity.reasons.some((x) => /thin/.test(x)));

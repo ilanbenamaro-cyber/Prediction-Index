@@ -16,6 +16,7 @@ import { VolumeCard } from './VolumeCard';
 import { TouchProbabilityTable } from './TouchProbabilityTable';
 import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
+import { PriceAge } from './PriceAge';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, TouchPoint } from './market-record';
@@ -266,7 +267,7 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
         <div className="detail-metric detail-metric-wide">
           <span className="label">Implied barrier range <span className="faint">({Math.round((range.confidence ?? 0.5) * 100)}% confidence)</span></span>
           <span className="detail-hero num" data-field="implied-range">{range.low_label ?? '—'} <span className="faint">–</span> {range.high_label ?? '—'}</span>
-          <span className="detail-band faint">lower / upper 50% touch crossovers</span>
+          <span className="detail-band faint">lower / upper 50% touch crossovers <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></span>
         </div>
         <div className="detail-metric">
           <span className="label">Confidence</span>
@@ -339,7 +340,7 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
           consecutive all-zero levels collapse into one "N levels at 0%" row. */}
       {rows.length > 0 && (
         <section className="detail-section">
-          <h2 className="detail-h2">Touch probabilities <span className="faint">· current snapshot</span></h2>
+          <h2 className="detail-h2">Touch probabilities <span className="faint">· current snapshot</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
           <TouchProbabilityTable rows={rows} near={near} unit={unit} resolves={asset.resolves ?? null} />
         </section>
       )}

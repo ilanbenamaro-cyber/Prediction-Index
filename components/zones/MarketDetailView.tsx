@@ -23,6 +23,7 @@ import { SettlementConsensus } from './SettlementConsensus';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
+import { PriceAge } from './PriceAge';
 import { RefreshButton } from './RefreshButton';
 import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
@@ -139,7 +140,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
         <div className="detail-metric">
           <span className="label">Implied median</span>
           <span className="detail-hero num" data-field="median">{rawOnly ? 'No distribution' : impliedMedianLabel(d.markets, d.implied_median ?? null, unit)}</span>
-          <span className="detail-band faint">{fmtRange(d.median, unit) ? `range ${fmtRange(d.median, unit)} · bid/ask` : 'point estimate'}</span>
+          <span className="detail-band faint">{fmtRange(d.median, unit) ? `range ${fmtRange(d.median, unit)} · bid/ask` : 'point estimate'} <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></span>
         </div>
         <div className="detail-metric">
           <span className="label">Implied mean <span className="faint">(approx)</span></span>
@@ -205,7 +206,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
           A raw-only bucket record (mass guard) lists each bucket at its raw price instead. */}
       {rawOnly ? (
         <section className="detail-section">
-          <h2 className="detail-h2">Buckets <span className="faint">· raw market prices — no distribution</span></h2>
+          <h2 className="detail-h2">Buckets <span className="faint">· raw market prices — no distribution</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
           <RawBucketTable buckets={d.buckets_raw ?? []} />
         </section>
       ) : (
@@ -217,7 +218,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
       </section>
       )}
 
-      {d.bound_only && <BoundOnlyList rungs={d.bound_only} />}
+      {d.bound_only && <BoundOnlyList rungs={d.bound_only} asOf={s.fetched_at} isFinal={isFinal} />}
 
       {/* NARRATIVE (v1 ITEM 1) — current median + 30d/7d change + mode bucket + band direction +
           confidence, built display-side from the derived block + history (the stored pipeline
@@ -256,7 +257,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
           "—" (never a fabricated 0). They populate automatically as the cron accrues days. */}
       {Array.isArray(d.markets) && d.markets.length > 0 && (
         <section className="detail-section">
-          <h2 className="detail-h2">All thresholds <span className="faint">· current snapshot + history Δ</span></h2>
+          <h2 className="detail-h2">All thresholds <span className="faint">· current snapshot + history Δ</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
           {/* Increment 6: settled zones (P≥95% / ≤5%) collapse behind per-side toggles; active rows
               + the at-the-money row stay visible. Tiny/near-settlement tables aren't collapsed. */}
           <LadderThresholdTable markets={d.markets} deltas={deltas} atmThreshold={atmThreshold} vol24ByThreshold={vol24ByThreshold} near={near} />

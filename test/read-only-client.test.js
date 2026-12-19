@@ -115,7 +115,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 // the read-only gates and dry runs: operatorClients in (default) 'read' mode, or createReadOnlyClient for every client
 const READ_GATES = ['scripts/gates/verify-edges.mjs', 'scripts/gates/verify-migrations.mjs', 'scripts/gates/verify-calibration.mjs', 'scripts/gates/verify-scores.mjs',
   'scripts/gates/verify-plausibility.mjs', 'scripts/gates/verify-grants.mjs', 'scripts/dry/calibration-candidates-dry.mjs',
-  'scripts/dry/survey-plausibility.mjs',
+  'scripts/dry/survey-plausibility.mjs', 'scripts/dry/depth-survey.mjs',
   'scripts/dry/measure-egress.mjs', 'scripts/dry/measure-track-record.mjs', 'scripts/dry/stored-shape-changes.mjs',
   'scripts/dry/close-grace-replay.mjs', 'scripts/dry/score-settled-compare.mjs'];
 // operator mutations with a dry run: operatorClients mode 'apply' (read-only unless --apply)

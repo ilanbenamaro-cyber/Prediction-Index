@@ -11,6 +11,7 @@ import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './Confid
 import { VolumeCard } from './VolumeCard';
 import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
+import { PriceAge } from './PriceAge';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, ResolvedLeg } from './market-record';
@@ -100,7 +101,7 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
         <div className="detail-metric">
           <span className="label">Implied probability · YES</span>
           <span className="detail-hero num" data-field="probability">{fmtPct(d.probability)}</span>
-          <span className="detail-band faint">NO {noLabel}</span>
+          <span className="detail-band faint">NO {noLabel} <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></span>
         </div>
         <div className="detail-metric">
           <span className="label">Confidence</span>

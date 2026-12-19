@@ -9,7 +9,7 @@
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
-import { windowedVolumeSignal, bookDepthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier } from './confidence.js';
+import { windowedVolumeSignal, depthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier } from './confidence.js';
 
 const SPREAD_HIGH = 0.04; // mirror the ladder's spread thresholds (4pp / 8pp)
 const SPREAD_MEDIUM = 0.08;
@@ -99,7 +99,7 @@ export function scoreBinaryConfidence({ probability, bestBid, bestAsk, totalVolu
     else { liqTiers.push('low'); liqReasons.push(`thin volume (${v})`); }
   }
   // L2) Book depth (Increment C) — can you transact at SIZE, worst-of with volume. Null → no-op.
-  const depth = bookDepthSignal(windowedVolume);
+  const depth = depthSignal(windowedVolume);
   if (depth) {
     liqTiers.push(depth.tier);
     if (depth.reason) liqReasons.push(depth.reason);

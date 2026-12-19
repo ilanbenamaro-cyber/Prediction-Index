@@ -17,6 +17,7 @@ import { parseTouchLeg, impliedRange } from './touch.js';
 import { settledYesStr } from './settlement.js';
 import { deriveUnit, parseMoney } from './money.js';
 import { isBoundSource, boundSide } from './confidence.js';
+import { depthBands } from './depth.js';
 import { thresholdTemplate, dateMask } from './text/templates.js';
 // Cycle note: the shape registry (and, through core/shapes/deadline-cdf.js, timing/proof.js via edges/structure.js)
 // imports this module back; safe because every side uses only hoisted function declarations and call-time reads,
@@ -28,6 +29,7 @@ export const ENDPOINTS = {
   midpoints: 'https://clob.polymarket.com/midpoints',
   prices: 'https://clob.polymarket.com/prices',
   lastTrade: 'https://clob.polymarket.com/last-trade-price',
+  books: 'https://clob.polymarket.com/books', // 1.20.0: the dominant leg's book, for the depth tier (core/depth.js)
 };
 const lastTradeUrl = (token) => `${ENDPOINTS.lastTrade}?token_id=${token}`;
 // The one `$X` pattern (core/market-config.js); used here only as the survival SHAPE test.
@@ -105,6 +107,14 @@ function legWindowed(m) {
  * leg (e.g. the frozen pinned replay, whose captured legs predate this feature) — so the caller
  * OMITS derived.liquidity and the frozen parity block stays byte-identical.
  */
+/** The DOMINANT-outcome leg of a market: the most-traded leg (all-time volume, else 24h volume; first on a tie). The
+ *  leg the headline rests on (red-team F1). Shared by gamma's book_depth (display) and the /books depth tier (1.20.0). */
+export function leaderLeg(legs) {
+  if (!Array.isArray(legs) || legs.length === 0) return null;
+  const tradedness = (l) => l.volume ?? l.volume_24hr ?? 0;
+  return legs.reduce((best, l) => (tradedness(l) > tradedness(best) ? l : best), legs[0]);
+}
+
 export function aggregateLiquidity(legs, keyOf = null) {
   if (!Array.isArray(legs) || legs.length === 0) return null;
   const has24 = legs.some((l) => l.volume_24hr != null);
@@ -126,8 +136,7 @@ export function aggregateLiquidity(legs, keyOf = null) {
     volume_all: legs.some((l) => l.volume != null) ? sum('volume') : null,
   };
   if (hasDepth) {
-    const tradedness = (l) => l.volume ?? l.volume_24hr ?? 0; // most-traded ⇒ dominant-outcome proxy
-    const leader = legs.reduce((best, l) => (tradedness(l) > tradedness(best) ? l : best), legs[0]);
+    const leader = leaderLeg(legs);
     liq.book_depth = leader.book_depth != null
       ? leader.book_depth                                  // the headline leg's book
       : Math.max(...withDepth.map((l) => l.book_depth));   // fallback: deepest available book
@@ -142,6 +151,43 @@ export function aggregateLiquidity(legs, keyOf = null) {
   }
   return liq;
 }
+
+// ── executable depth (methodology 1.20.0, DQ P1-8) ──
+// The LIQUIDITY tier reads depth within ±1¢/±5¢ of mid from the DOMINANT open leg's CLOB book (one /books POST of
+// one token per compute), not gamma's aggregate `liquidity`. Supplementary like windowed volume: it lives in
+// derived.liquidity.depth, never in raw_inputs (D2). A failed /books call or a one-sided book leaves depth OMITTED
+// (logged), and confidence then adds no depth tier; nothing is substituted for it (D14).
+
+/** { token_id, as_of, mid, spread, bid_1c, ask_1c, bid_5c, ask_5c } for the dominant open leg, or null. */
+export async function fetchLeaderDepth(legs) {
+  const open = (legs ?? []).filter((l) => l && l.token_id != null && l.closed !== true && l.accepting_orders !== false);
+  const lead = leaderLeg(open);
+  if (!lead) return null;
+  const token = String(lead.token_id);
+  let body;
+  try {
+    body = await http().postJson(ENDPOINTS.books, [{ token_id: token }]);
+  } catch (e) {
+    console.warn('[depth] /books failed; depth omitted', JSON.stringify({ token, error: String(e?.message ?? e) }));
+    return null;
+  }
+  const book = Array.isArray(body) ? body.find((b) => String(b?.asset_id) === token) : null;
+  const d = depthBands(book);
+  if (!d) {
+    console.warn('[depth] no two-sided book; depth omitted', JSON.stringify({ token, book: book ? 'one-sided' : 'absent' }));
+    return null;
+  }
+  return { token_id: token, as_of: new Date().toISOString(), ...d };
+}
+
+/** liquidity + depth (omit-when-absent): unchanged when depth is null; a depth-only object when liq is null. */
+export function withDepth(liq, depth) {
+  if (!depth) return liq;
+  return { ...(liq ?? {}), depth };
+}
+
+/** The endpoints a snapshot read: /books only when a depth reading came from it. */
+const endpointsOf = (slug, depth) => [gammaUrl(slug), ENDPOINTS.midpoints, ENDPOINTS.prices, ...(depth ? [ENDPOINTS.books] : [])];
 
 // ── HTTP transport (injected; D3: core/ owns no network I/O) ──
 // core/ parses and assembles; the bytes come from a { getJson(url), postJson(url, body) } transport installed by the
@@ -395,9 +441,10 @@ export async function fetchLiveSnapshot(config) {
   const bound_only = raw_inputs.filter((r) => isBoundSource(r.midpoint_source))
     .map((r) => ({ threshold: r.threshold, label: labelByToken.get(r.token_id), bound: boundSide(r.midpoint_source), value: Number(r.midpoint) }));
 
+  const depth = await fetchLeaderDepth(meta);
   return {
     fetched_at: fetchedAt,
-    endpoints: [gammaUrl(config.event_slug), ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs,
     raw_sha256: hashRawInputs(raw_inputs),
     markets,
@@ -406,7 +453,7 @@ export async function fetchLiveSnapshot(config) {
     ...(bound_only.length ? { bound_only } : {}),
     // Windowed volume (Increment 1) — null on a frozen/price-only replay (legs lack the fields)
     // → derived.liquidity omitted → pinned parity byte-identical. by_threshold keyed by rung.
-    liquidity: aggregateLiquidity(meta, (l) => l.threshold),
+    liquidity: withDepth(aggregateLiquidity(meta, (l) => l.threshold), depth),
   };
 }
 
@@ -613,15 +660,16 @@ export async function fetchBinarySnapshot(config) {
   if (!yes) throw new Error(`No usable YES price for binary market ${config ? config.event_slug : meta.question}`);
   const no = raw_inputs.find((r) => r.threshold === 0);
 
+  const depth = await fetchLeaderDepth([{ token_id: meta.yes_token, volume: meta.volume, closed: meta.closed, accepting_orders: meta.accepting_orders }]);
   return {
     fetched_at: fetchedAt,
-    endpoints: [gammaUrl(config.event_slug), ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs,
     raw_sha256: hashRawInputs(raw_inputs),
     probability: parseFloat(yes.midpoint),
     probability_no: no ? parseFloat(no.midpoint) : null,
     total_volume: meta.volume ?? 0,
-    liquidity: aggregateLiquidity([{ volume: meta.volume, volume_24hr: meta.volume_24hr, volume_1wk: meta.volume_1wk, book_depth: meta.book_depth }]),
+    liquidity: withDepth(aggregateLiquidity([{ volume: meta.volume, volume_24hr: meta.volume_24hr, volume_1wk: meta.volume_1wk, book_depth: meta.book_depth }]), depth),
     title: meta.title,
     end_date: meta.end_date,
     yes_best_bid: yes.best_bid,
@@ -787,9 +835,10 @@ export async function fetchBucketPmfSnapshot(config) {
     umaResolutionStatus: l.uma_resolution_status, outcomes: l.outcomes, outcomePrices: l.outcome_prices,
   }));
 
+  const depth = await fetchLeaderDepth(meta.legs);
   return {
     fetched_at: fetchedAt,
-    endpoints: [gammaUrl(config.event_slug), ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs, raw_sha256: hashRawInputs(raw_inputs), markets, status,
     midpoint_fallback: { lastTradeCount: lastTradeThresholds.length, lastTradeThresholds, skippedCount: skippedThresholds.length, skippedThresholds },
     unit, pmf_mean: pmfMean, total_volume: priced.reduce((s, p) => s + (p.l.volume ?? 0), 0),
@@ -801,7 +850,7 @@ export async function fetchBucketPmfSnapshot(config) {
       label: p.l.label, lo: Number.isFinite(p.l.lo) ? p.l.lo / divisor : null, hi: Number.isFinite(p.l.hi) ? p.l.hi / divisor : null,
       raw_probability: p.prob, midpoint_source: p.source,
     })),
-    liquidity: aggregateLiquidity(meta.legs, (l) => loKey(l.lo)), // by_threshold keyed by derived rung
+    liquidity: withDepth(aggregateLiquidity(meta.legs, (l) => loKey(l.lo)), depth), // by_threshold keyed by derived rung
     title: meta.title, end_date: meta.end_date, excluded_count: meta.excludedCount,
   };
 }
@@ -926,13 +975,14 @@ export async function fetchTouchSnapshot(config) {
   high.sort((a, b) => a.level - b.level);
   low.sort((a, b) => a.level - b.level);
 
+  const depth = await fetchLeaderDepth(meta.legs);
   return {
     fetched_at: fetchedAt,
-    endpoints: [gammaUrl(config.event_slug), ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs, raw_sha256: hashRawInputs(raw_inputs),
     high_series: high, low_series: low, implied_range: impliedRange(high, low),
     unit, total_volume: meta.legs.reduce((s, l) => s + (l.volume ?? 0), 0),
-    liquidity: aggregateLiquidity(meta.legs),
+    liquidity: withDepth(aggregateLiquidity(meta.legs), depth),
     status: meta.legs.map((l, i) => ({
       threshold: i, closed: l.closed, active: l.active, accepting_orders: l.accepting_orders,
       umaResolutionStatus: l.uma_resolution_status, outcomes: l.outcomes, outcomePrices: l.outcome_prices,
@@ -1038,14 +1088,15 @@ async function priceCategoricalMeta(meta, slug, fetchedAt, minOutcomes = 2) {
   });
   if (outcomes.length < minOutcomes) throw new Error(`No usable prices for categorical event ${config.event_slug}`);
 
+  const depth = await fetchLeaderDepth(meta.legs);
   return {
     fetched_at: fetchedAt,
-    endpoints: [gammaUrl(config.event_slug), ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs,
     raw_sha256: hashRawInputs(raw_inputs),
     outcomes,
     total_volume: meta.legs.reduce((s, l) => s + (l.volume ?? 0), 0),
-    liquidity: aggregateLiquidity(meta.legs),
+    liquidity: withDepth(aggregateLiquidity(meta.legs), depth),
     title: meta.title,
     end_date: meta.end_date,
     status: meta.legs.map((l, i) => ({

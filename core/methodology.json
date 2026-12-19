@@ -1,5 +1,5 @@
 {
-  "version": "1.19.0",
+  "version": "1.20.0",
   "asset": "spacex-ipo-market-cap",
   "summary": "Derived valuation metrics from Polymarket 'closing market cap above $X' YES prices. Each 'above $X' market is a separate order book, so raw midpoints are arbitrage-adjusted (volume-weighted isotonic regression) into a monotone CDF before any metric is computed. Raw values are preserved alongside the adjusted ones. Two output tiers are kept strictly separate: TIER 1 (derived.market) are pure market transforms with no assumptions; TIER 2 (derived.scenarios) require external inputs and each carries a sourced, dated, ranged assumption (see assumptions.json). A scenario with no usable assumption renders 'input_required', never a fabricated number.",
   "metrics": {
@@ -62,7 +62,7 @@
       "sensitivity_note": "No modelling assumptions beyond the isotonic adjustment."
     },
     "confidence": {
-      "method": "Worst-of several signals, each producing a human-readable reason: active-threshold count, monotonicity adjustments (count + max magnitude), mean bid/ask spread, thin-liquidity breadth (share of markets below a volume floor), and anomalies (inputs identical to prior snapshot, markets closed/not accepting orders, total volume far below the trailing 7-day median). Tier is capped at 'medium' for price-only history.",
+      "method": "Worst-of several signals, each producing a human-readable reason: active-threshold count, monotonicity adjustments (count + max magnitude), mean bid/ask spread, thin-liquidity breadth (share of markets below a volume floor), executable book depth near mid (1.20.0), and anomalies (inputs identical to prior snapshot, markets closed/not accepting orders, total volume far below the trailing 7-day median). Tier is capped at 'medium' for price-only history.",
       "robust": true,
       "assumptions": [
         "high: >=12 thresholds AND 0 adjustments AND mean spread < 0.04 AND deep books AND no anomalies.",
@@ -83,9 +83,17 @@
         "reference": "core/confidence.js windowedVolumeSignal (VOL24_HIGH_FLOOR)"
       },
       "book_depth_selection": {
-        "rule": "derived.liquidity.book_depth is the DOMINANT-outcome leg's resting-order depth — the leg the headline number rests on, proxied by the most-traded leg (highest all-time volume) — with a max-across-legs fallback only when the leader leg has no book data.",
+        "rule": "derived.liquidity.book_depth (gamma's aggregate resting-order $) is the DOMINANT-outcome leg's figure, proxied by the most-traded leg, with a max-across-legs fallback only when the leader leg has no figure. Since 1.20.0 it is DISPLAY ONLY: no tier reads it (see executable_depth).",
         "rationale": "The initial Increment-C selection (MAX per-leg, as described in the 1.7.0 changelog entry below) over-credited a market whose deepest book sat on an obscure low-volume longshot rather than the headline: the wrong direction for a trust signal. Corrected by red-team finding F1 (2026-06-30); this entry supersedes the 1.7.0 changelog's 'max per-leg' wording.",
-        "reference": "core/fetch.js aggregateLiquidity (leader-leg selection)"
+        "reference": "core/fetch.js aggregateLiquidity + leaderLeg"
+      },
+      "executable_depth": {
+        "rule": "The LIQUIDITY tier's depth signal reads the CLOB /books entry of the DOMINANT open leg (the most-traded leg that is not closed and accepts orders; core/fetch.js leaderLeg), one POST per compute. Mid = (best bid + best ask) / 2 of that book. For each side, depth = sum of price x size ($ notional) of the levels within +/-1c and +/-5c of mid (edges inclusive). Executable depth at a band = the THINNER of the two halves. Stored as derived.liquidity.depth { token_id, as_of, mid, spread, bid_1c, ask_1c, bid_5c, ask_5c }, outside raw_inputs (never hashed).",
+        "tiers": "HIGH: >= $1,000 within +/-1c AND >= $10,000 within +/-5c. MEDIUM: >= $1,000 within +/-5c. LOW: below. Worst-of with windowed volume in LIQUIDITY; never touches RELIABILITY.",
+        "missing": "A book with no bids or no asks has no midpoint, so it has no depth reading; a failed /books call likewise. Then derived.liquidity.depth is omitted and no depth tier is added. Neither the other half, the other band nor gamma's aggregate liquidity is substituted (D14: a missing half is never backfilled).",
+        "rationale": "Gamma's aggregate liquidity is one $ figure for a whole book, much of it far from the price; it said nothing about what a trader can do NEAR the price they act on (DQ P1-8). Thresholds are ticket sizes (does a $1k / $10k order fit near the price both ways), fixed in $, not population quantiles.",
+        "survey": "scripts/dry/depth-survey.mjs, 2026-12-18: 52 two-sided dominant-leg books (2 dev-watched + 50 of the top 200 live gamma events by 24h volume). Executable depth +/-1c p33 $43 / p50 $120 / p67 $462 / p90 $4,128; +/-5c p33 $196 / p50 $890 / p67 $3,220 / p90 $38,754. Tiers 10 HIGH / 15 MEDIUM / 27 LOW (gamma-liquidity tiers on the same set: 22 / 28 / 2). Full table in notes/2026-12-quant-v2-design-active.md.",
+        "reference": "core/depth.js depthBands / executableDepth / depthSignal; core/fetch.js fetchLeaderDepth"
       }
     },
     "raw_sha256": {
@@ -180,6 +188,11 @@
     }
   },
   "changelog": [
+    {
+      "version": "1.20.0",
+      "date": "2026-12-18",
+      "change": "EXECUTABLE DEPTH -> LIQUIDITY (PR 4.6, DQ P1-8). The LIQUIDITY tier's book-depth signal now reads the dominant open leg's CLOB /books entry and measures $ within +/-1c and +/-5c of that book's mid (executable depth = the thinner half); tiers HIGH >= $1k at +/-1c and >= $10k at +/-5c, MEDIUM >= $1k at +/-5c, LOW below (ticket sizes; survey in metrics.confidence.executable_depth). gamma's aggregate liquidity (derived.liquidity.book_depth) is display-only and no longer tiers. A one-sided book or a failed /books call omits derived.liquidity.depth and adds no tier; nothing is substituted (D14). One extra CLOB POST per compute (one token); snapshot.endpoints lists /books when a reading came from it. Market pages print each acted-on price's age ('as of N min ago', from the record's fetched_at). raw_inputs and the hash recipe unchanged; the frozen SpaceX replay carries no liquidity object, so parity stays 4/4. Schema 2.4.0 -> 2.5.0 (derived.liquidity described, depth optional)."
+    },
     {
       "version": "1.19.0",
       "date": "2026-12-18",
