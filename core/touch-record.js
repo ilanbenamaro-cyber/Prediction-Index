@@ -9,7 +9,7 @@
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
-import { nearSettlement, windowedVolumeSignal, bookDepthSignal, spreadToleranceMultiplier, expiryNote, worstTier } from './confidence.js';
+import { nearSettlement, windowedVolumeSignal, depthSignal, spreadToleranceMultiplier, expiryNote, worstTier } from './confidence.js';
 
 /** Whole days from `fromIso` to a `YYYY-MM-DD` resolution date, or null if unknown. */
 function daysUntil(resolves, fromIso) {
@@ -87,7 +87,7 @@ export function scoreTouchConfidence({ rawInputs, totalVolume, midpointFallback 
     else { liqTiers.push('low'); liqReasons.push(`thin volume (${v})`); }
   }
   // Book depth (Increment C) — can you transact at SIZE, worst-of with volume. Null → no-op.
-  const depth = bookDepthSignal(windowedVolume);
+  const depth = depthSignal(windowedVolume);
   if (depth) {
     liqTiers.push(depth.tier);
     if (depth.reason) liqReasons.push(depth.reason);

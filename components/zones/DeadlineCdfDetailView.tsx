@@ -18,6 +18,7 @@ import { VolumeCard } from './VolumeCard';
 import { ShapeNotice } from './ShapeNotice';
 import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
+import { PriceAge } from './PriceAge';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, DeadlineCdfDerived, DeadlineLeg, LegMovement, LegMovementHorizon } from './market-record';
@@ -107,13 +108,13 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
             <>
               <span className="label">Median</span>
               <span className="detail-hero tl-hero" data-field="median">{median ?? '—'}</span>
-              <span className="detail-band faint" data-field="median-band">{band ? `range: ${band}` : 'no range: a date has no two-sided book'}</span>
+              <span className="detail-band faint" data-field="median-band">{band ? `range: ${band}` : 'no range: a date has no two-sided book'} <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></span>
             </>
           ) : (
             <>
               <span className="label">Timing</span>
               <span className="detail-hero tl-hero" data-field="no-curve">No timing curve</span>
-              <span className="detail-band faint">not enough priced dates for a timing curve</span>
+              <span className="detail-band faint">not enough priced dates for a timing curve <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></span>
             </>
           )}
         </div>
@@ -174,7 +175,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
 
       {/* THE CURVE — one bar per date */}
       <section className="detail-section">
-        <h2 className="detail-h2">Chance it happens by each date <span className="faint">· {hasCurve ? 'adjusted' : 'raw market prices'}</span></h2>
+        <h2 className="detail-h2">Chance it happens by each date <span className="faint">· {hasCurve ? 'adjusted' : 'raw market prices'}</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
         {!hasCurve && !happened && <p className="tl-note faint" data-field="no-curve-note">Not enough priced dates for a timing curve; prices shown raw.</p>}
         <div className="tl-bars" data-field="timing-bars">
           {legs.map((l) => {
@@ -205,7 +206,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
 
       {hasCurve && (
         <section className="detail-section">
-          <h2 className="detail-h2">Chance per window <span className="faint">· sums to 100%</span></h2>
+          <h2 className="detail-h2">Chance per window <span className="faint">· sums to 100%</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
           <ul className="tl-windows" data-field="timing-windows">
             {windows.map((w, i) => (
               <li key={i} className={`tl-win${i === medianIdx ? ' is-median' : ''}`}>

@@ -384,6 +384,7 @@ a:hover { text-decoration: underline; }
 .verify-state.ok { color: var(--c-high); }
 .verify-state.bad { color: var(--c-low); }
 .detail-fresh { font-size: var(--fs-tiny); }
+.price-age { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--fs-tiny); font-weight: 400; white-space: nowrap; }
 .detail-stale-pill { color: var(--c-low); font-weight: 700; letter-spacing: var(--track-label); }
 
 /* narrative: an annotated paragraph, not a callout card — square amber rule, prose font */

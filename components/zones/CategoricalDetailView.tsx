@@ -18,6 +18,7 @@ import { CategoricalOutcomeBars } from './CategoricalOutcomeBars';
 import { ShapeNotice } from './ShapeNotice';
 import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
+import { PriceAge } from './PriceAge';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, CategoricalOutcome } from './market-record';
@@ -132,7 +133,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
                   ? <>{excl.headline.label} <span className="faint">{fmtPct(excl.headline.raw_probability)} raw</span></>
                   : dateLadder ? 'Separate dated markets' : 'No single-winner distribution'}
               </span>
-              <span className="detail-band faint">{nested ? 'cumulative deadline board — each row is P(by that date)' : dateLadder ? 'each date is its own market, at its raw price' : 'independent outcomes at raw market prices'}</span>
+              <span className="detail-band faint">{nested ? 'cumulative deadline board — each row is P(by that date)' : dateLadder ? 'each date is its own market, at its raw price' : 'independent outcomes at raw market prices'} <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></span>
             </>
           ) : (
             <>
@@ -142,7 +143,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
                   ? 'No consensus — field is wide open'
                   : <>{dominant?.label ?? '—'} <span className="faint">{fmtPct(dominantProb)}</span></>}
               </span>
-              <span className="detail-band faint">{wideOpen ? 'no outcome above 10% — wide-open field' : (d.implied_winner === 'no consensus' ? 'no single outcome above 50% — no consensus' : 'market consensus leader')}</span>
+              <span className="detail-band faint">{wideOpen ? 'no outcome above 10% — wide-open field' : (d.implied_winner === 'no consensus' ? 'no single outcome above 50% — no consensus' : 'market consensus leader')} <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></span>
             </>
           )}
         </div>
@@ -240,14 +241,14 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
           ? <>Dates <span className="faint">· raw market prices, in date order — separate markets, do not sum to 100%</span></>
           : guarded
           ? <>Outcomes <span className="faint">· raw market prices — not mutually exclusive, do not sum to 100%</span></>
-          : <>Outcome distribution <span className="faint">· de-vigged, sums to 100%</span></>}</h2>
+          : <>Outcome distribution <span className="faint">· de-vigged, sums to 100%</span></>} <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
         <CategoricalOutcomeBars outcomes={guarded ? outcomes.map((o) => ({ ...o, probability: o.raw_probability ?? 0 })) : outcomes} />
       </section>
 
       {/* VOLUME TABLE — where the conviction sits */}
       {outcomes.length > 0 && (
         <section className="detail-section">
-          <h2 className="detail-h2">Outcomes <span className="faint">· current snapshot</span></h2>
+          <h2 className="detail-h2">Outcomes <span className="faint">· current snapshot</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
           <div className="detail-table-wrap">
             <table className="detail-table num" data-field="categorical-table">
               {guarded ? (

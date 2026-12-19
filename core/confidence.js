@@ -6,6 +6,8 @@
 // caps trust), each mapped to a human-readable reason the dashboard surfaces
 // inline. Backfilled days have no order book → "price-only", capped at medium.
 
+import { depthSignal } from './depth.js';
+
 const MIN_THRESHOLDS_HIGH = 12;
 const MIN_THRESHOLDS_MEDIUM = 8;
 const SPREAD_HIGH = 0.04;
@@ -64,30 +66,11 @@ const VOL1WK_MEDIUM = 25_000;
 // on a now-dormant market (24h ≈ dead) can't read HIGH on week-old activity. Absent v24 counts as 0.
 const VOL24_HIGH_FLOOR = 2_000;
 
-// Increment C — order-book DEPTH tiers (max per-leg gamma `liquidity`, $ of resting orders). Depth
-// answers "can you transact at SIZE right now", complementing windowed volume ("was there recent
-// flow"); they go worst-of in the LIQUIDITY dimension. Operator-calibrated against ~150 live markets
-// (depth p50 ≈ $62K, p75 ≈ $352K): HIGH ≥ $100K (move real size), MED ≥ $10K (usable), LOW below
-// (thin book, easy to push). Red-teamed 2026-06-30 (see decisions.md "Red-team of the confidence
-// tuning constants") — boundary/manipulation/interaction cases + a 280-market live re-survey moved
-// no threshold.
-const DEPTH_HIGH = 100_000;
-const DEPTH_MEDIUM = 10_000;
-
-/**
- * Book-depth liquidity signal from a derived.liquidity object's `book_depth` (max per-leg resting
- * order $). Returns { tier, reason } (reason null for HIGH) or NULL when no depth is present, so the
- * caller leaves the tier unchanged — the null path keeps the pinned market's frozen replay byte-identical (a
- * resolved market carries no gamma liquidity field → book_depth omitted → null signal).
- */
-export function bookDepthSignal(liquidity) {
-  if (!liquidity || liquidity.book_depth == null) return null;
-  const d = liquidity.book_depth;
-  const usd = `$${Math.round(d).toLocaleString('en-US')}`;
-  if (d >= DEPTH_HIGH) return { tier: 'high', reason: null };
-  if (d >= DEPTH_MEDIUM) return { tier: 'medium', reason: `moderate order book (${usd} depth)` };
-  return { tier: 'low', reason: `thin order book (${usd} depth)` };
-}
+// Book depth (methodology 1.20.0, DQ P1-8): the LIQUIDITY tier's "can you transact at size right now" signal is
+// core/depth.js depthSignal — executable $ within ±1¢ / ±5¢ of mid on the dominant leg's CLOB book
+// (derived.liquidity.depth). gamma's aggregate `liquidity` (derived.liquidity.book_depth) is display-only now and
+// is never read for a tier. Re-exported here so every scorer imports its liquidity signals from one place.
+export { depthSignal };
 
 /**
  * Windowed-volume liquidity signal from a derived.liquidity object {volume_24hr, volume_1wk}.
@@ -344,9 +327,9 @@ export function scoreConfidence({
     liqTiers.push(winVol.tier);
     if (winVol.reason) liqReasons.push(winVol.reason);
   }
-  // L4) Book depth (Increment C) — can you transact at SIZE right now, worst-of with windowed volume.
-  //    Absent (frozen replay / resolved) → no-op → pinned record byte-identical.
-  const depth = bookDepthSignal(windowedVolume);
+  // L4) Executable depth (1.20.0) — can you transact at SIZE near the price right now, worst-of with windowed
+  //    volume. Absent (frozen replay / resolved / one-sided book / failed /books) → no-op, nothing substituted (D14).
+  const depth = depthSignal(windowedVolume);
   if (depth) {
     liqTiers.push(depth.tier);
     if (depth.reason) liqReasons.push(depth.reason);

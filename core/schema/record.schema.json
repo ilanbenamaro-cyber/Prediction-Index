@@ -522,6 +522,26 @@
                 }
               }
             },
+            "liquidity": {
+              "type": "object",
+              "description": "Supplementary liquidity facts outside raw_inputs (never hashed); omitted when nothing was observed. depth (methodology 1.20.0, schema 2.5.0) is omitted when the dominant leg's book gave no two-sided reading.",
+              "properties": {
+                "depth": {
+                  "type": "object",
+                  "required": ["token_id", "as_of", "mid", "spread", "bid_1c", "ask_1c", "bid_5c", "ask_5c"],
+                  "properties": {
+                    "token_id": { "type": "string" },
+                    "as_of": { "type": "string" },
+                    "mid": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+                    "spread": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+                    "bid_1c": { "type": "number", "minimum": 0 },
+                    "ask_1c": { "type": "number", "minimum": 0 },
+                    "bid_5c": { "type": "number", "minimum": 0 },
+                    "ask_5c": { "type": "number", "minimum": 0 }
+                  }
+                }
+              }
+            },
             "bound_only": {
               "type": "array",
               "minItems": 1,
