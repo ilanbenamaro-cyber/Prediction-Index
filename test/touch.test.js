@@ -3,7 +3,7 @@
 // implied median. The honest signal is the IMPLIED RANGE: the band between the HIGH series'
 // 50% crossover (upper: 50% chance of breaking above) and the LOW series' 50% crossover
 // (lower: 50% chance of breaking below). parseTouchLeg locked against real gamma questions;
-// impliedRange against controlled series with hand-computed crossovers. See MARKET-TYPES-PLAN.md.
+// impliedRange against controlled series with hand-computed crossovers. See notes/archive/MARKET-TYPES-PLAN.md.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -812,7 +812,7 @@ export async function fetchBucketPmfSnapshot(config) {
 // (P touch ≥ X) and LOW legs (P touch ≤ X) as SEPARATE series and derive the implied range
 // from their 50% crossovers (core/touch.js). raw_inputs use a SIGNED synthetic threshold
 // (+level for HIGH, −level for LOW, mantissa units) so canonicalizeRawInputs stays UNCHANGED
-// and deterministic (mirrors binary's 1=YES/0=NO trick). See MARKET-TYPES-PLAN.md.
+// and deterministic (mirrors binary's 1=YES/0=NO trick). See notes/archive/MARKET-TYPES-PLAN.md.
 
 /** Dedup same-(side, level) touch legs to the CURRENT board. A touch leg settles Yes EARLY the
  *  moment it touches (closedTime = the touch date), and Polymarket re-lists a FRESH strike at the

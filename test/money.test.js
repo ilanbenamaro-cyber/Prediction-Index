@@ -1,7 +1,7 @@
 // Locks the unit-aware money parser + display-unit derivation (Bug 1 root cause: the
 // old parser `\$(\d+\.?\d*)` dropped thousands-commas and unit suffixes, and the display
 // fallback only knew T/B/M → defaulted everything to "T"). parseMoney → absolute dollars;
-// deriveUnit picks the display scale from the absolute ladder. See MARKET-TYPES-PLAN.md.
+// deriveUnit picks the display scale from the absolute ladder. See notes/archive/MARKET-TYPES-PLAN.md.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

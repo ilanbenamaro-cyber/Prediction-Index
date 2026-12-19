@@ -7,7 +7,7 @@
 // one display scale (T/B/M/K/$) from the absolute ladder so a market reads in its own
 // denomination. Pure + dependency-free: imported by core/fetch.js (compute time, to set a
 // market's stored unit) and the display layer. NEVER applied to the pinned market (its pinned config
-// keeps the mantissa-only pattern → frozen hash byte-identical). See MARKET-TYPES-PLAN.md.
+// keeps the mantissa-only pattern → frozen hash byte-identical). See notes/archive/MARKET-TYPES-PLAN.md.
 
 const SUFFIX_FACTOR = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
 
