@@ -612,7 +612,9 @@
                         "volume": { "type": ["number", "null"] },
                         "midpoint_source": { "type": ["string", "null"] },
                         "settled": { "type": "string", "enum": ["yes", "no"] },
-                        "bound_only": { "type": "string", "enum": ["upper", "lower"] }
+                        "bound_only": { "type": "string", "enum": ["upper", "lower"] },
+                        "bid": { "type": "number", "minimum": 0, "maximum": 1 },
+                        "ask": { "type": "number", "minimum": 0, "maximum": 1 }
                       }
                     }
                   },
@@ -625,7 +627,15 @@
                       "properties": {
                         "from": { "type": ["string", "null"] },
                         "to": { "type": ["string", "null"] },
-                        "probability": { "type": "number" }
+                        "probability": { "type": "number" },
+                        "bounds": {
+                          "type": "object",
+                          "required": ["low", "high"],
+                          "properties": {
+                            "low": { "type": "number", "minimum": 0, "maximum": 1 },
+                            "high": { "type": "number", "minimum": 0, "maximum": 1 }
+                          }
+                        }
                       }
                     }
                   },

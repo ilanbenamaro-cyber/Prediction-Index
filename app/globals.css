@@ -681,6 +681,7 @@ a:hover { text-decoration: underline; }
 .tl-win-label { font-size: var(--fs-tiny); color: var(--text-muted); overflow-wrap: anywhere; }
 .tl-win-p { font-weight: 700; }
 .tl-win-tag { font-size: var(--fs-micro); text-transform: uppercase; letter-spacing: var(--track-label); }
+.tl-win-bounds, .tl-win-hazard { font-size: var(--fs-micro); }
 .tl-nc { margin: var(--sp-2) 0 0; padding-left: var(--sp-4); font-size: var(--fs-tiny); line-height: var(--lh-prose); }
 @media (max-width: 640px) {
   .tl-row { grid-template-columns: minmax(0, 1fr) 3.5rem; }

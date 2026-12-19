@@ -137,12 +137,14 @@ test('Ink end to end: survival record, ~99% below the lowest rung → no mean, r
   assert.deepEqual(record.snapshot.raw_inputs.map((r) => r.threshold), [0.1, 0.25, 0.5, 1, 2, 3]);
 });
 
-test('H200 (ordinary ladder) is unchanged by the money parser: same thresholds, median, mean', async () => {
+test('H200 (ordinary ladder) under the money parser: same thresholds and median; mean under 1.21.0 spread weights', async () => {
   const { record } = await withNet(H200, () => computeMarketRecord({ id: H200, prior: null }));
   const d = record.snapshot.derived;
   assert.deepEqual(d.markets.map((m) => m.threshold), [5, 5.25, 5.5, 5.75, 6, 6.25, 6.5, 6.75, 7, 7.25, 7.5, 7.75, 8]);
   assert.ok(Math.abs(d.implied_median - 5.510677466863034) < 1e-12);
-  assert.ok(Math.abs(d.implied_mean - 5.54614607792933) < 1e-12);
+  // 1.21.0 (PR 4.7): a generic ladder pools by 1 / max(spread, 1 tick); the H200 fixture's one inversion now pools
+  // toward the tighter quote, moving the mean 5.54614607792933 -> 5.546645833333333 (median unchanged).
+  assert.ok(Math.abs(d.implied_mean - 5.546645833333333) < 1e-12);
 });
 
 test('BTC $150k: not survival — a raw categorical (no median, no mean, never de-vigged)', async () => {

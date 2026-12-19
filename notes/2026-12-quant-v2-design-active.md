@@ -167,12 +167,41 @@ Alternatives measured on the same set: ±1¢ $500 / ±5¢ $5k / ±5¢ $200 → 1
 Known gap, accepted: the dominant leg is the most-traded one, which on an old multi-outcome board can be a dead
 longshot (2028 boards above); then the board gets no depth tier at all rather than another leg's.
 
-## 4.7 Curve quality (`feat/curve-quality`)
+## 4.7 Curve quality (`feat/curve-quality`, methodology 1.21.0, schema 2.6.0)
 
-PAVA weights become 1 / max(spread, one tick) for survival and timing curves (the SpaceX record's pinned config keeps
-its volume weights; parity stays 4/4). Timing windows carry bounds `[bidᵢ − askᵢ₋₁, askᵢ − bidᵢ₋₁]` clamped to [0, 1].
+PAVA weights become 1 / max(spread, one tick) for survival and timing curves (the pinned record's config keeps its
+volume weights; parity stays 4/4). Timing windows carry bounds `[bidᵢ − askᵢ₋₁, askᵢ − bidᵢ₋₁]` clamped to [0, 1].
 Per-window hazard = window probability ÷ (1 − cumulative before), computed display-side with its bounds. No
-interpolation (D37). Methodology bump; new schema fields are omit-when-absent.
+interpolation (D37). New schema fields are omit-when-absent.
+
+### Rules
+
+- **Weights.** w = 1 / max(ask − bid, MIN_TICK), MIN_TICK = 0.001 (Polymarket's finest tick; a non-locked two-sided
+  book's spread is never below its own tick, so the floor binds only on a locked book). A leg with no two-sided quote
+  (last trade, settled, one-sided) weighs 1, the widest spread. Applies to GENERIC survival ladders (threshold parser
+  `money`: the curve and the bid/ask median band) and to deadline timing curves (the fit and the bid/ask band).
+  Pinned configs keep volume weights (D2). A price-only day (no rung with a two-sided quote, e.g. backfill history)
+  keeps volume weights, since there is no spread to read.
+- **Window bounds** from the raw quotes: window i = [bidᵢ − askᵢ₋₁, askᵢ − bidᵢ₋₁] clamped to [0, 1]; the cumulative
+  before the first live window is 0 (the start, or a date that settled No); the open last window ("after the last
+  date or never") is [1 − ask_last, 1 − bid_last]. Omitted when a needed bid or ask is missing (never filled in).
+  Deadline legs store their raw bid/ask (omit-when-absent) so the page can bound the hazard.
+- **Hazard (display only, `lib/deadline-cdf-format.mjs windowHazards`).** h = p ÷ (1 − cumulative before), with
+  low = bounds.low ÷ (1 − bid before) and high = bounds.high ÷ (1 − ask before), clamped to [0, 1]. Shown as "if not
+  before: 12.0% (10.0%–14.0%)" next to each window's "quotes allow" range. None for the open last window (not a
+  span of time). Only the windows the record gives; nothing between dates (D37).
+
+### Evidence (2026-12-19)
+
+- `scripts/dry/time-cdf-dry.mjs` run concurrently on the 4.6 tip and on 4.7: proven boards 240 → 240, curve legs
+  680 → 680, not-comparable legs 34 → 34, identical shape-change lists, 0 violations both. (240, not 242: the live
+  board set moved since 2026-12-17; both runs see the same 240.) The proof never reads prices, so the weights cannot
+  change it. In the 8 sampled boards common to both runs, 3 had window probabilities move (max 5.07 pp, Ronaldo
+  1000th goal; the others ≤ 0.07 pp), medians unchanged; 43 of 43 windows carry bounds.
+- Five live boards (4.6 tip → 4.7): H100 rental (survival) unchanged (no inversion); OpenAI IPO cap (survival) median
+  unchanged, bid/ask band [1.0653, 1.4100] → [1.0689, 1.4106], 3 of 7 rungs re-pooled; qfex token (deadline) windows
+  17.3 / 9.0 → 19.8 / 6.5 % for the two inverted dates, median and band unchanged; Iran leadership and Newsom
+  (deadline) no inversion, numbers unchanged, bounds added (e.g. Newsom 56.0 % [32.0–80.0]).
 
 ## Changed constants + survey
 
@@ -189,4 +218,6 @@ interpolation (D37). Methodology bump; new schema fields are omit-when-absent.
 | 4.6 | liquidity depth input | gamma aggregate `liquidity` (dominant leg) | `/books` executable depth ±1¢/±5¢ of mid, thinner half (dominant open leg) | survey above: gamma p50 $85,821 vs ±1¢ p50 $120 / ±5¢ p50 $890 on the same 52 legs |
 | 4.6 | liquidity depth tiers | HIGH ≥ $100k, MED ≥ $10k (gamma $) | HIGH ±1¢ ≥ $1k AND ±5¢ ≥ $10k; MED ±5¢ ≥ $1k; LOW below | `depth-survey` 2026-12-18, n = 52 (2 dev-watched + 50 gamma top-200): 10 / 15 / 27 (old 22 / 28 / 2) |
 | 4.6 | methodology / schema | 1.19.0 / 2.4.0 | 1.20.0 / 2.5.0 (`derived.liquidity.depth`, optional) | — |
-| 4.7 | PAVA weights | volume | 1/max(spread, tick) | |
+| 4.7 | PAVA weights (generic survival, timing) | lifetime $ volume | 1 / max(spread, 0.001); no two-sided quote → 1; price-only day → volume; pinned → volume | time-cdf-dry 2026-12-19: 240 → 240 boards, 680 → 680 curve legs |
+| 4.7 | timing window bounds / hazard | none | bounds [bidᵢ − askᵢ₋₁, askᵢ − bidᵢ₋₁] in the record; hazard display-side | 43 / 43 sampled windows bounded |
+| 4.7 | methodology / schema | 1.20.0 / 2.5.0 | 1.21.0 / 2.6.0 (`windows[].bounds`, deadline legs `bid`/`ask`, optional) | — |
