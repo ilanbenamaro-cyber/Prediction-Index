@@ -73,7 +73,7 @@ we print, never the reverse.
   4.7¢ ask be rated by the 3–5¢ band only, and only if that band's samples are centred near it.
 - **Versioning.** Calibration gets its own `methodologyVersion: "2.0.0"` in `config.json`, hashed into the bins version
   with the bands, the tail limits, the gap fraction and the interval and review rules. `core/methodology.json` is not
-  bumped (D32: it stamps every market record). The signal schema relaxes `band` to 0–19 (minor bump, D22).
+  bumped (D32: it stamps every market record). The signal schema relaxes `band` to 0–19 (minor bump to 1.3.0, D22; it carries PR 4.2's fee fields too). The fee rule of PR 4.2 (top-up, worst of two models) applies on top of the v2 rating in the same three places.
 - **Rating follows the bins, not the code.** Signals, the universe prefilter, the market panel and the gate use the
   bands and gap rule stored with the bins version they rate against. A v1 bins row keeps being read with v1 bands and
   the 1¢ guard until the first v2 build replaces it.

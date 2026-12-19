@@ -13,7 +13,11 @@ import { checkEdge, isWorstOfTwo } from '../lib/verify-edges-checks.mjs';
 import { checkSignal } from '../lib/verify-calibration-checks.mjs';
 import { detectCalibration, walkSide } from '../core/calibration/signal.js';
 import { validateSignal } from '../core/calibration/validate.js';
+import { ratingConfigOf } from '../core/calibration/category.js';
 import { feeModelLine, buyLines, fmtBuyShares, mathsLine, REBATES_NOTE } from '../lib/edge-format.mjs';
+
+// these calibration fixtures are v1 bins (12 bands; band 10 = 90–95%): rate them with a v1 bins row's config
+const V1 = ratingConfigOf(null);
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} !~ ${b}`);
 const INFO5 = { feesEnabled: true, feeSchedule: { rate: 0.05, exponent: 1, takerOnly: true, rebateRate: 0.25 } };
@@ -216,22 +220,27 @@ const calCand = {
   fee: 0,
 };
 const calDetect = (levels) =>
-  detectCalibration(calCand, new Map([['y', { asks: levels.map(([p, s]) => ({ price: String(p), size: String(s) })) }]]), {
-    liveBins: { 'sports|10|H2': BIN },
-    binsVersion: 'bv',
-    now: calNow,
-    feeFnOf: () => fee5,
-    feeInfoOf: () => INFO5,
-  });
+  detectCalibration(
+    calCand,
+    new Map([['y', { asks: levels.map(([p, s]) => ({ price: String(p), size: String(s) })) }]]),
+    {
+      liveBins: { 'sports|10|H2': BIN },
+      binsVersion: 'bv',
+      now: calNow,
+      feeFnOf: () => fee5,
+      feeInfoOf: () => INFO5,
+    },
+    V1,
+  );
 const binsOf = { bins: new Map([['sports|10|H2', { key: 'sports|10|H2', status: 'live', ...BIN }]]) };
 
 test('calibration: a level is rated only while the topped-up order beats the bound', () => {
   // YES at .91: USDC fee .004095, keep .9955 → bound edge lo − .914095/.9955 = lo − .918227
   const ladder = [{ price: 0.91, size: 100 }];
-  assert.ok(walkSide({ ladder, side: 'YES', band: 10, bin: { ...BIN, lo: 0.9183 }, feeFn: fee5, topUp: true }));
+  assert.ok(walkSide({ ladder, side: 'YES', band: 10, bin: { ...BIN, lo: 0.9183 }, feeFn: fee5, topUp: true, cfg: V1 }));
   const tight = { ...BIN, lo: 0.9182 }; // old rule: .9182 − .914095 > 0; top-up: −.000027
-  assert.ok(walkSide({ ladder, side: 'YES', band: 10, bin: tight, feeFn: fee5 }));
-  assert.equal(walkSide({ ladder, side: 'YES', band: 10, bin: tight, feeFn: fee5, topUp: true }), null);
+  assert.ok(walkSide({ ladder, side: 'YES', band: 10, bin: tight, feeFn: fee5, cfg: V1 }));
+  assert.equal(walkSide({ ladder, side: 'YES', band: 10, bin: tight, feeFn: fee5, topUp: true, cfg: V1 }), null);
 });
 
 test('calibration signal: buyShares, both EVs, schema-valid, replays under its rule; old signals under theirs', () => {

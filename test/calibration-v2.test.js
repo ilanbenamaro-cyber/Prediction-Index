@@ -969,3 +969,65 @@ test('/how-it-works explains tails, clustering and the monthly review from the s
   assert.match(page, /widened to count them as fewer independent observations/);
   assert.match(page, /once a month, on the 1st; every switch is logged/);
 });
+
+// ── PR 4.1 × PR 4.2: v2 bins with the top-up fee rule, and the four replay combinations ───────────────────────────
+test('v2 bins + top-up fees: a NO ask implying 4.7¢ in the 3–5¢ band, hand-computed; the gate replays all four rule combinations', async () => {
+  const { feeFnFromSchedule } = await import('../lib/ingest/fees.mjs');
+  const INFO5 = { feesEnabled: true, feeSchedule: { rate: 0.05, exponent: 1, takerOnly: true } };
+  const fee5 = feeFnFromSchedule(INFO5);
+  // NO ask p = .953 (implied YES .047, v2 band 3 = 3–5¢, mean 3.8¢ → .9¢ away: inside ½ band)
+  // USDC fee .05·.953·.047 = .00223955; share fee f_s = .05·.047 = .00235 → keep .99765
+  // bound 1 − hi = .975; level rated while .975 − (.953 + .00223955)/.99765 = +.0175103 > 0
+  // buy 1000, deliver 997.65; perShareCost 953/997.65 = .955245; perShareFee 2.23955/997.65 = .002245
+  // evShareFee = .99 − .955245 = .034755; evUsdcFee = .034755 − .002245 = .032510 = evPerShare; edgeAtBound = .975 − .955245 − .002245 = .017510
+  const [s, ...rest] = detectCalibration(
+    cand,
+    noBook([[0.953, 1000]]),
+    { liveBins: { 'crypto|3|H2': B3 }, binsVersion: 'v2', now: NOW, feeFnOf: () => fee5, feeInfoOf: () => INFO5 },
+    CONFIG,
+  );
+  assert.equal(rest.length, 0);
+  assert.equal(s.binKey, 'crypto|3|H2');
+  assert.equal(s.feeModel, 'worst_of_two_topup');
+  assert.equal(s.buyShares, 1000);
+  near(s.shares, 997.65, 1e-6);
+  near(s.perShareCost, 0.955245, 1e-6);
+  near(s.perShareFee, 0.002245, 1e-6);
+  near(s.evShareFee, 0.034755, 1e-6);
+  near(s.evUsdcFee, 0.03251, 1e-6);
+  near(s.evPerShare, 0.03251, 1e-6);
+  near(s.edgeAtBound, 0.01751, 1e-6);
+  assert.deepEqual(validateSignal(s), { ok: true });
+  // the top-up bound is stricter than the USDC-only one:
+  const tighter = { ...B3, hi: 0.0426 }; // bound .9574: USDC-only .9574 − .955240 = +.00216; top-up .9574 − .957489 = −.00009 → not rated
+  assert.ok(walkSide({ ladder: [{ price: 0.953, size: 1 }], side: 'NO', band: 3, bin: tighter, feeFn: fee5, cfg: CONFIG }));
+  assert.equal(walkSide({ ladder: [{ price: 0.953, size: 1 }], side: 'NO', band: 3, bin: tighter, feeFn: fee5, cfg: CONFIG, topUp: true }), null);
+
+  const binsV2 = { config: ownerKnobs(CONFIG), bins: new Map([['crypto|3|H2', { key: 'crypto|3|H2', status: 'live', ...B3 }]]) };
+  // (1) v2 bins × 4.2 rule
+  assert.deepEqual(checkSignal(s, { binsOfVersion: binsV2, rowId: s.id }).failures, []);
+  assert.ok(checkSignal({ ...s, buyShares: 997.65 }, { binsOfVersion: binsV2 }).failures.some((f) => /replay buyShares/.test(f)));
+  // (2) v2 bins × pre-4.2 rule (USDC only, 1000 held): EV .99 − .953 − .00223955 = .03476045, bound .01976045
+  const old = { ...s, shares: 1000, perShareCost: 0.953, perShareFee: 0.00224, evPerShare: 0.03476, netPerShare: 0.03476, edgeAtBound: 0.01976 };
+  for (const k of ['feeModel', 'evUsdcFee', 'evShareFee', 'buyShares']) delete old[k];
+  assert.deepEqual(validateSignal(old), { ok: true });
+  assert.deepEqual(checkSignal(old, { binsOfVersion: binsV2 }).failures, []);
+  // (3) v1 bins × 4.2 rule and (4) v1 bins × pre-4.2 rule: YES at .90 in v1 band 10 (90–95%), mean .91 (1¢ guard)
+  const V1BIN = { n: 500, k: 475, rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.91, direction: 'over' };
+  const sportsCand = { ...cand, marketId: 'v1m', category: 'sports' };
+  const [s1] = detectCalibration(
+    sportsCand,
+    new Map([['y', { asks: [{ price: '0.9', size: '100' }] }]]),
+    { liveBins: { 'sports|10|H2': V1BIN }, binsVersion: 'v1', now: NOW, feeFnOf: () => fee5, feeInfoOf: () => INFO5 },
+    ratingConfigOf(null),
+  );
+  assert.equal(s1.band, 10);
+  assert.equal(s1.feeModel, 'worst_of_two_topup');
+  const binsV1 = { config: ownerKnobs(CONFIG_V1), bins: new Map([['sports|10|H2', { key: 'sports|10|H2', status: 'live', ...V1BIN }]]) };
+  assert.deepEqual(checkSignal(s1, { binsOfVersion: binsV1, rowId: s1.id }).failures, []);
+  const old1 = { ...s1, shares: 100, perShareCost: 0.9, perShareFee: 0.0045, evPerShare: 0.0455, netPerShare: 0.0455, edgeAtBound: 0.0255 };
+  for (const k of ['feeModel', 'evUsdcFee', 'evShareFee', 'buyShares']) delete old1[k];
+  assert.deepEqual(checkSignal(old1, { binsOfVersion: binsV1 }).failures, []);
+  // a v1-banded signal read against v2 bins (or vice versa) never replays
+  assert.ok(checkSignal(s1, { binsOfVersion: { ...binsV1, config: ownerKnobs(CONFIG) } }).failures.length > 0);
+});
