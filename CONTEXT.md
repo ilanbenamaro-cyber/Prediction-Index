@@ -8,16 +8,17 @@ multi-market product since 2026-06-17 with accounts, watchlists, history and the
 Repo `ilanbenamaro-cyber/Prediction-Index` (PUBLIC; the old polymarket-tracker URL redirects). Its own git repo inside
 ai-workspace: run git as `git -C Projects/polymarket-tracker …`. Code map: `notes/ARCHITECTURE.md`; setup: `README.md`.
 
-## Resume here (updated 2026-12-18)
+## Resume here (updated 2026-12-19)
 
-- **Last done:** Phase 1 ("stop the bleeding") of the master enhancement plan (private `.private/2026-12-site-enhancement-plan-active.md`)
-  is built, gated and merged into the LOCAL branch `enh/integration` (20 PR branches, 1625/1625 tests, tsc + build green);
-  migrations 0023–0027 applied + verified on DEV only. Pushes, PRs, merges and prod SQL are refused by the executor's
-  permission settings, so nothing reached prod: the ordered push queue + prod SQL list are in `.private/2026-12-owner-queue-active.md`.
-- **Next step:** Phase 2 (`feat/scan-close-grace` …) branching from `enh/integration`; in parallel the owner pushes the
-  queue in order (urgent: `fix/prices-history-v2`, `perf/scan-score-projections` — prod calibration and scoring are stalled).
-- **Blockers:** owner: push/merge queue, prod migrations 0023→0027 (order in the queue), Supabase Pro before **2027-01-10**
-  (O1; prod DB 296 MB), revoke the leaked token (O2), sign in again on localhost in the browser pane (UI checks).
+- **Last done:** enhancement Phases 1–3 + PRs 4.2–4.5 built, gated and merged into the LOCAL branch `enh/integration`
+  (40 branches, 1840/1840 tests, both typechecks, lint 0 errors, build green). Migrations 0023–0032 applied + verified on
+  DEV only. Pushes, PRs, merges and prod SQL are refused by the executor's permission settings: the ordered push queue
+  and prod SQL list are in `.private/2026-12-owner-queue-active.md`.
+- **Next step:** finish Phase 4 (4.1 calibration v2 rebase onto the fee rule, 4.6 depth tiers, 4.7 curve quality),
+  then Phase 5 (design tokens + `/dev/gallery`, PR 5.0) from `enh/integration`.
+- **Blockers:** owner: push the queue in order (urgent: prices-history v2, score read — prod calibration and scoring are
+  stalled), prod migrations 0023→0032 in the listed order, Supabase Pro before **2027-01-10** (O1), revoke the leaked
+  token (O2), sign in again on localhost for signed-in UI checks.
 
 ## Stack & deploy
 
