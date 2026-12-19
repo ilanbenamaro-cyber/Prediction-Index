@@ -3,7 +3,7 @@
 // hand-computable. A bucket market is a disjoint-interval PMF; the survival curve P(>X)
 // is DERIVED from it (so the existing median/IQR/density math applies), and the mean is
 // computed directly from the PMF (no astronomical-outlier blowup — Bug 2). See
-// MARKET-TYPES-PLAN.md.
+// notes/archive/MARKET-TYPES-PLAN.md.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

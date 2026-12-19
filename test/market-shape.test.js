@@ -1,7 +1,7 @@
 // Locks the multi-leg market-shape classifier against REAL gamma question strings
 // (fetched live 2026-06-24). These four shapes were all previously mislabeled 'ladder'
 // and fed into the survival-curve model — the P0 cluster (Bugs 1/2/4). See
-// MARKET-TYPES-PLAN.md and core/fetch.js ladderShapeFromMarkets.
+// notes/archive/MARKET-TYPES-PLAN.md and core/fetch.js ladderShapeFromMarkets.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

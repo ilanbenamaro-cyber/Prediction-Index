@@ -4,7 +4,7 @@ import { fetchTouchStatus, fetchTouchMeta } from '../fetch.js';
 
 // A "(LOW)"/"(HIGH)" qualifier marks a directional TOUCH leg (P(price touches a level before expiry), not a
 // settlement value). Neither touch nor bucket is a survival curve, so both route away from the ladder math
-// (see MARKET-TYPES-PLAN.md).
+// (see notes/archive/MARKET-TYPES-PLAN.md).
 const TOUCH_RE = /\((?:LOW|HIGH)\)/;
 // Marker-less touch wording (gamma survey 2026-07-13, operator-approved rule): the crypto
 // "what price will X hit" family words its legs "reach $N" (upside) / "dip to $N"

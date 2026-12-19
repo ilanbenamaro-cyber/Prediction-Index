@@ -6,7 +6,7 @@
 // (Bug 4) and produced nonsense means (Bug 2). Here we parse each leg to an interval,
 // then DERIVE the survival curve P(>boundary) from the PMF (so core/metrics median/IQR/
 // density still apply) and compute the mean DIRECTLY from the PMF (bounded, no outlier
-// blowup). Pure; values are absolute dollars (core/money.parseMoney). See MARKET-TYPES-PLAN.md.
+// blowup). Pure; values are absolute dollars (core/money.parseMoney). See notes/archive/MARKET-TYPES-PLAN.md.
 
 import { parseMoney } from './money.js';
 
