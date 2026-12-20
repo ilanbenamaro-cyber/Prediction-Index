@@ -1,0 +1,455 @@
+// app/(gallery)/dev/gallery/_lib/views.tsx — the UI gallery's views (PR 5.0). Each renders the REAL presentational
+// components on fixture data from test/fixtures/gallery (no DB, no auth, no network). The page files only gate
+// (requireGallery) and pick a view, so test/ui-gallery.test.js can render every view hermetically.
+import Link from 'next/link';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  FIXTURE_NOTE,
+  homeFixture,
+  drawerFixture,
+  signalDrawerFixture,
+  edgePageFixture,
+  calibrationFixture,
+  trackRecordFixture,
+  watchlistFixture,
+  marketFixture,
+} from '@/test/fixtures/gallery/index.mjs';
+import { canonicalJson } from '@/core/edges/detect.js';
+import { landingState, sidebarState } from '@/lib/opportunities-view.mjs';
+import { checkFloors, parseTokens, resolveTokens, chartPairs, CHART_MIN_DE } from '@/lib/design-tokens.mjs';
+import { CommandBar, BottomBar } from '@/components/zones/CommandBar';
+import { KeyboardShortcuts } from '@/components/zones/KeyboardShortcuts';
+import { HomeView } from '@/components/opportunities/HomeView';
+import { Badge, OppCard, OppChips, HurdleNav, type Item } from '@/components/opportunities/Opportunities';
+import { LiveQuote } from '@/components/opportunities/LiveQuote';
+import { MarketOpportunitiesCard, MarketsLanding } from '@/components/opportunities/MarketOpportunities';
+import { EdgeDetail } from '@/components/screener/EdgeDetail';
+import { CalibrationPanel, type CalMarketData } from '@/components/screener/CalibrationPanel';
+import { TrackRecordView } from '@/components/record/TrackRecordView';
+import { MarketDetailView, DetailEmpty, DetailSkeleton } from '@/components/zones/MarketDetailView';
+import { AddToWatchlist } from '@/components/zones/AddToWatchlist';
+import { RailFrame, RailSkeleton } from '@/components/zones/WatchlistRail';
+import { WatchlistRows, type ScanRow } from '@/components/zones/WatchlistRows';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { ShapeNotice } from '@/components/zones/ShapeNotice';
+import { BoundOnlyList } from '@/components/zones/BoundOnlyList';
+import { SettlementConsensus } from '@/components/zones/SettlementConsensus';
+import HowItWorksPage from '@/app/(app)/how-it-works/page';
+import LoginPage from '@/app/(auth)/login/page';
+import SignupPage from '@/app/(auth)/signup/page';
+import { ROUTES, COMPONENTS, FEATURES, type Shape } from './registry';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const GALLERY_EMAIL = 'gallery@example.test';
+const href = (path: string) => (path ? `/dev/gallery/${path}` : '/dev/gallery');
+
+/** The authenticated app shell of app/(app)/layout.tsx, with a fixture email instead of the session user. */
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="app">
+      <KeyboardShortcuts />
+      <CommandBar userEmail={GALLERY_EMAIL} />
+      <main className="page" data-zone="page">
+        {children}
+      </main>
+      <BottomBar />
+    </div>
+  );
+}
+
+/** The strip above every gallery page: what this is, and the route list. */
+export function GalleryBar() {
+  return (
+    <div className="gal-bar" data-zone="gallery-bar">
+      <Link href="/dev/gallery" className="gal-brand">
+        UI gallery
+      </Link>
+      <span className="gal-note">{FIXTURE_NOTE}</span>
+      <nav className="gal-nav" aria-label="Gallery pages">
+        {ROUTES.filter((r) => r.path).map((r) => (
+          <Link key={r.path} href={href(r.path)}>
+            {r.title}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+export function IndexView() {
+  return (
+    <div className="gal-page">
+      <h1 className="page-title">UI gallery</h1>
+      <p className="muted gal-lead">
+        Every page view and component, rendered by the real components on fixture data from test/fixtures. Local only: the route exists when UI_GALLERY=on.
+      </p>
+      <h2 className="gal-h2">Page views</h2>
+      <ul className="gal-routes" data-field="gallery-routes">
+        {ROUTES.filter((r) => r.path).map((r) => (
+          <li key={r.path}>
+            <Link href={href(r.path)}>{r.title}</Link> <span className="muted">{r.about}</span>
+          </li>
+        ))}
+      </ul>
+      <h2 className="gal-h2">Phase 4 pieces</h2>
+      <div className="gal-scroll">
+        <table className="gal-table" data-field="gallery-features">
+          <caption className="muted">Where each UI piece from PRs 4.1–4.7 shows</caption>
+          <thead>
+            <tr>
+              <th scope="col">Piece</th>
+              <th scope="col">PR</th>
+              <th scope="col">Shown in</th>
+            </tr>
+          </thead>
+          <tbody>
+            {FEATURES.map((f) => (
+              <tr key={f.name}>
+                <td>{f.name}</td>
+                <td className="num">{f.pr}</td>
+                <td>
+                  {f.routes.length > 6 ? (
+                    <span className="muted">{f.routes.length} pages</span>
+                  ) : (
+                    f.routes.map((r, i) => (
+                      <span key={r}>
+                        {i ? ', ' : ''}
+                        <Link href={href(r)}>{r}</Link>
+                      </span>
+                    ))
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h2 className="gal-h2">Component inventory</h2>
+      <div className="gal-scroll">
+        <table className="gal-table" data-field="gallery-components">
+          <caption className="muted">Where each file in components/ renders</caption>
+          <thead>
+            <tr>
+              <th scope="col">Component</th>
+              <th scope="col">Rendered in</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMPONENTS.map((c) => (
+              <tr key={c.file}>
+                <td className="num">{c.file.replace(/^components\//, '')}</td>
+                <td>
+                  {c.unchecked && !c.routes.length ? (
+                    <span className="muted">{c.unchecked}</span>
+                  ) : c.routes.length > 6 ? (
+                    <span className="muted">
+                      {c.routes.length} pages (every {c.routes[0].startsWith('market/') ? 'market' : 'shell'} page)
+                    </span>
+                  ) : (
+                    c.routes.map((r, i) => (
+                      <span key={r}>
+                        {i ? ', ' : ''}
+                        <Link href={href(r)}>{r}</Link>
+                      </span>
+                    ))
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+const SWATCH_GROUPS: [string, string[]][] = [
+  ['Surfaces', ['--bg', '--bg-sunk', '--surface-1', '--surface-2', '--surface-3']],
+  ['Borders', ['--border', '--border-strong', '--border-input']],
+  ['Text', ['--text', '--text-2', '--text-3']],
+  ['Kind and state', ['--g', '--g-ink', '--g-wash', '--s', '--s-ink', '--s-wash', '--neg', '--neg-wash', '--info', '--focus']],
+  ['Charts', ['--ch-1', '--ch-2', '--ch-3', '--ch-ref', '--ch-band']],
+];
+
+/** Reads app/globals.css at render (the gallery runs only locally, from the repo). */
+function globalsCss(): string {
+  return readFileSync(join(process.cwd(), 'app', 'globals.css'), 'utf8');
+}
+
+export function TokensView() {
+  const css = globalsCss();
+  const resolved = resolveTokens(css);
+  const sizes = parseTokens(css).filter((t) => /^--fs-\d+$|^--fs-body$/.test(t.name));
+  const floors = checkFloors(css);
+  const pairs = chartPairs(css);
+  return (
+    <div className="gal-page">
+      <h1 className="page-title">Tokens</h1>
+      <p className="muted gal-lead">
+        Values read from the token block in app/globals.css; ratios computed by lib/design-tokens.mjs (the same code test/design-tokens.test.js runs).
+      </p>
+      {SWATCH_GROUPS.map(([title, names]) => (
+        <section key={title}>
+          <h2 className="gal-h2">{title}</h2>
+          <div className="gal-swatches">
+            {names.map((n) => (
+              <div key={n} className="gal-swatch">
+                <span className="gal-chip" style={{ background: `var(${n})` }} aria-hidden="true" />
+                <span className="num">{n}</span>
+                <span className="num muted">{resolved.get(n)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+      <h2 className="gal-h2">Type scale</h2>
+      <div className="gal-type">
+        {sizes.map((t) => (
+          <div key={t.name} className="gal-type-row">
+            <span className="num muted gal-type-name">
+              {t.name} · {t.value}
+            </span>
+            <span style={{ fontSize: `var(${t.name})` }}>Best edge locked in</span>
+            <span className="num" style={{ fontSize: `var(${t.name})` }}>
+              +$3.23 · 6.1%/yr
+            </span>
+          </div>
+        ))}
+      </div>
+      <h2 className="gal-h2">Chart series separation</h2>
+      <div className="gal-scroll">
+        <table className="gal-table" data-field="gallery-chart-pairs">
+          <caption className="muted">OKLab ΔE×100 between series, normal vision and simulated colour blindness (floor {CHART_MIN_DE})</caption>
+          <thead>
+            <tr>
+              <th scope="col">Pair</th>
+              <th scope="col" className="r">
+                Normal
+              </th>
+              <th scope="col" className="r">
+                Protan
+              </th>
+              <th scope="col" className="r">
+                Deutan
+              </th>
+              <th scope="col" className="r">
+                Tritan
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {pairs.map((p) => (
+              <tr key={`${p.a}|${p.b}`}>
+                <td className="num">
+                  {p.a} · {p.b}
+                </td>
+                <td className="num r">{p.normal.toFixed(1)}</td>
+                <td className="num r">{p.protan.toFixed(1)}</td>
+                <td className="num r">{p.deutan.toFixed(1)}</td>
+                <td className="num r">{p.tritan.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h2 className="gal-h2">Contrast floors</h2>
+      <div className="gal-scroll">
+        <table className="gal-table" data-field="gallery-contrast">
+          <thead>
+            <tr>
+              <th scope="col">Foreground</th>
+              <th scope="col">Background</th>
+              <th scope="col" className="r">
+                Ratio
+              </th>
+              <th scope="col" className="r">
+                Floor
+              </th>
+              <th scope="col">Why</th>
+            </tr>
+          </thead>
+          <tbody>
+            {floors.map((f) => (
+              <tr key={`${f.fg}|${f.bg}`}>
+                <td className="num">{f.fg}</td>
+                <td className="num">{f.bg}</td>
+                <td className="num r">{f.ratio == null ? '—' : `${f.ratio.toFixed(2)}:1`}</td>
+                <td className="num r">
+                  {f.ok ? '' : 'FAIL '}
+                  {f.min}:1
+                </td>
+                <td className="muted">{f.why}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function ComponentsView() {
+  const now = Date.now();
+  const { v, sp } = homeFixture(now, {});
+  const g: Item = v.guaranteedCards[0];
+  const s: Item = v.statisticalCards[0];
+  const survival = marketFixture('survival')!.record as any;
+  return (
+    <div className="page-inner gal-components">
+      <h1 className="page-title">Components</h1>
+
+      <h2 className="gal-h2">Kind badges</h2>
+      <div className="gal-row">
+        <Badge kind="guaranteed" />
+        <Badge kind="statistical" />
+        <Badge kind="guaranteed" short />
+        <Badge kind="statistical" short />
+      </div>
+
+      <h2 className="gal-h2">Filters and hurdle</h2>
+      <OppChips sp={sp} />
+      <HurdleNav sp={sp} apr={v.hurdle?.apr ?? 0.04} />
+
+      <h2 className="gal-h2">Opportunity cards</h2>
+      <div className="opp-cards">
+        <OppCard it={g} sp={sp} />
+        <OppCard it={s} sp={sp} />
+      </div>
+
+      <h2 className="gal-h2">Trade links</h2>
+      <div className="gal-row">
+        <LiveQuote
+          href="https://polymarket.com/event/gallery"
+          kind="guaranteed"
+          tradable
+          stale={false}
+          computedAt={new Date(now - 20_000).toISOString()}
+          field="trade"
+        />
+        <LiveQuote
+          href="https://polymarket.com/event/gallery"
+          kind="statistical"
+          tradable
+          stale={false}
+          computedAt={new Date(now - 20_000).toISOString()}
+          field="trade"
+        />
+        <LiveQuote href="https://polymarket.com/event/gallery" kind="guaranteed" tradable={false} stale computedAt={null} field="trade" />
+      </div>
+
+      <h2 className="gal-h2">Add to watchlist</h2>
+      <div className="gal-stack">
+        <AddToWatchlist slug="gallery-a" orgs={[]} initial={{ personal: false, orgIds: [] }} />
+        <AddToWatchlist slug="gallery-b" orgs={[{ id: 'o1', name: 'Desk' }]} initial={{ personal: true, orgIds: [] }} />
+        <AddToWatchlist
+          slug="gallery-c"
+          orgs={[
+            { id: 'o1', name: 'Desk' },
+            { id: 'o2', name: 'Research' },
+          ]}
+          initial={{ personal: false, orgIds: ['o2'] }}
+        />
+      </div>
+
+      <h2 className="gal-h2">States</h2>
+      <ErrorState title="Opportunities unavailable" errorRef="a1b2c3d4" retryHref="/dev/gallery/components" />
+      <div className="gal-frame">
+        <DetailEmpty />
+      </div>
+      <div className="gal-frame">
+        <DetailSkeleton />
+      </div>
+      <div className="gal-frame gal-rail">
+        <RailFrame>
+          <RailSkeleton />
+        </RailFrame>
+      </div>
+
+      <h2 className="gal-h2">Notices and bounds</h2>
+      <ShapeNotice label="Fixture">A shape notice: why this board is not what the standard model assumes.</ShapeNotice>
+      <BoundOnlyList
+        rungs={[
+          { threshold: 110000, label: '$110k', bound: 'upper', value: 0.42 },
+          { threshold: 120000, label: '$120k', bound: 'lower', value: 0.08 },
+        ]}
+      />
+
+      <h2 className="gal-h2">Settlement consensus</h2>
+      <SettlementConsensus markets={survival.snapshot.derived.markets} impliedMedian={survival.snapshot.derived.implied_median ?? null} unit="$" />
+
+      <p className="muted gal-lead">Keyboard shortcuts: press ? on any shell page for the legend.</p>
+    </div>
+  );
+}
+
+/** The home page in four states: default; everything shown (dust, small, untradable, hurdle 0); a guaranteed edge's
+ *  drawer; a statistical signal's drawer. `sp` is the URL state the real page would parse. */
+export function OpportunitiesView({ variant = '' }: { variant?: '' | 'all' | 'drawer' | 'signal' }) {
+  const now = Date.now();
+  if (variant === 'drawer' || variant === 'signal') {
+    const { key, drawer } = variant === 'drawer' ? drawerFixture(now) : signalDrawerFixture(now);
+    const { data, v, f, sp } = homeFixture(now, { open: key });
+    const rec = (drawer as any).edge ?? (drawer as any).signal;
+    return <HomeView data={data} v={v} f={f} sp={sp} drawer={drawer} canonical={canonicalJson(rec.booksUsed)} />;
+  }
+  const { data, v, f, sp } = homeFixture(now, variant === 'all' ? { dust: '1', all: '1', small: '1' } : {});
+  return <HomeView data={data} v={v} f={f} sp={sp} />;
+}
+
+function okView(now: number) {
+  const { data, v } = homeFixture(now, {});
+  return { ok: true as const, data, view: v };
+}
+
+export function MarketsLandingView() {
+  return <MarketsLanding st={landingState(okView(Date.now()))} />;
+}
+
+/** One market page (app/(app)/markets/page.tsx layout): the detail beside its opportunities card. */
+export function MarketView({ shape }: { shape: Shape }) {
+  const m = marketFixture(shape);
+  if (!m) return null;
+  const slug = `gallery-${shape}`;
+  const addControl = <AddToWatchlist slug={slug} orgs={[]} initial={{ personal: false, orgIds: [] }} />;
+  return (
+    <div className="mkt-layout">
+      <div className="mkt-main">
+        <MarketDetailView {...(m as any)} addControl={addControl} />
+      </div>
+      <MarketOpportunitiesCard slug={slug} st={sidebarState(okView(Date.now()), slug)} />
+    </div>
+  );
+}
+
+export function WatchlistView() {
+  const rows = watchlistFixture(Date.now()) as ScanRow[];
+  const m = marketFixture('categorical')!;
+  return (
+    <div className="wl-split">
+      <RailFrame>
+        <WatchlistRows rows={rows} />
+      </RailFrame>
+      <section className="detail" data-zone="detail">
+        <MarketDetailView {...(m as any)} />
+      </section>
+    </div>
+  );
+}
+
+export function EdgeView() {
+  const p = edgePageFixture(Date.now());
+  return <EdgeDetail {...(p as any)} canonical={canonicalJson(p.edge.booksUsed)} />;
+}
+
+export function CalibrationView() {
+  return <CalibrationPanel d={calibrationFixture(Date.now()) as CalMarketData} />;
+}
+
+export function TrackRecordGalleryView() {
+  return <TrackRecordView v={trackRecordFixture(Date.now()) as any} />;
+}
+
+export const HowItWorksView = HowItWorksPage;
+export const LoginView = LoginPage;
+export const SignupView = SignupPage;

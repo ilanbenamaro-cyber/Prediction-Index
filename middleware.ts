@@ -9,6 +9,9 @@
 // each governs its own auth, exact paths only): /api/market (session or CRON_SECRET
 // bearer, checked in the handler), the CRON_SECRET-bearer cron routes, and the public
 // /api/health (ages only; exact path) — see lib/cron-route-status.mjs.
+// UI gallery (PR 5.0): /dev/gallery and /dev/gallery/... skip the gate ONLY when UI_GALLERY === 'on' (local
+// .env.local); with the flag off (Vercel) they take the normal gate below, and the gallery itself 404s
+// (lib/ui-gallery.mjs).
 // Uses the ANON key only; never the service-role key.
 //
 // RUNTIME: Node.js (not Edge). Edge middleware did not materialize NEXT_PUBLIC_*
@@ -18,8 +21,11 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient, type SetAllCookies } from '@supabase/ssr';
 import { isNonSessionApiPath } from '@/lib/cron-route-status.mjs';
 import { loginNextParam, safeNext } from '@/lib/safe-next.mjs';
+import { galleryBypassesGate } from '@/lib/ui-gallery.mjs';
 
 export async function middleware(request: NextRequest) {
+  // Fixture-only gallery, flag on: no session read, no redirect (exact prefix match; flag off → the gate below).
+  if (galleryBypassesGate(request.nextUrl.pathname)) return NextResponse.next({ request });
   let response = NextResponse.next({ request });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

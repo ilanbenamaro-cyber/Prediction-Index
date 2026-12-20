@@ -47,5 +47,10 @@ export async function load(url, context, next) {
     });
     return { format: 'module', source: out.outputText, shortCircuit: true };
   }
+  // A .tsx may import JSON the bundler way (no `with { type: 'json' }`, e.g. the how-it-works page's calibration
+  // config): serve it as a module whose default export is the parsed file, as Next does.
+  if (url.startsWith('file:') && new URL(url).pathname.endsWith('.json') && context.importAttributes?.type !== 'json') {
+    return { format: 'module', source: `export default ${readFileSync(fileURLToPath(url), 'utf8')};`, shortCircuit: true };
+  }
   return next(url, context);
 }

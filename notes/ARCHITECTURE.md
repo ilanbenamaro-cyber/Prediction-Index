@@ -68,10 +68,13 @@ Rule: formulas live once, in `core/` (D3). `lib/` orchestrates and stores; the U
 
 - **Pages** `app/(app)/`: `/` Opportunities, `/markets`, `/watchlist`, `/how-it-works`, `/edge/[id]`,
   `/calibration/[marketId]`, `/track-record`; `/screener*` redirect. Auth pages `app/(auth)/{login,signup}`.
+- **UI gallery** `app/(gallery)/dev/gallery/` (local only, `UI_GALLERY=on`; 404 and gated otherwise, `lib/ui-gallery.mjs`):
+  every page view and component on fixtures from `test/fixtures/gallery/`. Design tokens and rules:
+  `notes/2026-12-design-system-active.md`.
 - **API** `app/api/`: `market` (session or cron bearer), `search`, `health` (public, ages only).
 - **Crons** (`vercel.json`, CRON_SECRET bearer): `snapshot` 02:00 + 18:00 UTC, `universe` every 15 min, `scan` every
   minute, `calibration-refresh` 03:30 UTC, `score` hourly; `backfill` is a bearer route kicked per market.
-- `middleware.ts`: session refresh + auth gate (Node runtime); `next.config.mjs`: security headers.
+- `middleware.ts`: session refresh + auth gate (Node runtime; the gallery skips it only with the flag on); `next.config.mjs`: security headers.
 
 ## components/
 

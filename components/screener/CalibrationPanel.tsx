@@ -44,7 +44,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
         {d.binsMeta ? ` · bins v${d.binsMeta.version}` : ' · no bins yet'}</div>
       {d.binsMeta ? <div className="faint mono scr-detail" data-field="bins-as-of">bins as of {fmtBinsAsOf(d.binsMeta.builtAt) ?? 'unknown'}</div> : null}
       {why ? <div className="scr-state mono">{why}</div> : (
-        <table className="scr-table" data-field="calibration-panel">
+        <div className="scr-scroll"><table className="scr-table" data-field="calibration-panel">
           <thead><tr><th>Side</th><th className="r">Ask now</th><th title="Bins are by the YES price; a NO ask of p sits in the band of 1 − p">YES-price band</th><th>Bin status</th><th className="r">n</th><th className="r">Resolved</th><th>Ask vs bin</th></tr></thead>
           <tbody>
             {d.sides.map((s) => {
@@ -62,7 +62,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
               );
             })}
           </tbody>
-        </table>
+        </table></div>
       )}
       <div className="faint mono scr-detail">
         {d.booksError ? `Live asks unavailable right now (ref ${d.booksError}).` : d.booksAt ? `Asks fetched ${fmtDateTime(d.booksAt)} — display only, not recorded.` : 'No books fetched.'}
@@ -75,11 +75,11 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
       )}
       <h2 className="label scr-note">Signal log</h2>
       {d.events.length === 0 ? <div className="faint mono">No recorded signals for this market.</div> : (
-        <table className="scr-table"><tbody>
+        <div className="scr-scroll"><table className="scr-table"><tbody>
           {d.events.map((e) => (
             <tr key={e.seq}><td className="mono">{fmtDateTime(e.at)}</td><td className="mono">{e.kind}{e.reason ? ` (${e.reason})` : ''}</td><td className="faint mono">books {e.books_sha256?.slice(0, 12) ?? '—'}</td></tr>
           ))}
-        </tbody></table>
+        </tbody></table></div>
       )}
       {d.olderOmitted && <div className="faint mono scr-detail" data-field="older-omitted">Latest 200 events shown; older events omitted.</div>}
       {d.events.length > 0 && <div className="faint mono scr-detail" data-field="log-cadence">{LOG_CADENCE_NOTE}</div>}

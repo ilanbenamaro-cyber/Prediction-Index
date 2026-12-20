@@ -14,5 +14,10 @@ export const headers = async () => new Headers();
 export const NextResponse = Response;
 export const after = noop;
 export const NextRequest = Request;
-const Link = ({ href, children, ...rest }) => createElement('a', { href: typeof href === 'string' ? href : String(href?.pathname ?? ''), ...rest }, children);
+// next/link-only props (scroll, prefetch, replace) are not DOM attributes: drop them like next/link does.
+const LINK_ONLY = new Set(['scroll', 'prefetch', 'replace']);
+const Link = ({ href, children, ...rest }) => {
+  const attrs = Object.fromEntries(Object.entries(rest).filter(([k]) => !LINK_ONLY.has(k)));
+  return createElement('a', { href: typeof href === 'string' ? href : String(href?.pathname ?? ''), ...attrs }, children);
+};
 export default Link;

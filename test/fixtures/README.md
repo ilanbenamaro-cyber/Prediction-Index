@@ -30,3 +30,10 @@ v1 pipeline was deleted, CQ P1-7), taken when the live
 record schema moved to `core/schema/record.schema.json` (audit CQ P0-2). `docs/api/v1/` is a frozen
 archive that GitHub Pages keeps serving; no live code reads it (`test/v1-archive-not-imported.test.js`).
 Tests read these copies instead. Never edit them.
+
+## UI gallery fixtures (`gallery/`, PR 5.0)
+
+Not oracles: view models for `/dev/gallery`. `gallery/market-records.json` is GENERATED from the captured live
+fixtures above by `node scripts/dev/gallery-fixtures.mjs` (one record per detail-view shape; regenerate after a `core/`
+change to a record's shape rather than editing it). `gallery/index.mjs` builds the other views' props (edges priced by
+`core/edges/detect.js` on fixed books, the seeded record world, watchlist rows). `test/ui-gallery.test.js` renders them.
