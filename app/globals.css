@@ -1,4 +1,4 @@
-/* app/globals.css — the Prediction Index design system (plan 10.2, PR 5.0; replaces the 2026-12 D31 block).
+/* app/globals.css — the design system (plan 10.2, PR 5.0; replaces the 2026-12 D31 block).
  *
  * A calm, dense, dark trading terminal. Colour semantics (ruling R3): green = guaranteed kind only, amber =
  * statistical kind only, red = realized loss / error / destructive, blue = interactive, focus and the primary chart
@@ -899,17 +899,73 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .mkt-list-row { display: flex; justify-content: space-between; gap: var(--sp-3); background: var(--surface-1); border: 1px solid var(--border);
   border-radius: var(--radius-sm); padding: var(--sp-3) var(--sp-4); color: var(--text); }
 .mkt-list-row:hover { text-decoration: none; border-color: var(--border-strong); }
-.how { max-width: 860px; }
-.how-lead { font-size: var(--fs-15); line-height: var(--lh-prose); }
+.how { max-width: 960px; }
+.how-lead { font-size: var(--fs-15); line-height: var(--lh-prose); max-width: 70ch; }
 .how-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-4) var(--sp-6);
   margin-top: var(--sp-4); line-height: var(--lh-prose); }
 .how-card h2 { font-size: var(--fs-17); display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.how-card h3 { font-size: var(--fs-15); font-weight: var(--fw-semibold); display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2);
+  margin: var(--sp-4) 0 var(--sp-1); }
 .how-card li { margin: 6px 0; }
+/* /how-it-works steps (PR 5.8): text beside its diagram from 860px, the diagram under the text below */
+.how-step { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--sp-6); align-items: start; }
+.how-step-text { min-width: 0; max-width: 72ch; }
+.how-step-text > p:first-child, .how-step-text > ul:first-child { margin-top: 0; }
+.how-step-n { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 26px; height: 26px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-pill); font-family: var(--font-mono); font-size: var(--fs-12);
+  color: var(--text-2); font-weight: var(--fw-regular); }
+.how-fig { margin: var(--sp-2) 0 0; padding: var(--sp-3); background: var(--bg-sunk); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  position: sticky; top: calc(var(--cmdbar-h) + var(--sp-4)); }
+.how-fig svg { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; overflow: visible; }
+.how-fig figcaption { margin-top: var(--sp-2); font-size: var(--fs-12); line-height: var(--lh-data); color: var(--text-2); }
+/* diagram marks (SVG user units; text ≥ 12 units in a 320-unit viewBox) */
+.hf-t, .hf-t-strong, .hf-s { font-family: var(--font-sans); font-size: var(--fs-12); }
+.hf-t { fill: var(--text-2); }
+.hf-t-strong { fill: var(--text); font-weight: var(--fw-semibold); }
+.hf-s { fill: var(--text-3); }
+.hf-n, .hf-ink { font-family: var(--font-mono); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.hf-n { fill: var(--text); }
+.hf-ink { fill: var(--bg); font-weight: var(--fw-semibold); }
+.hf-bar { fill: var(--surface-3); }
+.hf-hi { fill: var(--info); }
+.hf-band { fill: var(--ch-band); }
+.hf-box { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1; }
+.hf-ghost { fill: none; stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.hf-node { fill: var(--bg-sunk); stroke: var(--text-3); stroke-width: 1.5; }
+.hf-ref { fill: none; stroke: var(--ch-ref); stroke-width: 1; stroke-dasharray: 4 3; }
+.hf-axis { stroke: var(--border-strong); stroke-width: 1; }
+.hf-line { fill: none; stroke: var(--text-3); stroke-width: 1.5; }
+.hf-arrow { fill: var(--text-3); }
 @media (max-width: 860px) {
   .mkt-layout { grid-template-columns: 1fr; }
   .mkt-side { padding: 0 var(--sp-3) var(--sp-6); }
   .how-card { padding: var(--sp-3) var(--sp-4); }
+  .how-step { grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+  .how-fig { position: static; padding: var(--sp-2); }
 }
+
+/* page loading skeletons (components/ui/PageSkeleton.tsx, every loading.tsx under app/(app)) */
+.page-skel-body { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-2); }
+.page-skel-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+.page-skel-row.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.page-skel-split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--sp-6); align-items: start; }
+.page-skel-main { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.page-skel-block { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); min-height: 112px;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }
+.page-skel-block.is-tall { min-height: 220px; }
+.page-skel-list { display: flex; flex-direction: column; gap: var(--sp-2); max-width: 760px; }
+.page-skel-item { padding: var(--sp-4); background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+@media (max-width: 860px) {
+  .page-skel-row, .page-skel-row.is-two, .page-skel-split { grid-template-columns: minmax(0, 1fr); }
+  .page-skel-row .page-skel-block:nth-child(n + 2) { display: none; }
+}
+
+/* nothing at this link (components/ui/NotFoundState.tsx) */
+.not-found { max-width: 620px; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-6) 0; }
+.not-found .page-title { margin: 0; }
+.not-found-body { margin: 0; color: var(--text-2); line-height: var(--lh-prose); }
+.not-found-search .cmdbar-search-wrap { max-width: none; }
+.not-found-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 
 /* hash verify controls (shared by the edge page and the Opportunities drawer) */
 .ed-verify { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-3); }
@@ -948,6 +1004,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .rec-how summary { cursor: pointer; color: var(--info); font-size: var(--fs-body); min-height: var(--target-min); display: inline-flex; align-items: center; }
 .rec-how ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-6); color: var(--text-2); font-size: var(--fs-body); line-height: var(--lh-prose); }
 .rec-how li + li { margin-top: var(--sp-2); }
+.rec-how-more { margin: var(--sp-2) 0 0 var(--sp-6); font-size: var(--fs-body); }
 
 /* ── chart kit (PR 5.2, components/charts). Marks use --ch-1/2/3, --ch-ref and --ch-band only (never --g/--s/--neg);
  *    highlights are --info or a --text ring. Every label is HTML at the type scale (11px floor), never SVG text. */

@@ -4,13 +4,16 @@
 // model (lib/record-read.mjs: signal_scores + signal_score_display + record_counts(), never the event logs; 5-min
 // cache), so the header says when it was read ("as of HH:MM UTC"). A read error shows ErrorState with a reference
 // (lib/safe-error.mjs), never the raw message.
+import type { Metadata } from 'next';
 import { readTrackRecordPage } from '@/lib/record-read.mjs';
+import { TITLES } from '@/lib/page-titles.mjs';
 import type { TrackRecordPage as Model } from '@/lib/record-format.mjs';
 import { safeError } from '@/lib/safe-error.mjs';
 import { TrackRecordView } from '@/components/record/TrackRecordView';
 import { ErrorState } from '@/components/ui/ErrorState';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: TITLES.trackRecord };
 
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

@@ -24,7 +24,8 @@ const TYPE_LABEL: Record<MarketType, string> = {
   unsupported: 'UNSUPPORTED', // 5.5: mixed $/non-$ boards — labeled honestly BEFORE opening
 };
 
-export function MarketSearch() {
+// `hotkey={false}` for a second search on the same page (the not-found page): ⌘K stays with the top bar's search.
+export function MarketSearch({ hotkey = true, label = 'Search markets' }: { hotkey?: boolean; label?: string } = {}) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -37,6 +38,7 @@ export function MarketSearch() {
 
   // ⌘/Ctrl-K focuses the search line.
   useEffect(() => {
+    if (!hotkey) return;
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -46,7 +48,7 @@ export function MarketSearch() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [hotkey]);
 
   // FIX 5: close the overlay AND clear the query — every close path (click-outside, both Escape
   // handlers, selecting a result) must leave the search line empty. Previously only open_() (result
@@ -116,13 +118,13 @@ export function MarketSearch() {
         <input
           ref={inputRef}
           className="cmdbar-input mono"
-          placeholder="search markets…  (⌘K)"
+          placeholder={hotkey ? 'search markets…  (⌘K)' : 'search markets…'}
           value={query}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           data-field="search-input"
-          aria-label="Search markets"
+          aria-label={label}
         />
       </div>
 

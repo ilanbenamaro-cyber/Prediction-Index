@@ -31,11 +31,12 @@ function middlewareMatcher() {
 
 test('middleware matcher: only Next static output and the listed static files skip the middleware', () => {
   const re = middlewareMatcher();
-  for (const p of ['/_next/static/chunks/main.js', '/_next/static/css/app.css', '/_next/image', '/favicon.ico']) {
+  for (const p of ['/_next/static/chunks/main.js', '/_next/static/css/app.css', '/_next/image', '/favicon.ico', '/icon.svg', '/manifest.webmanifest']) {
     assert.equal(re.test(p), false, `skips ${p}`);
   }
   for (const p of ['/', '/login', '/edge/x.png', '/calibration/x.svg', '/markets/a.jpg', '/x.webp', '/edge/a.gif',
-    '/api/market', '/api/marketx', '/favicon.ico/x', '/favicon.icox', '/_next/staticx', '/_next/imagex', '/watchlist']) {
+    '/api/market', '/api/marketx', '/favicon.ico/x', '/favicon.icox', '/_next/staticx', '/_next/imagex', '/watchlist',
+    '/icon.svgx', '/icon.svg/x', '/x/icon.svg', '/manifest.webmanifestx', '/manifest.webmanifest/x', '/edge/manifest.webmanifest']) {
     assert.equal(re.test(p), true, `runs on ${p}`);
   }
 });

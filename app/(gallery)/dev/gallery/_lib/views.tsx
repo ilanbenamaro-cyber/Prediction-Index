@@ -39,6 +39,10 @@ import { ShapeNotice } from '@/components/zones/ShapeNotice';
 import { BoundOnlyList } from '@/components/zones/BoundOnlyList';
 import { SettlementConsensus } from '@/components/zones/SettlementConsensus';
 import HowItWorksPage from '@/app/(app)/how-it-works/page';
+import AppNotFound from '@/app/(app)/not-found';
+import { PageSkeleton } from '@/components/ui/PageSkeleton';
+import { LOADING_VIEWS } from '@/lib/loading-views.mjs';
+import { ErrorDemo } from './ErrorDemo';
 import LoginPage from '@/app/(auth)/login/page';
 import SignupPage from '@/app/(auth)/signup/page';
 import { ROUTES, COMPONENTS, FEATURES, type Shape } from './registry';
@@ -458,5 +462,37 @@ export function TrackRecordGalleryView({ kind, status, p }: { kind?: string; sta
 }
 
 export const HowItWorksView = HowItWorksPage;
+/** The real app/(app)/not-found.tsx, as /nope renders it for a signed-in user. */
+export const NotFoundView = AppNotFound;
+
+/** Every loading.tsx skeleton under app/(app), from the same table the routes read (headings one level down here). */
+export function LoadingView() {
+  return (
+    <div className="page-inner" data-field="gallery-loading">
+      <h1 className="page-title">Loading states</h1>
+      <p className="muted">What each route streams while the server reads. On the route itself the title is the page&apos;s h1.</p>
+      {Object.entries(LOADING_VIEWS).map(([key, v]) => (
+        <section key={key} className="gal-loading" aria-label={`${v.file}`}>
+          <p className="gal-note">{v.file}</p>
+          <PageSkeleton title={v.title} label={v.label} layout={v.layout} level={2} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** The real app/(app)/error.tsx boundary: a server error (digest shown as the reference) and a client-side throw. */
+export function ErrorBoundaryView() {
+  return (
+    <div data-field="gallery-error">
+      <div className="page-inner">
+        <h1 className="page-title">Error boundary</h1>
+        <p className="muted">app/(app)/error.tsx with a server error (its digest is the reference), then a client-side error (no digest, no reference).</p>
+      </div>
+      <ErrorDemo digest="2154038578" />
+      <ErrorDemo />
+    </div>
+  );
+}
 export const LoginView = LoginPage;
 export const SignupView = SignupPage;

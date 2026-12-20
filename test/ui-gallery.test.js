@@ -123,6 +123,9 @@ function viewFor(path) {
     calibration: V.CalibrationView,
     'track-record': V.TrackRecordGalleryView,
     'how-it-works': V.HowItWorksView,
+    'not-found': V.NotFoundView,
+    loading: V.LoadingView,
+    error: V.ErrorBoundaryView,
     login: V.LoginView,
     signup: V.SignupView,
   };

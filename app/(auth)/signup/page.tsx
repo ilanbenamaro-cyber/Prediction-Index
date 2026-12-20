@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { mapSignupError } from '@/lib/signup-errors.mjs';
 import { safeNext } from '@/lib/safe-next.mjs';
+import { NAME, TAGLINE } from '@/lib/brand.mjs';
 
 function SignupForm() {
   const router = useRouter();
@@ -81,13 +82,16 @@ function SignupForm() {
   return (
     <main className="login-wrap">
       <form className="login-card" onSubmit={onSubmit}>
-        <div className="login-brand">
-          <span className="num">PREDICTION INDEX</span>
-        </div>
-        <div className="login-sub label">Accept your invite · invite-only access</div>
+        <h1 className="login-brand">
+          <span className="topbar-mark" aria-hidden="true" />
+          {NAME}
+        </h1>
+        <p className="login-sub">
+          {TAGLINE}.<span>Accept your invite to create an account. Access is invite-only.</span>
+        </p>
 
         {confirm ? (
-          <div className="login-ok" data-field="signup-confirm">
+          <div className="login-ok" role="status" data-field="signup-confirm">
             Account created. Check <b>{email}</b> for a confirmation link to finish signing in.
           </div>
         ) : (
@@ -114,7 +118,7 @@ function SignupForm() {
                 onChange={(e) => setCode(e.target.value)} />
             </label>
 
-            {error && <div className="login-err" data-field="signup-error">{error}</div>}
+            {error && <div className="login-err" role="alert" data-field="signup-error">{error}</div>}
 
             <button className="login-btn" type="submit" disabled={busy}>
               {busy ? 'Creating account…' : 'Accept invite'}
@@ -123,17 +127,20 @@ function SignupForm() {
         )}
 
         <div className="login-foot faint">
-          Already have an account? <Link href={`/login${nextQuery}`}>Sign in</Link>
+          <span>Already have an account? <Link href={`/login${nextQuery}`}>Sign in</Link></span>
+          <Link href="/how-it-works" data-field="how-it-works-link">How it works</Link>
         </div>
       </form>
 
       <style>{`
-        .login-wrap { display:flex; align-items:center; justify-content:center; height:100vh; padding:24px; }
-        .login-card { width:340px; background:var(--surface-1); border:1px solid var(--border);
+        .login-wrap { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:24px 16px; }
+        .login-card { width:100%; max-width:360px; background:var(--surface-1); border:1px solid var(--border);
           border-radius:var(--radius); padding:28px 26px; display:flex; flex-direction:column; gap:14px; }
-        .login-brand { font-size:var(--fs-21); font-weight:600; letter-spacing:0.5px; }
-        .login-brand .num { color:var(--text); font-family:var(--font-mono); }
-        .login-sub { margin-top:-8px; margin-bottom:6px; }
+        .login-brand { display:flex; align-items:center; gap:var(--sp-2); margin:0; font-size:var(--fs-21); font-weight:600;
+          line-height:var(--lh-tight); color:var(--text); }
+        .login-brand .topbar-mark { flex:0 0 auto; }
+        .login-sub { margin:-6px 0 6px; color:var(--text-2); font-size:var(--fs-body); line-height:var(--lh-data); }
+        .login-sub span { display:block; color:var(--text-3); font-size:var(--fs-12); }
         .login-field { display:flex; flex-direction:column; gap:5px; }
         .login-field input { background:var(--bg); border:1px solid var(--border-input); color:var(--text);
           border-radius:var(--radius-sm); padding:9px 11px; font-size:var(--fs-body); font-family:var(--font-mono); }
@@ -146,7 +153,8 @@ function SignupForm() {
           border-radius:var(--radius-sm); padding:10px; font-size:var(--fs-body); font-weight:600;
           cursor:pointer; transition:opacity var(--dur-state) var(--ease); }
         .login-btn:disabled { opacity:0.6; cursor:default; }
-        .login-foot { font-size:var(--fs-11); text-align:center; margin-top:2px; }
+        .login-foot { font-size:var(--fs-12); text-align:center; margin-top:2px; display:flex; flex-direction:column; align-items:center; gap:var(--sp-1); }
+        .login-foot a { display:inline-flex; align-items:center; min-height:var(--target-min); }
       `}</style>
     </main>
   );

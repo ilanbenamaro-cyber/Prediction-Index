@@ -36,6 +36,8 @@ import { CategoricalDetailView } from './CategoricalDetailView';
 import { DeadlineCdfDetailView } from './DeadlineCdfDetailView';
 import type { MarketRecord, ServeBody, Analytics, ResolvedLeg, LadderRow, ThresholdDelta, BiggestMoves, Mover, LegMovement } from './market-record';
 import { fmtDateTime, fmtRelative, fmtPct } from '@/lib/fmt.mjs';
+import { NAME } from '@/lib/brand.mjs';
+import { NotFoundState } from '@/components/ui/NotFoundState';
 
 
 
@@ -421,7 +423,7 @@ export function DetailSkeleton() {
           which takes a moment, so the wait reads as work, not a hang. */}
       <div className="detail-loading-msg" role="status" aria-live="polite">
         <span className="detail-loading-title">Computing market data…</span>
-        <span className="detail-loading-sub faint">Fetching live Prediction Index prices and running the verified pipeline — this takes a moment for a new market.</span>
+        <span className="detail-loading-sub faint">Fetching live {NAME} prices and running the verified pipeline — this takes a moment for a new market.</span>
         <div className="detail-loading-bar" aria-hidden="true"><div className="detail-loading-bar-fill" /></div>
       </div>
       <div className="wl-skel-bar" style={{ width: '70%', height: 40, marginBottom: 12 }} aria-hidden="true" />
@@ -440,6 +442,14 @@ function DetailError({ id, status, message, errorRef, retryHref = '/markets' }: 
         <ShapeNotice label="UNSUPPORTED STRUCTURE" field="unsupported-notice">
           {message.replace(/^UNSUPPORTED_SHAPE:\s*/, '')}
         </ShapeNotice>
+      </div>
+    );
+  }
+  // VX P1-16: a slug Polymarket does not know is "nothing at this link" (search + the way back), not an error code
+  if (status === 404) {
+    return (
+      <div data-zone="detail-error" data-status={status}>
+        <NotFoundState title="Polymarket has no market at this link" body="Check the link, or search for the market by name." field="market-not-found" />
       </div>
     );
   }

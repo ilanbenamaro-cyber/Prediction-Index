@@ -3,11 +3,12 @@
 // the middleware keeps the session gate (lib/ui-gallery.mjs). Never indexed.
 import type { Metadata } from 'next';
 import { requireGallery } from './_lib/guard';
+import { TITLES } from '@/lib/page-titles.mjs';
 import { GalleryBar } from './_lib/views';
 import './gallery.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'UI gallery · Prediction Index', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: TITLES.gallery, robots: { index: false, follow: false } };
 
 export default function GalleryLayout({ children }: { children: React.ReactNode }) {
   requireGallery();
