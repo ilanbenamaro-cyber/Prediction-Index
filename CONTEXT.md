@@ -30,7 +30,7 @@ ai-workspace: run git as `git -C Projects/polymarket-tracker …`. Code map: `no
   `core/deadline-cdf.js`. **UI** (D31): routes in `notes/ARCHITECTURE.md`; state in the URL.
 - **DB/auth: Supabase.** Dev ref `dxoyxjxcfbgygvjvrrfk`, prod `pcmdavmstcwxjpmpmhce`. `.env.local` = dev; `.env.prod`
   (gitignored) only via operator `--prod` (`scripts/operator-env.mjs` prints the target, refuses mismatches).
-  Migrations `supabase/migrations/0001…0033` (+ `_down`) applied by hand in order: 0001–0022 dev + prod; 0023–0031 dev
+  Migrations `supabase/migrations/0001…0033` (+ `_down`) applied by hand in order: 0001–0022 dev + prod; 0023–0033 dev
   only. Ledger 0031 `schema_migrations`; every later migration ends with its ledger insert (`verify-migrations --ledger-line`).
 - **CI:** `ci.yml` `hermetic-tests` REQUIRED on `main` (steps in README; zero secrets, SHA-pinned). Live gates operator-run.
 - **Legacy v1:** Pages serves `docs/` (frozen SpaceX record, provenance anchor); v1 pipeline deleted 2026-12. pm2 is gone

@@ -690,6 +690,7 @@ test('format: headlines, rule summaries, notices, bell label; the message carrie
   assert.equal(pageNotice({ done: 'added' }).tone, 'ok');
   assert.equal(bellLabel(null), 'Alerts');
   assert.equal(bellLabel(3), 'Alerts, 3 unread');
+  assert.equal(bellLabel(140), 'Alerts, 99+ unread'); // the label names the visible capped number (axe label-content-name-mismatch)
   assert.equal(bellCount(140), '99+');
   const m = alertMessage(
     { rule: 'signal', evUsd: 3.8, side: 'NO', title: 'Q?', asOf: '2026-12-17T14:47:09Z', booksSha256: 'a'.repeat(64), link: '/calibration/1' },
