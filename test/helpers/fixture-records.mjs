@@ -12,7 +12,7 @@ export async function computeFromFixture(fx, slug) {
   const orig = globalThis.fetch;
   const warn = console.warn;
   console.warn = () => {};
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = /** @type {typeof fetch} */ (/** @type {unknown} */ (async (url) => {
     const u = String(url);
     let body;
     if (u.startsWith('https://gamma-api.polymarket.com/events')) body = [fx.events[slug]];
@@ -21,7 +21,7 @@ export async function computeFromFixture(fx, slug) {
     else if (u.includes('/last-trade-price')) body = last[new URL(u).searchParams.get('token_id')] ?? { price: null };
     else throw new Error(`unexpected fetch ${u}`);
     return { ok: true, status: 200, statusText: 'OK', json: async () => body };
-  };
+  }));
   try {
     return (await computeMarketRecord({ id: slug, prior: null })).record;
   } finally {

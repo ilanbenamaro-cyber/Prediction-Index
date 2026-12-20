@@ -131,19 +131,19 @@ function SignupForm() {
         .login-wrap { display:flex; align-items:center; justify-content:center; height:100vh; padding:24px; }
         .login-card { width:340px; background:var(--bg-card); border:1px solid var(--border);
           border-radius:var(--radius); padding:28px 26px; display:flex; flex-direction:column; gap:14px; }
-        .login-brand { font-size:var(--fs-lg); font-weight:700; letter-spacing:0.5px; }
+        .login-brand { font-size:var(--fs-lg); font-weight:600; letter-spacing:0.5px; }
         .login-brand .num { color:var(--accent-amber); font-family:var(--font-mono); }
         .login-sub { margin-top:-8px; margin-bottom:6px; }
         .login-field { display:flex; flex-direction:column; gap:5px; }
-        .login-field input { background:var(--bg); border:1px solid var(--border); color:var(--text);
+        .login-field input { background:var(--bg); border:1px solid var(--border-input); color:var(--text);
           border-radius:var(--radius-sm); padding:9px 11px; font-size:var(--fs-body); font-family:var(--font-mono); }
         .login-field input:focus { outline:none; border-color:var(--border-strong); }
         .login-field input[data-field="signup-code"] { text-transform:uppercase; letter-spacing:0.5px; }
         .login-err { color:var(--c-low); font-size:var(--fs-tiny); }
         .login-ok { color:var(--text); font-size:var(--fs-tiny); line-height:var(--lh-prose);
           background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:11px; }
-        .login-btn { margin-top:6px; background:var(--accent-amber); color:#1a1a18; border:none;
-          border-radius:var(--radius-sm); padding:10px; font-size:var(--fs-body); font-weight:700;
+        .login-btn { margin-top:6px; background:var(--accent-amber); color:var(--s-ink); border:none;
+          border-radius:var(--radius-sm); padding:10px; font-size:var(--fs-body); font-weight:600;
           cursor:pointer; transition:opacity var(--t-fast) var(--ease); }
         .login-btn:disabled { opacity:0.6; cursor:default; }
         .login-foot { font-size:var(--fs-micro); text-align:center; margin-top:2px; }

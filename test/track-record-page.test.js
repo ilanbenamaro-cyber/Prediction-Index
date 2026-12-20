@@ -13,8 +13,12 @@ test('page: reads the cached page model only, shows "as of", renders ErrorState 
   assert.match(src, /const \{ ref \} = safeError\(e, 'track-record'\);/);
   assert.match(src, /<ErrorState title="Track record unavailable" errorRef=\{ref\} retryHref="\/track-record" \/>/);
   assert.doesNotMatch(src, /\.message|\{error\}|String\(e\)/); // no raw error text anywhere in the page
-  assert.match(src, /as of \{asOfUtc\(v\.asOf\) \?\? '—'\}/);
-  assert.match(src, /data-field="record-display-pending"/);
+  assert.match(src, /<TrackRecordView v=\{v\} npOpen=\{npRaw != null\} \/>/);
+  // the body lives in the view (PR 5.0, so the UI gallery renders it from fixtures)
+  const view = read('components/record/TrackRecordView.tsx');
+  assert.match(view, /as of \{asOfUtc\(v\.asOf\) \?\? '—'\}/);
+  assert.match(view, /data-field="record-display-pending"/);
+  assert.doesNotMatch(view, /\.message|\{error\}|String\(e\)/);
 });
 
 test('record-read: unstable_cache with a 5-minute revalidate around the display read; server-only', () => {

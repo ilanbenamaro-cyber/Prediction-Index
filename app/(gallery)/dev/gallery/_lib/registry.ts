@@ -1,0 +1,114 @@
+// app/(gallery)/dev/gallery/_lib/registry.ts — what the UI gallery shows (PR 5.0): its routes, and where every component
+// file in components/ renders. test/ui-gallery.test.js holds this to the tree: every component file has an entry, every
+// entry's routes exist, and each `marker` (a substring of the component's own markup) appears in the hermetic render
+// of each route it names. A component with no server markup to check says why in `unchecked`.
+
+export const SHAPES = ['binary', 'survival', 'bucket', 'bucket-guarded', 'touch', 'categorical', 'deadline-cdf'] as const;
+export type Shape = (typeof SHAPES)[number];
+
+export interface GalleryRoute {
+  path: string;
+  title: string;
+  about: string;
+  shell: boolean;
+}
+
+const SHAPE_ABOUT: Record<Shape, string> = {
+  binary: 'Yes/No market',
+  survival: 'threshold ladder (survival curve)',
+  bucket: 'bucket ladder (distribution)',
+  'bucket-guarded': 'bucket ladder whose mass is out of band (raw prices only)',
+  touch: 'directional touch (hit high / hit low)',
+  categorical: 'categorical outcomes',
+  'deadline-cdf': 'deadline ladder (timing curve)',
+};
+
+export const ROUTES: GalleryRoute[] = [
+  { path: '', title: 'Index', about: 'This list and the component inventory.', shell: false },
+  { path: 'tokens', title: 'Tokens', about: 'Colour, type, space, radius and motion tokens with computed contrast.', shell: false },
+  { path: 'components', title: 'Components', about: 'Shell, controls and states on their own.', shell: true },
+  { path: 'opportunities', title: 'Opportunities', about: 'The home page: headline, guaranteed and statistical sections, table.', shell: true },
+  { path: 'opportunities/drawer', title: 'Opportunities · drawer', about: 'The home page with a guaranteed edge open in the Details drawer.', shell: true },
+  { path: 'markets', title: 'Markets landing', about: 'Markets with opportunities right now.', shell: true },
+  ...SHAPES.map((s) => ({ path: `market/${s}`, title: `Market · ${s}`, about: `Market page: ${SHAPE_ABOUT[s]}.`, shell: true })),
+  { path: 'watchlist', title: 'Watchlist', about: 'The rail (one row per kind and lifecycle) beside a market.', shell: true },
+  { path: 'edge', title: 'Edge page', about: 'One guaranteed edge: legs, books, maths, history, proof.', shell: true },
+  { path: 'calibration', title: 'Calibration page', about: 'One market rated against its calibration bins.', shell: true },
+  { path: 'track-record', title: 'Track record', about: 'Scored signals from the seeded record world.', shell: true },
+  { path: 'how-it-works', title: 'How it works', about: 'The method page (static).', shell: true },
+  { path: 'login', title: 'Login', about: 'The sign-in form (never submitted from here).', shell: false },
+  { path: 'signup', title: 'Sign-up', about: 'The invite-acceptance form (never submitted from here).', shell: false },
+];
+
+const SHELL = ROUTES.filter((r) => r.shell).map((r) => r.path);
+const MARKETS = SHAPES.map((s) => `market/${s}`);
+
+export interface ComponentEntry {
+  file: string;
+  routes: string[];
+  marker?: string;
+  unchecked?: string;
+}
+
+const MARKETS_NO_GUARD = MARKETS.filter((r) => r !== 'market/bucket-guarded');
+const CHARTED = ['market/binary', 'market/survival', 'market/bucket', 'market/touch', 'market/categorical', 'watchlist'];
+const DETAIL = [...MARKETS, 'watchlist'];
+
+export const COMPONENTS: ComponentEntry[] = [
+  { file: 'components/LogoutButton.tsx', routes: SHELL, marker: 'class="logout-btn"' },
+  { file: 'components/shell/NavLinks.tsx', routes: SHELL, marker: 'aria-label="Primary"' },
+  { file: 'components/zones/CommandBar.tsx', routes: SHELL, marker: 'class="topbar"' },
+  { file: 'components/zones/MarketSearch.tsx', routes: SHELL, marker: 'cmdbar-search' },
+  {
+    file: 'components/zones/KeyboardShortcuts.tsx',
+    routes: SHELL,
+    unchecked: 'Mounted on every shell page, but it renders no markup until you press ? (the shortcuts legend opens as an overlay).',
+  },
+  { file: 'components/ui/ErrorState.tsx', routes: ['components'], marker: 'data-field="error-state"' },
+  { file: 'components/opportunities/HomeView.tsx', routes: ['opportunities', 'opportunities/drawer'], marker: 'data-field="headline"' },
+  { file: 'components/opportunities/Opportunities.tsx', routes: ['components', 'opportunities', 'opportunities/drawer'], marker: 'opp-badge' },
+  { file: 'components/opportunities/LiveQuote.tsx', routes: ['components', 'opportunities', 'opportunities/drawer'], marker: 'data-field="trade"' },
+  { file: 'components/opportunities/MarketOpportunities.tsx', routes: MARKETS, marker: 'data-field="market-opportunities"' },
+  { file: 'components/screener/EdgeBooksVerify.tsx', routes: ['opportunities/drawer', 'edge'], marker: 'class="ed-verify"' },
+  { file: 'components/screener/EdgeDetail.tsx', routes: ['edge'], marker: 'class="ed"' },
+  { file: 'components/screener/CalibrationPanel.tsx', routes: ['calibration'], marker: 'data-zone="calibration-market"' },
+  { file: 'components/screener/ScreenerStyles.tsx', routes: ['calibration'], marker: '.scr-table' },
+  { file: 'components/record/TrackRecord.tsx', routes: ['track-record'], marker: 'rec-card' },
+  { file: 'components/record/TrackRecordView.tsx', routes: ['track-record'], marker: 'data-field="record-sub"' },
+  { file: 'components/zones/MarketDetailView.tsx', routes: DETAIL, marker: 'data-zone="detail-view"' },
+  { file: 'components/zones/BinaryDetailView.tsx', routes: ['market/binary'], marker: 'data-field="probability"' },
+  { file: 'components/zones/TouchDetailView.tsx', routes: ['market/touch'], marker: 'touch-rangebar' },
+  { file: 'components/zones/TouchProbabilityTable.tsx', routes: ['market/touch'], marker: 'touch-table' },
+  { file: 'components/zones/CategoricalDetailView.tsx', routes: ['market/categorical', 'watchlist'], marker: 'data-field="categorical-table"' },
+  { file: 'components/zones/CategoricalOutcomeBars.tsx', routes: ['market/categorical', 'watchlist'], marker: 'cat-bar' },
+  { file: 'components/zones/DeadlineCdfDetailView.tsx', routes: ['market/deadline-cdf'], marker: 'data-field="timing-bars"' },
+  { file: 'components/zones/BucketGuard.tsx', routes: ['market/bucket-guarded'], marker: 'data-field="raw-buckets-table"' },
+  { file: 'components/zones/ShapeNotice.tsx', routes: ['components', 'market/bucket-guarded', 'market/deadline-cdf'], marker: 'shape-notice' },
+  { file: 'components/zones/BoundOnlyList.tsx', routes: ['components'], marker: 'data-field="bound-only"' },
+  { file: 'components/zones/DistributionSVG.tsx', routes: ['market/survival', 'market/bucket'], marker: 'dist-cdf-area' },
+  { file: 'components/zones/SettlementConsensus.tsx', routes: ['components'], marker: 'settle-zone' },
+  { file: 'components/zones/LadderThresholdTable.tsx', routes: ['market/survival', 'market/bucket'], marker: 'data-field="ladder"' },
+  { file: 'components/zones/ChartCrosshair.tsx', routes: CHARTED, marker: 'chart-hover' },
+  { file: 'components/zones/HistoryChart.tsx', routes: DETAIL, marker: 'data-field="history-chart"' },
+  { file: 'components/zones/TrendHistory.tsx', routes: DETAIL, marker: 'data-field="trend-history"' },
+  { file: 'components/zones/ConfidenceBasis.tsx', routes: DETAIL, marker: 'data-field="confidence"' },
+  { file: 'components/zones/VolumeCard.tsx', routes: [...MARKETS_NO_GUARD, 'watchlist'], marker: 'data-field="volume-card"' },
+  { file: 'components/zones/HashVerify.tsx', routes: [...DETAIL, 'opportunities/drawer', 'edge'], marker: 'class="hashverify"' },
+  { file: 'components/zones/DetailFreshness.tsx', routes: DETAIL, marker: 'data-field="freshness"' },
+  { file: 'components/zones/RefreshButton.tsx', routes: DETAIL, marker: 'data-field="refresh-btn"' },
+  { file: 'components/zones/AddToWatchlist.tsx', routes: ['components', ...MARKETS], marker: 'data-field="add-to-watchlist"' },
+  { file: 'components/zones/WatchlistRail.tsx', routes: ['components', 'watchlist'], marker: 'data-zone="rail' },
+  { file: 'components/zones/WatchlistRows.tsx', routes: ['watchlist'], marker: 'wl-row' },
+  {
+    file: 'components/zones/PendingNotice.tsx',
+    routes: ['watchlist'],
+    unchecked:
+      'Mounted in the rail, but renders nothing unless the signed-in user has a pending org membership (it reads that itself; signed out it stays empty and makes no request).',
+  },
+  {
+    file: 'components/zones/PendingMembers.tsx',
+    routes: [],
+    unchecked:
+      'An org admin panel that loads pending members from Supabase on mount: it needs a signed-in admin session, so the fixture-only gallery does not mount it.',
+  },
+];

@@ -66,8 +66,11 @@ test('F2: not-counted note has no date dependency and no TBD; RECORD_FLIP_LOG_FR
 
 test('F2: the page source renders no TBD and no RECORD_FLIP_LOG_FROM', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../app/(app)/track-record/page.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /TBD|RECORD_FLIP_LOG_FROM/);
+  // the page body lives in components/record/TrackRecordView.tsx since PR 5.0 (the UI gallery renders it)
+  const page = readFileSync(new URL('../app/(app)/track-record/page.tsx', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../components/record/TrackRecordView.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page + src, /TBD|RECORD_FLIP_LOG_FROM/);
+  assert.match(page, /<TrackRecordView /);
   assert.match(src, /NOT_COUNTED_NOTE/);
   assert.match(src, /RECORD_SUB_LEAD/);
 });

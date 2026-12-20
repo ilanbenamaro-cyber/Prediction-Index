@@ -1,0 +1,145 @@
+/* app/(gallery)/dev/gallery/gallery.css — chrome for the UI gallery only (PR 5.0). Tokens only: no hex, no px font
+ * sizes (test/design-tokens.test.js scans this file too). The views inside use the app's own classes. */
+
+.gal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) var(--sp-6);
+  background: var(--bg-sunk);
+  border-bottom: 1px dashed var(--border-strong);
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+.gal-brand {
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+.gal-note {
+  color: var(--text-3);
+}
+.gal-nav {
+  display: flex;
+  gap: var(--sp-3);
+  flex: 1 1 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+.gal-nav a {
+  color: var(--info);
+}
+
+.gal-page {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--sp-6);
+  min-width: 0;
+}
+.gal-lead {
+  max-width: 72ch;
+  line-height: var(--lh-prose);
+}
+.gal-h2 {
+  font-size: var(--fs-15);
+  font-weight: var(--fw-semibold);
+  margin: var(--sp-8) 0 var(--sp-3);
+}
+.gal-routes {
+  margin: 0;
+  padding-left: var(--sp-4);
+  line-height: var(--lh-prose);
+}
+.gal-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.gal-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--fs-12);
+}
+.gal-table caption {
+  text-align: left;
+  padding-bottom: var(--sp-2);
+}
+.gal-table th,
+.gal-table td {
+  text-align: left;
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.gal-table .r {
+  text-align: right;
+}
+
+.gal-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--sp-3);
+}
+.gal-swatch {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--sp-2);
+  font-size: var(--fs-12);
+  align-items: center;
+}
+.gal-chip {
+  grid-row: span 2;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+}
+.gal-type {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.gal-type-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-6);
+  min-width: 0;
+}
+.gal-type-name {
+  width: 160px;
+  font-size: var(--fs-12);
+}
+
+.gal-components .gal-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+}
+.gal-components .gal-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  align-items: flex-start;
+}
+.gal-components .gal-frame {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  margin-top: var(--sp-3);
+  overflow: hidden;
+}
+.gal-components .gal-rail {
+  max-width: var(--rail-w);
+}
+
+@media (max-width: 640px) {
+  .gal-bar {
+    padding: var(--sp-2) var(--sp-3);
+  }
+  .gal-page {
+    padding: var(--sp-4) var(--sp-3);
+  }
+}

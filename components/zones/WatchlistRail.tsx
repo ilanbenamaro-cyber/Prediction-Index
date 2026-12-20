@@ -16,11 +16,20 @@ import { WatchlistRows, type ScanRow } from './WatchlistRows';
 
 export function WatchlistRail({ orgs = [] }: { orgs?: Array<{ id: string; name: string }> }) {
   return (
-    <aside className="rail" data-zone="rail">
-      <div className="zone-head">Watchlist</div>
+    <RailFrame>
       <Suspense fallback={<RailSkeleton />}>
         <RailData orgs={orgs} />
       </Suspense>
+    </RailFrame>
+  );
+}
+
+/** The rail's chrome; the UI gallery (PR 5.0) puts fixture WatchlistRows in it. */
+export function RailFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <aside className="rail" data-zone="rail">
+      <div className="zone-head">Watchlist</div>
+      {children}
     </aside>
   );
 }
@@ -49,7 +58,7 @@ async function RailData({ orgs }: { orgs: Array<{ id: string; name: string }> })
   return <WatchlistRows rows={rows} orgs={orgs} />;
 }
 
-function RailSkeleton() {
+export function RailSkeleton() {
   return (
     <ul className="wl-list" data-zone="rail-skeleton" aria-hidden="true">
       {[0, 1, 2, 3, 4].map((i) => (

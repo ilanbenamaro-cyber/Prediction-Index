@@ -16,6 +16,7 @@ export function ScreenerStyles() {
         border-radius:var(--radius-sm); padding:var(--sp-1) var(--sp-2); font-size:var(--fs-body); }
       .scr-filters input:not([type=checkbox]) { width:88px; }
       .scr-filters button { cursor:pointer; }
+      .scr-scroll { overflow-x:auto; max-width:100%; } /* phone: wide tables scroll inside, the page never does */
       .scr-table { width:100%; border-collapse:collapse; font-size:var(--fs-body); }
       .scr-table th { text-align:left; font-family:var(--font-mono); font-size:var(--fs-micro);
         text-transform:uppercase; letter-spacing:var(--track-label); color:var(--text-muted);

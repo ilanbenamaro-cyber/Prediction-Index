@@ -197,8 +197,15 @@ test('cache wrapper: unstable_cache, key opps-v1, 30 s, one cached list for home
   for (const page of ['app/(app)/page.tsx', 'app/(app)/markets/page.tsx']) {
     const p = read(page);
     assert.match(p, /loadOpportunities\(readOpportunities,/, `${page} reads through the cached list`);
-    assert.match(p, /<ErrorState title=\{OPPS_ERROR_TITLE\} errorRef=\{/, `${page} renders ErrorState on a read error`);
     assert.doesNotMatch(p, /catch \{/, `${page} swallows no error`);
     assert.doesNotMatch(p, /supabase|\.from\(/, `${page} has no second query path`);
   }
+  // the error rendering: the home page itself; the market sidebar and landing in their view (PR 5.0, gallery)
+  const errorState = /<ErrorState title=\{OPPS_ERROR_TITLE\} errorRef=\{/g;
+  assert.match(read('app/(app)/page.tsx'), errorState, 'home renders ErrorState on a read error');
+  const views = read('components/opportunities/MarketOpportunities.tsx');
+  assert.equal(views.match(errorState)?.length, 2, 'sidebar and landing each render ErrorState on a read error');
+  assert.doesNotMatch(views, /catch \{|supabase|\.from\(/);
+  assert.match(read('app/(app)/markets/page.tsx'), /<MarketOpportunitiesCard slug=\{slug\} st=\{sidebarState\(await marketView\(/);
+  assert.match(read('app/(app)/markets/page.tsx'), /<MarketsLanding st=\{landingState\(await marketView\('markets landing'\)\)\} \/>/);
 });

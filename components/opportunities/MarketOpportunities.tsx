@@ -1,0 +1,69 @@
+// components/opportunities/MarketOpportunities.tsx — the market page's "Opportunities in this market" card and the
+// /markets landing body (PR 5.0: split out of app/(app)/markets/page.tsx so the UI gallery renders them from fixtures).
+// Both take a state from lib/opportunities-view.mjs (sidebarState / landingState over the one cached list): a read
+// error renders ErrorState with a ref, never "None right now".
+import Link from 'next/link';
+import { sidebarLines } from '@/lib/opportunities-format.mjs';
+import { OPPS_ERROR_TITLE, type sidebarState, type landingState } from '@/lib/opportunities-view.mjs';
+import { polymarketUrl } from '@/lib/screener-format.mjs';
+import { Badge, type Item } from '@/components/opportunities/Opportunities';
+import { ErrorState } from '@/components/ui/ErrorState';
+
+export function MarketOpportunitiesCard({ slug, st }: { slug: string; st: ReturnType<typeof sidebarState> }) {
+  return (
+    <aside className="mkt-side" data-field="market-opportunities">
+      <div className="mkt-side-card">
+        <div className="mkt-side-title">Opportunities in this market</div>
+        {st.state === 'error' ? (
+          <ErrorState title={OPPS_ERROR_TITLE} errorRef={st.ref} retryHref={`/markets?m=${encodeURIComponent(slug)}`} />
+        ) : st.state === 'empty' ? (
+          <div className="muted">None right now. Edges and calibration signals for this market appear here when they open.</div>
+        ) : (
+          (() => {
+            const items = st.items as Item[];
+            const lines = sidebarLines(items);
+            return items.map((it, i) => (
+              <Link key={it.key} href={`/?open=${encodeURIComponent(it.key)}&small=1`} className="mkt-opp" data-field="market-opp">
+                <Badge kind={it.kind} short />
+                <span className="mkt-opp-trade num">{lines[i]}</span>
+              </Link>
+            ));
+          })()
+        )}
+        <a className="mkt-pm" href={polymarketUrl(slug) ?? '#'} target="_blank" rel="noopener noreferrer">
+          Open on Polymarket ↗
+        </a>
+      </div>
+    </aside>
+  );
+}
+
+export function MarketsLanding({ st }: { st: ReturnType<typeof landingState> }) {
+  return (
+    <div className="page-inner">
+      <h1 className="page-title">Markets</h1>
+      <p className="muted">
+        Search any Polymarket market with the search box above (⌘K). Every market page shows verified prices, confidence, history and any opportunities in it.
+      </p>
+      <div className="opp-sec-head" style={{ marginTop: 'var(--sp-6)' }}>
+        <span>Markets with opportunities right now</span>
+      </div>
+      {st.state === 'error' ? (
+        <ErrorState title={OPPS_ERROR_TITLE} errorRef={st.ref} retryHref="/markets" />
+      ) : st.state === 'empty' ? (
+        <div className="opp-empty muted">None right now.</div>
+      ) : (
+        <div className="mkt-list">
+          {st.markets.map((x) => (
+            <Link key={x.slug} href={`/markets?m=${encodeURIComponent(x.slug)}`} className="mkt-list-row">
+              <span>{x.title}</span>
+              <span className="muted">
+                {x.n} opportunit{x.n === 1 ? 'y' : 'ies'}
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
