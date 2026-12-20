@@ -46,18 +46,26 @@ test('0025 revokes all client-role privileges on every relation, then grants aut
     assert.ok(revokedFrom.anon.has(t), `anon revoke on ${t}`);
     assert.ok(revokedFrom.authenticated.has(t), `authenticated revoke on ${t}`);
   }
+  // grants live in 0025, or in the later migration that creates the relation (0033 alerts); column lists expand
+  // (`update (a, b)` = UPDATE(a), UPDATE(b))
+  const grantSrc = [up, ...readdirSync(new URL('../supabase/migrations/', import.meta.url))
+    .filter((f) => f.endsWith('.sql') && !f.endsWith('_down.sql') && f > '0025').sort()
+    .map((f) => sql(`supabase/migrations/${f}`))].join('\n');
   const granted = {};
-  for (const m of up.matchAll(/grant ([a-z, ()_]+?) on public\.([a-z0-9_]+) to authenticated;/g)) {
-    const privs = m[1].replace(/(\w+) \((\w+)\)/g, (_, p, c) => `${p.toUpperCase()}(${c})`).split(',').map((p) => p.trim())
-      .map((p) => (p.includes('(') ? p : p.toUpperCase()));
+  for (const m of grantSrc.matchAll(/grant ([a-z, ()_]+?) on public\.([a-z0-9_]+) to authenticated;/g)) {
+    const privs = [];
+    for (const g of m[1].matchAll(/(\w+)(?: \(([\w, ]+)\))?/g)) {
+      if (g[2]) for (const c of g[2].split(',')) privs.push(`${g[1].toUpperCase()}(${c.trim()})`);
+      else privs.push(g[1].toUpperCase());
+    }
     (granted[m[2]] ??= new Set());
     for (const p of privs) granted[m[2]].add(p);
   }
   for (const [t, byRole] of Object.entries(EXPECTED)) {
     assert.deepEqual([...(granted[t] ?? [])].sort(), [...(byRole.authenticated ?? [])].sort(), t);
   }
-  assert.doesNotMatch(up, /grant [^;]* to [^;]*\banon\b/);
-  assert.doesNotMatch(up, /grant [^;]* on public\.[a-z0-9_]+ to [^;]*\bpublic\b/);
+  assert.doesNotMatch(grantSrc, /grant [^;]* to [^;]*\banon\b/);
+  assert.doesNotMatch(grantSrc, /grant [^;]* on public\.[a-z0-9_]+ to [^;]*\bpublic\b/);
 });
 
 test('0025 membership helpers: execute revoked from public/anon, re-granted to authenticated', () => {

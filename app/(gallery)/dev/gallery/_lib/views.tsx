@@ -56,6 +56,9 @@ import { ErrorDemo } from './ErrorDemo';
 import LoginPage from '@/app/(auth)/login/page';
 import SignupPage from '@/app/(auth)/signup/page';
 import { ROUTES, COMPONENTS, FEATURES, type Shape } from './registry';
+import { AlertBell } from '@/components/ui/AlertBell';
+import { GALLERY_UNREAD } from '@/test/fixtures/gallery/alerts.mjs';
+import { AlertsNotSetUpView } from './alerts-view';
 export { ChartsView } from './charts-view';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -68,7 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="app">
       <SkipLink />
       <KeyboardShortcuts />
-      <TopBar userEmail={GALLERY_EMAIL} />
+      <TopBar userEmail={GALLERY_EMAIL} bell={<AlertBell count={GALLERY_UNREAD} />} />
       <main className="page" id={MAIN_ID} tabIndex={-1} data-zone="page">
         {children}
       </main>
@@ -410,6 +413,15 @@ export function ComponentsView() {
 
       <h2 className="gal-h2">Settlement consensus</h2>
       <SettlementConsensus markets={survival.snapshot.derived.markets} impliedMedian={survival.snapshot.derived.implied_median ?? null} unit="$" />
+
+      <h2 className="gal-h2">Alerts bell and the not-set-up page</h2>
+      <div className="gal-row">
+        <AlertBell count={null} />
+        <AlertBell count={0} />
+        <AlertBell count={7} />
+        <AlertBell count={140} />
+      </div>
+      <AlertsNotSetUpView />
 
       <p className="muted gal-lead">Keyboard shortcuts: press ? on any shell page for the legend.</p>
     </div>

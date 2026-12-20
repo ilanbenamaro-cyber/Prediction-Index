@@ -4,6 +4,7 @@ export declare const TITLES: {
   markets: string;
   watchlist: string;
   trackRecord: string;
+  alerts: string;
   howItWorks: string;
   login: string;
   signup: string;
