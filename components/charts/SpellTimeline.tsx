@@ -2,7 +2,9 @@
 // the drawer, the edge page and the landing page by later PRs). Server component. x = time across the window; each
 // bar is one stored open spell (opened → closed, or → the window's end while still open), its height the net per
 // share stored for that spell. Stretches with no scan (stored gaps) are outlined as gaps, so "closed" and "not
-// looked at" never read the same. The open spell is ringed.
+// looked at" never read the same. The open spell is ringed. A spell's `gaps` (scans it missed inside the close grace,
+// PR 2.1: missing for up to 2 scans does not close it) are counted, not timed, so they are written above the bar and
+// in the table rather than drawn at a position nobody stored.
 import { fmtCents, fmtDateTime, fmtDayShort } from '@/lib/fmt.mjs';
 import { ChartShell } from './ChartShell';
 import type { StepPoint } from './ChartStepper';
@@ -18,7 +20,11 @@ export interface Spell {
   /** null while the spell is still open. */
   closedAt: string | null;
   netPerShare: number;
+  /** Scans the spell missed without closing (close grace); null or 0 when none or not recorded. */
+  gaps?: number | null;
 }
+
+const gapWord = (n: number) => `${n} gap${n === 1 ? '' : 's'}`;
 
 const net = (v: number) => fmtCents(v, { digits: 2 });
 
@@ -96,10 +102,16 @@ export function SpellTimeline({ from, to, spells, gaps = [] }: { from: string; t
     return {
       x: (a + w / 2) / VB_W,
       dots: [{ y: ys(s.netPerShare), s: 1 }],
-      text: `Open ${when(s.openedAt)} to ${when(s.closedAt)}: net ${net(s.netPerShare)} per share`,
+      text: `Open ${when(s.openedAt)} to ${when(s.closedAt)}: net ${net(s.netPerShare)} per share${(s.gaps ?? 0) > 0 ? `, ${gapWord(s.gaps!)} (missed up to 2 scans, still open)` : ''}`,
     };
   });
   const open = inWin.find((s) => !s.closedAt);
+  const gapped = inWin.filter((s) => (s.gaps ?? 0) > 0);
+  const gapMarks = gapped.map((s) => {
+    const { a, w } = span(s);
+    const f = (a + w / 2) / VB_W;
+    return { f, y: Math.max(TOP + 6, ys(s.netPerShare) - 4), text: gapWord(s.gaps!), anchor: (f > 0.8 ? 'end' : f < 0.2 ? 'start' : 'middle') as 'end' | 'start' | 'middle' };
+  });
   return (
     <ChartShell
       kind="spell-timeline"
@@ -114,6 +126,7 @@ export function SpellTimeline({ from, to, spells, gaps = [] }: { from: string; t
         `Open ${inWin.length} time${inWin.length === 1 ? '' : 's'} in the last ${days} days`,
         open ? `open now since ${fmtDateTime(open.openedAt)} at ${net(open.netPerShare)} per share` : 'closed now',
         gaps.length ? `${gaps.length} stretch${gaps.length === 1 ? '' : 'es'} with no scan` : null,
+        gapped.length ? `${gapWord(gapped.reduce((t, s) => t + (s.gaps ?? 0), 0))} inside the close grace` : null,
       ])}
       state={state}
       height={H}
@@ -121,15 +134,20 @@ export function SpellTimeline({ from, to, spells, gaps = [] }: { from: string; t
       padR={12}
       xLabels={dayTicks(t0, t1, 7).map((t) => ({ f: xs(t) / VB_W, text: fmtDayShort(isoDay(t)) }))}
       yLabels={yLabels}
+      marks={gapMarks}
       svg={svg}
       points={points}
       stepLabel={`Open spells, ${inWin.length}`}
       plotted={inWin.length}
       table={{
         caption: `Open spells in the last ${days} days`,
-        columns: ['Opened', 'Closed', 'Net per share'],
-        rows: inWin.map((s) => [fmtDateTime(s.openedAt), when(s.closedAt), net(s.netPerShare)]),
+        columns: gapped.length ? ['Opened', 'Closed', 'Net per share', 'Gaps'] : ['Opened', 'Closed', 'Net per share'],
+        rows: inWin.map((s) => {
+          const row = [fmtDateTime(s.openedAt), when(s.closedAt), net(s.netPerShare)];
+          return gapped.length ? [...row, (s.gaps ?? 0) > 0 ? gapWord(s.gaps!) : '—'] : row;
+        }),
       }}
+      note={gapped.length ? 'A gap is a scan or two where the edge was missing and then came back: it does not close the spell.' : undefined}
     />
   );
 }

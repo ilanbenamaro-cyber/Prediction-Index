@@ -125,6 +125,10 @@
   gap: var(--sp-3);
   align-items: flex-start;
 }
+.gal-components .gal-data {
+  align-items: stretch;
+  max-width: 480px;
+}
 .gal-components .gal-frame {
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-sm);

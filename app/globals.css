@@ -182,7 +182,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 /* Scroll containers are positioned, so absolutely positioned sr-only text inside a wide table is clipped with the
  * table instead of escaping to its static position and widening the phone page (found at 375px in PR 5.1). */
-.opp-table-wrap, .detail-table-wrap, .scr-scroll, .gal-scroll, .filter-chips, .tabs, .rail, .detail { position: relative; }
+.opp-table-wrap, .detail-table-wrap, .dp-scroll, .gal-scroll, .filter-chips, .tabs, .rail, .detail { position: relative; }
 
 /* price movement: neutral text, an arrow and a sign (R3) — the arrow is decorative (the sign is in the text) */
 .is-up::before { content: "▲\00a0" / ""; }
@@ -936,6 +936,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .hf-axis { stroke: var(--border-strong); stroke-width: 1; }
 .hf-line { fill: none; stroke: var(--text-3); stroke-width: 1.5; }
 .hf-arrow { fill: var(--text-3); }
+.how-demo > summary { cursor: pointer; color: var(--info); min-height: var(--target-min); display: flex; align-items: center; }
 @media (max-width: 860px) {
   .mkt-layout { grid-template-columns: 1fr; }
   .mkt-side { padding: 0 var(--sp-3) var(--sp-6); }
@@ -967,11 +968,122 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .not-found-search .cmdbar-search-wrap { max-width: none; }
 .not-found-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 
-/* hash verify controls (shared by the edge page and the Opportunities drawer) */
-.ed-verify { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-3); }
-.ed-btn { background:var(--surface-3); color:var(--text-2); border:1px solid var(--border-strong); border-radius:var(--radius-sm); padding:3px 10px; cursor:pointer; font-size:var(--fs-11); }
-.ed-canon { flex-basis:100%; }
-.ed-canon-str { display:block; word-break:break-all; margin-top:var(--sp-2); color:var(--text-2); font-size:var(--fs-12); }
+/* ── PR 5.6: the edge and calibration detail pages (plan 10.6) and the drawer's compact EdgeDetail ──────────────────
+ * One grid: hero, then the sticky action card on the right from 861px (after the hero on a phone, so the Trade button
+ * comes right after the number), then the body. Compact (the drawer) is one column with no cards around sections. */
+.dp { width: 100%; max-width: var(--content-max); margin: 0 auto; padding: var(--sp-6) var(--sp-6) var(--sp-12); min-width: 0; }
+.dp-head { margin-bottom: var(--sp-6); min-width: 0; }
+.dp-back { display: inline-block; color: var(--text-2); font-size: var(--fs-12); margin-bottom: var(--sp-3); }
+.dp-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.dp-title { font-size: var(--fs-21); font-weight: 600; line-height: var(--lh-tight); margin: 0 0 var(--sp-2); max-width: 60ch; overflow-wrap: anywhere; }
+.dp-sub { margin: 0; color: var(--text-2); font-size: var(--fs-12); line-height: var(--lh-data); }
+.dp-small { font-size: var(--fs-12); line-height: var(--lh-data); margin: 0; }
+.dp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "hero action" "body action";
+  gap: var(--sp-4) var(--sp-6); align-items: start; }
+.dp-hero { grid-area: hero; display: flex; flex-direction: column; gap: var(--sp-4); }
+.dp-action { grid-area: action; position: sticky; top: calc(var(--cmdbar-h) + var(--sp-4)); display: flex; flex-direction: column; gap: var(--sp-3);
+  max-height: calc(100vh - var(--cmdbar-h) - var(--sp-8)); overflow-y: auto; overscroll-behavior: contain; }
+.dp-body { grid-area: body; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.dp-h2 { font-size: var(--fs-15); font-weight: 600; margin: 0 0 var(--sp-3); line-height: var(--lh-tight); }
+.dp-h3 { font-size: var(--fs-12); font-weight: 600; color: var(--text); margin: 0 0 var(--sp-1); }
+.dp-sec { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-4); min-width: 0;
+  display: flex; flex-direction: column; gap: var(--sp-2); }
+.dp-sec > .dp-h2 { margin-bottom: var(--sp-1); }
+.dp-hero-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.dp-hero-num { font-size: var(--fs-40); font-weight: 600; line-height: 1; letter-spacing: -0.01em; }
+.dp-hero-note { font-size: var(--fs-15); color: var(--text-2); }
+.dp-stats { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-8); margin: 0; padding-top: var(--sp-3); border-top: 1px solid var(--border); }
+.dp-stats div { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; }
+.dp-stats dt { font-size: var(--fs-11); color: var(--text-3); }
+.dp-stats dd { margin: 0; font-size: var(--fs-17); line-height: var(--lh-tight); color: var(--text); white-space: nowrap; }
+.dp-status { font-size: var(--fs-12); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.dp-status-live { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; }
+.dp-status-live::before { content: "" / ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 3px var(--surface-3); }
+.dp-action-body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.dp-proof { border-top: 1px solid var(--border); padding-top: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.dp-risk { border-top: 1px solid var(--border); padding-top: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; }
+.dp-risk .dp-small { color: var(--text-2); line-height: var(--lh-prose); }
+.dp-depth { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--sp-4); }
+.dp-spells { list-style: none; margin: 0; padding: 0; font-size: var(--fs-11); color: var(--text-2); display: flex; flex-direction: column; gap: 2px; }
+.dp-log > summary { cursor: pointer; font-size: var(--fs-12); color: var(--text-2); min-height: var(--target-min); display: flex; align-items: center; }
+.dp-log[open] > summary { margin-bottom: var(--sp-2); }
+.dp-scroll { overflow-x: auto; max-width: 100%; display: flex; flex-direction: column; gap: var(--sp-3); }
+.dp-table { width: 100%; border-collapse: collapse; font-size: var(--fs-12); }
+.dp-table th { text-align: left; font-weight: 500; font-size: var(--fs-11); color: var(--text-3); padding: var(--sp-2); border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
+.dp-table tbody th { color: var(--text); font-size: var(--fs-12); font-weight: 600; border-bottom: 1px solid var(--border); }
+.dp-table td { padding: var(--sp-2); border-bottom: 1px solid var(--border); vertical-align: top; }
+.dp-table .r { text-align: right; white-space: nowrap; }
+.dp-table tr.is-focus td, .dp-table tr.is-focus th { background: var(--surface-2); }
+.dp-state { margin: 0; color: var(--text-2); font-size: var(--fs-15); line-height: var(--lh-prose); }
+/* calibration hero: one sentence whose two numbers are the comparison */
+.dp-cal-claim { display: flex; flex-direction: column; gap: var(--sp-1); }
+.dp-cal-sentence { margin: 0; font-size: var(--fs-21); line-height: var(--lh-tight); color: var(--text-2); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); }
+.dp-cal-big { font-size: var(--fs-40); font-weight: 600; line-height: 1; color: var(--text); letter-spacing: -0.01em; }
+.dp-cal-vs { color: var(--text-3); font-size: var(--fs-15); padding: 0 var(--sp-1); }
+.dp-cal-ev { margin: var(--sp-1) 0 0; font-size: var(--fs-17); }
+
+/* compact: the drawer */
+.dp-compact { padding: 0; max-width: none; }
+.dp-compact .dp-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "action" "body"; gap: var(--sp-3); }
+.dp-compact .dp-hero { padding: var(--sp-3); gap: var(--sp-3); }
+.dp-compact .dp-hero-num { font-size: var(--fs-28); }
+.dp-compact .dp-stats { gap: var(--sp-2) var(--sp-4); }
+.dp-compact .dp-stats dd { font-size: var(--fs-15); }
+.dp-compact .dp-action { position: static; max-height: none; overflow: visible; }
+.dp-compact .dp-sec { background: none; border: none; border-radius: 0; border-top: 1px solid var(--border); padding: var(--sp-3) 0 0; }
+.dp-compact .dp-depth { grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 860px) {
+  .dp { padding: var(--sp-4) var(--sp-3) var(--sp-8); }
+  .dp-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "action" "body"; }
+  .dp-action { position: static; max-height: none; overflow: visible; }
+  .dp-hero-num, .dp-cal-big { font-size: var(--fs-28); }
+  .dp-cal-sentence { font-size: var(--fs-17); }
+  .dp-stats { gap: var(--sp-3) var(--sp-6); }
+}
+
+/* the trade ticket (components/ui/TradeTicket) */
+.ticket { background: var(--bg-sunk); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-3);
+  display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.ticket-h { font-size: var(--fs-12); font-weight: 600; margin: 0; color: var(--text); }
+.ticket-orders { margin: 0; padding: 0; list-style: none; counter-reset: ticket; display: flex; flex-direction: column; gap: var(--sp-2);
+  font-size: var(--fs-12); line-height: var(--lh-data); }
+.ticket-orders li { counter-increment: ticket; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--sp-2); overflow-wrap: anywhere; }
+.ticket-orders li::before { content: counter(ticket); color: var(--text-3); text-align: right; }
+.ticket-reason { margin: 0; }
+.ticket-note, .ticket-fee { margin: 0; font-size: var(--fs-11); color: var(--text-2); line-height: var(--lh-data); }
+.ticket-kv { margin: 0; display: flex; flex-direction: column; gap: var(--sp-1); border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.ticket-kv div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--sp-2); font-size: var(--fs-12); }
+.ticket-kv dt { color: var(--text-3); }
+.ticket-kv dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+
+/* legs (components/ui/LegList) and the maths (components/ui/MathLine) */
+.leglist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.leglist-row { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--sp-2); padding: var(--sp-2) 0; border-top: 1px solid var(--border); }
+.leglist-row:first-child { border-top: none; padding-top: 0; }
+.leglist-n { width: 24px; height: 24px; border-radius: 50%; background: var(--surface-3); color: var(--text-2); display: inline-flex;
+  align-items: center; justify-content: center; font-size: var(--fs-11); }
+.leglist-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.leglist-q { overflow-wrap: anywhere; line-height: var(--lh-data); }
+.leglist-side { font-weight: 600; margin-right: var(--sp-1); }
+.leglist-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-12); color: var(--text-2); }
+.mathline { display: flex; flex-direction: column; gap: var(--sp-2); background: var(--bg-sunk); border-radius: var(--radius-sm); padding: var(--sp-3); }
+.mathline-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--sp-2); align-items: baseline; }
+.mathline-k { color: var(--text-3); font-size: var(--fs-12); }
+.mathline-v { overflow-wrap: anywhere; }
+.mathline-key { margin: 0; font-size: var(--fs-11); color: var(--text-3); }
+@media (max-width: 640px) { .mathline-row { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* hash proof (EdgeBooksVerify) and the tamper demo on How it works (TamperDemo) */
+.proof { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
+.proof .hashverify { flex-wrap: wrap; }
+.proof-canon { flex-basis: 100%; font-size: var(--fs-12); }
+.proof-canon > summary { cursor: pointer; color: var(--text-2); }
+.proof-canon-str { display: block; word-break: break-all; margin-top: var(--sp-2); color: var(--text-2); font-size: var(--fs-11);
+  background: var(--bg-sunk); border-radius: var(--radius-sm); padding: var(--sp-2); }
+.tamper { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
+.tamper-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.tamper-state { margin: 0; font-size: var(--fs-12); color: var(--text-2); }
 
 /* track record (/track-record, plan 10.6, PR 5.7): two kind panels side by side (one column below 860), then the rows.
  * Each panel's kind colour is its Card top rule (.card-g / .card-s); its chart uses its own kit series. */

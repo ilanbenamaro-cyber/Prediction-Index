@@ -3,6 +3,7 @@
 // chart is fed from it (market-records.json, the priced gallery edge, the seeded track-record world); the rest are
 // small hand-written series in the shape the stored fields have. Nothing here is live market data.
 import { marketRecord, edgePageFixture, trackRecordFixture, calibrationFixture } from './index.mjs';
+import { reliabilityModel } from '../../../lib/detail-view.mjs';
 import { unitFromLadder } from '../../../lib/format-detail.mjs';
 
 const DAY = 86_400_000;
@@ -160,16 +161,12 @@ export function reliabilityFixture(nowMs) {
   return { bins };
 }
 
-/** The calibration page's live NO-side bin with the ask being judged (NO resolves at 1 − the bin's YES rate). */
+/** The calibration page's diagram: every live stored bin of its category × horizon in the NO side's view, and the
+ *  NO ask being judged (lib/detail-view.mjs reliabilityModel, the same call the page makes). */
 export function calibrationReliability(nowMs) {
   const d = calibrationFixture(nowMs);
-  const side = d.sides.find((s) => s.bin.status === 'live');
-  const b = side.bin;
-  return {
-    bins: [{ label: `${side.binKey} NO`, price: side.ask, rate: r4(1 - b.rate), lo: r4(1 - b.hi), hi: r4(1 - b.lo), n: b.n }],
-    ask: side.ask,
-    askLabel: 'Ask now',
-  };
+  const no = d.sides.find((s) => s.side === 'NO');
+  return reliabilityModel({ curve: d.curve, bands: d.bands, side: 'NO', ask: no.ask });
 }
 
 /** Scored per month, from the seeded record world's stored monthly counts (each panel's card.byMonth). */
