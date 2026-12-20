@@ -53,6 +53,8 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'error', title: 'Error boundary', about: 'The route error boundary: a server error with its reference, and a client-side error.', shell: true },
   { path: 'login', title: 'Login', about: 'The sign-in form (never submitted from here).', shell: false },
   { path: 'signup', title: 'Sign-up', about: 'The invite-acceptance form (never submitted from here).', shell: false },
+  { path: 'reset-password', title: 'Reset password', about: 'Step 1 of the password reset: the email form (never submitted from here).', shell: false },
+  { path: 'reset-password/update', title: 'Reset password · new password', about: 'Steps 2–3: the new-password form as a recovery session sees it (never submitted from here).', shell: false },
 ];
 
 const ALERTS = ['alerts', 'alerts/delivery', 'alerts/empty'];

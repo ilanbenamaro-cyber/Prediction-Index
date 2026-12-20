@@ -15,6 +15,7 @@
 //   static public pages and metadata (/welcome, /how-it-works, /terms, /robots.txt, /sitemap.xml, /opengraph-image)
 //     → served with no session read at all (prerendered; they never touch Supabase) and the nonce-free CSP;
 //   /track-record while flags.publicTrackRecord is on → the session is refreshed as usual, but no redirect;
+//   the password reset pages (/reset-password, /reset-password/update; SEC S-12) → the same, for signed-in visitors too;
 //   signed out, `/` → /welcome (the landing page, no `next`); every other gated path → /login?next= as before.
 // UI gallery (PR 5.0): /dev/gallery and /dev/gallery/... skip the gate ONLY when UI_GALLERY === 'on' (local
 // .env.local); with the flag off (Vercel) they take the normal gate below, and the gallery itself 404s

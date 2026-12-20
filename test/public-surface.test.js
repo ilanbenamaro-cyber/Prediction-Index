@@ -285,7 +285,7 @@ test('footer on every layout: app frame, public shell, the record frame, the aut
       else if (n === 'layout.tsx') layouts.push(p);
     });
   walk('app');
-  const shells = layouts.filter((p) => p !== 'app/layout.tsx' && !p.startsWith('app/(gallery)') && !/\/(login|signup)\/layout\.tsx$/.test(p));
+  const shells = layouts.filter((p) => p !== 'app/layout.tsx' && !p.startsWith('app/(gallery)') && !/\/(login|signup|reset-password)\/layout\.tsx$/.test(p)); // nested in (auth), which renders it
   assert.deepEqual(shells.sort(), Object.keys(LAYOUT_USES).sort(), 'a new layout must render the footer');
 });
 

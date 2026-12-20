@@ -46,6 +46,8 @@ const ALLOW = [
   ['components/zones/RefreshButton.tsx', '{error}', 'refreshMarket ActionResult.error: actionError() copy or a ref'],
   ['components/zones/AddToWatchlist.tsx', '{error}', 'addMarket ActionResult.error: actionError() copy or a ref'],
   ['components/zones/WatchlistRows.tsx', '{removeError}', 'removeMarket ActionResult.error: actionError() copy or a ref'],
+  ['app/(auth)/reset-password/ResetRequestForm.tsx', '{state.message}', 'requestPasswordReset copy only (lib/password-reset.mjs constants)'],
+  ['app/(auth)/reset-password/update/UpdatePasswordForm.tsx', '{state.message}', 'updatePassword copy only (passwordProblem / mapUpdateError / PASSWORD_UPDATED)'],
   ['components/zones/PendingMembers.tsx', '{mutationError}', 'set only via mutationFailed() (reason + ref) or fixed copy'],
 ];
 

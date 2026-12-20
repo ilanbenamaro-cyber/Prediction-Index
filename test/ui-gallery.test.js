@@ -135,6 +135,8 @@ function viewFor(path) {
     error: V.ErrorBoundaryView,
     login: V.LoginView,
     signup: V.SignupView,
+    'reset-password': V.ResetRequestView,
+    'reset-password/update': V.ResetUpdateView,
   };
   const r = ROUTES.find((x) => x.path === path);
   assert.ok(map[path], `a view for ${path}`);

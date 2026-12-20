@@ -74,7 +74,8 @@ Rule: formulas live once, in `core/` (D3). `lib/` orchestrates and stores; the U
 
 - **Pages** `app/(app)/` (signed in, `components/shell/AppFrame.tsx`): `/` Opportunities, `/markets`, `/watchlist`,
   `/edge/[id]`, `/calibration/[marketId]`, `/alerts` (inbox + rule editor; the bell in the top bar); `/screener*`
-  redirect. Auth pages `app/(auth)/{login,signup}`.
+  redirect. Auth pages `app/(auth)/{login,signup,reset-password}`; `/reset-password` (+ `/update`) is the account
+  recovery path (SEC S-12, Supabase PKCE recovery, rules in `lib/password-reset.mjs`; public, exact paths).
 - **Public surface** (PR 6.1, ruling R1; exact paths in `lib/public-paths.mjs`): `app/(public)/` `/welcome` (static
   snapshot `lib/welcome-snapshot.json` from `scripts/dry/welcome-snapshot.mjs`), `/how-it-works`, `/terms`, plus
   `app/robots.ts`, `app/sitemap.ts`, `app/opengraph-image.tsx`; static, never Supabase, public shell

@@ -72,6 +72,7 @@ export default function LoginPage() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
         <div className="login-foot faint">
+          <Link href="/reset-password" data-field="forgot-password">Forgot password?</Link>
           <span>Have an invite? <Link href={signupHref}>Accept it here</Link></span>
           <Link href="/how-it-works" data-field="how-it-works-link">How it works</Link>
         </div>

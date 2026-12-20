@@ -10,6 +10,8 @@ export declare const TITLES: {
   terms: string;
   login: string;
   signup: string;
+  resetPassword: string;
+  resetPasswordUpdate: string;
   notFound: string;
   gallery: string;
   market: string;
