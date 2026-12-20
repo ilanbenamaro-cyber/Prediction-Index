@@ -22,11 +22,7 @@ import {
 import { canonicalJson } from '@/core/edges/detect.js';
 import { landingState, sidebarState } from '@/lib/opportunities-view.mjs';
 import { checkFloors, parseTokens, resolveTokens, chartPairs, CHART_MIN_DE } from '@/lib/design-tokens.mjs';
-import { SkipLink, MAIN_ID } from '@/components/ui/SkipLink';
-import { TopBar } from '@/components/ui/TopBar';
-import { BottomBar } from '@/components/ui/BottomBar';
 import { KindBadge } from '@/components/ui/KindBadge';
-import { KeyboardShortcuts } from '@/components/zones/KeyboardShortcuts';
 import { HomeView } from '@/components/opportunities/HomeView';
 import { OppCard, OppChips, HurdleNav, type Item } from '@/components/opportunities/Opportunities';
 import { ExposureGroups } from '@/components/opportunities/ExposureGroup';
@@ -48,7 +44,14 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { ShapeNotice } from '@/components/zones/ShapeNotice';
 import { BoundOnlyList } from '@/components/zones/BoundOnlyList';
 import { SettlementConsensus } from '@/components/zones/SettlementConsensus';
-import HowItWorksPage from '@/app/(app)/how-it-works/page';
+import HowItWorksPage from '@/app/(public)/how-it-works/page';
+import { AppFrame } from '@/components/shell/AppFrame';
+import { PublicShell } from '@/components/public/PublicShell';
+import { WelcomeView, RecordHeadlineCard } from '@/components/public/Welcome';
+import { TermsView } from '@/components/public/Terms';
+import { welcomeModel, recordHeadline } from '@/lib/welcome-format.mjs';
+import { publicTrackRecordPage, publicStatusParam } from '@/lib/record-format.mjs';
+import WELCOME_SNAPSHOT from '@/lib/welcome-snapshot.json';
 import AppNotFound from '@/app/(app)/not-found';
 import { PageSkeleton } from '@/components/ui/PageSkeleton';
 import { LOADING_VIEWS } from '@/lib/loading-views.mjs';
@@ -65,18 +68,13 @@ export { ChartsView } from './charts-view';
 const GALLERY_EMAIL = 'gallery@example.test';
 const href = (path: string) => (path ? `/dev/gallery/${path}` : '/dev/gallery');
 
-/** The authenticated app shell of app/(app)/layout.tsx, with a fixture email instead of the session user. */
+/** The authenticated app frame of app/(app)/layout.tsx (components/shell/AppFrame.tsx), with a fixture email, a fixture
+ *  bell count and the gallery's fixture search instead of the session user. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="app">
-      <SkipLink />
-      <KeyboardShortcuts />
-      <TopBar userEmail={GALLERY_EMAIL} bell={<AlertBell count={GALLERY_UNREAD} />} searchEndpoint={`${href('')}/search`} />
-      <main className="page" id={MAIN_ID} tabIndex={-1} data-zone="page">
-        {children}
-      </main>
-      <BottomBar />
-    </div>
+    <AppFrame userEmail={GALLERY_EMAIL} bell={<AlertBell count={GALLERY_UNREAD} />} searchEndpoint={`${href('')}/search`}>
+      {children}
+    </AppFrame>
   );
 }
 
@@ -522,7 +520,43 @@ export function TrackRecordGalleryView({ kind, status, p }: { kind?: string; sta
   return <TrackRecordView v={trackRecordFixture(Date.now(), { kind, status }, Number(p) || 1) as any} base="/dev/gallery/track-record" />;
 }
 
-export const HowItWorksView = HowItWorksPage;
+/** The method page in the public shell, as app/(public)/how-it-works renders it (static, PR 6.1). */
+export function HowItWorksView() {
+  return (
+    <PublicShell>
+      <HowItWorksPage />
+    </PublicShell>
+  );
+}
+
+/** /welcome from the committed snapshot, with the record headline as it looks when flags.publicTrackRecord is on
+ *  (fixture record world); the real page shows the headline only with the flag on. */
+export function WelcomeGalleryView() {
+  return (
+    <PublicShell>
+      <WelcomeView m={welcomeModel(WELCOME_SNAPSHOT)} record={<RecordHeadlineCard lines={recordHeadline(trackRecordFixture(Date.now()) as any)} />} />
+    </PublicShell>
+  );
+}
+
+/** /terms (draft pending legal review) in the public shell. */
+export function TermsGalleryView() {
+  return (
+    <PublicShell>
+      <TermsView />
+    </PublicShell>
+  );
+}
+
+/** The signed-out /track-record (flags.publicTrackRecord on): settled rows and aggregates only, in the public shell. */
+export function PublicTrackRecordGalleryView({ kind, status, p }: { kind?: string; status?: string; p?: string } = {}) {
+  const v = publicTrackRecordPage(trackRecordFixture(Date.now(), { kind, status: publicStatusParam(status) }, Number(p) || 1) as any);
+  return (
+    <PublicShell recordLink current="/track-record">
+      <TrackRecordView v={v} base="/dev/gallery/track-record/public" />
+    </PublicShell>
+  );
+}
 /** The real app/(app)/not-found.tsx, as /nope renders it for a signed-in user. */
 export const NotFoundView = AppNotFound;
 

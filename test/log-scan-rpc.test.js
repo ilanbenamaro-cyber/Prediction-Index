@@ -231,7 +231,7 @@ test('the RPC path checks opened books before calling; the SQL twin refuses book
 });
 
 test('flags: committed defaults, env override (on/off words), junk keeps the default loudly, never required', () => {
-  assert.deepEqual(FLAG_DEFAULTS, { scanRpc: true, resizeCooldownMin: 60, alerts: true });
+  assert.deepEqual(FLAG_DEFAULTS, { scanRpc: true, resizeCooldownMin: 60, alerts: true, publicTrackRecord: false });
   assert.equal(readFlags({}).scanRpc, true);
   assert.equal(readFlags({ FLAG_SCAN_RPC: 'off' }).scanRpc, false);
   assert.equal(readFlags({ FLAG_SCAN_RPC: '0' }).scanRpc, false);

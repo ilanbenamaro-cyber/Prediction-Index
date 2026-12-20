@@ -35,6 +35,9 @@ export const metadata: Metadata = {
   title: { default: NAME, template: TITLE_TEMPLATE },
   description: DESCRIPTION,
   applicationName: NAME,
+  // Share cards (plan 6.1): app/opengraph-image.tsx is added to og:image by Next's file convention; X falls back to it.
+  openGraph: { type: 'website', siteName: NAME, title: NAME, description: DESCRIPTION },
+  twitter: { card: 'summary_large_image', title: NAME, description: DESCRIPTION },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: THEME.theme, colorScheme: 'dark' };

@@ -23,7 +23,8 @@ export interface Card {
   /** [promised met (edges) | won (calibration), scored] */
   promisedMetOrWon: [number, number];
   medianReturn: number | null;
-  open: number;
+  /** null in the public view (plan 6.1): open signals are never shown signed out */
+  open: number | null;
   void: number;
   excluded: number;
   excludedReasons: { reason: string; n: number }[];
@@ -137,6 +138,8 @@ export interface TrackRecordPage extends Omit<TrackRecord, 'scored' | 'notCounte
   asOf: string;
   /** 'display' = signal_score_display read; 'events' = the old full read (migration 0024 missing) */
   source: 'display' | 'events';
+  /** true for the signed-out view (publicTrackRecordPage) */
+  public?: boolean;
 }
 
 export declare function rowLabel(kind: string, payload: unknown, signalId?: string): string;
@@ -148,4 +151,7 @@ export declare function buildTrackRecord(input: {
 export declare function pageSlice<T>(rows: T[], page: unknown, size?: number): PageOf<T>;
 export declare function pageParam(v: unknown): number;
 export declare function trackRecordPage(v: TrackRecord, p: unknown, filter: unknown, meta: { asOf: string; source: 'display' | 'events' }): TrackRecordPage;
+export declare const PUBLIC_RECORD_STATUSES: readonly RecordStatus[];
+export declare function publicStatusParam(v: unknown): RecordStatus;
+export declare function publicTrackRecordPage(page: TrackRecordPage): TrackRecordPage;
 export declare function asOfUtc(iso: string | null | undefined): string | null;

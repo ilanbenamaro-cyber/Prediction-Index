@@ -11,6 +11,11 @@
 // each governs its own auth, exact paths only): /api/market (session or CRON_SECRET
 // bearer, checked in the handler), the CRON_SECRET-bearer cron routes, and the public
 // /api/health (ages only; exact path) — see lib/cron-route-status.mjs.
+// PUBLIC surface (ruling R1, plan 6.1; lib/public-paths.mjs, exact paths only):
+//   static public pages and metadata (/welcome, /how-it-works, /terms, /robots.txt, /sitemap.xml, /opengraph-image)
+//     → served with no session read at all (prerendered; they never touch Supabase) and the nonce-free CSP;
+//   /track-record while flags.publicTrackRecord is on → the session is refreshed as usual, but no redirect;
+//   signed out, `/` → /welcome (the landing page, no `next`); every other gated path → /login?next= as before.
 // UI gallery (PR 5.0): /dev/gallery and /dev/gallery/... skip the gate ONLY when UI_GALLERY === 'on' (local
 // .env.local); with the flag off (Vercel) they take the normal gate below, and the gallery itself 404s
 // (lib/ui-gallery.mjs).
@@ -27,7 +32,9 @@ import { createServerClient, type SetAllCookies } from '@supabase/ssr';
 import { isApiPath, isNonSessionApiPath } from '@/lib/cron-route-status.mjs';
 import { loginNextParam, safeNext } from '@/lib/safe-next.mjs';
 import { galleryBypassesGate } from '@/lib/ui-gallery.mjs';
-import { CSP_REPORT_ONLY_HEADER, NONCE_HEADER, buildCsp, cspApplies, makeNonce } from '@/lib/csp.mjs';
+import { CSP_REPORT_ONLY_HEADER, NONCE_HEADER, buildCsp, buildStaticCsp, cspApplies, makeNonce } from '@/lib/csp.mjs';
+import { isPublicPath, isPublicStaticPath, SIGNED_OUT_HOME } from '@/lib/public-paths.mjs';
+import { flags } from '@/lib/flags.mjs';
 
 type Csp = { nonce: string; value: string } | null;
 
@@ -51,9 +58,18 @@ function nextWithCsp(request: NextRequest, csp: Csp): NextResponse {
   return response;
 }
 
+/** A static public page or file: no session read, no nonce (it was rendered at build time), the static policy. */
+function publicStatic(): NextResponse {
+  const response = NextResponse.next();
+  response.headers.set(CSP_REPORT_ONLY_HEADER, buildStaticCsp({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, dev: process.env.NODE_ENV !== 'production' }));
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   // Fixture-only gallery, flag on: no session read, no redirect (exact prefix match; flag off → the gate below).
   if (galleryBypassesGate(request.nextUrl.pathname)) return nextWithCsp(request, cspFor(request));
+  // Static public pages and metadata files (exact paths): never the session, never Supabase.
+  if (isPublicStaticPath(request.nextUrl.pathname)) return publicStatic();
   const csp = cspFor(request);
   let response = nextWithCsp(request, csp);
 
@@ -98,7 +114,9 @@ export async function middleware(request: NextRequest) {
   // Routes whose OWN auth governs them (not the session cookie) — see lib/cron-route-status.mjs.
   const isNonSessionApi = isNonSessionApiPath(pathname);
 
-  if (!user && !isAuthRoute && !isNonSessionApi) {
+  // Signed out: `/` is the landing page's job; a public path (the flag-on record) renders its public view.
+  if (!user && pathname === '/') return NextResponse.redirect(new URL(SIGNED_OUT_HOME, request.nextUrl.origin));
+  if (!user && !isAuthRoute && !isNonSessionApi && !isPublicPath(pathname, flags)) {
     if (isApiPath(pathname)) {
       return new NextResponse(JSON.stringify({ error: 'unauthorized' }), {
         status: 401,

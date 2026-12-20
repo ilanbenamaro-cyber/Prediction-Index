@@ -23,7 +23,7 @@ export function TrackRecordView({ v, base = '/track-record' }: { v: Model; base?
       </div>
     );
   }
-  const csv: string | null = RECORD_CSV_HREF;
+  const csv: string | null = v.public ? null : RECORD_CSV_HREF; // the export is session-authed (PR 6.3)
 
   return (
     <div className="page-inner rec-page">
@@ -33,6 +33,7 @@ export function TrackRecordView({ v, base = '/track-record' }: { v: Model; base?
         sub={
           <span data-field="record-sub">
             {RECORD_LEAD} · since <time dateTime={RECORD_SINCE}>{RECORD_SINCE}</time> · <span data-field="record-as-of">as of {asOfUtc(v.asOf) ?? '—'}</span>
+            {v.public && <span data-field="record-public-note"> · settled signals only; open signals are for members</span>}
           </span>
         }
         actions={

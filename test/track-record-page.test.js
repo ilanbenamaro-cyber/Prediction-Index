@@ -7,13 +7,16 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('page: reads the cached page model only, shows "as of", renders ErrorState with a safeError ref', () => {
-  const src = read('app/(app)/track-record/page.tsx');
+  const src = read('app/(record)/track-record/page.tsx');
   assert.match(src, /import \{ readTrackRecordPage \} from '@\/lib\/record-read\.mjs';/);
   assert.doesNotMatch(src, /readTrackRecord\b|readSignalLogs|record-store|record-page-read/);
   assert.match(src, /const \{ ref \} = safeError\(e, 'track-record'\);/);
   assert.match(src, /<ErrorState title="Track record unavailable" errorRef=\{ref\} retryHref="\/track-record" \/>/);
   assert.doesNotMatch(src, /\.message|\{error\}|String\(e\)/); // no raw error text anywhere in the page
-  assert.match(src, /readTrackRecordPage\(one\(raw\.p\), one\(raw\.kind\), one\(raw\.status\)\)/);
+  // PR 6.1: a signed-out visitor's status filter is clamped (no hypothetical rows) before the same cached read
+  assert.match(src, /const status = member \? one\(raw\.status\) : publicStatusParam\(one\(raw\.status\)\);/);
+  assert.match(src, /readTrackRecordPage\(one\(raw\.p\), one\(raw\.kind\), status\)/);
+  assert.match(src, /v = member \? page : publicTrackRecordPage\(page\);/);
   assert.match(src, /<TrackRecordView v=\{v\} \/>/);
   // the body lives in the view (PR 5.0, so the UI gallery renders it from fixtures)
   const view = read('components/record/TrackRecordView.tsx');
