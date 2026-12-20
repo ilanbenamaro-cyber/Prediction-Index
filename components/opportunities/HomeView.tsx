@@ -7,7 +7,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { StateChip } from '@/components/ui/StateChip';
 import { Drawer } from '@/components/ui/Drawer';
 import { fmtUsd } from '@/lib/fmt.mjs';
-import { oppHref, bestTail, countsLine } from '@/lib/opportunities-format.mjs';
+import { oppHref, bestTail, countsLine, OPPS_CSV_HREF } from '@/lib/opportunities-format.mjs';
 import { parseSort } from '@/lib/data-table.mjs';
 import { recentAges } from '@/lib/live-status.mjs';
 import { OppChips, AllTable, OppDrawer, HurdleNav, GuaranteedCard, StatCard, TABLE_COLUMNS, type Item, type SparkEvents } from './Opportunities';
@@ -179,6 +179,9 @@ export function HomeView({
                 .filter(Boolean)
                 .flatMap((el, i) => (i ? [' · ', el] : [el]))}
             </span>
+            <a className="opp-csv" href={OPPS_CSV_HREF} data-field="opps-csv">
+              Download CSV
+            </a>
           </div>
           {v.table.length ? (
             <AllTable items={v.table} sp={sp} base={base} sort={sort} />

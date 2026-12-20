@@ -866,6 +866,8 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
   border-top: 2px solid var(--border); padding-top: var(--sp-2); margin-bottom: var(--sp-3); }
 .opp-sec-head h2 { margin: 0; font-size: var(--fs-15); font-weight: 600; }
 .opp-sec-head .muted { font-size: var(--fs-12); }
+/* PR 6.3: the opportunities CSV export link, small and neutral, at the end of the All table's header */
+.opp-sec-head .opp-csv { font-size: var(--fs-12); white-space: nowrap; margin-left: auto; }
 .opp-sec.is-g > .opp-sec-head { border-top-color: var(--g); }
 .opp-sec.is-s > .opp-sec-head { border-top-color: var(--s); }
 
