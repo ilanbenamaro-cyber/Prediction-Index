@@ -1306,7 +1306,8 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .rule-meta { margin: 2px 0 0; color: var(--text-3); font-size: var(--fs-11); }
 .rule-actions { display: flex; gap: var(--sp-2); align-items: flex-start; flex-wrap: wrap; margin-top: var(--sp-3); }
 .rule-actions > form { margin: 0; }
-.rule-edit { flex: 1 1 100%; order: 3; }
+.rule-edit { flex: 0 0 auto; }
+.rule-edit[open] { flex: 1 1 100%; }
 .rule-edit > summary, .rule-add-summary { list-style: none; cursor: pointer; }
 .rule-edit > summary::-webkit-details-marker, .rule-add-summary::-webkit-details-marker { display: none; }
 .rule-edit > summary { display: inline-flex; }
