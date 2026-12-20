@@ -207,7 +207,7 @@ interpolation (D37). New schema fields are omit-when-absent.
 
 | PR | Constant | Old | New | Survey / evidence |
 |---|---|---|---|---|
-| 4.1 | calibration bands | 12 (0, .05, .1 … .9, .95, 1) | 20 (see 4.1) | prod samples, 2026-12-18 dry pass (v2 computed in JS from the 193,005 stored samples, baseline status): live bins 2 → 1 (`sports\|0\|H1`, n 747); candidate-pass signals 142 → 3 |
+| 4.1 | calibration bands | 12 (0, .05, .1 … .9, .95, 1) | 20 (see 4.1) | prod samples, 2026-12-18 dry pass (v2 computed in JS from the 193,005 stored samples, baseline status): live bins 2 → 1 (`sports\|0\|H1`, n 747); candidate-pass signals 142 → 3; re-run 2026-12-19 with the PR 4.2 fee rule and the tail-ask refusal on the live books: 118 → 0 |
 | 4.1 | tail exclusion | none | price ≤ 0.002 or ≥ 0.998 excluded | 14,182 of 193,005 prod samples (7.3%) excluded |
 | 4.1 | interval | Wilson (iid) | Wilson at n_eff (anchor-date clusters, deff ≥ 1) | the one live v2 bin measured deff 1.00 (train 1.00, test 1.00) |
 | 4.1 | status review | every build | builds on the 1st (UTC) only; flips logged | — |
