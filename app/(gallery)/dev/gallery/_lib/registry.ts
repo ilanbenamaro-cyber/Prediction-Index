@@ -194,15 +194,13 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/zones/PriceAge.tsx', routes: DETAIL, marker: 'data-field="price-age"' },
   {
     file: 'components/zones/PendingNotice.tsx',
-    routes: ['watchlist'],
-    unchecked:
-      'Mounted in the rail, but renders nothing unless the signed-in user has a pending org membership (it reads that itself; signed out it stays empty and makes no request).',
+    routes: [],
+    unchecked: 'Renders only when the rail\'s server read finds a pending org membership; the watchlist gallery page passes none.',
   },
   {
     file: 'components/zones/PendingMembers.tsx',
     routes: [],
-    unchecked:
-      'An org admin panel that loads pending members from Supabase on mount: it needs a signed-in admin session, so the fixture-only gallery does not mount it.',
+    unchecked: 'The org admin panel; it renders only in an org view of the rail with server-read panel data, which the watchlist gallery page does not pass.',
   },
 ];
 

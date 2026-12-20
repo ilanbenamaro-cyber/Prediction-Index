@@ -127,11 +127,7 @@ test('0025 down restores from the baseline and removes what 0025 added', () => {
   assert.match(down.trim(), /notify pgrst, 'reload schema';$/);
 });
 
-test('PendingMembers shows the email from pending_member_emails, not profiles.email', () => {
-  const src = read('components/zones/PendingMembers.tsx');
-  assert.match(src, /rpc\('pending_member_emails', \{ p_org: orgId \}\)/);
-  assert.doesNotMatch(src, /select\('[^']*\bemail\b[^']*'\)/);
-});
+// (the PendingMembers email check moved to test/rail-membership.test.js with the reads: lib/rail-membership.ts)
 
 test('verify-grants: one read-only rpc, no table access, D19 exit 2 recipe names 0025', () => {
   const src = read('scripts/gates/verify-grants.mjs');

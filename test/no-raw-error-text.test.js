@@ -46,8 +46,7 @@ const ALLOW = [
   ['components/zones/RefreshButton.tsx', '{error}', 'refreshMarket ActionResult.error: actionError() copy or a ref'],
   ['components/zones/AddToWatchlist.tsx', '{error}', 'addMarket ActionResult.error: actionError() copy or a ref'],
   ['components/zones/WatchlistRows.tsx', '{removeError}', 'removeMarket ActionResult.error: actionError() copy or a ref'],
-  ['components/zones/PendingMembers.tsx', '{panel.message}', 'set only via loadFailed() plain copy'],
-  ['components/zones/PendingMembers.tsx', '{mutationError}', 'set only via mutationFailed() or fixed copy'],
+  ['components/zones/PendingMembers.tsx', '{mutationError}', 'set only via mutationFailed() (reason + ref) or fixed copy'],
 ];
 
 const allowed = (file, line) => ALLOW.some(([f, sub]) => f === file && line.includes(sub));
