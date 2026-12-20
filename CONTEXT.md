@@ -10,14 +10,12 @@ ai-workspace: run git as `git -C Projects/polymarket-tracker …`. Code map: `no
 
 ## Resume here (updated 2026-12-19)
 
-- **Last done:** enhancement Phases 1–3 + PRs 4.2–4.5 built, gated and merged into the LOCAL branch `enh/integration`
-  (40 branches, 1840/1840 tests, both typechecks, lint 0 errors, build green). Migrations 0023–0032 applied + verified on
-  DEV only. Pushes, PRs, merges and prod SQL are refused by the executor's permission settings: the ordered push queue
-  and prod SQL list are in `.private/2026-12-owner-queue-active.md`.
-- **Next step:** finish Phase 4 (4.1 calibration v2 rebase onto the fee rule, 4.6 depth tiers, 4.7 curve quality),
-  then Phase 5 (design tokens + `/dev/gallery`, PR 5.0) from `enh/integration`.
-- **Blockers:** owner: push the queue in order (urgent: prices-history v2, score read — prod calibration and scoring are
-  stalled), prod migrations 0023→0032 in the listed order, Supabase Pro before **2027-01-10** (O1), revoke the leaked
+- **Last done:** enhancement Phases 1–4 built, gated and merged into the LOCAL branch `enh/integration`
+  (43 branches, 1891/1891 tests, both typechecks, lint 0 errors, build green). Migrations 0023–0032 applied + verified on
+  DEV only. Pushes/PRs/prod SQL are refused for the executor; queue + prod SQL list:
+  `.private/2026-12-owner-queue-active.md`.
+- **Next step:** Phase 5 from `enh/integration`: PR 5.0 (tokens + `/dev/gallery`) is in progress, then 5.1–5.9.
+- **Blockers:** owner: push the queue in order (prod calibration and scoring stall until it lands), prod migrations 0023→0032 in the listed order, Supabase Pro before **2027-01-10** (O1), revoke the leaked
   token (O2), sign in again on localhost for signed-in UI checks.
 
 ## Stack & deploy
@@ -84,8 +82,11 @@ Pre-2026-12 rows (D1–D26) detail: `notes/archive/workflows-2026-08/decisions.m
 | D37 | **Time-CDF:** curve only on nesting PROVEN from text (largest group passing `deadlinePairVerified` both ways, sticky); 11:59 PM ET; no extrapolation; breaks > 0.5 pp shown. `notes/2026-12-time-cdf-design-active.md`. | Unproven nesting fabricates. |
 | D38 | **Process + security:** `/api/market` needs session or bearer; exact-match exemptions; headers in `next.config.mjs`; 5xx = `{error:'internal', ref}`; roles = `lib/verify-grants-checks.mjs`; docs in `notes/`; `next` pinned; executor → local `enh/integration`. | Public repo. |
 | D39 | **Withhold (1.17–1.19):** survival = one `$`/leg, one template, distinct thresholds; no mean if > 20% open-tail mass; bucket mass ∉ [0.8, 1.25] → raw; lone bid/ask = bound. | Tail mean = assumption. |
-| D40 | **Calibration inputs:** data-api `/v2/prices-history`, 00:00 UTC points; bins > 48 h suppress, > 30 h RED; signal within 1¢ of bin mean. | Stale must block. |
+| D40 | *(rating superseded by D42)* **Calibration inputs:** data-api `/v2/prices-history`, 00:00 UTC points; bins > 48 h suppress, > 30 h RED. | Stale or far-from-mean bins rate the wrong price. |
 | D41 | **Ops reads:** `/track-record` reads scores + `signal_score_display` only; keyset projections; cron lease + heartbeat (0026); public `/api/health`. | Unbounded reads stalled. |
+| D42 | **Calibration v2 (PR 4.1, quant-v2 note):** 20 fine bands in SQL (0032); tails ≤ 0.2¢/≥ 99.8¢ excluded and never rated; cluster-robust Wilson; status changes only on the 1st (flips logged; missed review RED); guard ½ band. | Wide bands rated asks by a mean they never had (prod: 142 → 0 signals). |
+| D43 | **Fees and carry (PRs 4.2–4.4, fee-model note):** worse of two fee models with top-up sizing; headline needs annualized ≥ user hurdle (4%/yr, `?hurdle=`); dust hidden; exposures grouped, never summed. | One instruction guaranteed under both fee models. |
+| D44 | **Quote quality (PRs 4.5–4.7):** liquidity from book depth ±1¢/±5¢; "as of" by every price; spread-weighted PAVA (not SpaceX); window bounds + hazard; record CIs, "Too early to call" below n 30. | Tiers must match what can be filled. |
 
 ## Hard rules
 
@@ -114,7 +115,7 @@ Pre-2026-12 rows (D1–D26) detail: `notes/archive/workflows-2026-08/decisions.m
 10. Price history only via `lib/ingest/price-history-v2.mjs` (D40): 1-day buckets are NOT equivalent; terminal ticks have width-dependent timestamps; unknown token = 200 + empty; send a User-Agent.
 11. UI checks: built-in browser on a local `next start`; the owner signs in (never type a password); 1440×900 + 375×812.
 12. Classifier fixtures need LIVE wording from every family; dry-scan before trusting a change.
-13. PostgREST caps reads at 1,000 rows (stable order + `count:'exact'`); multi-MB jsonb writes 520 (chunk). A `.mjs` is typed only by a sibling `.d.mts`.
+13. PostgREST caps reads AND set-returning RPC results at 1,000 rows (page with a stable order + `count:'exact'`); multi-MB jsonb writes 520 (chunk). A `.mjs` is typed only by a sibling `.d.mts`.
 14. `next/font/google` Inter fails on Vercel only → Inter self-hosted (`@fontsource-variable/inter`); check the preview.
 15. `$`-template heredocs trip the Bash check → use the file tool; the secret hook false-positives on an empty staged set.
 
@@ -144,7 +145,7 @@ Full gate table (runs-where, live-API dependency, "if red, check first"): archiv
 ## Known debt / open threads
 
 - ⚠ Calibration: Vercel memory peak not shown (universe avg 1.13 of 2.05 GB) → watch. Open: resolved legs of open events, named outcomes (C7). Low: `writeBins` "latest" uses the writer's clock; JS vs SQL rounding at an exact .5 in the 7th decimal.
-- ⚠ Edge screener: 141 of 428 live deadline boards stay `deadline_unverified` (D36 R-A/R-B, two Yes paths, state verbs, "on or before", abbreviated months, R-B date forms); list in `notes/2026-12-deadline-by-rule-design-review.md`. Fee asset (USDC vs shares) unconfirmed until a real fill (worst-of-two meanwhile); `below_min_order` not replayable (min_order_size unhashed).
+- ⚠ Edge screener: ≈ 141/428 deadline boards stay `deadline_unverified` (list in the by-rule design note); fee asset unconfirmed until a real fill; `below_min_order` not replayable.
 - ⚠ Signal record: anchorless events surface only in `verify-scores`; carried exclusions not re-derived; `verify-scores --prod` near its 60 s budget.
 - ⚠ Egress: crons ≈ 1.18 GiB/day on prod data (target 0.9); PR 2.2/2.3 address the two biggest reads; every prod after-deploy check waits on the push queue.
 - ⚠ UI: Details drawer doesn't move focus; `/?m=<number>` deep-links go to `/watchlist`.
