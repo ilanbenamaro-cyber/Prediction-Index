@@ -1,7 +1,9 @@
 // app/(app)/page.tsx — Opportunities, the home page (D31). Guaranteed contradiction edges and statistical calibration
 // signals in separate sections, then the full table; filters and the Details drawer live in the URL. Old market
 // deep links (/?m=<slug>) redirect to the market page.
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { TITLES } from '@/lib/page-titles.mjs';
 import { readOpportunities, readDrawer } from '@/lib/opportunities-read.mjs';
 import { parseOppParams, oppHref } from '@/lib/opportunities-format.mjs';
 import { loadOpportunities, OPPS_ERROR_TITLE } from '@/lib/opportunities-view.mjs';
@@ -11,6 +13,7 @@ import { canonicalJson } from '@/core/edges/detect.js';
 import { HomeView } from '@/components/opportunities/HomeView';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: TITLES.home };
 
 type SP = Record<string, string | string[] | undefined>;
 

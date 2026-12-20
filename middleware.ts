@@ -91,7 +91,8 @@ export const config = {
   runtime: 'nodejs',
   // Run on everything except Next's static output and the listed static files. Exclusions are anchored
   // (a trailing `/` or `$`), never a generic file-extension pattern, so dynamic routes always pass the gate.
-  // There is no public/ directory; favicon.ico is the browser's automatic request (no route serves it).
-  // A new public/ file gets its own anchored entry here.
-  matcher: ['/((?!_next/static/|_next/image$|favicon\\.ico$).*)'],
+  // There is no public/ directory; favicon.ico is the browser's automatic request (no route serves it). icon.svg and
+  // manifest.webmanifest are the static app/icon.svg and app/manifest.ts files (public per ruling R1: the sign-in page
+  // needs its icon before there is a session). A new public/ or metadata file gets its own anchored entry here.
+  matcher: ['/((?!_next/static/|_next/image$|favicon\\.ico$|icon\\.svg$|manifest\\.webmanifest$).*)'],
 };

@@ -35,10 +35,13 @@ test('record-read: unstable_cache with a 5-minute revalidate around the display 
 
 test('ErrorState: title, the ref, a retry link; no error-message prop', () => {
   const src = read('components/ui/ErrorState.tsx');
-  assert.match(src, /export function ErrorState\(\{ title, errorRef, retryHref, hint \}: Props\)/);
+  // PR 5.8: the ref is optional (a client-side throw in an error boundary has no digest) and a client boundary passes
+  // onRetry (a button that calls reset) instead of a link
+  assert.match(src, /export function ErrorState\(\{ title, errorRef, retryHref, onRetry, hint \}: Props\)/);
+  assert.match(src, /<button type="button" className="btn btn-neutral" onClick=\{onRetry\} data-field="error-retry">/);
   assert.match(src, /role="alert"/);
   assert.match(src, /<code className="num" data-field="error-ref">\s*\{errorRef\}\s*<\/code>/);
-  assert.match(src, /<a className="btn btn-neutral" href=\{retryHref\} data-field="error-retry">\s*Try again\s*<\/a>/);
+  assert.match(src, /<a className="btn btn-neutral" href=\{retryHref \?\? ''\} data-field="error-retry">\s*Try again\s*<\/a>/);
   const code = src.replace(/\/\/.*$/gm, '').replace(/\/\*\*?[\s\S]*?\*\//g, '');
   assert.doesNotMatch(code, /message|\berror\??\s*:|Error\b/); // no message / error prop, no Error object
 });

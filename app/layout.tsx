@@ -8,6 +8,7 @@
 // next/font/local preloads every listed file: two mono files (latin 400 + 600) instead of the three Google weights.
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { NAME, DESCRIPTION, TITLE_TEMPLATE, THEME, siteUrl } from '@/lib/brand.mjs';
 import './globals.css';
 
 const inter = localFont({
@@ -27,12 +28,16 @@ const plexMono = localFont({
   fallback: ['ui-monospace', 'SF Mono', 'monospace'],
 });
 
+// Brand strings come from lib/brand.mjs only (O6). Pages set their own part of the title (lib/page-titles.mjs); the
+// template adds the brand. app/icon.svg and app/manifest.ts are picked up by Next's file conventions.
 export const metadata: Metadata = {
-  title: 'Prediction Index',
-  description: 'Polymarket edges you can verify: guaranteed contradictions and statistical calibration signals.',
+  metadataBase: new URL(siteUrl()),
+  title: { default: NAME, template: TITLE_TEMPLATE },
+  description: DESCRIPTION,
+  applicationName: NAME,
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: THEME.theme, colorScheme: 'dark' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

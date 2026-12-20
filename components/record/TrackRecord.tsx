@@ -348,6 +348,11 @@ export function HowScoring() {
         <li>A row that can&apos;t resolve to a clean win or loss is void. A row with a known data problem is excluded: listed, never counted.</li>
         <li>Rows share legs, so dollar amounts are shown per row and never added up.</li>
       </ul>
+      <p className="rec-how-more">
+        <Link href="/how-it-works#record" data-field="how-scoring-method-link">
+          How the record fits the method
+        </Link>
+      </p>
     </details>
   );
 }

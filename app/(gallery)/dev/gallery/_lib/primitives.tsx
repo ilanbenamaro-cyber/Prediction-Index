@@ -15,6 +15,9 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { NotFoundState } from '@/components/ui/NotFoundState';
+import { PageSkeleton } from '@/components/ui/PageSkeleton';
+import { ErrorDemo } from './ErrorDemo';
 import { AsOf } from '@/components/ui/AsOf';
 import { Num } from '@/components/ui/Num';
 import { SrOnly } from '@/components/ui/SrOnly';
@@ -176,6 +179,11 @@ export function PrimitivesView() {
         </EmptyState>
       </div>
       <ErrorState title="Opportunities unavailable" errorRef="a1b2c3d4" retryHref={HERE} />
+
+      <h2 className="gal-h2">Page states: not found, loading, route error</h2>
+      <NotFoundState level={2} field="not-found" search={false} />
+      <PageSkeleton title="Track record" label="Loading the track record" layout="record" level={2} />
+      <ErrorDemo digest="2154038578" />
 
       <h2 className="gal-h2">Numbers and time</h2>
       <div className="gal-row num">
