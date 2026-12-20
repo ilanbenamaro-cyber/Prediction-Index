@@ -1,4 +1,4 @@
-// test/screener-read.test.js — pure helpers behind the screener page (lib/screener-read.mjs).
+// test/screener-read.test.js — pure screener helpers (lib/screener-format.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eventTitle, legLabels, tradeText, toRow, filterRows, sortRows, buildRows, parseParams, fmtAge, fmtCents, fmtPct, fmtDays, isStale, staleBanner, rowStatus, STALE_MS, SIZE_NOTE } from '../lib/screener-format.mjs';
@@ -154,7 +154,7 @@ test('size note: rows can share legs', () => {
 });
 
 test('readAllPages: pages 1000 at a time until a short page, nothing cut off', async () => {
-  const { readAllPages } = await import('../lib/screener-format.mjs');
+  const { readAllPages } = await import('../lib/db/postgrest.mjs');
   const all = Array.from({ length: 2345 }, (_, i) => ({ id: String(i).padStart(5, '0') }));
   const calls = [];
   const got = await readAllPages(async (from, to) => { calls.push([from, to]); return { data: all.slice(from, to + 1), error: null }; });

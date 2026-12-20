@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { detectEdges, canonicalJson, edgeId, deadlinePairVerified, DEADLINE_CREATION_TOLERANCE_MS } from '../core/edges/detect.js';
-import { normalizeAsks, walkBasket } from '../core/edges/book.js';
+import { normalizeAsks, walkBasketTopUp } from '../core/edges/book.js';
 import { createHash } from 'node:crypto';
 import { validateEdge } from '../core/edges/validate.js';
 
@@ -10,6 +10,10 @@ const leg = (n, key, endDate = '2027-03-31T00:00:00Z') => ({ marketId: `m${n}`, 
 const book = (price, size = 100) => ({ asks: [{ price: String(price), size: String(size) }] });
 const zeroFee = () => () => 0;
 const opts = { feeFnOf: zeroFee, now: NOW };
+// PR 4.2: a heavy but formula-shaped fee (rate 0.2). On 0.42 + 0.45 the top-up still delivers (gross > 0: 0.42/0.884 +
+// 0.45/0.89 = 0.981 < 1) but the USDC fee on the topped-up order removes the edge (net_not_positive). A flat per-share
+// fee (the pre-4.2 tests used 0.1) has no share-model equivalent: as shares it would be 0.1/p of each share.
+const fee20 = () => (p) => 0.2 * p * (1 - p);
 
 const deadline = () => ({ family: 'deadline', eventId: 'e1', legs: [leg(1, 1, '2027-03-31T00:00:00Z'), leg(2, 2, '2027-06-30T00:00:00Z')] });
 // threshold above: YES on low (leg 1) + NO on high (leg 2)
@@ -44,7 +48,7 @@ test('fee unknown -> tradable false, reason fee_unknown', () => {
 });
 
 test('fees above the gap -> tradable false, reason net_not_positive', () => {
-  const [e] = detectEdges(threshold(), thrBooks(), { feeFnOf: () => () => 0.1, now: NOW });
+  const [e] = detectEdges(threshold(), thrBooks(), { feeFnOf: fee20, now: NOW });
   assert.equal(e.tradable, false);
   assert.equal(e.reason, 'net_not_positive');
 });
@@ -137,8 +141,10 @@ test('replay of booksUsed reproduces the edge and the hash (deadline + exclusive
   for (const [s, books] of cases) {
     const [e] = detectEdges(s, books, o);
     assert.ok(e);
-    const w = walkBasket(e.booksUsed, e.payout, e.legs.map((l) => fee(l.token)), e.maxLevels);
-    for (const k of ['shares', 'perShareCost', 'gross', 'net']) assert.equal(w[k], e[k], k);
+    const w = walkBasketTopUp(e.booksUsed, e.payout, e.legs.map((l) => fee(l.token)), e.maxLevels);
+    for (const k of ['shares', 'perShareCost', 'gross', 'net', 'netUsdcFee', 'netShareFee']) assert.equal(w[k], e[k], k);
+    assert.deepEqual(w.legShares, e.legShares);
+    assert.equal(e.feeModel, 'worst_of_two_topup');
     assert.equal(createHash('sha256').update(canonicalJson(e.booksUsed)).digest('hex'), e.booksSha256);
   }
 });
@@ -187,7 +193,7 @@ test('deadline family (no allow-list fields): untradable deadline_unverified; pr
   assert.equal(detectEdges(past, books, opts)[0].reason, 'past_end_date');
   // unverified deadline beats below_min_order and net_not_positive
   const small = new Map([['n1', book(0.42, 1)], ['y2', { ...book(0.45, 1), min_order_size: '5' }]]);
-  assert.equal(detectEdges(deadline(), small, { feeFnOf: () => () => 0.1, now: NOW })[0].reason, 'deadline_unverified');
+  assert.equal(detectEdges(deadline(), small, { feeFnOf: fee20, now: NOW })[0].reason, 'deadline_unverified');
   // the same books on a threshold board are tradable, and threshold edges carry no deadlineVerified
   const [t] = detectEdges(threshold(), thrBooks(), opts);
   assert.equal(t.tradable, true);
@@ -195,7 +201,7 @@ test('deadline family (no allow-list fields): untradable deadline_unverified; pr
   assert.equal('deadlineVerified' in t, false);
 });
 
-// allow-list (design docs/2026-12-deadline-allowlist-design-review.md): rulesWindow + creation order per pair
+// allow-list (design notes/2026-12-deadline-allowlist-design-review.md): rulesWindow + creation order per pair
 const T0 = Date.parse('2026-11-24T02:14:00Z');
 const MIN = 60_000;
 const allowed = ({ rulesWindow = true, early = [T0, T0], late = [T0, T0] } = {}) => {
@@ -250,7 +256,7 @@ test('verified deadline falls through to below_min_order / net_not_positive; fee
   assert.equal(detectEdges(allowed(), small, opts)[0].reason, 'below_min_order');
   assert.equal(detectEdges(allowed(), dlBooks(), { feeFnOf: () => null, now: NOW })[0].reason, 'fee_unknown');
   const thin = new Map([['n1', book(0.42)], ['y2', book(0.45)]]);
-  assert.equal(detectEdges(allowed(), thin, { feeFnOf: () => () => 0.2, now: NOW })[0].reason, 'net_not_positive');
+  assert.equal(detectEdges(allowed(), thin, { feeFnOf: fee20, now: NOW })[0].reason, 'net_not_positive');
 });
 
 test('deadlinePairVerified + tolerance constant are exported for the gate', () => {
@@ -281,7 +287,7 @@ test('minimum order size: 0.89 shares vs min 5 -> below_min_order; enough size -
   assert.equal(detectEdges(threshold(), small, { feeFnOf: () => null, now: NOW })[0].reason, 'fee_unknown');
   const past = threshold(); past.legs.forEach((l) => { l.endDate = '2026-11-01T00:00:00Z'; });
   assert.equal(detectEdges(past, small, opts)[0].reason, 'past_end_date');
-  assert.equal(detectEdges(threshold(), small, { feeFnOf: () => () => 0.1, now: NOW })[0].reason, 'below_min_order');
+  assert.equal(detectEdges(threshold(), small, { feeFnOf: fee20, now: NOW })[0].reason, 'below_min_order');
 });
 
 test('minOrderShares is a required (nullable) schema field', () => {

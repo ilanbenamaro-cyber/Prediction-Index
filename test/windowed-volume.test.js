@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aggregateLiquidity } from '../core/fetch.js';
-import { windowedVolumeSignal as winSig, bookDepthSignal as depthSig, scoreConfidence } from '../core/confidence.js';
+import { windowedVolumeSignal as winSig, depthSignal as depthSig, scoreConfidence } from '../core/confidence.js';
 
 // ── windowedVolumeSignal (the calibrated tiers) ──────────────────────────────
 test('windowedVolumeSignal: HIGH at 24h ≥ $50K or 7d ≥ $200K', () => {
@@ -133,20 +133,12 @@ test('scoreConfidence: absent windowed volume leaves tier/score/reasons unchange
   assert.deepEqual(withNull, without); // null windowed == omitted entirely
 });
 
-// ── Increment C: book depth (max per-leg gamma `liquidity`) ───────────────────
-test('bookDepthSignal: HIGH ≥ $100K, MED ≥ $10K, LOW below; null when absent', () => {
-  assert.equal(depthSig({ book_depth: 100_000 }).tier, 'high');
-  assert.equal(depthSig({ book_depth: 100_000 }).reason, null);   // HIGH carries no caveat
-  assert.equal(depthSig({ book_depth: 250_000 }).tier, 'high');
-  const m = depthSig({ book_depth: 53_000 });
-  assert.equal(m.tier, 'medium');
-  assert.match(m.reason, /moderate order book \(\$53,000 depth\)/);
-  const l = depthSig({ book_depth: 5_000 });
-  assert.equal(l.tier, 'low');
-  assert.match(l.reason, /thin order book \(\$5,000 depth\)/);
+// ── Increment C → 1.20.0: gamma's aggregate `liquidity` (book_depth) is display-only ─────────────
+test('depthSignal (1.20.0) never reads gamma book_depth: no depth reading → no depth tier', () => {
+  assert.equal(depthSig({ book_depth: 5_000 }), null);      // a thin gamma figure no longer drags the tier
+  assert.equal(depthSig({ book_depth: 500_000 }), null);    // nor lifts it
   assert.equal(depthSig(null), null);
-  assert.equal(depthSig({ book_depth: null }), null); // omit-when-absent → parity safety
-  assert.equal(depthSig({ volume_24hr: 999 }), null); // no depth field → null
+  assert.equal(depthSig({ volume_24hr: 999 }), null);
 });
 
 test('aggregateLiquidity: book_depth is the DOMINANT-outcome (most-traded) leg depth, not a sum nor blind max; omit-when-absent', () => {
@@ -174,18 +166,18 @@ test('aggregateLiquidity: red-team F1 lock — a thin LEADER leg + a deep LONGSH
     { volume: 900_000, volume_24hr: 50_000, book_depth: 5_000 },   // leader — thin book
     { volume: 100,     volume_24hr: 0,      book_depth: 200_000 }, // longshot — deep book, irrelevant
   ];
-  assert.equal(aggregateLiquidity(legs).book_depth, 5_000); // the headline leg's depth, not 200_000
-  assert.equal(depthSig(aggregateLiquidity(legs)).tier, 'low'); // → LIQUIDITY LOW, not a false HIGH
+  assert.equal(aggregateLiquidity(legs).book_depth, 5_000); // the headline leg's depth, not 200_000 (display only since 1.20.0)
 });
 
-test('scoreConfidence (worst-of): a thin book drags LIQUIDITY down despite HIGH recent volume', () => {
+test('scoreConfidence (worst-of): thin executable depth drags LIQUIDITY down despite HIGH recent volume', () => {
   const base = { markets: ladder(16), rawInputs: ladder(16).map(() => ({ best_bid: '0.49', best_ask: '0.51' })) };
-  // $3M/24h volume (HIGH) but only a $5K book → can't actually transact at size → liquidity LOW.
-  const thinBook = scoreConfidence({ ...base, windowedVolume: { volume_24hr: 3_000_000, volume_1wk: 9_000_000, book_depth: 5_000 } });
-  const deepBook = scoreConfidence({ ...base, windowedVolume: { volume_24hr: 3_000_000, volume_1wk: 9_000_000, book_depth: 500_000 } });
+  const depth = (near, wide) => ({ mid: 0.5, spread: 0.02, bid_1c: near, ask_1c: near, bid_5c: wide, ask_5c: wide });
+  // $3M/24h volume (HIGH) but only $50 within ±1¢ / $400 within ±5¢ → can't transact at size → liquidity LOW.
+  const thinBook = scoreConfidence({ ...base, windowedVolume: { volume_24hr: 3_000_000, volume_1wk: 9_000_000, depth: depth(50, 400) } });
+  const deepBook = scoreConfidence({ ...base, windowedVolume: { volume_24hr: 3_000_000, volume_1wk: 9_000_000, depth: depth(20_000, 200_000) } });
   assert.equal(deepBook.liquidity.tier, 'high');
   assert.equal(thinBook.liquidity.tier, 'low'); // depth worst-of bites
-  assert.ok(thinBook.liquidity.reasons.some((r) => /thin order book/.test(r)));
+  assert.ok(thinBook.liquidity.reasons.some((r) => /thin executable depth/.test(r)));
   assert.ok(thinBook.liquidity.score < deepBook.liquidity.score);
   // RELIABILITY is untouched by book depth.
   assert.equal(thinBook.reliability.tier, deepBook.reliability.tier);

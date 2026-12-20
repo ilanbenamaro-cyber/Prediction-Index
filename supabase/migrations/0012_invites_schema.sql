@@ -2,7 +2,7 @@
 -- behavior for existing users (the hook/trigger still run their 0003 bodies until
 -- 0013, and every existing RLS policy/helper is untouched until 0014).
 --
--- Design: docs/design/self-service-invites-design.md (v2, operator-approved,
+-- Design: notes/design/self-service-invites-design.md (v2, operator-approved,
 -- Opus round-1 findings integrated — F-numbers below refer to that ledger).
 --
 -- ⚠ ORDERING IS LOAD-BEARING (F7): enum + status column BEFORE the helpers that

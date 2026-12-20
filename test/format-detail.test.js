@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { unitFromLadder, fmtMoney, fmtRange, fmtEastern, settlementZone, settlementZoneLabel,
+import { unitFromLadder, fmtMoney, fmtRange, settlementZone, settlementZoneLabel,
   pointChange, binaryNarrative, touchNarrative, categoricalNarrative, confidenceSentence, noProbLabel } from '../lib/format-detail.mjs';
 
 test('derives T from a trillions ladder (SpaceX-style)', () => {
@@ -70,20 +70,8 @@ test('end-to-end: a billions market formats its headline in $B', () => {
   assert.equal(fmtMoney(22.4, unit), '$22.40B');
 });
 
-test('fmtEastern converts UTC → America/New_York with a DST-aware zone label', () => {
-  // 19:42 UTC in summer = 3:42 PM EDT (UTC-4)
-  const summer = fmtEastern('2026-06-24T19:42:00Z');
-  assert.match(summer, /3:42\s?PM/);
-  assert.match(summer, /EDT/);
-  assert.doesNotMatch(summer, /UTC/);
-  // 18:42 UTC in winter = 1:42 PM EST (UTC-5) — proves we never hardcode -4
-  const winter = fmtEastern('2026-01-15T18:42:00Z');
-  assert.match(winter, /1:42\s?PM/);
-  assert.match(winter, /EST/);
-  // bad input degrades, never throws
-  assert.equal(fmtEastern(null), '—');
-  assert.equal(fmtEastern('not-a-date'), '—');
-});
+// fmtEastern ("Jun 24, 3:42 PM EDT") was retired by PR 3.2 (VX P2-5): every absolute time now renders in the one
+// standard "Dec 17, 14:47 UTC" (lib/fmt.mjs fmtDateTime, tested in test/fmt.test.js).
 
 // ── Bug 6: settlement zone (the converged bucket for a near-settled ladder) ──────
 test('settlementZone: picks the interior bucket holding the most mass', () => {
@@ -192,10 +180,11 @@ test('titleFromSlug + displayTitle repair date ranges end-to-end', () => {
 
 // ── FIX 4: platform label normalization (stored 'polymarket' predates the rebrand) ──
 import { platformLabel } from '../lib/format-detail.mjs';
-test('platformLabel: null/undefined/polymarket render as "prediction index"; other values pass through', () => {
-  assert.equal(platformLabel(null), 'prediction index');
-  assert.equal(platformLabel(undefined), 'prediction index');
-  assert.equal(platformLabel('polymarket'), 'prediction index');
+test('platformLabel: the subtitle names the exchange, Polymarket (VX P2-4); other values pass through', () => {
+  assert.equal(platformLabel(null), 'Polymarket');
+  assert.equal(platformLabel(undefined), 'Polymarket');
+  assert.equal(platformLabel('polymarket'), 'Polymarket');
+  assert.equal(platformLabel('prediction index'), 'Polymarket');
   assert.equal(platformLabel('kalshi'), 'kalshi');
 });
 

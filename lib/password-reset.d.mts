@@ -1,0 +1,20 @@
+// lib/password-reset.d.mts — types for lib/password-reset.mjs.
+export type ResetOutcome = 'sent' | 'rate_limited' | 'unavailable';
+type AuthErr = { status?: number; code?: string; message?: string } | null | undefined;
+export declare const RESET_REQUEST_PATH: string;
+export declare const RESET_UPDATE_PATH: string;
+export declare const MIN_PASSWORD: number;
+export declare const RESET_SENT: string;
+export declare const RESET_RATE_LIMITED: string;
+export declare const RESET_UNAVAILABLE: string;
+export declare const RESET_BAD_EMAIL: string;
+export declare const LINK_EXPIRED: string;
+export declare const NO_RESET_SESSION: string;
+export declare const PASSWORD_UPDATED: string;
+export declare function resetRedirectTo(origin: string): string;
+export declare function normalizeEmail(raw: unknown): string | null;
+export declare function requestOutcome(error: AuthErr): ResetOutcome;
+export declare function requestCopy(outcome: ResetOutcome): string;
+export declare function validCode(code: unknown): boolean;
+export declare function passwordProblem(password: unknown, confirm: unknown): string | null;
+export declare function mapUpdateError(error: AuthErr): string;

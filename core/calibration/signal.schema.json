@@ -2,6 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "prediction-index/calibration-signal",
   "title": "Calibration signal (statistical, not guaranteed)",
+  "version": "1.4.0",
+  "$comment": "Signal contract semver (D22), independent of methodology/record schema. 1.0.0 = phase-2 contract (unversioned until 1.1.0). 1.1.0 (PR 1.6, additive): optional binsBuiltAt = built_at of the bins that rated the signal, omitted when unknown. 1.2.0 (PR 4.2, additive): optional feeModel 'worst_of_two_topup' + buyShares + evUsdcFee / evShareFee. With feeModel the order is topped up so `shares` remain if the fee is taken in shares: buyShares = shares to buy (≥ shares), perShareCost / perShareFee are per delivered share (cost and USDC fee of buyShares / shares), evShareFee = rate − perShareCost, evUsdcFee = rate − perShareCost − perShareFee, evPerShare = the smaller, edgeAtBound = bound − perShareCost − perShareFee. Signals without feeModel were computed under the pre-4.2 USDC-only rule. 1.3.0 (PR 4.1, relaxation): band 0..19, because calibration v2 has 20 bands; a band index is read against the bands stored with the signal's bins version. 1.4.0 (PR 6.4, additive): optional resolution 'proposed' = gamma umaResolutionStatus of the market at universe time (a UMA proposal is running; a neutral chip only), omitted otherwise. A market whose resolution is disputed never gets a signal (its open signal closes with reason resolution_disputed).",
   "type": "object",
   "required": [
     "id",
@@ -79,7 +81,7 @@
     "band": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 11
+      "maximum": 19
     },
     "horizon": {
       "enum": [
@@ -92,6 +94,10 @@
       "type": "string"
     },
     "binsVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "binsBuiltAt": {
       "type": "string",
       "minLength": 1
     },
@@ -245,6 +251,40 @@
     },
     "eventTitle": {
       "type": "string"
+    },
+    "feeModel": {
+      "const": "worst_of_two_topup"
+    },
+    "evUsdcFee": {
+      "type": "number"
+    },
+    "evShareFee": {
+      "type": "number"
+    },
+    "buyShares": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "resolution": {
+      "const": "proposed"
     }
+  },
+  "dependentRequired": {
+    "feeModel": [
+      "evUsdcFee",
+      "evShareFee",
+      "buyShares"
+    ],
+    "evUsdcFee": [
+      "feeModel",
+      "evShareFee"
+    ],
+    "evShareFee": [
+      "feeModel",
+      "evUsdcFee"
+    ],
+    "buyShares": [
+      "feeModel"
+    ]
   }
 }

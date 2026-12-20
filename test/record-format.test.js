@@ -66,10 +66,14 @@ test('F2: not-counted note has no date dependency and no TBD; RECORD_FLIP_LOG_FR
 
 test('F2: the page source renders no TBD and no RECORD_FLIP_LOG_FROM', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../app/(app)/track-record/page.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /TBD|RECORD_FLIP_LOG_FROM/);
+  // the page body lives in components/record/TrackRecordView.tsx since PR 5.0 (the UI gallery renders it)
+  const page = readFileSync(new URL('../app/(record)/track-record/page.tsx', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../components/record/TrackRecordView.tsx', import.meta.url), 'utf8')
+    + readFileSync(new URL('../components/record/TrackRecord.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page + src, /TBD|RECORD_FLIP_LOG_FROM/);
+  assert.match(page, /<TrackRecordView /);
   assert.match(src, /NOT_COUNTED_NOTE/);
-  assert.match(src, /RECORD_SUB_LEAD/);
+  assert.match(src, /RECORD_LEAD/); // PR 5.7 header (plan 10.6)
 });
 
 test('M6: sub-line lead copy', () => {
@@ -141,8 +145,9 @@ test('median return ignores void, excluded, superseded and anchor rows', () => {
 test('no field outside per-row entries is a dollar amount summed across rows (O4)', () => {
   const v = buildTrackRecord(fixture());
   assert.deepEqual(Object.keys(v).sort(),
-    ['binsHeld', 'guaranteed', 'lastScoredAt', 'notCounted', 'notCountedLogged', 'scored', 'statistical', 'tableMissing']);
-  const cardKeys = ['awaiting', 'byFamily', 'excluded', 'excludedReasons', 'medianReturn', 'open', 'promisedMetOrWon', 'scored', 'void'];
+    ['binsHeld', 'guaranteed', 'lastScoredAt', 'missingDisplay', 'notCounted', 'notCountedLogged', 'scored', 'statistical', 'tableMissing']);
+  const cardKeys = ['alpha', 'awaiting', 'byFamily', 'byMonth', 'excluded', 'excludedReasons', 'hitRate', 'medianReturn', 'open',
+    'promisedMetOrWon', 'scored', 'verdict', 'void'];
   assert.deepEqual(Object.keys(v.guaranteed).sort(), cardKeys);
   assert.deepEqual(Object.keys(v.statistical).sort(), cardKeys);
   const money = /pnl|paid|cost|fee|usd|total|sum|dollar/i;
@@ -210,8 +215,12 @@ test('binsHeld: one row per (binsVersion, binKey), predicted from the payload bi
   ];
   const v = buildTrackRecord({ scores, logs, nowMs: NOW });
   assert.deepEqual(v.binsHeld, [
-    { binsVersion: 'bv1', binKey: 'sports|1|H1', predicted: { rate: 0.19, lo: 0.16, hi: 0.22 }, observed: { k: 1, n: 2, rate: 0.5 } },
-    { binsVersion: 'bv2', binKey: 'sports|1|H1', predicted: { rate: 0.2, lo: 0.18, hi: 0.23 }, observed: { k: 1, n: 1, rate: 1 } },
+    // observed lo/hi = Wilson 95% (test/record-metrics.test.js); meanAsk = implied YES of cost/shares 98/100 (YES 0.98,
+    // NO 1 − 0.98), averaged per bin
+    { binsVersion: 'bv1', binKey: 'sports|1|H1', predicted: { rate: 0.19, lo: 0.16, hi: 0.22 },
+      observed: { k: 1, n: 2, rate: 0.5, lo: 0.094531, hi: 0.905469 }, meanAsk: 0.5 },
+    { binsVersion: 'bv2', binKey: 'sports|1|H1', predicted: { rate: 0.2, lo: 0.18, hi: 0.23 },
+      observed: { k: 1, n: 1, rate: 1, lo: 0.206549, hi: 1 }, meanAsk: 0.02 },
   ]);
 });
 

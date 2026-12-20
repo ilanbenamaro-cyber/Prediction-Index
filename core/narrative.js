@@ -15,15 +15,16 @@ function changeWords(c, fmtV) {
 }
 
 export function buildNarrative({ derived, analytics = null, prior7d = null, prior30d = null, density = [], config = null }) {
-  // Subject + unit from the market config (defaults reproduce the legacy SpaceX
-  // wording exactly, keeping existing records byte-identical).
-  const subject = config?.narrative?.subject ?? "SpaceX's IPO-closing cap";
-  const up = config?.narrative?.unit_prefix ?? '$';
-  const us = config?.narrative?.unit_suffix ?? 'T';
+  // Subject + unit from the market config. REQUIRED (no implicit default market, CQ P1-3): the pinned
+  // config's narrative block carries the exact legacy wording, so its records stay byte-identical.
+  if (!config?.narrative) throw new Error('buildNarrative: a MarketConfig with a narrative block is required (no implicit default market)');
+  const subject = config.narrative.subject;
+  const up = config.narrative.unit_prefix ?? '$';
+  const us = config.narrative.unit_suffix ?? 'T';
   const fmtV = (x) => `${up}${x.toFixed(2)}${us}`;
   const median = derived.implied_median;
   // The narrative softens TREND claims on a low-trust day — that is about whether the NUMBER is
-  // trustworthy, so it keys off RELIABILITY (not liquidity). For SpaceX reliability.tier === the
+  // trustworthy, so it keys off RELIABILITY (not liquidity). For the pinned market reliability.tier === the
   // frozen single tier ('high') → byte-identical narrative.
   const tier = derived.confidence.reliability.tier;
   const velocity = analytics?.velocity ?? null;

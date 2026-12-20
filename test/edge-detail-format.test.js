@@ -36,6 +36,7 @@ test('fmtUsd2 / fmtShares', () => {
   assert.equal(fmtUsd2(-3), '−$3.00');
   assert.equal(fmtShares(100), '100');
   assert.equal(fmtShares(12.3456), '12.35');
+  assert.equal(fmtShares(144016.26), '144,016'); // VX P2-6: separators, whole shares from 1,000
 });
 
 test('levelRows: price and full size only (no walked cost columns)', () => {
@@ -69,8 +70,8 @@ test('legTitle: side + question', () => {
   assert.equal(legTitle(edge().legs[1]), 'NO · Will X happen by March 31?');
 });
 
-test('fmtUtc: ISO → UTC stamp; bad input → dash', () => {
-  assert.equal(fmtUtc('2026-12-01T11:59:30.123Z'), '2026-12-01 11:59:30 UTC');
+test('fmtUtc: ISO → "Dec 1, 11:59 UTC"; bad input → dash', () => {
+  assert.equal(fmtUtc('2026-12-01T11:59:30.123Z'), 'Dec 1, 11:59 UTC'); // the lib/fmt.mjs standard (PR 3.2)
   assert.equal(fmtUtc('nope'), '—');
   assert.equal(fmtUtc(null), '—');
 });
@@ -86,7 +87,7 @@ test('historyRows: newest first, with net/sh and size from the event edge', () =
   assert.equal(rows[0].sizeUsd, 45);
   assert.equal(rows[0].feesUnknown, false);
   assert.equal(historyRows([{ seq: 3, kind: 'opened', at: '2026-12-01T10:00:00Z', edge: edge({ reason: 'fee_unknown' }) }])[0].feesUnknown, true);
-  assert.equal(rows[1].at, '2026-12-01 10:00:00 UTC');
+  assert.equal(rows[1].at, 'Dec 1, 10:00 UTC');
 });
 
 test('historySpells: minute flicker collapses into spells; long gaps split; still-open spell has no end', async () => {
@@ -101,10 +102,10 @@ test('historySpells: minute flicker collapses into spells; long gaps split; stil
     ev('opened', '23:11'),                                                                                         // still open
   ]);
   assert.equal(spells.length, 3);
-  assert.equal(spells[0].open, true); assert.equal(spells[0].to, null); assert.equal(spells[0].from, '2026-12-04 23:11:00 UTC');
-  assert.deepEqual([spells[1].from, spells[1].to, spells[1].minutes, spells[1].resizes, spells[1].reopens], ['2026-12-04 05:27:00 UTC', '2026-12-04 05:40:00 UTC', 13, 1, 0]);
+  assert.equal(spells[0].open, true); assert.equal(spells[0].to, null); assert.equal(spells[0].from, 'Dec 4, 23:11 UTC');
+  assert.deepEqual([spells[1].from, spells[1].to, spells[1].minutes, spells[1].resizes, spells[1].reopens], ['Dec 4, 05:27 UTC', 'Dec 4, 05:40 UTC', 13, 1, 0]);
   const s = spells[2];
-  assert.deepEqual([s.from, s.to, s.reopens, s.resizes, s.events], ['2026-12-04 03:00:00 UTC', '2026-12-04 03:06:00 UTC', 1, 1, 5]);
+  assert.deepEqual([s.from, s.to, s.reopens, s.resizes, s.events], ['Dec 4, 03:00 UTC', 'Dec 4, 03:06 UTC', 1, 1, 5]);
   assert.equal(s.netMin, 0.003); assert.equal(s.netMax, 0.08); // fixture default netPerShare 0.08
   assert.equal(s.sizeMin, 9); assert.equal(s.sizeMax, 180);
   // a window that starts mid-spell (no opened in view) is flagged, never invented

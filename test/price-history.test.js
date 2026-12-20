@@ -1,7 +1,7 @@
-// test/price-history.test.js — the pure CLOB price-history reconstruction (backfill I1).
+// test/price-history.test.js — the pure daily price-history reconstruction (backfill I1).
 //
 // The history backfill rebuilds market_history from Polymarket's per-token prices-history
-// (`{history:[{t,p}]}`, daily fidelity). This module is the PURE half: floor each point to a
+// (`[{t,p}]` daily, from lib/ingest/price-history-v2.mjs). This module is the PURE half: floor each point to a
 // UTC date, dedup to the last point per date per token, then forward-fill across the union of
 // dates so every reconstructable day has a full leg set. No I/O — fetching lives in I3.
 

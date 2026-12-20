@@ -1,6 +1,6 @@
 # Methodology
 
-**Version 1.15.0** (see `core/methodology.json` — the version of record, with full changelog) · source: Polymarket (public market data only)
+**Version 1.19.0** (see `core/methodology.json` — the version of record, with full changelog) · source: Polymarket (public market data only)
 
 ## Two tiers (the firewall)
 - **Tier 1 — market signal** (`derived` + `derived.market.analytics`): pure transforms of observed
@@ -108,14 +108,16 @@ the **CLOB `/midpoints`** endpoint — `(best_bid + best_ask) / 2` of the live o
 cached value and **may lag the book**. The feed's `raw_inputs.midpoint` (hence every `raw_prob` and
 all derived metrics) is the **CLOB midpoint**. It is the **canonical source of record** because it is
 (a) the live two-sided book — the price you could actually transact near — not a trailing display
-value, (b) computed directly from `best_bid`/`best_ask`, which we already publish for the spread/
+value (when only one side of the book exists the lone quote is recorded as observed but treated as a
+**bound**, not a midpoint: a lone ask means P ≤ ask, a lone bid P ≥ bid; since 1.19.0), (b) computed directly from `best_bid`/`best_ask`, which we already publish for the spread/
 confidence signal, so the recipe is self-consistent, and (c) the same per-token statistic across all
 thresholds. Gamma is used **only** for metadata (token ids, volume, threshold parsing); its
 `outcomePrices` is treated as a **cross-check**, never as an input. When the two disagree, the CLOB
 midpoint wins and the divergence is reported (see verification, below) — never silently reconciled.
 
-## Verification — `scripts/verify-accuracy.js`
-An independent, on-demand/CI reconciliation harness that **proves** the published feed matches source
+## Verification — `scripts/verify-accuracy.js` (v1, retired)
+The harness was deleted with the v1 pipeline (2026-12, audit CQ P1-7); git history keeps it. It was an
+independent, on-demand/CI reconciliation harness that **proves** the published feed matches source
 rather than eyeballing it. It fetches the live market **twice** (~10 s apart) from both surfaces and:
 (1) cross-checks Gamma `outcomePrices` against the CLOB midpoint per token (upstream sanity, ±1pt);
 (2) quantifies order-book **drift** between the two captures, so timing is attributable separately
@@ -144,21 +146,50 @@ the file sits unchanged. Instead it publishes an absolute **`stale_after`** inst
 threshold`), so every consumer judges staleness with one comparison — `now > stale_after` — and no
 duplicated formula. The dashboard and printable note compute the live age in-browser and show an
 explicit "as-of age" plus a **stale** badge past the threshold; `core/freshness.js` owns the policy
-(single source of truth). **Threshold = 17h, derived from the schedule** — never a free-standing
-literal. The snapshot cron (`update.yml`, `0 0,12,14,16,18,20,22 * * *`) runs **every 2h from 12:00
-to 22:00 UTC plus 00:00, daily incl. weekends**; the largest scheduled gap is the **12h overnight
-pause** (00:00→12:00 UTC). Threshold = 12h max gap + 2h one fully-missed run + 3h Actions queue
-jitter. A normal overnight pause never flags; anything beyond 17h is a genuine pipeline failure.
-`core/freshness.js` exports the `SCHEDULE` facts and computes the threshold from them, and a coupling
-test re-derives the gaps from the workflow cron so schedule and threshold cannot silently desync.
-(The weekday-only `1-5` crons are the *email* runs, not the snapshot.)
+(single source of truth). **Threshold = 17h, derived from the schedule of the pipeline that
+produced the snapshot** — never a free-standing literal. The schedule is an input to
+`buildFreshness`, so `expected_cadence` and `policy` describe the real producer:
+- **Hosted records** (every market the hosted product serves): the Vercel `/api/snapshot` cron
+  (`vercel.json`) runs **daily at 02:00 and 18:00 UTC**; the largest scheduled gap is **16h**
+  (02:00→18:00). Threshold = 16h max gap + 1h cron jitter, so a market refreshed on either run never
+  reads stale before the next one (on-demand views also refresh past the 15-min cache TTL).
+  `lib/freshness-schedule.mjs` derives this schedule from `vercel.json` at build time.
+- **The v1 SpaceX record** (`V1_ACTIONS`, the default; unchanged so the archived record stays
+  byte-identical): the retired v1 cron (`update.yml`, `0 0,12,14,16,18,20,22 * * *`) ran every 2h
+  12:00–22:00 UTC plus 00:00; its largest gap was the 12h overnight pause. Threshold = 12h max gap +
+  2h one fully-missed run + 3h Actions queue jitter.
+
+A coupling test re-derives both gap profiles (from `vercel.json`, and from the retired `update.yml`'s
+snapshot cron, frozen in the test since that workflow was deleted) so neither schedule can silently
+desync from its threshold.
 
 ## Contract & scope
-The canonical record conforms to [`/api/v1/schema.json`](docs/api/v1/schema.json) (JSON Schema
-2020-12), validated at build. **v1 covers public Polymarket data only** — no grey-market /
+The canonical record conforms to [`core/schema/record.schema.json`](core/schema/record.schema.json)
+(JSON Schema 2020-12), validated at build. (`docs/api/v1/schema.json` is a frozen archive copy.) **v1 covers public Polymarket data only** — no grey-market /
 secondary-market (Forge, Caplight, EquityZen) data.
 
 ## Changelog
+- **1.19.0** (2026-12-18) — One-sided quotes are bounds (ruling R8). A leg priced from a lone ask
+  or bid is shown as "≤ ask" / "≥ bid", left out of the isotonic fit and the de-vig, and caps
+  reliability at MEDIUM (LOW when more than half the legs are one-sided). `raw_inputs` unchanged.
+  Schema 2.4.0.
+- **1.18.0** (2026-12-18) — Bucket mass guard. Bucket prices must sum to 80–125% (with any "not X"
+  leg included) before a distribution is drawn; outside that band the page lists each bucket at its
+  raw price with reliability LOW. With a "not X" leg the distribution is conditional on X and labelled
+  with X's market price; below 5% it is not drawn. Buckets at the 0.1¢ tick or with a one-sided book
+  carry no shape weight. Schema 2.3.0.
+- **1.17.0** (2026-12-18) — Survival router and absolute-dollar ladders. A board is a survival
+  curve only if every leg has one `$` token, the legs share one template once it is masked, the
+  thresholds are distinct and no leg joins two conditions. Date-only ladders go to the timing view
+  when proven, else to a raw categorical; other all-`$` boards are unsupported (typed 422).
+  Unpinned ladders read `$1B`/`$500M` as absolute dollars (SpaceX keeps its pinned parser). When
+  more than 20% of an unpinned ladder's probability sits below its lowest or above its highest rung,
+  no mean is published and reliability is LOW (`tail_mass_unbounded`). A ladder with repeated
+  thresholds or a negative mean is refused. No schema change.
+- **1.16.0** (2026-12-18) — Freshness text per producing pipeline, **no formula change**. Hosted
+  records' `expected_cadence` and `policy` now name the real hosted cron (02:00 and 18:00 UTC; 16h
+  max gap + 1h jitter = 17h) instead of the retired v1 Actions cron. The v1 SpaceX record keeps its
+  original v1 text. Same fields, same 17h threshold, no schema change.
 - **1.3.0** (2026-06-12) — Cadence + freshness policy change, **no formula change**. Snapshot
   cadence raised from 1/day to **every 2h, 12:00–00:00 UTC** (7/day; overnight pause 00:00–12:00
   UTC); email crons unchanged. Staleness threshold **re-derived as a function of the schedule**

@@ -5,21 +5,22 @@
 // The TRUST layer (confidence, freshness, provenance + hash-verify) is identical to the
 // ladder detail (reusing HashVerify + DetailFreshness), and the RESOLVED banner shows the
 // settled Yes/No outcome. Server component; canonicalizes raw_inputs server-side for verify.
+import { LifecycleChip } from '@/components/ui/StateChip';
+import { LinkOut } from '@/components/ui/LinkOut';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
-import { fmtEastern, displayTitle, pointChange, binaryNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, noProbLabel, platformLabel } from '@/lib/format-detail.mjs';
-import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
+import { marketTitle, pointChange, binaryNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, noProbLabel, platformLabel } from '@/lib/format-detail.mjs';
+import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
+import { PriceAge } from './PriceAge';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, ResolvedLeg } from './market-record';
+import type { MarketOppsUI } from '@/components/market/RowOppChips';
+import { fmtDateTime, fmtRelative, fmtPct, fmtPp, fmtUsd } from '@/lib/fmt.mjs';
 
-const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
-const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
-const pctStr = (p: number | null | undefined) => (p == null ? '—' : `${Math.round(p * 100)}%`);
-const fmtVol = (v: number | null | undefined) => (v == null ? '—' : `$${Math.round(v).toLocaleString('en-US')}`);
 
 /** Settled Yes/No from the single resolved leg (threshold 1 = YES). */
 function binaryOutcome(outcome: ResolvedLeg[] | undefined): string | null {
@@ -28,7 +29,7 @@ function binaryOutcome(outcome: ResolvedLeg[] | undefined): string | null {
   return yes ? `resolved ${yes.outcome.toUpperCase()}` : null;
 }
 
-export function BinaryDetailView({ record, envelope, hist, addControl }: { record: MarketRecord; envelope: ServeBody; hist?: HistoryUI; addControl?: React.ReactNode }) {
+export function BinaryDetailView({ record, envelope, hist, addControl, opps }: { record: MarketRecord; envelope: ServeBody; hist?: HistoryUI; addControl?: React.ReactNode; opps?: MarketOppsUI }) {
   const s = record?.snapshot ?? {};
   const d = s?.derived ?? {};
   const asset = record?.asset ?? {};
@@ -51,12 +52,12 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
   // FIX 2: independent rounding of YES/NO can fabricate a false 101%/99% sum on quotes that were
   // actually consistent — complement off the rounded YES when the two agree; show the true
   // rounded NO (a genuine overround) when they don't. Falls back to pctStr's own dash on absence.
-  const noLabel = noProbLabel(d.probability ?? null, d.probability_no ?? null) ?? pctStr(d.probability_no);
+  const noLabel = noProbLabel(d.probability ?? null, d.probability_no ?? null) ?? fmtPct(d.probability_no);
   const consensus = p == null ? null
-    : p >= 0.8 ? { label: 'STRONG · YES', cls: 'conf-high' }
-    : p <= 0.2 ? { label: 'STRONG · NO', cls: 'conf-high' }
-    : p >= 0.6 || p <= 0.4 ? { label: 'LEANING', cls: 'conf-med' }
-    : { label: 'CONTESTED', cls: 'conf-low' };
+    : p >= 0.8 ? { label: 'STRONG · YES', cls: '' }
+    : p <= 0.2 ? { label: 'STRONG · NO', cls: '' }
+    : p >= 0.6 || p <= 0.4 ? { label: 'LEANING', cls: '' }
+    : { label: 'CONTESTED', cls: '' };
 
   // v1 ITEM 1/5: the YES-probability move over the last 30d/7d (from the lean history series the
   // view already holds). Gated by days_have so a short window isn't mislabelled "past month".
@@ -69,22 +70,20 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
     <article className="detail-view" data-zone="detail-view" data-kind="binary" data-market-id={envelope?.market_id} data-lifecycle={lifecycleState}>
       <header className="detail-head">
         <div>
-          <h1 className="detail-title" data-field="title">{displayTitle(asset.name, envelope?.market_id)}</h1>
+          <h1 className="detail-title" data-field="title">{marketTitle(record, envelope?.market_id)}</h1>
           <div className="detail-sub muted">
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — "days to expiry" reads
                 as live-market present tense on a market that has already settled. */}
             {!isFinal && daysToExpiryLabel(asset.resolves) && <span data-field="days-to-expiry"> · {daysToExpiryLabel(asset.resolves)}</span>}
-            {asset.market_url && <> · <a href={asset.market_url} target="_blank" rel="noopener">view market ↗</a></>}
+            {asset.market_url && <> · <LinkOut href={asset.market_url}>view market</LinkOut></>}
             <> · binary (Yes/No)</>
           </div>
         </div>
         <div className="detail-head-actions">
           {addControl}
           {envelope?.market_id && lifecycleState !== 'RESOLVED' && <RefreshButton slug={envelope.market_id} />}
-          <span className={`detail-lifecycle ${LIFECYCLE_CLASS[lifecycleState] ?? ''}`} data-field="lifecycle">
-            ● {LIFECYCLE_LABEL[lifecycleState] ?? lifecycleState}
-          </span>
+          <LifecycleChip state={lifecycleState} />
         </div>
       </header>
 
@@ -97,11 +96,11 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
       )}
 
       {/* HEADLINE — the single probability, large */}
-      <div className="detail-headline" style={signalBarStyle(conf, isFinal)}>
+      <div className="detail-headline">
         <div className="detail-metric">
           <span className="label">Implied probability · YES</span>
-          <span className="detail-hero num" data-field="probability">{pctStr(d.probability)}</span>
-          <span className="detail-band faint">NO {noLabel}</span>
+          <span className="detail-hero num" data-field="probability">{fmtPct(d.probability)}</span>
+          <span className="detail-band faint">NO {noLabel} <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></span>
         </div>
         <div className="detail-metric">
           <span className="label">Confidence</span>
@@ -109,12 +108,12 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
         </div>
         <div className="detail-metric">
           <span className="label">Volume</span>
-          <span className="detail-sec num" data-field="volume">{fmtVol(d.total_volume)}</span>
+          <span className="detail-sec num" data-field="volume">{fmtUsd(d.total_volume, { digits: 0 })}</span>
           <span className="detail-band faint">cumulative, all-time</span>
         </div>
         <div className="detail-metric">
           <span className="label">Spread</span>
-          <span className="detail-sec num" data-field="spread">{spread != null ? `${(spread * 100).toFixed(1)}pp` : '—'}</span>
+          <span className="detail-sec num" data-field="spread">{fmtPp(spread, { sign: false })}</span>
           <span className="detail-band faint">{spread == null ? 'no live book' : spread < 0.04 ? 'tight' : spread <= 0.08 ? 'moderate' : 'wide'}</span>
         </div>
         <div className="detail-metric">
@@ -126,22 +125,24 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
 
       {/* Enh 4: probability meter — the YES/NO split at a glance + a consensus read */}
       <div className="bin-meter" data-field="prob-meter">
-        <div className="bin-meter-track" role="img" aria-label={`YES ${pctStr(d.probability)}`}>
+        <div className="bin-meter-track" role="img" aria-label={`YES ${fmtPct(d.probability)}`}>
           <div className="bin-meter-fill" style={{ width: `${Math.round((d.probability ?? 0) * 100)}%` }} />
         </div>
         <div className="bin-meter-legend">
-          <span className="faint">YES {pctStr(d.probability)}</span>
+          <span className="faint">YES {fmtPct(d.probability)}</span>
           {consensus && <span className={`bin-consensus ${consensus.cls}`} data-field="consensus">{consensus.label}</span>}
           <span className="faint">NO {noLabel}</span>
         </div>
       </div>
+
+      {opps?.strip}
 
       {/* TRUST BAND — identical to the ladder detail (v1 ITEM 11 confidence checklist) */}
       <div className="detail-trust" data-field="trust">
         <ConfidenceBasisGroup confidence={conf} />
         <div className="trust-prov">
           <span className="label">As of</span>
-          <span className="num" data-field="as-of">{fmtEastern(s.fetched_at)}</span>
+          <span className="num" data-field="as-of" title={fmtRelative(s.fetched_at)}>{fmtDateTime(s.fetched_at)}</span>
           <DetailFreshness asOf={fresh.as_of ?? null} staleAfter={fresh.stale_after ?? null} fetchedAt={s.fetched_at ?? null} isFinal={isFinal} />
           <span className="trust-sep">·</span>
           <span className="label">methodology</span><span className="num">v{record.methodology_version ?? '—'}</span>
@@ -153,6 +154,9 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
         </div>
       </div>
 
+      {/* PRICE HISTORY first (PR 5.4): the YES-probability series; collecting until enough days accrue */}
+      {hist && <TrendHistorySection hist={hist} unit="" label="YES probability" />}
+
       {/* KEY METRICS (v1 ITEMS 5 + 8) — the YES probability with its 30d move + 7d momentum +
           volume, each with a plain-English sub-label, and a synthesis line tying them together. */}
       <section className="detail-section" data-field="key-metrics">
@@ -160,7 +164,7 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
         <div className="detail-analytics">
           <div className="acard" data-field="pcard-yes">
             <div className="label">P(YES)</div>
-            <div className="acard-v">{pctStr(p)}</div>
+            <div className="acard-v">{fmtPct(p)}</div>
             <div className={`acard-s ${deltaSign(change30)}`}>{change30 == null ? <span className="faint">no 30d history</span> : <>{fmtDeltaPp(change30)} pp · 30d</>}</div>
           </div>
           <div className="acard" data-field="pcard-momentum">
@@ -181,8 +185,6 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
           instead of live-market present-tense prose. */}
       <p className="detail-narrative" data-field="narrative">{`${binaryNarrative({ prob: p ?? undefined, change30, change7, reliabilityTier: conf.reliability?.tier ?? null, liquidityTier: conf.liquidity?.tier ?? null, resolvedLabel: isFinal ? (outcome ?? 'settled') : null }) || d.narrative || ''}${hist?.synthesis ? ` ${hist.synthesis}` : ''}`}</p>
 
-      {/* TREND & HISTORY — YES-probability series (Phase 1); collecting until 7 days accrue */}
-      {hist && <TrendHistorySection hist={hist} unit="" label="YES probability" />}
     </article>
   );
 }

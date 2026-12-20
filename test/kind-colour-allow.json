@@ -1,0 +1,77 @@
+{
+  "note": "Ruling R3 (PR 5.1): green (--g) is the guaranteed kind and amber (--s) the statistical kind, and they may appear ONLY on a kind element: its badge, its value, its section rule or card edge, its primary Trade button. test/kind-colour.test.js fails on any CSS rule that uses a kind token (--g, --s, --g-wash, --s-wash, --g-ink, --s-ink) or any source line that applies tone-g / tone-s / btn-g / btn-s unless it is listed here with the kind element it colours. An entry that no longer matches anything fails too, so this list stays exact.",
+  "css": [
+    { "selector": ".card-g", "element": "Card kind=guaranteed: the guaranteed section rule (2px top edge)" },
+    { "selector": ".card-s", "element": "Card kind=statistical: the statistical section rule (2px top edge)" },
+    { "selector": ".kind-badge-g", "element": "KindBadge: the guaranteed badge" },
+    { "selector": ".kind-badge-s", "element": "KindBadge: the statistical badge" },
+    { "selector": ".tone-g", "element": "the guaranteed kind colour utility; every use is listed under classes" },
+    { "selector": ".tone-s", "element": "the statistical kind colour utility; every use is listed under classes" },
+    { "selector": ".btn-g", "element": "Button primary-g: the guaranteed Trade button (solid fill, 7:1 ink)" },
+    { "selector": ".btn-s", "element": "Button primary-s: the statistical Trade button (solid fill, 7:1 ink)" },
+    { "selector": ".opp-card.is-stat", "element": "a statistical opportunity card: its kind edge" },
+    { "selector": ".opp-card.is-g", "element": "a guaranteed opportunity card: its kind edge (2px top)" },
+    { "selector": ".opp-sec.is-g > .opp-sec-head", "element": "the guaranteed section's rule (2px top line of its heading)" },
+    { "selector": ".opp-sec.is-s > .opp-sec-head", "element": "the statistical section's rule (2px top line of its heading)" },
+    { "selector": ".opp-group", "element": "a statistical exposure group (statistical items only): its kind edge" },
+    { "selector": ".opp-ext.tone-g", "element": "the icon-only Trade link of a live guaranteed row" },
+    { "selector": ".opp-ext.tone-s", "element": "the icon-only Trade link of a live statistical row" },
+    { "selector": ".rec-badge.is-g", "element": "the track-record row badge for a guaranteed edge (its kind badge)" },
+    { "selector": ".rec-badge.is-s", "element": "the track-record row badge for a statistical signal (its kind badge)" }
+  ],
+  "classes": [
+    { "file": "components/ui/Button.tsx", "match": "'primary-g': 'btn-g'", "element": "Button primary-g maps to the guaranteed Trade button" },
+    { "file": "components/ui/Button.tsx", "match": "'primary-s': 'btn-s'", "element": "Button primary-s maps to the statistical Trade button" },
+    {
+      "file": "components/opportunities/HomeView.tsx",
+      "match": "Best: <span className=\"num tone-g\">",
+      "element": "the headline: the best guaranteed edge's value"
+    },
+    {
+      "file": "components/opportunities/Opportunities.tsx",
+      "match": "'tone-s'} data-kind-value=\"statistical\"",
+      "element": "a statistical signal's expected value in the drawer"
+    },
+    {
+      "file": "components/record/TrackRecord.tsx",
+      "match": "const gainTone = (kind: K) => (kind === 'guaranteed' ? 'tone-g' : 'tone-s');",
+      "element": "a realized gain in the record, in its own panel's kind colour, inside that panel only (the rows table stays neutral)"
+    },
+    {
+      "file": "components/record/TrackRecord.tsx",
+      "match": "<span className={g ? 'tone-g' : 'tone-s'}>{g ? 'Guaranteed' : 'Statistical'}</span>",
+      "element": "each record panel's kind heading (inside its own panel)"
+    },
+    {
+      "file": "app/(gallery)/dev/gallery/_lib/primitives.tsx",
+      "match": "<StatTile label=\"Net\" value={<span className=\"tone-g\">",
+      "element": "gallery: a guaranteed value inside a guaranteed card"
+    },
+    {
+      "file": "app/(gallery)/dev/gallery/_lib/primitives.tsx",
+      "match": "<StatTile label=\"Expected\" value={<span className=\"tone-s\">",
+      "element": "gallery: a statistical expected value inside a statistical card"
+    },
+    {
+      "file": "lib/live-quote.mjs",
+      "match": "className: live ? `opp-ext ${g ? 'tone-g' : 'tone-s'}`",
+      "element": "the live Trade link (icon-only), only while fresh and tradable"
+    },
+    {
+      "file": "lib/live-quote.mjs",
+      "match": "const base = live ? `btn ${g ? 'btn-g' : 'btn-s'}`",
+      "element": "the live Trade button, only while fresh and tradable"
+    },
+    {
+      "file": "components/screener/CalibrationPanel.tsx",
+      "match": "'num tone-s'} data-kind-value=\"statistical\"",
+      "element": "the calibration page hero: the signal's expected value (not when missing at last scan)"
+    },
+    { "file": "lib/opportunities-format.mjs", "match": "export const valueTone = (it) =>", "element": "an opportunity's value (not when missing or dust)" },
+    {
+      "file": "lib/edge-format.mjs",
+      "match": "export const netClass = (v, { feesUnknown, live }) =>",
+      "element": "a guaranteed edge's positive net on a live edge (the guaranteed value)"
+    }
+  ]
+}

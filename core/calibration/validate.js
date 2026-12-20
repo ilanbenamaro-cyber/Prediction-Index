@@ -3,6 +3,9 @@ import Ajv2020 from 'ajv/dist/2020.js';
 // IMPORTED (bundled), not read from disk — see core/validate.js.
 import schemaJson from './signal.schema.json' with { type: 'json' };
 
+/** The calibration signal contract's semver (D22): bump minor for additive fields, major for a breaking change. */
+export const SIGNAL_SCHEMA_VERSION = schemaJson.version;
+
 let _validate = null;
 function validator() {
   if (_validate) return _validate;

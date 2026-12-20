@@ -1,93 +1,42 @@
-// app/(app)/markets/page.tsx — a market page (D31): today's verified detail (probed serve, ?m=<event slug>) beside
-// "Opportunities in this market", so markets and opportunities link both ways. Without ?m= it is a landing page:
-// search hint + the markets that have opportunities right now.
-import Link from 'next/link';
+// app/(app)/markets/page.tsx — a market page (D31): ?m=<event slug> renders the ONE market view (components/market,
+// PR 5.4: the same view /watchlist?m= renders, minus the rail): today's verified detail beside "Opportunities in this
+// market", the two linked both ways. Without ?m= it is a landing page: search hint + the markets that have
+// opportunities right now. With ?m= the tab title is the market's gamma title, from the same per-request serve the
+// view renders (lib/detail-deps.ts wraps it in React cache()).
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { DetailData, DetailSkeleton } from '@/components/zones/MarketDetailView';
+import { DETAIL_DEPS } from '@/lib/detail-deps';
+import { marketTitle, TITLES } from '@/lib/page-titles.mjs';
+import { marketTitle as headingOf } from '@/lib/format-detail.mjs';
+import { DetailSkeleton } from '@/components/zones/MarketDetailView';
+import { MarketPage } from '@/components/market/MarketPage';
 import { readOpportunities } from '@/lib/opportunities-read.mjs';
-import { buildOpportunities, parseOppParams, forEvent } from '@/lib/opportunities-format.mjs';
-import { fmtUsd2 } from '@/lib/edge-format.mjs';
-import { polymarketUrl } from '@/lib/screener-format.mjs';
-import { Badge, type Item } from '@/components/opportunities/Opportunities';
+import { loadOpportunities, landingState, MARKET_FILTERS } from '@/lib/opportunities-view.mjs';
+import { MarketsLanding } from '@/components/opportunities/MarketOpportunities';
 
 export const dynamic = 'force-dynamic';
 
-async function opportunitiesView() {
-  // tradable only, small ones included: on a market page every real opportunity is worth listing
-  const data = await readOpportunities();
-  return buildOpportunities({ ...data, filters: parseOppParams({ small: '1' }) });
+type Props = { searchParams: Promise<{ m?: string }> };
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { m } = await searchParams;
+  if (!m) return { title: TITLES.markets };
+  // a throw falls back to the generic title: MarketPage awaits the same memoized serve and renders the failure itself
+  const res = await DETAIL_DEPS.serve(m).catch(() => null);
+  if (res?.status === 404) return { title: TITLES.notFound };
+  return { title: res?.status === 200 && res.body?.record ? marketTitle(res.body.record, m, headingOf(res.body.record, m)) : TITLES.market };
 }
 
-async function MarketOpportunities({ slug }: { slug: string }) {
-  let items: Item[] = [];
-  let error: string | null = null;
-  try {
-    items = forEvent(await opportunitiesView(), slug);
-  } catch (e) {
-    error = e instanceof Error ? e.message : 'unknown error';
-  }
-  return (
-    <aside className="mkt-side" data-field="market-opportunities">
-      <div className="mkt-side-card">
-        <div className="mkt-side-title">Opportunities in this market</div>
-        {error ? <div className="tone-r">{error}</div>
-          : items.length === 0 ? <div className="muted">None right now. Edges and calibration signals for this market appear here when they open.</div>
-          : items.map((it) => (
-            <Link key={it.key} href={`/?open=${encodeURIComponent(it.key)}&small=1`} className="mkt-opp">
-              <Badge kind={it.kind} short />
-              <span className="mkt-opp-trade">{it.trade}</span>
-              <span className={`num ${it.kind === 'guaranteed' ? 'tone-g' : 'tone-s'}`}>+{fmtUsd2(it.valueUsd)}{it.kind === 'statistical' ? ' exp.' : ''}</span>
-            </Link>
-          ))}
-        <a className="mkt-pm" href={polymarketUrl(slug) ?? '#'} target="_blank" rel="noopener noreferrer">Open on Polymarket ↗</a>
-      </div>
-    </aside>
-  );
-}
-
-export default async function MarketsPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+export default async function MarketsPage({ searchParams }: Props) {
   const { m } = await searchParams;
   if (m) {
     return (
-      <div className="mkt-layout">
-        <div className="mkt-main">
-          <Suspense key={m} fallback={<DetailSkeleton />}>
-            <DetailData id={m} />
-          </Suspense>
-        </div>
-        <Suspense fallback={<aside className="mkt-side"><div className="mkt-side-card muted">Loading opportunities…</div></aside>}>
-          <MarketOpportunities slug={m} />
-        </Suspense>
-      </div>
+      <Suspense key={m} fallback={<DetailSkeleton />}>
+        <MarketPage id={m} retryHref={`/markets?m=${encodeURIComponent(m)}`} />
+      </Suspense>
     );
   }
-
-  let withOpps: Array<{ slug: string; title: string; n: number }> = [];
-  try {
-    const seen = new Map<string, { slug: string; title: string; n: number }>();
-    for (const it of (await opportunitiesView()).table as Item[]) {
-      if (!it.eventSlug) continue;
-      const cur = seen.get(it.eventSlug) ?? { slug: it.eventSlug, title: it.kind === 'statistical' ? (it.eventTitle ?? it.title) : it.title, n: 0 };
-      cur.n += 1;
-      seen.set(it.eventSlug, cur);
-    }
-    withOpps = [...seen.values()].sort((a, b) => b.n - a.n).slice(0, 30);
-  } catch { /* the landing still works without the list */ }
-
-  return (
-    <div className="page-inner">
-      <h1 className="page-title">Markets</h1>
-      <p className="muted">Search any Polymarket market with the search box above (⌘K). Every market page shows verified prices, confidence, history and any opportunities in it.</p>
-      <div className="opp-sec-head" style={{ marginTop: 'var(--sp-6)' }}><span>Markets with opportunities right now</span></div>
-      {withOpps.length === 0 ? <div className="opp-empty muted">None right now.</div> : (
-        <div className="mkt-list">
-          {withOpps.map((x) => (
-            <Link key={x.slug} href={`/markets?m=${encodeURIComponent(x.slug)}`} className="mkt-list-row">
-              <span>{x.title}</span><span className="muted">{x.n} opportunit{x.n === 1 ? 'y' : 'ies'}</span>
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  // The landing filters the SAME cached list as every market page (lib/opportunities-read.mjs, 30 s). A read error
+  // renders ErrorState with a ref, never "None right now".
+  return <MarketsLanding st={landingState(await loadOpportunities(readOpportunities, { filters: MARKET_FILTERS, context: 'markets landing' }))} />;
 }

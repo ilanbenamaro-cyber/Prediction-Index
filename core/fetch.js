@@ -10,32 +10,30 @@
 // that also pulls best bid/ask for the liquidity/confidence signal.)
 
 import { createHash } from 'node:crypto';
-import { thresholdRegExp, labelGt } from './market-config.js';
+import { thresholdRegExp, labelGt, requireConfig, SURVIVAL_PARSE_RE } from './market-config.js';
 import { parseBucketLeg, buildPmfLadder } from './bucket.js';
+import { assessBucketMass, weightlessReason } from './bucket-guard.js';
 import { parseTouchLeg, impliedRange } from './touch.js';
 import { settledYesStr } from './settlement.js';
-import { deriveUnit } from './money.js';
-// Cycle note: timing/proof.js (via edges/structure.js) imports this module back; safe because both sides use only
-// hoisted function declarations at call time, never at module evaluation.
-import { proveLadder, reproveLadder, liveLegIds } from './timing/proof.js';
+import { deriveUnit, parseMoney } from './money.js';
+import { isBoundSource, boundSide } from './confidence.js';
+import { depthBands } from './depth.js';
+import { thresholdTemplate, dateMask } from './text/templates.js';
+// Cycle note: the shape registry (and, through core/shapes/deadline-cdf.js, timing/proof.js via edges/structure.js)
+// imports this module back; safe because every side uses only hoisted function declarations and call-time reads,
+// never another module's bindings at module evaluation.
+import { routeEvent, routeMarkets } from './shapes/index.js';
 
-const EVENT_SLUG = 'spacex-ipo-closing-market-cap-above';
+// No default market (D3, CQ P1-3): the gamma URL is always built from the caller's config (gammaUrl).
 export const ENDPOINTS = {
-  gamma: `https://gamma-api.polymarket.com/events?slug=${EVENT_SLUG}`,
   midpoints: 'https://clob.polymarket.com/midpoints',
   prices: 'https://clob.polymarket.com/prices',
   lastTrade: 'https://clob.polymarket.com/last-trade-price',
+  books: 'https://clob.polymarket.com/books', // 1.20.0: the dominant leg's book, for the depth tier (core/depth.js)
 };
 const lastTradeUrl = (token) => `${ENDPOINTS.lastTrade}?token_id=${token}`;
-const THRESHOLD_RE = /\$(\d+\.?\d*)/;
-
-export const ASSET = {
-  id: 'spacex-ipo-market-cap',
-  name: 'SpaceX IPO closing market cap',
-  platform: 'polymarket',
-  market_url: 'https://polymarket.com/event/spacex-ipo-closing-market-cap-above',
-  resolves: '2027-12-31',
-};
+// The one `$X` pattern (core/market-config.js); used here only as the survival SHAPE test.
+const THRESHOLD_RE = SURVIVAL_PARSE_RE;
 
 /**
  * Canonical JSON serialization of raw_inputs: fixed key order, ascending by
@@ -65,7 +63,7 @@ export function hashRawInputs(rawInputs) {
 // All-time cumulative volume is a poor liquidity proxy (a market dormant for months but heavily
 // traded last year reads identical to an active one). Gamma also returns WINDOWED volume per leg
 // (`volume24hr`, `volume1wk`). These are SUPPLEMENTARY: they go into a derived.liquidity object,
-// NEVER into raw_inputs — canonicalizeRawInputs (and the frozen SpaceX hash) stay untouched. The
+// NEVER into raw_inputs — canonicalizeRawInputs (and the frozen pinned hash) stay untouched. The
 // numbers are still "what was observed", just recorded outside the canonical, same as midpoint_source.
 
 const numOrNull = (x) => (x != null && Number.isFinite(Number(x)) ? Number(x) : null);
@@ -106,9 +104,17 @@ function legWindowed(m) {
  * against live gamma to the cent), so summing legs is the authoritative aggregate and is uniform
  * across every market type. `keyOf(leg)` (optional) maps a leg to its derived threshold for the
  * per-rung 24h map the ladder table reads. Returns null when NO windowed data is present on any
- * leg (e.g. SpaceX's frozen replay, whose captured legs predate this feature) — so the caller
+ * leg (e.g. the frozen pinned replay, whose captured legs predate this feature) — so the caller
  * OMITS derived.liquidity and the frozen parity block stays byte-identical.
  */
+/** The DOMINANT-outcome leg of a market: the most-traded leg (all-time volume, else 24h volume; first on a tie). The
+ *  leg the headline rests on (red-team F1). Shared by gamma's book_depth (display) and the /books depth tier (1.20.0). */
+export function leaderLeg(legs) {
+  if (!Array.isArray(legs) || legs.length === 0) return null;
+  const tradedness = (l) => l.volume ?? l.volume_24hr ?? 0;
+  return legs.reduce((best, l) => (tradedness(l) > tradedness(best) ? l : best), legs[0]);
+}
+
 export function aggregateLiquidity(legs, keyOf = null) {
   if (!Array.isArray(legs) || legs.length === 0) return null;
   const has24 = legs.some((l) => l.volume_24hr != null);
@@ -118,7 +124,7 @@ export function aggregateLiquidity(legs, keyOf = null) {
   // leg's depth — the leg the headline rests on, proxied by the MOST-TRADED leg (highest all-time
   // volume; prob isn't available at aggregate time) — falling back to the max across legs only when the
   // leader leg has no book data. MAX-across-legs over-credited a market whose deepest book sat on an
-  // obscure low-volume longshot, not the headline. Omit-when-absent: SpaceX's frozen replay / any
+  // obscure low-volume longshot, not the headline. Omit-when-absent: the frozen pinned replay / any
   // resolved market carry no liquidity field → book_depth null → the whole object omitted below.
   const withDepth = legs.filter((l) => l.book_depth != null);
   const hasDepth = withDepth.length > 0;
@@ -130,8 +136,7 @@ export function aggregateLiquidity(legs, keyOf = null) {
     volume_all: legs.some((l) => l.volume != null) ? sum('volume') : null,
   };
   if (hasDepth) {
-    const tradedness = (l) => l.volume ?? l.volume_24hr ?? 0; // most-traded ⇒ dominant-outcome proxy
-    const leader = legs.reduce((best, l) => (tradedness(l) > tradedness(best) ? l : best), legs[0]);
+    const leader = leaderLeg(legs);
     liq.book_depth = leader.book_depth != null
       ? leader.book_depth                                  // the headline leg's book
       : Math.max(...withDepth.map((l) => l.book_depth));   // fallback: deepest available book
@@ -147,13 +152,65 @@ export function aggregateLiquidity(legs, keyOf = null) {
   return liq;
 }
 
-async function fetchJson(url, init) {
-  const res = await fetch(url, init);
-  if (!res.ok) throw new Error(`${url} → ${res.status} ${res.statusText}`);
-  return res.json();
+// ── executable depth (methodology 1.20.0, DQ P1-8) ──
+// The LIQUIDITY tier reads depth within ±1¢/±5¢ of mid from the DOMINANT open leg's CLOB book (one /books POST of
+// one token per compute), not gamma's aggregate `liquidity`. Supplementary like windowed volume: it lives in
+// derived.liquidity.depth, never in raw_inputs (D2). A failed /books call or a one-sided book leaves depth OMITTED
+// (logged), and confidence then adds no depth tier; nothing is substituted for it (D14).
+
+/** { token_id, as_of, mid, spread, bid_1c, ask_1c, bid_5c, ask_5c } for the dominant open leg, or null. */
+export async function fetchLeaderDepth(legs) {
+  const open = (legs ?? []).filter((l) => l && l.token_id != null && l.closed !== true && l.accepting_orders !== false);
+  const lead = leaderLeg(open);
+  if (!lead) return null;
+  const token = String(lead.token_id);
+  let body;
+  try {
+    body = await http().postJson(ENDPOINTS.books, [{ token_id: token }]);
+  } catch (e) {
+    console.warn('[depth] /books failed; depth omitted', JSON.stringify({ token, error: String(e?.message ?? e) }));
+    return null;
+  }
+  const book = Array.isArray(body) ? body.find((b) => String(b?.asset_id) === token) : null;
+  const d = depthBands(book);
+  if (!d) {
+    console.warn('[depth] no two-sided book; depth omitted', JSON.stringify({ token, book: book ? 'one-sided' : 'absent' }));
+    return null;
+  }
+  return { token_id: token, as_of: new Date().toISOString(), ...d };
 }
 
-const gammaUrl = (slug) => `https://gamma-api.polymarket.com/events?slug=${slug}`;
+/** liquidity + depth (omit-when-absent): unchanged when depth is null; a depth-only object when liq is null. */
+export function withDepth(liq, depth) {
+  if (!depth) return liq;
+  return { ...(liq ?? {}), depth };
+}
+
+/** The endpoints a snapshot read: /books only when a depth reading came from it. */
+const endpointsOf = (slug, depth) => [gammaUrl(slug), ENDPOINTS.midpoints, ENDPOINTS.prices, ...(depth ? [ENDPOINTS.books] : [])];
+
+// ── HTTP transport (injected; D3: core/ owns no network I/O) ──
+// core/ parses and assembles; the bytes come from a { getJson(url), postJson(url, body) } transport installed by the
+// server layer (lib/ingest/core-transport.mjs → lib/ingest/http.mjs: 10 s timeout, one User-Agent, gzip, one retry on
+// 5xx/429). An HTTP failure must throw "<url> → <status> <statusText>" (lib/serve-market.statusFor maps it to 502).
+let transport = null;
+
+/** Install the transport every fetcher below uses; returns the previous one (tests restore it). */
+export function setHttpTransport(t) {
+  if (t != null && (typeof t.getJson !== 'function' || typeof t.postJson !== 'function')) {
+    throw new TypeError('setHttpTransport: transport needs getJson(url) and postJson(url, body)');
+  }
+  const prev = transport;
+  transport = t ?? null;
+  return prev;
+}
+
+function http() {
+  if (!transport) throw new Error('core/fetch: no HTTP transport installed (import lib/ingest/core-transport.mjs or call setHttpTransport)');
+  return transport;
+}
+
+export const gammaUrl = (slug) => `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(slug)}`;
 
 // ── shared midpoint resolution (Phase 1) — used by BOTH the ladder and binary
 // fetchers so the fallback chain lives in one place. Pure of I/O except
@@ -209,7 +266,7 @@ export function priceLeg(resolution, mid, book) {
 export async function fetchLastTradePrice(token) {
   let lt;
   try {
-    lt = await fetchJson(lastTradeUrl(token));
+    lt = await http().getJson(lastTradeUrl(token));
   } catch {
     return null; // fetch error / no body: existing silent-null path, unchanged
   }
@@ -222,16 +279,15 @@ export async function fetchLastTradePrice(token) {
 
 /**
  * Gamma event → ascending rung metadata. `config` (a MarketConfig) supplies the
- * event slug + threshold parser + label; omitted ⇒ legacy SpaceX behavior.
+ * event slug + threshold parser + label; REQUIRED (throws when missing; no default market).
  * Captures resolution signals (closed / umaResolutionStatus / outcomes /
  * outcomePrices) in the side channel for the lifecycle classifier — NEVER in
  * raw_inputs, so the frozen hash recipe is untouched.
  */
-export async function fetchMarketMeta(config = null) {
-  const url = config ? gammaUrl(config.event_slug) : ENDPOINTS.gamma;
-  const re = config ? thresholdRegExp(config) : THRESHOLD_RE;
-  const labelOf = config ? (t) => labelGt(config, t) : (t) => `>$${t}T`;
-  const events = await fetchJson(url);
+export async function fetchMarketMeta(config) {
+  requireConfig(config, 'fetchMarketMeta');
+  const url = gammaUrl(config.event_slug);
+  const events = await http().getJson(url);
   if (!Array.isArray(events) || events.length === 0) {
     throw new Error('Gamma API returned no events');
   }
@@ -239,16 +295,34 @@ export async function fetchMarketMeta(config = null) {
   if (!Array.isArray(markets) || markets.length === 0) {
     throw new Error('Gamma event contained no markets');
   }
+  // 1.17.0: a GENERIC ladder (config.threshold.parser === 'money') reads absolute dollars with parseMoney
+  // ("$1B" = 1e9, "$500M" = 5e8) and stores each threshold as a mantissa in the ladder's own unit
+  // (survivalUnitFromMarkets), like the bucket shape. Pinned configs keep their own parse_pattern (D2).
+  const money = config.threshold?.parser === 'money';
+  const unitInfo = money ? survivalUnitFromMarkets(markets) : null;
+  const re = money ? null : thresholdRegExp(config);
+  const labelOf = money
+    ? (t) => `>${config.threshold.unit_prefix ?? '$'}${t}${unitInfo.unit}`
+    : (t) => labelGt(config, t);
+  const parseT = (q) => {
+    if (money) {
+      const v = parseMoney(q)?.value;
+      if (!Number.isFinite(v)) throw new Error(`Cannot parse threshold: ${q}`);
+      return toUnit(v, unitInfo.divisor);
+    }
+    const match = q.match(re);
+    if (!match) throw new Error(`Cannot parse threshold: ${q}`);
+    return parseFloat(match[1]);
+  };
   return markets
     .map((m) => {
-      const match = m.question.match(re);
-      if (!match) throw new Error(`Cannot parse threshold: ${m.question}`);
-      const threshold = parseFloat(match[1]);
+      const threshold = parseT(m.question);
       const ids = parseClobTokenIds(m);
       if (!ids) return null; // untraded/placeholder rung (no order book) — skip, don't crash on ids[0]
       return {
         threshold,
         label: labelOf(threshold),
+        ...(money ? { unit_suffix: unitInfo.unit } : {}), // meta only (never copied into raw_inputs)
         token_id: ids[0], // YES
         volume: m.volume != null ? Number(m.volume) : null,
         ...legWindowed(m), // windowed volume — supplementary, never hashed
@@ -261,7 +335,7 @@ export async function fetchMarketMeta(config = null) {
         outcome_prices: m.outcomePrices ?? null,
       };
     })
-    .filter(Boolean) // drop skipped (no-token) legs; SpaceX legs all have tokens → identity → byte-identical
+    .filter(Boolean) // drop skipped (no-token) legs; the pinned market's legs all have tokens → identity → byte-identical
     .sort((a, b) => a.threshold - b.threshold);
 }
 
@@ -271,17 +345,14 @@ export async function fetchMarketMeta(config = null) {
  * where markets = [{ label, threshold, prob, volume }] (prob = midpoint) and
  * raw_inputs keeps the API's literal string values for midpoint/bid/ask.
  */
-export async function fetchLiveSnapshot(config = null) {
+export async function fetchLiveSnapshot(config) {
+  requireConfig(config, 'fetchLiveSnapshot');
   const fetchedAt = new Date().toISOString();
   const meta = await fetchMarketMeta(config);
   const tokenIds = meta.map((m) => m.token_id);
 
   // Batch midpoints (POST [{token_id}] → { id: "0.x" }).
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokenIds.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokenIds.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
 
   // Batch best bid/ask (POST [{token_id,side}] → { id: {BUY, SELL} }).
@@ -289,11 +360,7 @@ export async function fetchLiveSnapshot(config = null) {
     { token_id: t, side: 'BUY' },
     { token_id: t, side: 'SELL' },
   ]);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(priceBody),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, priceBody);
 
   // Resolve a midpoint per rung with a documented fallback chain — an illiquid /
   // near-settled rung often has NO live midpoint AND an empty book (no bid/ask),
@@ -301,7 +368,7 @@ export async function fetchLiveSnapshot(config = null) {
   // → last_trade → skip (no usable price). raw_inputs records the RESOLVED midpoint
   // plus its `midpoint_source` (and `last_trade_price` when used) for honest
   // provenance; those extra fields are deliberately NOT in canonicalizeRawInputs, so
-  // the hash recipe — and the frozen SpaceX hash — are untouched (the resolved
+  // the hash recipe — and the frozen pinned hash — are untouched (the resolved
   // midpoint VALUE is what's hashed). Skipped rungs are excluded from raw_inputs AND
   // the ladder, and surfaced via midpoint_fallback → confidence. See gotchas.md.
   const resolved = meta.map((m) => ({ m, ...priceLeg(m, midRaw[m.token_id], priceRaw[m.token_id] || {}) }));
@@ -309,7 +376,7 @@ export async function fetchLiveSnapshot(config = null) {
   // Fetch last-trade ONLY for the no-book rungs (small N) — never on the normal path.
   const needers = resolved.filter((r) => r.needsLastTrade);
   const lastTrades = await Promise.all(
-    needers.map(async (r) => [r.m.token_id, await fetchLastTradePrice(r.m.token_id)])
+    needers.map(async (r) => /** @type {[string, any]} */ ([r.m.token_id, await fetchLastTradePrice(r.m.token_id)]))
   );
   const lastTradeBy = new Map(lastTrades);
 
@@ -336,7 +403,7 @@ export async function fetchLiveSnapshot(config = null) {
   }
 
   if (raw_inputs.length === 0) {
-    throw new Error(`No usable price for any rung of ${config ? config.event_slug : EVENT_SLUG}`);
+    throw new Error(`No usable price for any rung of ${config.event_slug}`);
   }
 
   const labelByToken = new Map(meta.map((m) => [m.token_id, m.label]));
@@ -348,7 +415,7 @@ export async function fetchLiveSnapshot(config = null) {
   }));
 
   // Fallback signal for confidence (empty/zero on the normal path → no effect, so
-  // SpaceX's frozen confidence is unchanged).
+  // the pinned market's frozen confidence is unchanged).
   const midpoint_fallback = {
     lastTradeCount: lastTradeThresholds.length,
     lastTradeThresholds,
@@ -369,17 +436,24 @@ export async function fetchLiveSnapshot(config = null) {
     outcomePrices: m.outcome_prices,
   }));
 
+  // R8 (1.19.0): rungs priced from one side of the book are bounds (P <= ask, P >= bid), kept out of the PAVA fit by
+  // buildSnapshotRecord. Supplementary: raw_inputs are unchanged (D2).
+  const bound_only = raw_inputs.filter((r) => isBoundSource(r.midpoint_source))
+    .map((r) => ({ threshold: r.threshold, label: labelByToken.get(r.token_id), bound: boundSide(r.midpoint_source), value: Number(r.midpoint) }));
+
+  const depth = await fetchLeaderDepth(meta);
   return {
     fetched_at: fetchedAt,
-    endpoints: [config ? gammaUrl(config.event_slug) : ENDPOINTS.gamma, ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs,
     raw_sha256: hashRawInputs(raw_inputs),
     markets,
     status,
     midpoint_fallback,
+    ...(bound_only.length ? { bound_only } : {}),
     // Windowed volume (Increment 1) — null on a frozen/price-only replay (legs lack the fields)
-    // → derived.liquidity omitted → SpaceX parity byte-identical. by_threshold keyed by rung.
-    liquidity: aggregateLiquidity(meta, (l) => l.threshold),
+    // → derived.liquidity omitted → pinned parity byte-identical. by_threshold keyed by rung.
+    liquidity: withDepth(aggregateLiquidity(meta, (l) => l.threshold), depth),
   };
 }
 
@@ -403,151 +477,100 @@ export function kindFromMarkets(markets) {
   return THRESHOLD_RE.test(markets[0]?.question ?? '') ? 'ladder' : 'categorical';
 }
 
-// A "(LOW)"/"(HIGH)" qualifier marks a directional TOUCH leg (P(price touches a level
-// before expiry), not a settlement value). A "between X and Y" leg marks a bucket PMF
-// (disjoint intervals). Neither is a survival curve, so both must route away from the
-// ladder math (see MARKET-TYPES-PLAN.md).
-const TOUCH_RE = /\((?:LOW|HIGH)\)/;
-// Marker-less touch wording (gamma survey 2026-07-13, operator-approved rule): the crypto
-// "what price will X hit" family words its legs "reach $N" (upside) / "dip to $N"
-// (downside) with NO (HIGH)/(LOW) marker — 15 of 48 live multi-leg numeric events, all
-// previously mis-shaped as survival. EXACTLY these two verb families; each must govern a
-// money amount ($-adjacency: kills "reach the semifinals" / "launches reach space"), and
-// classification additionally requires a ≥2-LEG QUORUM (kills one stray "hit $1m before
-// GTA VI" leg flipping a categorical event — ladderShapeFromMarkets runs on EVERY
-// multi-leg event). Bare "hit" is deliberately NOT a trigger: direction-ambiguous, and
-// the live bare-hit events are same-level/multi-DEADLINE boards the touch math cannot
-// express (see gotchas "deadline-ladder shape gap"). Do not add verbs not observed live.
-const TOUCH_VERB_RE = /\b(?:reach|dip to)\s*\$\s*\d/i;
-const BUCKET_RE = /\bbetween\b/i;
-
-/** Finer shape of a MULTI-LEG event, classified from question text only (no CLOB):
- *   'directional_touch' — any leg is a "(LOW)/(HIGH) hit $X" touch market (WTI, Silver);
- *   'bucket_pmf'        — any leg is a "between $X and $Y" interval bucket (Bitcoin,
- *                         Anthropic IPO) — a PMF, possibly with one categorical leg;
- *   'survival'          — nested "above $X" legs that ARE a P(>X) curve (SpaceX);
- *   'categorical'       — multi-leg with no numeric $ threshold at all.
- * Detection order matters: touch and bucket are checked before survival because their
- * legs also contain a `$`. */
+/** Finer shape of a MULTI-LEG event, classified from question text only (no CLOB, no proof):
+ *  'directional_touch' | 'bucket_pmf' | 'survival' | 'unsupported' | 'categorical'. The rules and their order live
+ *  in the shape registry (core/shapes/index.js, the text entries minus the single-leg binary one); this is the
+ *  multi-leg text router the edge classifier (core/edges/structure.js) and the routing tests call. */
 export function ladderShapeFromMarkets(markets) {
-  if (!Array.isArray(markets) || markets.length === 0) throw new Error('Gamma event contained no markets');
-  const questions = markets.map((m) => m?.question ?? '');
-  if (questions.some((qn) => TOUCH_RE.test(qn))) return 'directional_touch';
-  // verb-worded touch needs the QUORUM (≥2 legs, the pipeline's own usable-leg minimum) —
-  // some() would let one stray leg reclassify a whole categorical/survival event
-  if (questions.filter((qn) => TOUCH_VERB_RE.test(qn)).length >= 2) return 'directional_touch';
-  // bucket needs the same ≥2 quorum as the touch-verb check above — one stray "between"
-  // leg must not reclassify a whole board — and BOTH witnesses per leg: the "between"
-  // wording marker AND a successful structural parse. Keyword alone is not a witness
-  // (a categorical board can idly say "between" without meaning a $/% interval); parse
-  // alone is a TRAP — parseBucketLeg's single-bound fallback parses ANY leg carrying a
-  // money/percent amount ("hit $104" → {lo:104,hi:∞}), so a parse-only quorum would
-  // swallow every survival ladder into bucket_pmf (see the widening-control test).
-  if (questions.filter((qn) => BUCKET_RE.test(qn) && parseBucketLeg(qn) != null).length >= 2) return 'bucket_pmf';
-  // 5.5 (operator-approved): survival requires EVERY leg to carry a $ threshold — the
-  // observed separator (21/21 live + 5/5 stored genuine ladders are 100% $-legs). A MIXED
-  // board (some-but-not-all $-legs, e.g. one stray "hit $1m" leg in a categorical event)
-  // is 'unsupported': routing it to survival throws on the first unparseable leg, and
-  // routing it to categorical would DE-VIG non-exclusive outcomes into a fabricated PMF
-  // (core/categorical.js has no exclusivity beyond the 5.6 guard's text signals here).
-  // Honest-and-blank beats confident-and-wrong.
-  if (questions.every((qn) => THRESHOLD_RE.test(qn))) return 'survival';
-  if (questions.some((qn) => THRESHOLD_RE.test(qn))) return 'unsupported';
-  return 'categorical';
+  return routeMarkets(markets, { ladderOnly: true });
 }
+
+// Comparator idioms are not conjunctions: "at or above/below" (the only and/or idiom on live all-$ boards, shape
+// scan 2026-12-18), the edge classifier's own direction words "or more / less / higher / lower" (D29) and the
+// bucket boards' "or above / below / greater". Do not add idioms that were not observed.
+const COMPARATOR_OR_RE = /\bat or (?:above|below)\b|\bor (?:more|less|higher|lower|above|below|greater)\b/gi;
+const CONJUNCTION_RE = /\b(?:and|or)\b/i;
+const SPACED_SUFFIX_RE = /\$\s?\d[\d,.]*\s+[kmbt]\b/i;
+/** True when a question joins two conditions with "and" / "or" ("X resigns and the cap is above $4T"). */
+export const hasConjunction = (q) => CONJUNCTION_RE.test(String(q ?? '').replace(COMPARATOR_OR_RE, ' '));
+
+/** A P(>X) curve: every leg has exactly ONE $ token, legs share one template once that token is masked
+ *  (thresholdTemplate), the parsed absolute-dollar thresholds (parseMoney) are strictly distinct, and no leg joins
+ *  two conditions. Pure, text-only. */
+export function survivalLadder(questions) {
+  if (!Array.isArray(questions) || questions.length < 2) return false;
+  const t = questions.map(thresholdTemplate);
+  if (t[0] == null || !t.every((x) => x === t[0])) return false;
+  const vals = questions.map((q) => parseMoney(q)?.value);
+  if (vals.some((v) => !Number.isFinite(v)) || new Set(vals).size !== vals.length) return false;
+  // a spaced suffix ("$900 B") is masked by the template but not read by parseMoney: the key would be wrong (D29)
+  if (questions.some((q) => SPACED_SUFFIX_RE.test(q))) return false;
+  return !questions.some(hasConjunction);
+}
+
+/** Legs that differ ONLY by date tokens (money and every other word identical): a time ladder, not a $ curve. */
+export function dateOnlyLadder(questions) {
+  if (!Array.isArray(questions) || questions.length < 2) return false;
+  const t = questions.map(dateMask);
+  if (!t[0].includes('§') || !t.every((x) => x === t[0])) return false;
+  return new Set(questions.map((q) => String(q).trim().toLowerCase())).size > 1;
+}
+
+/** Display scale of a generic survival ladder: deriveUnit over the absolute-dollar thresholds (parseMoney) of the
+ *  legs that have an order book — the same legs fetchMarketMeta parses. */
+export function survivalUnitFromMarkets(markets) {
+  const vals = (markets ?? []).filter((m) => parseClobTokenIds(m)).map((m) => parseMoney(m?.question)?.value).filter(Number.isFinite);
+  return deriveUnit(vals);
+}
+
+// mantissa in the ladder's unit, rounded to 12 significant digits (53.58 * 1e3 / 1e3 must stay 53.58)
+const toUnit = (value, divisor) => Number((value / divisor).toPrecision(12));
 
 /** 'binary' | 'ladder' | 'categorical'. One gamma GET, no threshold parsing. */
 export async function classifyMarketKind(slug) {
-  const events = await fetchJson(gammaUrl(slug));
+  const events = await http().getJson(gammaUrl(slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   return kindFromMarkets(events[0].markets);
 }
 
-/** The FINE market shape used for compute routing (computeMarketRecord):
- *   'binary' | 'survival' | 'bucket_pmf' | 'directional_touch' | 'categorical'.
- *  kindFromMarkets/classifyMarketKind keep the coarse binary|ladder|categorical contract
- *  (binary gate + existing tests); this refines the 'ladder' bucket into the three real
- *  multi-leg structures so each routes to its own pipeline. */
+/** The text-only fine shape (no proof): 'binary' | 'survival' | 'bucket_pmf' | 'directional_touch' |
+ *  'categorical' | 'unsupported' — the registry's text entries in order (core/shapes/index.js).
+ *  kindFromMarkets/classifyMarketKind keep the coarse binary|ladder|categorical contract. */
 export function marketShapeFromMarkets(markets) {
-  if (!Array.isArray(markets) || markets.length === 0) throw new Error('Gamma event contained no markets');
-  if (markets.length === 1) return 'binary';
-  return ladderShapeFromMarkets(markets);
+  return routeMarkets(markets);
 }
 
-/** Fine shape from a slug. One gamma GET, no threshold parsing. */
+/** Fine shape from a slug through the FULL registry router (the same one compute uses: a proven deadline ladder
+ *  first, no stored proof here — a fresh one). One gamma GET, no threshold parsing. Used by the lifecycle probe and
+ *  backfill (PR 3.5: before it they routed by the text-only shape, the D37 "old router" debt). */
 export async function classifyMarketShape(slug) {
-  return marketShapeFromMarkets((await fetchEvent(slug)).markets);
+  return routeEvent(await fetchEvent(slug), null, Date.now()).shape;
 }
 
 /** The FULL gamma event for a slug (/events?slug=, closed legs included) — the input contract of
  *  timing/proof.js. One gamma GET. */
 export async function fetchEvent(slug) {
-  const events = await fetchJson(gammaUrl(slug));
+  const events = await http().getJson(gammaUrl(slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   return events[0];
 }
 
-/** Spec: a leg excluded for end_date_mismatch is logged loudly — one warn per excluded leg (the proof stays pure). */
-function logEndDateMismatches(event, proof) {
-  for (const nc of proof.not_comparable ?? []) {
-    if (nc.reason !== 'end_date_mismatch') continue;
-    const m = event.markets.find((x) => String(x.id) === String(nc.id));
-    console.warn('[timing-leg] end_date_mismatch', JSON.stringify({
-      ...(event.slug != null ? { slug: event.slug } : { eventId: event.id ?? null }),
-      marketId: String(nc.id), question: m?.question ?? null, endDate: m?.endDate ?? null,
-    }));
-  }
-}
-
 /**
- * Compute routing from the whole gamma event: { shape, proof? }. A proven deadline ladder is tried FIRST,
- * before touch/bucket/survival/categorical; anything else gets exactly marketShapeFromMarkets(event.markets).
- *   priorProof — the Proof stored in the prior record (sticky): re-proven, not proven afresh — except (R13) when
- *                no stored curve leg is live any more and >= 2 live legs trade: then a fresh proof is adopted if one
- *                exists (one `[timing-proof] re-proved` warn), else the stored proof is kept. A cleared re-proof drops
- *                the board to its old route with one loud `[timing-proof] cleared` warn.
- * A proof that throws (a code bug in the safety assertion) is logged loudly and treated as not proven, so one
- * board can never break compute. The proof is routing evidence only: it never enters raw_inputs (D2).
+ * Compute routing from the whole gamma event: { shape, proof? } — the shape registry (core/shapes/index.js). A proven
+ * deadline ladder is tried FIRST (sticky priorProof re-proven; R13 fresh re-proof; a throwing proof is logged and
+ * treated as not proven — core/shapes/deadline-cdf.js), before touch/bucket/survival/categorical; anything else gets
+ * exactly marketShapeFromMarkets(event.markets). The proof is routing evidence only: it never enters raw_inputs (D2).
  */
 export function marketShapeFromEvent(event, priorProof = null, now = Date.now()) {
-  const markets = event?.markets;
-  if (Array.isArray(markets) && markets.length >= 2) {
-    const slug = event.slug ?? null;
-    try {
-      let proof = null;
-      if (priorProof) {
-        const r = reproveLadder(event, priorProof, now);
-        if (r.proof) {
-          proof = r.proof;
-          // R13: every live curve leg has closed but a new batch trades → try a fresh proof; keep the stored one if it fails
-          const liveIds = liveLegIds(event);
-          if (liveIds.size >= 2 && !proof.curve_legs.some((c) => liveIds.has(String(c.id)))) {
-            const fresh = proveLadder(event, now);
-            if (fresh) {
-              console.warn('[timing-proof] re-proved', JSON.stringify({ slug, curve_legs: fresh.curve_legs.map((c) => c.id) }));
-              proof = fresh;
-            }
-          }
-        } else console.warn('[timing-proof] cleared', JSON.stringify({ slug, reason: r.cleared }));
-      } else {
-        proof = proveLadder(event, now);
-      }
-      if (proof) {
-        logEndDateMismatches(event, proof);
-        return { shape: 'deadline_cdf', proof };
-      }
-    } catch (err) {
-      console.error('[timing-proof] error', JSON.stringify({ slug, error: err?.message ?? String(err) }));
-    }
-  }
-  return { shape: marketShapeFromMarkets(markets) };
+  return routeEvent(event, priorProof, now);
 }
 
 /** The single Yes/No market's metadata — NO threshold parsing (the binary question
  *  has none). Returns the YES/NO token ids + resolution signals + display fields. */
-export async function fetchBinaryMeta(config = null) {
-  const url = config ? gammaUrl(config.event_slug) : ENDPOINTS.gamma;
-  const events = await fetchJson(url);
+export async function fetchBinaryMeta(config) {
+  requireConfig(config, 'fetchBinaryMeta');
+  const url = gammaUrl(config.event_slug);
+  const events = await http().getJson(url);
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   const ev = events[0];
   const m = (ev.markets || [])[0];
@@ -556,12 +579,12 @@ export async function fetchBinaryMeta(config = null) {
   if (!ids) {
     // A binary has ONE leg — a missing order book can't be skipped, so surface a clean 404-class
     // error (integer code → statusFor maps it to 404) instead of crashing on ids[0] (a 500).
-    const e = new Error(`Binary market "${config?.event_slug ?? m.question}" has no tradeable order book`);
+    const e = /** @type {Error & { code?: any }} */ (new Error(`Binary market "${config.event_slug ?? m.question}" has no tradeable order book`));
     e.code = 404;
     throw e;
   }
   return {
-    title: ev.title ?? m.question ?? config?.event_slug,
+    title: ev.title ?? m.question ?? config.event_slug,
     question: m.question,
     end_date: ev.endDate ?? null,
     yes_token: ids[0], // YES
@@ -579,7 +602,7 @@ export async function fetchBinaryMeta(config = null) {
 
 /** Gamma-only lifecycle signal for a binary market (no CLOB; threshold 1 = the single
  *  Yes/No leg). Mirrors fetchEventStatus's shape so classifyLifecycle is reusable. */
-export async function fetchBinaryStatus(config = null) {
+export async function fetchBinaryStatus(config) {
   const meta = await fetchBinaryMeta(config);
   return [{
     threshold: 1,
@@ -598,20 +621,14 @@ export async function fetchBinaryStatus(config = null) {
  * SYNTHETIC threshold as the canonical sort key (1=YES, 0=NO) so canonicalizeRawInputs
  * — and the hash recipe — are reused UNCHANGED (same recipe, binary content).
  */
-export async function fetchBinarySnapshot(config = null) {
+export async function fetchBinarySnapshot(config) {
   const fetchedAt = new Date().toISOString();
   const meta = await fetchBinaryMeta(config);
   const tokens = [meta.yes_token, meta.no_token];
 
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokens.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }])),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }]));
 
   // threshold 1 = YES, 0 = NO — synthetic, only a stable canonical sort key.
   const sides = [
@@ -643,15 +660,16 @@ export async function fetchBinarySnapshot(config = null) {
   if (!yes) throw new Error(`No usable YES price for binary market ${config ? config.event_slug : meta.question}`);
   const no = raw_inputs.find((r) => r.threshold === 0);
 
+  const depth = await fetchLeaderDepth([{ token_id: meta.yes_token, volume: meta.volume, closed: meta.closed, accepting_orders: meta.accepting_orders }]);
   return {
     fetched_at: fetchedAt,
-    endpoints: [config ? gammaUrl(config.event_slug) : ENDPOINTS.gamma, ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs,
     raw_sha256: hashRawInputs(raw_inputs),
     probability: parseFloat(yes.midpoint),
     probability_no: no ? parseFloat(no.midpoint) : null,
     total_volume: meta.volume ?? 0,
-    liquidity: aggregateLiquidity([{ volume: meta.volume, volume_24hr: meta.volume_24hr, volume_1wk: meta.volume_1wk, book_depth: meta.book_depth }]),
+    liquidity: withDepth(aggregateLiquidity([{ volume: meta.volume, volume_24hr: meta.volume_24hr, volume_1wk: meta.volume_1wk, book_depth: meta.book_depth }]), depth),
     title: meta.title,
     end_date: meta.end_date,
     yes_best_bid: yes.best_bid,
@@ -673,23 +691,32 @@ export async function fetchBinarySnapshot(config = null) {
 // to an interval (core/bucket.parseBucketLeg, dropping any non-$ categorical leg such as
 // "Will X not IPO …"), de-vig the PMF to sum to 1, then DERIVE the survival curve P(>X) so
 // the existing ladder math/record/detail all apply. Thresholds are stored as mantissas in
-// the ladder's own derived unit (core/money.deriveUnit), exactly like SpaceX stores "1.8"
+// the ladder's own derived unit (core/money.deriveUnit), exactly like the pinned market stores "1.8"
 // for $1.8T — so labels/median/mean read in the market's denomination, fixing Bugs 1/2/4.
 
 /** Gamma event → { title, end_date, unit, legs[] } where each leg is a parseable bucket
  *  (lo/hi absolute $, YES token, volume, resolution signals). Non-$ legs are excluded. */
 export async function fetchBucketMeta(config) {
-  const events = await fetchJson(gammaUrl(config.event_slug));
+  requireConfig(config, 'fetchBucketMeta');
+  const events = await http().getJson(gammaUrl(config.event_slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   const ev = events[0];
   const all = Array.isArray(ev.markets) ? ev.markets : [];
+  const legLabel = (m) => (m.groupItemTitle != null && String(m.groupItemTitle).trim()) || m.question;
+  // 1.18.0: a non-bucket leg with a book ("not X", "any other outcome") is kept aside — the mass guard prices it
+  // (core/bucket-guard.js); it never enters the PMF or raw_inputs.
+  const excluded = all.filter((m) => !parseBucketLeg(m.question) && parseClobTokenIds(m)).map((m) => ({
+    label: legLabel(m), token_id: parseClobTokenIds(m)[0],
+    closed: m.closed === true, active: m.active !== false, accepting_orders: m.acceptingOrders !== false,
+    uma_resolution_status: m.umaResolutionStatus ?? null, outcomes: m.outcomes ?? null, outcome_prices: m.outcomePrices ?? null,
+  }));
   const legs = all.map((m) => {
     const interval = parseBucketLeg(m.question);
     if (!interval) return null; // categorical leg (no $ amount) — excluded from the PMF
     const ids = parseClobTokenIds(m);
     if (!ids) return null; // untraded/placeholder rung (no order book) — skip, don't crash on ids[0]
     return {
-      lo: interval.lo, hi: interval.hi, unit: interval.unit, token_id: ids[0],
+      lo: interval.lo, hi: interval.hi, unit: interval.unit, token_id: ids[0], label: legLabel(m),
       volume: m.volume != null ? Number(m.volume) : null,
       ...legWindowed(m), // windowed volume — supplementary, never hashed
       closed: m.closed === true, active: m.active !== false, accepting_orders: m.acceptingOrders !== false,
@@ -702,7 +729,7 @@ export async function fetchBucketMeta(config) {
   const isPercent = legs.some((l) => l.unit === '%');
   const absVals = legs.flatMap((l) => [l.lo, l.hi]).filter((v) => Number.isFinite(v) && v > 0);
   const unitInfo = isPercent ? { unit: '%', divisor: 1 } : deriveUnit(absVals);
-  return { title: ev.title ?? config.event_slug, end_date: ev.endDate ?? null, unitInfo, excludedCount: all.length - legs.length, legs };
+  return { title: ev.title ?? config.event_slug, end_date: ev.endDate ?? null, unitInfo, excludedCount: all.length - legs.length, legs, excluded };
 }
 
 /** Gamma-only lifecycle signal for a bucket market (no CLOB; threshold = bucket index). */
@@ -726,7 +753,8 @@ export async function fetchBucketPmfSnapshot(config) {
   const meta = await fetchBucketMeta(config);
   const { divisor, unit } = meta.unitInfo;
   const prefix = unit === '%' ? '' : '$'; // percent labels read "2%"; dollar labels read "$1.8T"
-  const tokens = meta.legs.map((l) => l.token_id);
+  const excludedLegs = meta.excluded ?? [];
+  const tokens = [...meta.legs.map((l) => l.token_id), ...excludedLegs.map((l) => l.token_id)];
 
   // An open-bottom bucket (percent "below 0%") has lo = -Infinity, which can't be a finite hash key.
   // Give it a synthetic FLOOR one median-bucket-width below the lowest finite lower bound (mirroring
@@ -739,15 +767,9 @@ export async function fetchBucketPmfSnapshot(config) {
   const syntheticFloor = minFiniteLo - medianWidth;
   const loKey = (lo) => (Number.isFinite(lo) ? lo : syntheticFloor) / divisor;
 
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokens.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }])),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }]));
 
   // Resolve each bucket's YES price with the shared fallback chain (last-trade for a dead book).
   const resolved = meta.legs.map((l) => ({ l, ...priceLeg(l, midRaw[l.token_id], priceRaw[l.token_id] || {}) }));
@@ -768,10 +790,28 @@ export async function fetchBucketPmfSnapshot(config) {
   }
   if (priced.length < 2) throw new Error(`No usable prices for bucket event ${config.event_slug}`);
 
-  // De-vig: normalize the observed PMF mass to sum to 1 (overround removed). The OBSERVED
+  // 1.18.0 mass guard (core/bucket-guard.js), BEFORE any normalization: the excluded legs' observed prices (same
+  // priceLeg chain; supplementary, never in raw_inputs) and the raw bucket mass decide whether a distribution exists.
+  const excludedResolved = excludedLegs.map((l) => ({ l, ...priceLeg(l, midRaw[l.token_id], priceRaw[l.token_id] || {}) }));
+  const exNeeders = excludedResolved.filter((r) => r.needsLastTrade);
+  const exLast = new Map(await Promise.all(exNeeders.map(async (r) => [r.l.token_id, await fetchLastTradePrice(r.l.token_id)])));
+  const excludedPriced = excludedResolved.map((r) => {
+    const mid = r.needsLastTrade ? exLast.get(r.l.token_id) : r.midpoint;
+    return mid == null ? null : { label: r.l.label, prob: parseFloat(mid), source: r.needsLastTrade ? 'last_trade' : r.midpoint_source };
+  }).filter(Boolean);
+  let guard = assessBucketMass(priced.map((p) => ({ prob: p.prob, source: p.source })), excludedPriced);
+  // Legs at the minimum tick or priced from one side of the book carry no shape weight (their raw price stays in
+  // raw_inputs and buckets_raw).
+  const weightless = priced.map((p) => weightlessReason({ prob: p.prob, source: p.source }));
+  const weightedSum = priced.reduce((s, p, i) => s + (weightless[i] == null && Number.isFinite(p.prob) ? p.prob : 0), 0);
+  if (!guard?.raw_only && !(weightedSum > 0)) {
+    guard = { ...(guard ?? { bucket_mass: Number(priced.reduce((s, p) => s + (Number.isFinite(p.prob) ? p.prob : 0), 0).toFixed(4)) }),
+      verdict: 'shape_uninformative', raw_only: true, reason: 'bucket_shape_uninformative' };
+  }
+
+  // De-vig: normalize the weighted PMF mass to sum to 1 (overround removed). The OBSERVED
   // midpoint stays in raw_inputs (provenance); the normalized prob feeds the derived curve.
-  const probSum = priced.reduce((s, p) => s + (Number.isFinite(p.prob) ? p.prob : 0), 0);
-  const norm = probSum > 0 ? probSum : 1;
+  const norm = weightedSum > 0 ? weightedSum : 1;
 
   const raw_inputs = priced.map((p) => ({
     token_id: p.l.token_id, threshold: loKey(p.l.lo), midpoint: p.midpoint,
@@ -780,13 +820,14 @@ export async function fetchBucketPmfSnapshot(config) {
   }));
 
   // PMF in mantissa units → derived survival ladder + PMF mean.
-  const pmfLegs = priced.map((p) => ({ lo: loKey(p.l.lo), hi: Number.isFinite(p.l.hi) ? p.l.hi / divisor : Infinity, prob: p.prob / norm }));
+  const pmfLegs = priced.map((p, i) => ({ lo: loKey(p.l.lo), hi: Number.isFinite(p.l.hi) ? p.l.hi / divisor : Infinity, prob: weightless[i] == null ? p.prob / norm : 0 }));
   const { markets: survival, mean: pmfMean } = buildPmfLadder(pmfLegs);
 
   // Per-boundary volume = the bucket starting at that boundary (for the liquidity signal).
   const volByLo = new Map(priced.map((p) => [loKey(p.l.lo), p.l.volume ?? 0]));
   const markets = survival.map((m) => ({
-    label: `>${prefix}${m.threshold}${unit}`, threshold: m.threshold, prob: m.prob, volume: volByLo.get(m.threshold) ?? 0,
+    // P(>X) <= 1: re-summing the normalized mass can land 1 ulp above 1 (seen live once a weightless leg drops out)
+    label: `>${prefix}${m.threshold}${unit}`, threshold: m.threshold, prob: Math.min(1, m.prob), volume: volByLo.get(m.threshold) ?? 0,
   }));
 
   const status = meta.legs.map((l, i) => ({
@@ -794,13 +835,22 @@ export async function fetchBucketPmfSnapshot(config) {
     umaResolutionStatus: l.uma_resolution_status, outcomes: l.outcomes, outcomePrices: l.outcome_prices,
   }));
 
+  const depth = await fetchLeaderDepth(meta.legs);
   return {
     fetched_at: fetchedAt,
-    endpoints: [gammaUrl(config.event_slug), ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs, raw_sha256: hashRawInputs(raw_inputs), markets, status,
     midpoint_fallback: { lastTradeCount: lastTradeThresholds.length, lastTradeThresholds, skippedCount: skippedThresholds.length, skippedThresholds },
     unit, pmf_mean: pmfMean, total_volume: priced.reduce((s, p) => s + (p.l.volume ?? 0), 0),
-    liquidity: aggregateLiquidity(meta.legs, (l) => loKey(l.lo)), // by_threshold keyed by derived rung
+    // 1.18.0 (supplementary, never hashed): the mass guard verdict (null for an ordinary board), the bucket legs
+    // given no shape weight, and every bucket's raw price with its label (what a raw-only record shows).
+    bucket_guard: guard,
+    weightless_buckets: priced.flatMap((p, i) => (weightless[i] ? [{ label: p.l.label, threshold: loKey(p.l.lo), reason: weightless[i] }] : [])),
+    buckets_raw: priced.map((p) => ({
+      label: p.l.label, lo: Number.isFinite(p.l.lo) ? p.l.lo / divisor : null, hi: Number.isFinite(p.l.hi) ? p.l.hi / divisor : null,
+      raw_probability: p.prob, midpoint_source: p.source,
+    })),
+    liquidity: withDepth(aggregateLiquidity(meta.legs, (l) => loKey(l.lo)), depth), // by_threshold keyed by derived rung
     title: meta.title, end_date: meta.end_date, excluded_count: meta.excludedCount,
   };
 }
@@ -811,7 +861,7 @@ export async function fetchBucketPmfSnapshot(config) {
 // (P touch ≥ X) and LOW legs (P touch ≤ X) as SEPARATE series and derive the implied range
 // from their 50% crossovers (core/touch.js). raw_inputs use a SIGNED synthetic threshold
 // (+level for HIGH, −level for LOW, mantissa units) so canonicalizeRawInputs stays UNCHANGED
-// and deterministic (mirrors binary's 1=YES/0=NO trick). See MARKET-TYPES-PLAN.md.
+// and deterministic (mirrors binary's 1=YES/0=NO trick). See notes/archive/MARKET-TYPES-PLAN.md.
 
 /** Dedup same-(side, level) touch legs to the CURRENT board. A touch leg settles Yes EARLY the
  *  moment it touches (closedTime = the touch date), and Polymarket re-lists a FRESH strike at the
@@ -838,7 +888,8 @@ export function dedupTouchLegs(legs) {
 
 /** Gamma event → { title, end_date, unitInfo, legs[] } of parseable touch legs. */
 export async function fetchTouchMeta(config) {
-  const events = await fetchJson(gammaUrl(config.event_slug));
+  requireConfig(config, 'fetchTouchMeta');
+  const events = await http().getJson(gammaUrl(config.event_slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   const ev = events[0];
   const all = Array.isArray(ev.markets) ? ev.markets : [];
@@ -892,19 +943,13 @@ export async function fetchTouchSnapshot(config) {
   const { divisor, unit } = meta.unitInfo;
   const tokens = meta.legs.map((l) => l.token_id);
 
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokens.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }])),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }]));
 
   const resolved = meta.legs.map((l) => ({ l, ...priceLeg(l, midRaw[l.token_id], priceRaw[l.token_id] || {}) }));
   const needers = resolved.filter((r) => r.needsLastTrade);
-  const lastTradeBy = new Map(await Promise.all(needers.map(async (r) => [r.l.token_id, await fetchLastTradePrice(r.l.token_id)])));
+  const lastTradeBy = new Map(await Promise.all(needers.map(async (r) => /** @type {[string, any]} */ ([r.l.token_id, await fetchLastTradePrice(r.l.token_id)]))));
 
   const lastTradeThresholds = [];
   const skippedThresholds = [];
@@ -930,13 +975,14 @@ export async function fetchTouchSnapshot(config) {
   high.sort((a, b) => a.level - b.level);
   low.sort((a, b) => a.level - b.level);
 
+  const depth = await fetchLeaderDepth(meta.legs);
   return {
     fetched_at: fetchedAt,
-    endpoints: [gammaUrl(config.event_slug), ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs, raw_sha256: hashRawInputs(raw_inputs),
     high_series: high, low_series: low, implied_range: impliedRange(high, low),
     unit, total_volume: meta.legs.reduce((s, l) => s + (l.volume ?? 0), 0),
-    liquidity: aggregateLiquidity(meta.legs),
+    liquidity: withDepth(aggregateLiquidity(meta.legs), depth),
     status: meta.legs.map((l, i) => ({
       threshold: i, closed: l.closed, active: l.active, accepting_orders: l.accepting_orders,
       umaResolutionStatus: l.uma_resolution_status, outcomes: l.outcomes, outcomePrices: l.outcome_prices,
@@ -958,7 +1004,8 @@ export async function fetchTouchSnapshot(config) {
 /** Gamma event → { title, end_date, legs[] } where each leg = a named outcome (label from
  *  groupItemTitle, else the question) with its YES token + resolution signals. */
 export async function fetchCategoricalMeta(config) {
-  const events = await fetchJson(gammaUrl(config.event_slug));
+  requireConfig(config, 'fetchCategoricalMeta');
+  const events = await http().getJson(gammaUrl(config.event_slug));
   if (!Array.isArray(events) || events.length === 0) throw new Error('Gamma API returned no events');
   const ev = events[0];
   const all = Array.isArray(ev.markets) ? ev.markets : [];
@@ -1012,15 +1059,9 @@ async function priceCategoricalMeta(meta, slug, fetchedAt, minOutcomes = 2) {
   const config = { event_slug: slug };
   const tokens = meta.legs.map((l) => l.token_id);
 
-  const midRaw = await fetchJson(ENDPOINTS.midpoints, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.map((t) => ({ token_id: t }))),
-  });
+  const midRaw = await http().postJson(ENDPOINTS.midpoints, tokens.map((t) => ({ token_id: t })));
   if (midRaw && midRaw.error) throw new Error(`CLOB midpoints: ${midRaw.error}`);
-  const priceRaw = await fetchJson(ENDPOINTS.prices, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }])),
-  });
+  const priceRaw = await http().postJson(ENDPOINTS.prices, tokens.flatMap((t) => [{ token_id: t, side: 'BUY' }, { token_id: t, side: 'SELL' }]));
 
   const resolved = meta.legs.map((l) => ({ l, ...priceLeg(l, midRaw[l.token_id], priceRaw[l.token_id] || {}) }));
   const needers = resolved.filter((r) => r.needsLastTrade);
@@ -1047,14 +1088,15 @@ async function priceCategoricalMeta(meta, slug, fetchedAt, minOutcomes = 2) {
   });
   if (outcomes.length < minOutcomes) throw new Error(`No usable prices for categorical event ${config.event_slug}`);
 
+  const depth = await fetchLeaderDepth(meta.legs);
   return {
     fetched_at: fetchedAt,
-    endpoints: [gammaUrl(config.event_slug), ENDPOINTS.midpoints, ENDPOINTS.prices],
+    endpoints: endpointsOf(config.event_slug, depth),
     raw_inputs,
     raw_sha256: hashRawInputs(raw_inputs),
     outcomes,
     total_volume: meta.legs.reduce((s, l) => s + (l.volume ?? 0), 0),
-    liquidity: aggregateLiquidity(meta.legs),
+    liquidity: withDepth(aggregateLiquidity(meta.legs), depth),
     title: meta.title,
     end_date: meta.end_date,
     status: meta.legs.map((l, i) => ({
@@ -1116,7 +1158,7 @@ export async function fetchDeadlineCdfSnapshot(meta, slug) {
  * before any price fetch (ARCHITECTURE §5). Returns the camelCase shape the
  * lifecycle classifier consumes.
  */
-export async function fetchEventStatus(config = null) {
+export async function fetchEventStatus(config) {
   const meta = await fetchMarketMeta(config);
   return meta.map((m) => ({
     threshold: m.threshold,

@@ -1,188 +1,413 @@
-// components/screener/EdgeDetail.tsx — LEDGER-style edge detail (0 radius, mono numbers, colour =
-// meaning, no blue on data). Server component; only EdgeBooksVerify is client.
+// components/screener/EdgeDetail.tsx — one guaranteed edge (plan 10.6; audit VX P1-5, CQ P2-5). Server component; the
+// client islands are the Trade button (LiveQuote) and the hash check. ONE rendering in two modes:
+//   full    (/edge/[id]): title + kind badge; hero; LegList · MathLine · DepthLadder per leg; SpellTimeline and the
+//           collapsed event log; a sticky action card (status + the UMA resolution chip of PR 6.4, TradeTicket, Trade,
+//           hash, resolution risk, fee model);
+//   compact (the Opportunities drawer): the same pieces in one column, without the page header and the raw log.
+// Colour follows ruling R3: green only on the hero value of a live edge, the hero card's rule, the badge and a live
+// Trade button; every state is a neutral StateChip.
 import Link from 'next/link';
-import { fmtCents, fmtPct, fmtDays, polymarketUrl } from '@/lib/screener-format.mjs';
+import { fmtDateTime, fmtMinutes, fmtCents, fmtUsd } from '@/lib/fmt.mjs';
+import { polymarketUrl } from '@/lib/screener-format.mjs';
 import {
-  mathsLine, levelRows, fmtUsd2, fmtShares, fmtUtc, historyRows, historySpells, fmtMinutes, legTitle, edgeStatus, fillLine, RESOLUTION_RISK_NOTE,
+  historyRows,
+  historySpells,
+  netClass,
+  edgeStatus,
+  fillLine,
+  mathsLine,
+  RESOLUTION_RISK_NOTE,
+  gapsText,
+  OLDER_OMITTED_TEXT,
+  HISTORY_LIMIT,
+  LOG_CADENCE_NOTE,
 } from '@/lib/edge-format.mjs';
+import { edgeHero, edgeTrade, legRows, timelineModel } from '@/lib/detail-view.mjs';
+import { EdgeBooksVerify } from './EdgeBooksVerify';
+import { LiveQuote } from '@/components/opportunities/LiveQuote';
+import { KindBadge } from '@/components/ui/KindBadge';
+import { LinkOut } from '@/components/ui/LinkOut';
+import { StateChip, ResolutionChip } from '@/components/ui/StateChip';
+import { edgeHeading } from '@/lib/format-detail.mjs';
+import { TradeTicket } from '@/components/ui/TradeTicket';
+import { LegList } from '@/components/ui/LegList';
+import { MathLine } from '@/components/ui/MathLine';
+import { DepthLadder } from '@/components/charts/DepthLadder';
+import { SpellTimeline } from '@/components/charts/SpellTimeline';
 
-/** "0.2¢" or "0.2–0.3¢"-style range; "—" when unknown. */
+interface Level {
+  price: number;
+  size: number;
+}
+interface Leg {
+  marketId: string;
+  token: string;
+  side: 'YES' | 'NO';
+  question: string;
+  slug?: string;
+  resolution?: 'proposed' | 'disputed';
+}
+export interface EdgeData {
+  id: string;
+  family: string;
+  eventId: string;
+  eventSlug?: string;
+  eventTitle?: string;
+  legs: Leg[];
+  payout: number;
+  maxLevels: number;
+  shares: number;
+  perShareCost: number;
+  gross: number;
+  net: number;
+  netPerShare: number;
+  annualized: number | null;
+  daysToResolution: number | null;
+  minOrderShares?: number | null;
+  tradable: boolean;
+  reason: string | null;
+  booksSha256: string;
+  booksUsed: Level[][];
+  computedAt: string;
+  feeModel?: 'worst_of_two_topup';
+  netUsdcFee?: number;
+  netShareFee?: number;
+  legShares?: number[];
+  resolutionRule?: 'uma_status_v1';
+  resolution?: 'proposed' | 'disputed';
+}
+export interface EdgeEvent {
+  seq: number;
+  kind: string;
+  at: string;
+  edge: EdgeData | null;
+}
+/** The Trade button's inputs when the caller already judged them (the drawer passes its list item's verdict). */
+export interface TradeOverride {
+  href: string | null;
+  tradable: boolean;
+  stale: boolean;
+  computedAt: string | null;
+}
+
+/** "0.2¢" or "0.2 – 0.3¢"; "—" when unknown. */
 function range(lo: number | null, hi: number | null, fmt: (v: number) => string) {
   if (lo == null || hi == null) return '—';
   return lo === hi ? fmt(lo) : `${fmt(lo)} – ${fmt(hi)}`;
 }
-import { EdgeBooksVerify } from './EdgeBooksVerify';
 
-interface Level { price: number; size: number }
-interface LevelRow { price: number; size: number }
-interface Leg { marketId: string; token: string; side: 'YES' | 'NO'; question: string; slug?: string }
-export interface EdgeData {
-  id: string; family: string; eventId: string; eventSlug?: string; eventTitle?: string; legs: Leg[]; payout: number; maxLevels: number;
-  shares: number; perShareCost: number; gross: number; net: number; netPerShare: number;
-  annualized: number | null; daysToResolution: number | null; minOrderShares?: number | null; tradable: boolean; reason: string | null;
-  booksSha256: string; booksUsed: Level[][]; computedAt: string;
-}
-export interface EdgeEvent { seq: number; kind: string; at: string; edge: EdgeData | null }
-
-const TONE: Record<string, string> = { up: 'is-up', warn: 'conf-med', neutral: 'faint' };
-
-export function EdgeDetail({ edge, current, firstSeenAt, updatedAt, events, canonical, nowMs }: {
-  edge: EdgeData; current: boolean; firstSeenAt: string; updatedAt: string; events: EdgeEvent[]; canonical: string; nowMs: number;
+export function EdgeDetail({
+  edge,
+  current,
+  firstSeenAt,
+  updatedAt,
+  events,
+  canonical,
+  nowMs,
+  olderOmitted = false,
+  absentScans = 0,
+  gaps = 0,
+  compact = false,
+  trade,
+}: {
+  edge: EdgeData;
+  current: boolean;
+  firstSeenAt: string;
+  updatedAt: string;
+  events: EdgeEvent[];
+  canonical: string | null;
+  nowMs: number;
+  olderOmitted?: boolean;
+  absentScans?: number;
+  gaps?: number;
+  compact?: boolean;
+  trade?: TradeOverride;
 }) {
-  const m = mathsLine(edge);
-  const st = edgeStatus(edge, { current, nowMs });
-  const live = st.tone === 'up'; // green only for a current, fresh, tradable edge
-  const netCls = (v: number) => (m.feesUnknown ? '' : v > 0 ? (live ? 'is-up' : '') : 'is-down');
+  const st = edgeStatus(edge, { current, nowMs, absentScans });
+  const live = st.tone === 'up';
+  const feesUnknown = mathsLine(edge).feesUnknown;
+  const hero = edgeHero(edge);
+  const def = edgeTrade(edge, { current, nowMs, absentScans });
+  const tr = trade ? { ...def, ...trade, href: trade.href ?? def.href } : def;
+  const tl = timelineModel(events, { nowMs, openGaps: gaps });
+  const spells = historySpells(events, { openGaps: gaps });
   const hist = historyRows(events);
-  const spells = historySpells(events);
-  return (
-    <section className="ed">
-      <div className="ed-nav"><Link href="/" className="mono">← Opportunities</Link></div>
-      {edge.eventTitle ? <h1 className="ed-title" data-field="event-title">{edge.eventTitle}</h1> : null}
-      <div className="ed-h label">Edge {edge.id} · {edge.family}</div>
-      {polymarketUrl(edge.eventSlug) ? (
-        <div className="mono"><a className="ed-pm" href={polymarketUrl(edge.eventSlug)!} target="_blank" rel="noopener noreferrer" data-field="polymarket-event">Open event on Polymarket ↗</a></div>
-      ) : null}
-      <div className="ed-status mono">
-        <span className={TONE[st.tone]} data-field="status">{st.text}</span>
-        {!current && edge.reason && <span className="faint"> · last state: untradable: {edge.reason}</span>}
-        <span className="faint"> · event {edge.eventId}</span>
-      </div>
+  const eventUrl = polymarketUrl(edge.eventSlug);
+  const title = edgeHeading(edge) ?? `Edge ${edge.id}`; // VX P1-14: the gamma title's "___" filled from the legs
 
-      <h2 className="ed-s label">Legs (buy all)</h2>
-      <table className="ed-table">
-        <thead><tr><th>#</th><th>Side · question</th><th>Market</th></tr></thead>
-        <tbody>
-          {edge.legs.map((l, i) => (
-            <tr key={l.token}>
-              <td className="mono">{i + 1}</td>
-              <td>{legTitle(l)}</td>
-              <td className="mono">
-                {polymarketUrl(edge.eventSlug, l.slug)
-                  ? <a className="ed-pm" href={polymarketUrl(edge.eventSlug, l.slug)!} target="_blank" rel="noopener noreferrer" data-field="polymarket-leg">{l.side} on Polymarket ↗</a>
-                  : <span className="faint" title="This edge was recorded before slugs were stored, so only the market id is shown">market id {l.marketId}</span>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <h2 className="ed-s label">The maths</h2>
-      <div className="ed-maths mono" data-field="maths">
-        <div><span className="faint">per share </span><span data-field="maths-ps">{m.text.perShare}</span></div>
-        <div><span className="faint">total ({fmtShares(edge.shares)} sh) </span><span data-field="maths-total">{m.text.total}</span></div>
-        <div className="faint ed-key">payout − cost − fees = {m.netLabel} · asks walked up to {edge.maxLevels} level{edge.maxLevels === 1 ? '' : 's'}</div>
-      </div>
-      <dl className="ed-kv mono">
-        <div><dt className="label">{m.feesUnknown ? 'Net before fees / share' : 'Net / share'}</dt><dd className={netCls(edge.netPerShare)}>{fmtCents(edge.netPerShare)}</dd></div>
-        <div><dt className="label">{m.feesUnknown ? 'Net before fees' : 'Net total'}</dt><dd className={netCls(edge.net)}>{fmtUsd2(edge.net)}</dd></div>
-        <div><dt className="label">Size</dt><dd>{fmtUsd2(edge.shares * edge.perShareCost)} · {fmtShares(edge.shares)} sh</dd></div>
-        <div><dt className="label">Annualized</dt><dd>{fmtPct(edge.annualized)}</dd></div>
-        <div><dt className="label">Min order</dt><dd>{edge.minOrderShares == null ? '—' : `${fmtShares(edge.minOrderShares)} sh`}</dd></div>
-        <div><dt className="label">Days to resolution</dt><dd>{fmtDays(edge.daysToResolution)}</dd></div>
-        <div><dt className="label">First seen</dt><dd data-field="first-seen">{fmtUtc(firstSeenAt)}</dd></div>
-        <div><dt className="label">{current ? 'Last scan' : 'Last seen'}</dt><dd>{fmtUtc(updatedAt)}</dd></div>
-      </dl>
-
-      <h2 className="ed-s label">Book levels touched (full displayed depth — the hashed evidence)</h2>
-      <div className="ed-books">
-        {edge.legs.map((l, i) => (
-          <div key={l.token} className="ed-book" data-field="book">
-            <div className="mono ed-book-h">{i + 1}. {l.side} <span className="faint">{l.question}</span></div>
-            <table className="ed-table">
-              <thead><tr><th className="r">Price</th><th className="r">Size</th></tr></thead>
-              <tbody>
-                {(levelRows(edge.booksUsed[i] ?? []) as LevelRow[]).map((r, k) => (
-                  <tr key={k}>
-                    <td className="r mono">{fmtCents(r.price)}</td>
-                    <td className="r mono">{fmtShares(r.size)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ))}
-      </div>
-
-      <div className="faint mono ed-note" data-field="fill-line">{fillLine(edge)}</div>
-
-      <h2 className="ed-s label">Books hash</h2>
-      <div className="faint mono ed-note">sha256 of the canonical JSON of the books above. Recompute it in this browser.</div>
-      <EdgeBooksVerify canonical={canonical} publishedHash={edge.booksSha256} />
-
-      <h2 className="ed-s label">Resolution risk</h2>
-      <div className="ed-risk conf-med" data-field="risk-note">{RESOLUTION_RISK_NOTE}</div>
-
-      {hist.length > 0 && (
-        <>
-          <h2 className="ed-s label">History</h2>
-          <table className="ed-table" data-field="history-spells">
-            <thead><tr><th>Open</th><th>Until</th><th className="r">Net/sh</th><th className="r">Size</th><th>Changes</th></tr></thead>
-            <tbody>
-              {spells.map((s, i) => (
-                <tr key={i}>
-                  <td className="mono">{s.truncated ? '… ' : ''}{s.from}</td>
-                  <td className="mono">{s.open ? <span className="is-up">still open</span> : <>{s.to} <span className="faint">({fmtMinutes(s.minutes)})</span></>}</td>
-                  <td className="r mono">{range(s.netMin, s.netMax, fmtCents)}{s.feesUnknown && <span className="conf-med"> fees unknown</span>}</td>
-                  <td className="r mono">{range(s.sizeMin, s.sizeMax, fmtUsd2)}</td>
-                  <td className="mono faint">{[s.reopens ? `reopened ${s.reopens}×` : null, s.resizes ? `${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="faint mono ed-note">Openings less than 10 minutes apart are one spell. {events.length >= 200 ? 'Only the latest 200 events are shown. ' : ''}Every logged event is kept below.</div>
-          <details className="ed-raw">
-            <summary className="mono faint">Raw event log ({hist.length})</summary>
-          <table className="ed-table" data-field="history">
-            <thead><tr><th>When</th><th>Event</th><th className="r">Net/sh</th><th className="r">Size</th></tr></thead>
-            <tbody>
-              {hist.map((h) => (
-                <tr key={h.seq}>
-                  <td className="mono">{h.at}</td>
-                  <td className="mono">{h.kind}</td>
-                  <td className="r mono">{h.netPerShare == null ? '—' : fmtCents(h.netPerShare)}{h.feesUnknown && <span className="conf-med"> fees unknown</span>}</td>
-                  <td className="r mono">{h.sizeUsd == null ? '—' : fmtUsd2(h.sizeUsd)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </details>
-        </>
-      )}
-      <Styles />
-    </section>
+  const status = live ? (
+    <span className="dp-status-live" data-field="status">
+      Tradable now
+    </span>
+  ) : (
+    <StateChip icon={st.tone === 'warn' ? 'untradable' : current ? 'stale' : 'info'} field="status">
+      {st.text}
+    </StateChip>
   );
-}
 
-function Styles() {
+  const action = (
+    <div className="dp-action-body">
+      <div className="dp-status">
+        {status}
+        {!current && edge.reason ? <span className="faint"> last state: untradable, {edge.reason}</span> : null}
+        {edge.resolution ? (
+          <>
+            {' '}
+            <ResolutionChip status={edge.resolution} />
+          </>
+        ) : null}
+      </div>
+      <TradeTicket item={edge} />
+      {tr.href ? (
+        <LiveQuote
+          href={tr.href}
+          kind="guaranteed"
+          tradable={tr.tradable}
+          stale={tr.stale}
+          computedAt={tr.computedAt}
+          variant="drawer"
+          legs={edge.legs.length}
+          field="primary-trade"
+        />
+      ) : (
+        <p className="faint dp-small">No Polymarket link was stored for this event.</p>
+      )}
+      {canonical && edge.booksSha256 && (
+        <div className="dp-proof">
+          <h3 className="dp-h3">Proof</h3>
+          <p className="dp-small muted">The SHA-256 of the order books this was priced on. Your browser recomputes it.</p>
+          <EdgeBooksVerify canonical={canonical} publishedHash={edge.booksSha256} />
+        </div>
+      )}
+      <div className="dp-risk" data-field="risk-note">
+        <StateChip icon="risk">Resolution risk</StateChip>
+        <p className="dp-small">{RESOLUTION_RISK_NOTE}</p>
+      </div>
+    </div>
+  );
+
   return (
-    <style>{`
-      .ed { padding: var(--sp-4); max-width: 960px; }
-      .ed-note { margin-top: var(--sp-2); font-size: var(--fs-tiny); }
-      .ed-raw { margin-top: var(--sp-3); }
-      .ed-raw summary { cursor: pointer; }
-      .ed-nav { margin-bottom: var(--sp-3); }
-      .ed-nav a { color: var(--text-muted); }
-      .ed-h { margin: 0 0 var(--sp-2); }
-      .ed-title { margin: 0 0 var(--sp-1); font-size: var(--fs-h2, 1.25rem); font-weight: 500; }
-      .ed-pm { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
-      .ed-s { margin: var(--sp-6) 0 var(--sp-2); }
-      .ed-status { margin-bottom: var(--sp-2); }
-      .ed-table { width:100%; border-collapse:collapse; font-size:var(--fs-body); }
-      .ed-table th { text-align:left; font-family:var(--font-mono); font-size:var(--fs-micro);
-        text-transform:uppercase; letter-spacing:var(--track-label); color:var(--text-muted);
-        font-weight:400; padding:var(--sp-2); border-bottom:1px solid var(--border-strong); }
-      .ed-table td { padding:var(--sp-2); border-bottom:1px solid var(--border); vertical-align:top; }
-      .ed-table .r { text-align:right; }
-      .ed-maths { border:1px solid var(--border); padding:var(--sp-3); display:flex; flex-direction:column; gap:var(--sp-1); }
-      .ed-key { font-size:var(--fs-tiny); margin-top:var(--sp-1); }
-      .ed-kv { display:flex; flex-wrap:wrap; gap:var(--sp-3) 28px; margin:var(--sp-3) 0 0; }
-      .ed-kv div { display:flex; flex-direction:column; gap:var(--sp-1); }
-      .ed-kv dt, .ed-kv dd { margin:0; }
-      .ed-books { display:flex; flex-direction:column; gap:var(--sp-4); }
-      .ed-book-h { margin-bottom:var(--sp-1); }
-      .ed-note { font-size:var(--fs-tiny); margin-bottom:var(--sp-2); }
-      .ed-risk { border:1px solid var(--accent-amber); padding:var(--sp-3); }
-    `}</style>
+    <article
+      className={`dp${compact ? ' dp-compact' : ''}`}
+      data-field="edge-detail"
+      data-mode={compact ? 'compact' : 'full'}
+      aria-label={compact ? 'Edge details' : undefined}
+    >
+      {!compact && (
+        <header className="dp-head">
+          <Link href="/" className="dp-back">
+            ← Opportunities
+          </Link>
+          <div className="dp-title-row">
+            <KindBadge kind="guaranteed" />
+            <span className="muted dp-small">
+              {edge.family} edge · {edge.legs.length} legs · id {edge.id}
+            </span>
+          </div>
+          <h1 className="dp-title" data-field="event-title">
+            {title}
+          </h1>
+          <p className="dp-sub">
+            First seen{' '}
+            <time dateTime={firstSeenAt} data-field="first-seen">
+              {fmtDateTime(firstSeenAt)}
+            </time>
+            {' · '}
+            {current ? 'last scan' : 'last seen'} <time dateTime={updatedAt}>{fmtDateTime(updatedAt)}</time>
+            {eventUrl ? (
+              <>
+                {' · '}
+                <LinkOut href={eventUrl} field="polymarket-event">
+                  Event on Polymarket
+                </LinkOut>
+              </>
+            ) : null}
+          </p>
+        </header>
+      )}
+
+      <div className="dp-grid">
+        <section className="card card-g dp-hero" aria-label="What the edge pays">
+          <div className="dp-hero-value">
+            <span className={`num dp-hero-num ${netClass(edge.net, { feesUnknown, live })}`} data-field="hero-net" data-kind-value="guaranteed">
+              {hero.value}
+            </span>
+            <span className="dp-hero-note">{hero.note}</span>
+          </div>
+          <dl className="dp-stats">
+            {hero.stats.map((s) => (
+              <div key={s.key} data-field={`hero-${s.key}`}>
+                <dt>{s.label}</dt>
+                <dd className="num">{s.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <aside className={compact ? 'dp-action is-inline' : 'card dp-action'} aria-label="Trade this edge">
+          {!compact && <h2 className="dp-h2">Trade it</h2>}
+          {action}
+        </aside>
+
+        <div className="dp-body">
+          <section className="dp-sec" aria-labelledby={`legs-${edge.id}`}>
+            <h2 className="dp-h2" id={`legs-${edge.id}`}>
+              Legs: buy every one
+            </h2>
+            <LegList legs={legRows(edge)} />
+          </section>
+
+          <section className="dp-sec" aria-labelledby={`maths-${edge.id}`}>
+            <h2 className="dp-h2" id={`maths-${edge.id}`}>
+              The maths
+            </h2>
+            <MathLine edge={edge} />
+          </section>
+
+          <section className="dp-sec" aria-labelledby={`depth-${edge.id}`}>
+            <h2 className="dp-h2" id={`depth-${edge.id}`}>
+              Order book depth
+            </h2>
+            <p className="dp-small muted">Each leg&apos;s ask levels as walked, cheapest first; the line marks the shares bought on that leg.</p>
+            <div className="dp-depth">
+              {edge.legs.map((l, i) => (
+                <DepthLadder key={l.token ?? i} title={`Leg ${i + 1}: ${l.side}`} levels={edge.booksUsed[i] ?? []} fill={edge.legShares?.[i] ?? edge.shares} />
+              ))}
+            </div>
+            <p className="dp-small faint" data-field="fill-line">
+              {fillLine(edge)}
+            </p>
+          </section>
+
+          <section className="dp-sec" aria-labelledby={`hist-${edge.id}`}>
+            <h2 className="dp-h2" id={`hist-${edge.id}`}>
+              History
+            </h2>
+            <SpellTimeline from={tl.from} to={tl.to} spells={tl.spells} />
+            {compact && spells.length > 0 && (
+              <ul className="dp-spells">
+                {spells.slice(0, 3).map((s, i) => (
+                  <li key={i} className="num">
+                    {s.truncated ? '… ' : ''}
+                    {s.from} → {s.open ? (absentScans > 0 ? 'still open, missing at last scan' : 'still open') : `${s.to} (${fmtMinutes(s.minutes)})`}
+                    {s.reopens ? ` · reopened ${s.reopens}×` : ''}
+                    {gapsText(s.gaps) ? ` · ${gapsText(s.gaps)}` : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {olderOmitted && (
+              <p className="dp-small muted" data-field="older-omitted">
+                Only the latest {HISTORY_LIMIT} events are shown; {OLDER_OMITTED_TEXT}.
+              </p>
+            )}
+            <p className="dp-small faint" data-field="log-cadence">
+              Openings less than 10 minutes apart are one spell. {LOG_CADENCE_NOTE}
+            </p>
+            {!compact && hist.length > 0 && (
+              <details className="dp-log">
+                <summary>
+                  Event log ({hist.length}
+                  {olderOmitted ? `, ${OLDER_OMITTED_TEXT}` : ''})
+                </summary>
+                <div className="dp-scroll" tabIndex={0} role="region" aria-label="Open spells">
+                  <table className="dp-table" data-field="history-spells">
+                    <caption className="sr-only">Open spells</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Open</th>
+                        <th scope="col">Until</th>
+                        <th scope="col" className="r">
+                          Net/sh
+                        </th>
+                        <th scope="col" className="r">
+                          Size
+                        </th>
+                        <th scope="col">Changes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {spells.map((s, i) => (
+                        <tr key={i}>
+                          <td className="num">
+                            {s.truncated ? '… ' : ''}
+                            {s.from}
+                          </td>
+                          <td className="num">
+                            {s.open ? (
+                              absentScans > 0 ? (
+                                'still open, missing at last scan'
+                              ) : (
+                                'still open'
+                              )
+                            ) : (
+                              <>
+                                {s.to} <span className="faint">({fmtMinutes(s.minutes)})</span>
+                              </>
+                            )}
+                          </td>
+                          <td className="r num">
+                            {range(s.netMin, s.netMax, fmtCents)}
+                            {s.feesUnknown && (
+                              <>
+                                {' '}
+                                <StateChip icon="fee">fees unknown</StateChip>
+                              </>
+                            )}
+                          </td>
+                          <td className="r num">{range(s.sizeMin, s.sizeMax, fmtUsd)}</td>
+                          <td className="faint">
+                            {[
+                              s.reopens ? `reopened ${s.reopens}×` : null,
+                              s.resizes ? `${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : null,
+                              gapsText(s.gaps),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <table className="dp-table" data-field="history">
+                    <caption className="sr-only">Every logged event, newest first</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">When</th>
+                        <th scope="col">Event</th>
+                        <th scope="col" className="r">
+                          Net/sh
+                        </th>
+                        <th scope="col" className="r">
+                          Size
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {hist.map((h) => (
+                        <tr key={h.seq}>
+                          <td className="num">{h.at}</td>
+                          <td>{h.kind}</td>
+                          <td className="r num">
+                            {h.netPerShare == null ? '—' : fmtCents(h.netPerShare)}
+                            {h.feesUnknown && (
+                              <>
+                                {' '}
+                                <StateChip icon="fee">fees unknown</StateChip>
+                              </>
+                            )}
+                          </td>
+                          <td className="r num">{h.sizeUsd == null ? '—' : fmtUsd(h.sizeUsd)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
+          </section>
+        </div>
+      </div>
+    </article>
   );
 }

@@ -12,7 +12,7 @@ import { validateRecord } from '../core/validate.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const latest = () =>
-  JSON.parse(readFileSync(join(ROOT, 'docs/api/v1/latest.json'), 'utf8'));
+  JSON.parse(readFileSync(join(ROOT, 'test/fixtures/v1-archive-latest.json'), 'utf8'));
 
 function assertFirewallThrows(record, label) {
   assert.throws(

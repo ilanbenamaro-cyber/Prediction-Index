@@ -13,8 +13,10 @@
 // binary's 1=YES/0=NO).
 
 import { buildFreshness } from './freshness.js';
+import { EXCLUSIVE_SUM_MIN, EXCLUSIVE_SUM_MAX } from './bands.js';
 import { SCHEMA_VERSION } from './snapshot.js';
-import { windowedVolumeSignal, bookDepthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier } from './confidence.js';
+import { assetOf } from './market-config.js';
+import { windowedVolumeSignal, depthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier, boundOnlySignal, isBoundSource, boundSide } from './confidence.js';
 
 const SPREAD_HIGH = 0.04; // mirror the ladder/binary/touch spread thresholds (4pp / 8pp)
 const SPREAD_MEDIUM = 0.08;
@@ -70,8 +72,8 @@ export function realCategoricalLegs(legs) {
 // each board and, when not exclusive, the record carries RAW probabilities only
 // with every PMF derivation suppressed. Misclassification is asymmetric BY
 // DESIGN: every wrong verdict degrades to raw-and-honest, never to fabricated.
-const EXCLUSIVE_SUM_MIN = 0.8;   // placeholder-filtered raw sum band for a genuine
-const EXCLUSIVE_SUM_MAX = 1.25;  // one-winner board (observed live: 0.96–1.05 + vig edge)
+// placeholder-filtered raw sum band for a genuine one-winner board (observed live: 0.96–1.05 + vig edge):
+// EXCLUSIVE_SUM_MIN / EXCLUSIVE_SUM_MAX, shared with the bucket mass guard (core/bands.js)
 const NESTED_MIN_DATED_FRACTION = 0.8; // "by <date>" legs must dominate the board
 const NESTED_MONOTONE_EPS = 0.025;     // tolerated per-step noise inversion (2.5pp)
 const MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
@@ -219,17 +221,26 @@ export function parseCategoricalOutcomes(legs) {
   // Bug Zero: filter placeholder legs BEFORE de-vig so the normalization denominator is built
   // from real candidates only (else a real leader collapses, e.g. Ryan Fazio 97% → 7%).
   const real = realCategoricalLegs(legs);
-  const raw = real.map((l) => (Number.isFinite(l.prob) ? l.prob : 0));
+  // R8 (1.19.0): a bound-only leg (one side of the book) carries no de-vig weight and no normalized probability
+  // (probability null, bound_only 'upper' = P <= ask / 'lower' = P >= bid) — when at least two legs with a point
+  // price remain. With fewer, normalizing would crown one leg 100%, so every leg keeps today's weight (the tier
+  // cap still marks the board).
+  const bound = real.map((l) => isBoundSource(l.midpoint_source));
+  const pointCount = real.filter((l, i) => !bound[i] && Number.isFinite(l.prob)).length;
+  const exclude = pointCount >= 2 ? bound : real.map(() => false);
+  const raw = real.map((l, i) => (!exclude[i] && Number.isFinite(l.prob) ? l.prob : 0));
   const norm = normalizeProbabilities(raw);
+  const rank = (o) => (o.probability == null ? -1 : o.probability);
   return real
     .map((l, i) => ({
       label: l.label,
-      probability: norm[i],
+      probability: exclude[i] ? null : norm[i],
       raw_probability: l.prob ?? null,
       volume: l.volume ?? null,
       midpoint_source: l.midpoint_source ?? null,
+      ...(bound[i] ? { bound_only: boundSide(l.midpoint_source) } : {}),
     }))
-    .sort((a, b) => b.probability - a.probability);
+    .sort((a, b) => rank(b) - rank(a) || (b.raw_probability ?? 0) - (a.raw_probability ?? 0));
 }
 
 /** Mean bid/ask spread across the priced legs, or null if no book data. */
@@ -296,6 +307,10 @@ export function scoreCategoricalConfidence({ rawInputs, totalVolume, midpointFal
     }
   }
 
+  // R8 (1.19.0): one-sided quotes cap the tier AFTER the consensus lift (a lift never outranks a bound).
+  const bounds = boundOnlySignal(rawInputs);
+  if (bounds) { relTiers.push(bounds.tier); relReasons.push(bounds.reason); }
+
   // ════ LIQUIDITY ════
   // Windowed (recent) volume when present (Increment 1); all-time is the fallback.
   const winVol = windowedVolumeSignal(windowedVolume);
@@ -309,7 +324,7 @@ export function scoreCategoricalConfidence({ rawInputs, totalVolume, midpointFal
     else { liqTiers.push('low'); liqReasons.push(`thin volume (${v})`); }
   }
   // Book depth (Increment C) — can you transact at SIZE, worst-of with volume. Null → no-op.
-  const depth = bookDepthSignal(windowedVolume);
+  const depth = depthSignal(windowedVolume);
   if (depth) {
     liqTiers.push(depth.tier);
     if (depth.reason) liqReasons.push(depth.reason);
@@ -369,19 +384,23 @@ function buildGuardedNarrative(verdict, headline, sum, confidence) {
  *   live: { fetched_at, endpoints, raw_inputs, raw_sha256, outcomes[{label,prob,volume,
  *           midpoint_source}], total_volume, title, end_date, status, midpoint_fallback }
  */
-export function buildCategoricalRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined) {
+export function buildCategoricalRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildCategoricalRecord: a MarketConfig is required');
 
   // ── 5.6 EXCLUSIVITY GUARD: classify BEFORE any normalization ──
-  const exclusivity = assessExclusivity(live.outcomes ?? []);
+  let exclusivity = assessExclusivity(live.outcomes ?? []);
+  // 1.17.0: an all-$ board whose legs differ only by date and that failed the D37 proof is a time ladder, never a
+  // single-winner board — it is shown raw ('ambiguous', the conservative raw verdict) even if its sum is in band.
+  if (live.unproven_date_ladder === true && exclusivity.verdict === 'exclusive') exclusivity = { verdict: 'ambiguous', basis: exclusivity.basis };
   const guarded = exclusivity.verdict !== 'exclusive';
 
+  /** @type {Record<string, any>} the derived block is open-ended (schema-validated), fields added per branch */
   let derived;
   if (!guarded) {
     // ── exclusive board: today's de-vig PMF path, byte-identical ──
     const outcomes = parseCategoricalOutcomes(live.outcomes ?? []);
     const dominant = outcomes[0] ?? null;
-    const entropy = shannonEntropy(outcomes.map((o) => o.probability));
+    const entropy = shannonEntropy(outcomes.filter((o) => o.probability != null).map((o) => o.probability)); // R8: point legs only
     const dominantProb = dominant?.probability ?? 0;
     const confidence = scoreCategoricalConfidence({
       rawInputs: live.raw_inputs, totalVolume: live.total_volume,
@@ -401,7 +420,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
       total_volume: live.total_volume ?? 0,
       confidence,
       narrative: buildCategoricalNarrative(dominant, entropy, confidence),
-      freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+      freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
     };
   } else {
     // ── guarded board: RAW probabilities only; every PMF derivation SUPPRESSED
@@ -414,6 +433,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
       raw_probability: Number.isFinite(l.prob) ? l.prob : null,
       volume: l.volume ?? null,
       midpoint_source: l.midpoint_source ?? null,
+      ...(isBoundSource(l.midpoint_source) ? { bound_only: boundSide(l.midpoint_source) } : {}), // R8: display as ≤ ask / ≥ bid
       ...(l.leg_end_date ? { leg_end_date: l.leg_end_date } : {}),
       ...(l.question ? { deadline: parseByDeadline(l.question)?.key ?? null } : {}),
     }));
@@ -439,7 +459,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
       total_volume: live.total_volume ?? 0,
       confidence,
       narrative: buildGuardedNarrative(exclusivity.verdict, headline, exclusivity.basis.filtered_sum, confidence),
-      freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+      freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
     };
   }
   if (live.liquidity) derived.liquidity = live.liquidity; // Increment 1: windowed volume, omit-when-absent
@@ -457,7 +477,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
     schema_version: SCHEMA_VERSION,
     methodology_version: methodologyVersion,
     assumptions_version: null, // categorical carries no Tier-2 scenarios
-    asset: { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves },
+    asset: assetOf(config),
     snapshot,
   };
 }

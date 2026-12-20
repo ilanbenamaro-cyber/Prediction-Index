@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { canonicalJson } from '../edges/detect.js';
 import { bandOf } from './stats.js';
 import CONFIG from './config.json' with { type: 'json' };
+import CONFIG_V1 from './config-v1.json' with { type: 'json' };
 
 const DAY_MS = 86_400_000;
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
@@ -75,7 +76,7 @@ function pointOn(history, date) {
 /**
  * @param {object} market gamma market (closed)
  * @param {{t:number,p:number}[]} history prices-history of the YES token, exactly as received
- * @param {{category:string, eventId?:string|null}} opts
+ * @param {{category?:string, eventId?:string|null}} [opts] category is required by callers; the {} default only keeps the destructure safe
  * @returns {{samples: object[], excluded: string|null}}
  */
 export function sampleMarket(market, history, { category, eventId = null } = {}, cfg = CONFIG) {
@@ -109,7 +110,9 @@ export function sampleMarket(market, history, { category, eventId = null } = {},
     if (!(anchorDate < closedDate)) continue; // no look-ahead
     const pt = pointOn(history, anchorDate);
     if (!pt) continue;
-    samples.push({ ...base, horizon: h.id, band: bandOf(pt.p, cfg), price: pt.p, priceT: pt.t, anchorDate });
+    // `band` is the STORED calibration_samples.band column: always the v1 12-band index (CHECK 0..11, untouched by
+    // calibration v2, which bands from `price` in SQL — calibration_aggregates_v2).
+    samples.push({ ...base, horizon: h.id, band: bandOf(pt.p, CONFIG_V1), price: pt.p, priceT: pt.t, anchorDate });
   }
   return { samples, excluded: samples.length ? null : 'no_anchor_price' };
 }

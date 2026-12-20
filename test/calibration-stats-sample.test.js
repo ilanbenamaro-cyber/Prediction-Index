@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wilson, bandOf, horizonOfDays } from '../core/calibration/stats.js';
 import { sampleMarket, eligibility, isYesNoExact, parseGammaTime } from '../core/calibration/sample.js';
+import { CONFIG_V1 } from '../core/calibration/category.js';
 
 const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !~ ${b}`);
 
@@ -16,7 +17,10 @@ test('wilson matches reference values and clamps the ends', () => {
 
 test('bandOf and horizonOfDays boundaries', () => {
   const cases = [[0, 0], [0.05, 1], [0.0499, 0], [0.9, 10], [0.949, 10], [0.95, 11], [1, 11]];
-  for (const [p, b] of cases) assert.equal(bandOf(p), b, `bandOf(${p})`);
+  for (const [p, b] of cases) assert.equal(bandOf(p, CONFIG_V1), b, `v1 bandOf(${p})`);
+  // v2 bands (default config): fine tails, lower bound inclusive, 1.0 in the last band
+  const v2 = [[0, 0], [0.0099, 0], [0.01, 1], [0.03, 3], [0.047, 3], [0.05, 4], [0.075, 5], [0.0999, 5], [0.1, 6], [0.5, 10], [0.9, 14], [0.925, 15], [0.97, 17], [0.99, 19], [1, 19]];
+  for (const [p, b] of v2) assert.equal(bandOf(p), b, `v2 bandOf(${p})`);
   assert.equal(bandOf(1.01), null); assert.equal(bandOf(-0.01), null); assert.equal(bandOf(NaN), null);
   const hs = [[0, 'H1'], [3.9, 'H1'], [4, 'H2'], [14.5, 'H2'], [15, 'H3'], [60.9, 'H3'], [61, null], [-0.1, null]];
   for (const [d, h] of hs) assert.equal(horizonOfDays(d), h, `horizonOfDays(${d})`);
@@ -47,7 +51,7 @@ test('sampleMarket: three anchors, real closedTime format, train/test split', ()
   assert.equal(samples[0].outcome, 1);
   assert.equal(samples[0].split, 'train');
   assert.equal(samples[0].eventId, 'e9');
-  assert.equal(samples[0].band, bandOf(samples[0].price));
+  assert.equal(samples[0].band, bandOf(samples[0].price, CONFIG_V1)); // the stored column stays the v1 index
   assert.ok(Number.isFinite(parseGammaTime('2025-03-03 18:30:50.123456+00')));
 });
 

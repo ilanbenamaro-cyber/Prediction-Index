@@ -1,0 +1,4 @@
+{
+  "note": "Justified exceptions to test/design-tokens.test.js (no hex colour or px font size outside the app/globals.css token block). Each entry: file, a substring of the offending line (match), the literal, and a reason. An entry that no longer matches fails the test. Target: empty.",
+  "entries": []
+}

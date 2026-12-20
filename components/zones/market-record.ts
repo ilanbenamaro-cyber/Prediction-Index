@@ -60,14 +60,33 @@ export interface ImpliedRange {
 
 export interface CategoricalOutcome {
   label: string;
-  probability: number; // normalized (de-vigged) — sums to ~1 across outcomes
+  probability: number | null; // normalized (de-vigged) — sums to ~1 across point-priced outcomes; null for a bound-only leg (R8)
   raw_probability?: number | null; // observed YES midpoint, pre-normalization
   volume?: number | null;
   midpoint_source?: string | null;
+  deadline?: number | null; // guarded boards: the question's "by/before <date>" key (yyyymmdd), when the leg has a question
+  bound_only?: 'upper' | 'lower'; // R8: quoted on one side of the book (≤ ask / ≥ bid); exclusive boards then carry probability null
+  leg_end_date?: string; // guarded boards: the leg's gamma endDate, when present
 }
+
+/** 1.18.0 bucket mass guard (omit-when-absent; see core/bucket-guard.js). */
+export interface BucketGuard {
+  verdict: 'mass_out_of_band' | 'condition_below_floor' | 'shape_uninformative' | 'conditional';
+  raw_only: boolean;
+  reason?: string;
+  bucket_mass: number;
+  total_mass?: number;
+  condition?: { probability: number; excluded: Array<{ label: string; raw_probability: number; midpoint_source?: string }> };
+}
+export interface BoundRung { threshold: number; label?: string; bound: 'upper' | 'lower'; value: number }
+export interface RawBucket { label: string; lo: number | null; hi: number | null; raw_probability: number | null; midpoint_source?: string | null }
 
 export interface Derived {
   kind?: 'binary' | 'threshold_ladder' | 'directional_touch' | 'categorical' | 'deadline_cdf';
+  bucket_guard?: BucketGuard;
+  buckets_raw?: RawBucket[];
+  weightless_buckets?: Array<{ label: string; threshold: number; reason: 'min_tick' | 'one_sided' }>;
+  bound_only?: BoundRung[]; // R8: survival rungs quoted on one side of the book, left out of the curve
   probability?: number; // binary: YES midpoint (the headline)
   probability_no?: number | null;
   // categorical fields
@@ -117,6 +136,7 @@ export interface DeadlineLeg {
   volume?: number | null;
   midpoint_source?: string | null;
   settled?: 'yes' | 'no';
+  bound_only?: 'upper' | 'lower'; // R8: one-sided quote, left out of the curve
 }
 
 export interface TimingWindow { from: string | null; to: string | null; probability: number; }
@@ -178,7 +198,7 @@ export interface Snapshot {
 export interface MarketRecord {
   schema_version?: string;
   methodology_version?: string;
-  asset?: { id?: string; name?: string; platform?: string; market_url?: string; resolves?: string };
+  asset?: { id?: string; name?: string; platform?: string; market_url?: string; resolves?: string; /** gamma title, schema 2.7.0 */ title?: string };
   snapshot?: Snapshot;
 }
 

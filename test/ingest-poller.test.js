@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPoller, GAMMA_IDS_PER_CALL } from '../lib/ingest/poller.mjs';
 import { feeFnFromSchedule } from '../lib/ingest/fees.mjs';
+import { USER_AGENT } from '../lib/ingest/http.mjs';
 
 const mk = (id, tok, extra = {}) => ({
   id, question: `q${id}`, groupItemTitle: `g${id}`, description: 'd', resolutionSource: 'r',
@@ -71,7 +72,8 @@ test('listUniverse keeps single-open-leg events slim (calibration), drops closed
 test('sends User-Agent (default and overridden)', async () => {
   const f = fakeFetch(() => res({ events: [] }));
   await createPoller({ fetchImpl: f }).listUniverse();
-  assert.equal(f.calls[0].init.headers['User-Agent'], 'prediction-index/1.0 (edge-screener)');
+  assert.equal(f.calls[0].init.headers['User-Agent'], USER_AGENT); // the ONE shared UA
+  assert.equal(f.calls[0].init.headers['Accept-Encoding'], 'gzip');
   const g = fakeFetch(() => res([]));
   await createPoller({ fetchImpl: g, userAgent: 'custom/2' }).getBooks(['x']);
   assert.equal(g.calls[0].init.headers['User-Agent'], 'custom/2');
@@ -100,13 +102,29 @@ test('getBooks batches at 500, POSTs token_id bodies, max 4 in flight, token abs
   assert.deepEqual(m.get('t0').asks, [{ price: '0.9', size: '1' }, { price: '0.5', size: '2' }]);
 });
 
+const okBooks = (init) => res(JSON.parse(init.body).map((b) => ({ asset_id: b.token_id, asks: [] })));
+const isBatch2 = (init) => JSON.parse(init.body)[0].token_id === 't500';
+
 for (const status of [429, 500, 503, 400]) {
-  test(`getBooks rejects loudly on ${status} (no partial map)`, async () => {
+  test(`getBooks rejects loudly on a persistent ${status} (no partial map; 429/5xx retried once, 4xx not)`, async () => {
     const tokens = Array.from({ length: 600 }, (_, i) => `t${i}`);
-    const f = fakeFetch((url, init, n) => (n === 2 ? res({}, status) : res(JSON.parse(init.body).map((b) => ({ asset_id: b.token_id, asks: [] })))));
-    await assert.rejects(createPoller({ fetchImpl: f }).getBooks(tokens), (e) => e instanceof Error && /\/books/.test(e.message) && e.message.includes(String(status)));
+    const f = fakeFetch((url, init) => (isBatch2(init) ? res({}, status) : okBooks(init)));
+    await assert.rejects(createPoller({ fetchImpl: f, booksRetryDelayMs: 0 }).getBooks(tokens), (e) => e instanceof Error && /\/books/.test(e.message) && e.message.includes(String(status)));
+    assert.equal(f.calls.filter((c) => isBatch2(c.init)).length, status === 400 ? 1 : 2);
   });
 }
+
+test('getBooks: one transient 5xx on a batch is retried once and the map is complete', async () => {
+  const tokens = Array.from({ length: 600 }, (_, i) => `t${i}`);
+  let failed = false;
+  const f = fakeFetch((url, init) => {
+    if (isBatch2(init) && !failed) { failed = true; return res({}, 502); }
+    return okBooks(init);
+  });
+  const m = await createPoller({ fetchImpl: f, booksRetryDelayMs: 0 }).getBooks(tokens);
+  assert.equal(m.size, 600);
+  assert.equal(f.calls.length, 3);
+});
 
 test('listUniverse rejects on 429, 5xx, network error and malformed JSON, naming the endpoint', async () => {
   for (const status of [429, 502]) {
@@ -209,17 +227,19 @@ test('walkResolvedMarkets: openEvents mode yields only already-closed legs', asy
   assert.deepEqual(seen.map((e) => e.markets.map((m) => m.id)), [['done']]);
 });
 
-test('getPriceHistory builds the exact URL and throws on 500 / missing history', async () => {
-  const f = fakeFetch(() => res({ history: [{ t: 1, p: 0.5 }] }));
-  assert.deepEqual(await createPoller({ fetchImpl: f }).getPriceHistory('123'), [{ t: 1, p: 0.5 }]);
-  assert.equal(f.calls[0].url, 'https://clob.polymarket.com/prices-history?market=123&fidelity=1440&interval=max');
+test('getPriceHistory: data-api v2 URL, daily {t,p} contract; throws on 500 / 410 / unexpected body', async () => {
+  const page = (data) => ({ data, pagination: { limit: 10000, offset: 0, has_more: false, next_cursor: null } });
+  const f = fakeFetch(() => res(page([{ timestamp: 86400 * 2, price: 0.6, resolution_seconds: 43200 }, { timestamp: 86400, price: 0.5, resolution_seconds: 43200 }, { timestamp: 86400 + 43200, price: 0.55, resolution_seconds: 43200 }])));
+  assert.deepEqual(await createPoller({ fetchImpl: f, userAgent: 'ua/test' }).getPriceHistory('123'), [{ t: 86400, p: 0.5 }, { t: 172800, p: 0.6 }]);
+  assert.equal(f.calls[0].url, 'https://data-api.polymarket.com/v2/prices-history?token_id=123&interval=max&bucket_seconds=43200');
+  assert.equal(f.calls[0].init.headers['User-Agent'], 'ua/test');
   const f500 = fakeFetch(() => res({}, 500));
   await assert.rejects(createPoller({ fetchImpl: f500, retryDelayMs: 0 }).getPriceHistory('1'), /prices-history/);
   assert.equal(f500.calls.length, 3); // bounded retry on 5xx, then fail loud
-  const f404 = fakeFetch(() => res({}, 404));
-  await assert.rejects(createPoller({ fetchImpl: f404, retryDelayMs: 0 }).getPriceHistory('1'), /404/);
-  assert.equal(f404.calls.length, 1); // 4xx is not retried
-  await assert.rejects(createPoller({ fetchImpl: fakeFetch(() => res({})) }).getPriceHistory('1'), /no history array/);
+  const f410 = fakeFetch(() => res({}, 410));
+  await assert.rejects(createPoller({ fetchImpl: f410, retryDelayMs: 0 }).getPriceHistory('1'), /410/);
+  assert.equal(f410.calls.length, 1); // 4xx is not retried
+  await assert.rejects(createPoller({ fetchImpl: fakeFetch(() => res({ history: [] })) }).getPriceHistory('1'), /no data array/);
 });
 
 test('getMarketContext: list-form market then event tags; null when unknown', async () => {

@@ -1,15 +1,19 @@
-// app/(app)/page.tsx — Opportunities, the home page (D31). Guaranteed contradiction edges and statistical calibration
-// signals in separate sections, then the full table; filters and the Details drawer live in the URL. Old market
-// deep links (/?m=<slug>) redirect to the market page.
+// app/(app)/page.tsx — Opportunities, the home page (D31; layout PR 5.3). Guaranteed contradiction edges and statistical
+// calibration signals in separate sections, then the full table; filters, sort and the Details drawer live in the URL.
+// Old market deep links (/?m=<slug>) redirect to the market page.
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { readOpportunities, readDrawer } from '@/lib/opportunities-read.mjs';
-import { parseOppParams, buildOpportunities, oppHref } from '@/lib/opportunities-format.mjs';
-import { fmtAge } from '@/lib/screener-format.mjs';
-import { fmtUsd2 } from '@/lib/edge-format.mjs';
+import { TITLES } from '@/lib/page-titles.mjs';
+import { readOpportunities, readDrawer, readCardSpells } from '@/lib/opportunities-read.mjs';
+import { parseOppParams, oppHref } from '@/lib/opportunities-format.mjs';
+import { loadOpportunities, OPPS_ERROR_TITLE } from '@/lib/opportunities-view.mjs';
+import { safeError } from '@/lib/safe-error.mjs';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { canonicalJson } from '@/core/edges/detect.js';
-import { OppCard, OppChips, OppTable, OppDrawer, type Item } from '@/components/opportunities/Opportunities';
+import { HomeView } from '@/components/opportunities/HomeView';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: TITLES.home };
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -22,107 +26,51 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   const f = parseOppParams(sp);
   const nowMs = Date.now();
 
-  let data: Awaited<ReturnType<typeof readOpportunities>> | null = null;
-  let error: string | null = null;
-  try {
-    data = await readOpportunities(nowMs);
-  } catch (e) {
-    error = e instanceof Error ? e.message : 'unknown error';
-  }
-  if (error || !data) {
+  const res = await loadOpportunities(readOpportunities, { filters: f, nowMs, context: 'opportunities home' });
+  // `=== false` (not `!res.ok`): narrows the LoadResult union under tsconfig.check.json too (no strictNullChecks)
+  if (res.ok === false) {
     return (
       <div className="page-inner">
         <h1 className="page-title">Opportunities</h1>
-        <div className="opp-state" role="alert"><div className="tone-r">Opportunities unavailable</div><div className="muted">{error}</div></div>
+        <ErrorState title={OPPS_ERROR_TITLE} errorRef={res.ref} retryHref={oppHref(sp, {})} />
       </div>
     );
   }
-
-  const v = buildOpportunities({ ...data, filters: f, nowMs });
-  // a failing drawer read shows an error panel; it never takes the whole page down
+  const { data, view: v } = res;
+  // a failing drawer read shows an error panel with a ref; it never takes the whole page down
   let drawer: Awaited<ReturnType<typeof readDrawer>> = null;
-  let drawerError: string | null = null;
+  let drawerMissing = false;
+  let drawerErrorRef: string | null = null;
   if (f.open) {
     try {
       drawer = await readDrawer(f.open);
-      if (!drawer) drawerError = 'This opportunity is no longer on record.';
+      if (!drawer) drawerMissing = true;
     } catch (e) {
-      drawerError = e instanceof Error ? e.message : 'unknown error';
+      drawerErrorRef = safeError(e, `opportunities drawer ${f.open}`).ref;
     }
+  }
+  // card sparklines: a failed read logs with a ref and the cards render without them (never takes the page down)
+  let spark = {};
+  try {
+    spark = await readCardSpells(v.guaranteedCards.map((it: { id: string }) => it.id));
+  } catch (e) {
+    safeError(e, 'opportunities card sparklines');
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rec: any = drawer ? ((drawer as any).edge ?? (drawer as any).signal) : null;
   const canonical = rec?.booksUsed ? canonicalJson(rec.booksUsed) : null;
-  const showG = f.type !== 'statistical';
-  const showS = f.type !== 'guaranteed';
-
   return (
-    <div className={`opp-layout ${drawer || drawerError ? 'has-drawer' : ''}`}>
-      <div className="page-inner opp-main">
-        <div className="opp-head">
-          <div>
-            <h1 className="page-title" data-field="headline">
-              {v.best ? <>Best: <span className="num tone-g">+{fmtUsd2(v.best.valueUsd)}</span> locked in</> : 'Nothing worth trading right now'}
-            </h1>
-            <div className="muted opp-head-sub">
-              {v.counts.guaranteed} guaranteed · {v.counts.statistical} statistical · after fees, at today&apos;s asks
-            </div>
-          </div>
-          <div className="opp-live" data-field="scan-status">
-            <span className={`dot is-${v.scan.state}`} aria-hidden="true" />
-            {v.scan.state === 'unknown'
-              ? <>no open edges{v.scan.lastChangeSec != null ? ` · last change ${fmtAge(v.scan.lastChangeSec)} ago` : ''}</>
-              : <>{v.scan.state} · scanned {fmtAge(v.scan.ageSec)} ago</>}
-          </div>
-        </div>
-        {v.scan.banner && <div className="opp-banner" role="alert">{v.scan.banner}</div>}
-        <OppChips sp={sp} />
-
-        {showG && (
-          <section className="opp-sec">
-            <div className="opp-sec-head"><span>Guaranteed · locked in at entry</span><span className="muted">sizes don&apos;t add up across cards: edges share legs</span></div>
-            {v.guaranteedCards.length ? (
-              <div className="opp-grid">{v.guaranteedCards.map((it: Item) => <OppCard key={it.key} it={it} sp={sp} />)}</div>
-            ) : <div className="opp-empty muted">No guaranteed edge passes these filters right now.</div>}
-          </section>
-        )}
-
-        {showS && (
-          <section className="opp-sec">
-            <div className="opp-sec-head"><span className="tone-s">Statistical · not guaranteed</span><span className="muted">based on how similar markets resolved</span></div>
-            <div className="opp-grid">
-              {v.statisticalCards.map((it: Item) => <OppCard key={it.key} it={it} sp={sp} />)}
-              {v.statisticalCards.length < 3 && (
-                <div className="opp-card opp-placeholder" data-field="bins-note">
-                  {data.bins
-                    ? <>Calibration bins: {data.bins.live} live · {data.bins.collecting} collecting · {data.bins.unconfirmed} unconfirmed<br /><span className="muted">More signals appear as resolved history grows.</span></>
-                    : <>Calibration history is still being built.<br /><span className="muted">Signals appear once enough markets have resolved.</span></>}
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        <section className="opp-sec">
-          <div className="opp-sec-head">
-            <span>All opportunities · {v.counts.shown}</span>
-            <span className="muted">
-              {v.counts.hiddenSmall > 0 && <>{v.counts.hiddenSmall} under ${f.minUsd} hidden · <a href={oppHref(sp, { small: '1', min: undefined })}>show</a></>}
-              {v.counts.hiddenSmall > 0 && v.counts.hiddenUntradable > 0 && ' · '}
-              {v.counts.hiddenUntradable > 0 && <>{v.counts.hiddenUntradable} untradable hidden · <a href={oppHref(sp, { all: '1' })}>show</a></>}
-            </span>
-          </div>
-          {v.table.length ? <OppTable items={v.table} sp={sp} /> : <div className="opp-empty muted">Nothing passes these filters. Try &ldquo;Show under $1&rdquo;.</div>}
-        </section>
-      </div>
-      {drawer && <OppDrawer d={drawer} it={v.openItem} sp={sp} canonical={canonical} />}
-      {!drawer && drawerError && (
-        <aside className="opp-drawer" role="alert" data-field="drawer-error">
-          <div className="opp-drawer-head"><div className="tone-r">Details unavailable</div>
-            <a href={oppHref(sp, { open: undefined })} className="opp-close" aria-label="Close details">✕</a></div>
-          <div className="muted">{drawerError}</div>
-        </aside>
-      )}
-    </div>
+    <HomeView
+      data={data}
+      v={v}
+      f={f}
+      sp={sp}
+      drawer={drawer}
+      drawerMissing={drawerMissing}
+      drawerErrorRef={drawerErrorRef}
+      canonical={canonical}
+      spark={spark}
+      nowMs={nowMs}
+    />
   );
 }

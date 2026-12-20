@@ -1,7 +1,7 @@
 # test/fixtures — frozen oracles (IMMUTABLE)
 
 These files are the **pre-generalization reference** for the Phase 1 multi-market pivot
-(`docs/ARCHITECTURE.md` §9). They were captured from the proven, committed v1 SpaceX output
+(`notes/archive/2026-06-architecture-design.md` §9). They were captured from the proven, committed v1 SpaceX output
 **before any `core/` generalization** and must **never be edited** to make a test pass — a diff
 against them is a real behavior change to investigate, not something to paper over.
 
@@ -17,3 +17,23 @@ against them is a real behavior change to investigate, not something to paper ov
 AND each frozen history day re-derived through generalized `core/` must match
 `spacex-reference-history.json`. Verified at freeze time: current code reproduces the hash, the
 record validates, and all 183 history days validate.
+
+- `legacy/signal-log-store.legacy.mjs`, `legacy/record-store.legacy.mjs` — verbatim `lib/` modules from origin/main
+  `6c30c47`, before the scan/score projections (audit BE P0-2/P0-3). Oracles for
+  `test/scan-projection-equivalence.test.js` and `test/score-projection-equivalence.test.js`, which run old and new
+  code over the same fake tables and require byte-identical writes / identical candidate selection.
+
+## Frozen v1 archive copies (`v1-archive-*`)
+
+Byte-identical copies of `docs/api/v1/{latest,methodology,history-full}.json` (and `history.csv`, added when the
+v1 pipeline was deleted, CQ P1-7), taken when the live
+record schema moved to `core/schema/record.schema.json` (audit CQ P0-2). `docs/api/v1/` is a frozen
+archive that GitHub Pages keeps serving; no live code reads it (`test/v1-archive-not-imported.test.js`).
+Tests read these copies instead. Never edit them.
+
+## UI gallery fixtures (`gallery/`, PR 5.0)
+
+Not oracles: view models for `/dev/gallery`. `gallery/market-records.json` is GENERATED from the captured live
+fixtures above by `node scripts/dev/gallery-fixtures.mjs` (one record per detail-view shape; regenerate after a `core/`
+change to a record's shape rather than editing it). `gallery/index.mjs` builds the other views' props (edges priced by
+`core/edges/detect.js` on fixed books, the seeded record world, watchlist rows). `test/ui-gallery.test.js` renders them.

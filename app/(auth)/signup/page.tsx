@@ -12,16 +12,21 @@
 //   • rejected (any of the three code states, or the generic gate) → mapSignupError message;
 //   • confirm-email ON (prod) → no session returned → "check your email to confirm";
 //   • confirm-email OFF (dev) → a session is returned → straight into the app.
-// Mirrors the login page (anon browser client, never the service-role key).
+// Mirrors the login page (anon browser client, never the service-role key), including the same-origin `?next=`
+// deep link after a signed-in signup (lib/safe-next.mjs, FE P1-10).
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { mapSignupError } from '@/lib/signup-errors.mjs';
+import { safeNext } from '@/lib/safe-next.mjs';
+import { NAME, TAGLINE } from '@/lib/brand.mjs';
 
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const next = safeNext(searchParams.get('next'));
+  const nextQuery = next === '/' ? '' : `?next=${encodeURIComponent(next)}`;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +40,7 @@ function SignupForm() {
     // pre-filled the field, strip it from the address bar so it doesn't linger in
     // browser history or get copy-pasted around with the URL.
     if (searchParams.get('code')) {
-      window.history.replaceState(null, '', '/signup');
+      window.history.replaceState(null, '', `/signup${nextQuery}`); // keep only the (validated) deep link
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -65,7 +70,7 @@ function SignupForm() {
     }
     if (data.session) {
       // confirm-email OFF (dev) — the hook accepted + provisioned; we're signed in.
-      router.push('/');
+      router.replace(next);
       router.refresh();
       return;
     }
@@ -77,13 +82,16 @@ function SignupForm() {
   return (
     <main className="login-wrap">
       <form className="login-card" onSubmit={onSubmit}>
-        <div className="login-brand">
-          <span className="num">PREDICTION INDEX</span>
-        </div>
-        <div className="login-sub label">Accept your invite · invite-only access</div>
+        <h1 className="login-brand">
+          <span className="topbar-mark" aria-hidden="true" />
+          {NAME}
+        </h1>
+        <p className="login-sub">
+          {TAGLINE}.<span>Accept your invite to create an account. Access is invite-only.</span>
+        </p>
 
         {confirm ? (
-          <div className="login-ok" data-field="signup-confirm">
+          <div className="login-ok" role="status" data-field="signup-confirm">
             Account created. Check <b>{email}</b> for a confirmation link to finish signing in.
           </div>
         ) : (
@@ -110,7 +118,7 @@ function SignupForm() {
                 onChange={(e) => setCode(e.target.value)} />
             </label>
 
-            {error && <div className="login-err" data-field="signup-error">{error}</div>}
+            {error && <div className="login-err" role="alert" data-field="signup-error">{error}</div>}
 
             <button className="login-btn" type="submit" disabled={busy}>
               {busy ? 'Creating account…' : 'Accept invite'}
@@ -119,31 +127,10 @@ function SignupForm() {
         )}
 
         <div className="login-foot faint">
-          Already have an account? <Link href="/login">Sign in</Link>
+          <span>Already have an account? <Link href={`/login${nextQuery}`}>Sign in</Link></span>
+          <Link href="/how-it-works" data-field="how-it-works-link">How it works</Link>
         </div>
       </form>
-
-      <style>{`
-        .login-wrap { display:flex; align-items:center; justify-content:center; height:100vh; padding:24px; }
-        .login-card { width:340px; background:var(--bg-card); border:1px solid var(--border);
-          border-radius:var(--radius); padding:28px 26px; display:flex; flex-direction:column; gap:14px; }
-        .login-brand { font-size:var(--fs-lg); font-weight:700; letter-spacing:0.5px; }
-        .login-brand .num { color:var(--accent-amber); font-family:var(--font-mono); }
-        .login-sub { margin-top:-8px; margin-bottom:6px; }
-        .login-field { display:flex; flex-direction:column; gap:5px; }
-        .login-field input { background:var(--bg); border:1px solid var(--border); color:var(--text);
-          border-radius:var(--radius-sm); padding:9px 11px; font-size:var(--fs-body); font-family:var(--font-mono); }
-        .login-field input:focus { outline:none; border-color:var(--border-strong); }
-        .login-field input[data-field="signup-code"] { text-transform:uppercase; letter-spacing:0.5px; }
-        .login-err { color:var(--c-low); font-size:var(--fs-tiny); }
-        .login-ok { color:var(--text); font-size:var(--fs-tiny); line-height:var(--lh-prose);
-          background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:11px; }
-        .login-btn { margin-top:6px; background:var(--accent-amber); color:#1a1a18; border:none;
-          border-radius:var(--radius-sm); padding:10px; font-size:var(--fs-body); font-weight:700;
-          cursor:pointer; transition:opacity var(--t-fast) var(--ease); }
-        .login-btn:disabled { opacity:0.6; cursor:default; }
-        .login-foot { font-size:var(--fs-micro); text-align:center; margin-top:2px; }
-      `}</style>
     </main>
   );
 }

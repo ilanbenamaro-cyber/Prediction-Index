@@ -1,12 +1,19 @@
-# ci.yml — the hermetic test gate (P1 campaign INC 1, 2026-08-03).
+# ci.yml — the hermetic test gate (P1 campaign INC 1, 2026-08-03; types, build, audit and lint added in PR 3.3).
 #
-# WHAT GATES HERE — the CI-REQUIRED set, proven hermetic (541/541 under `env -i`,
-# ~1s wall time = physically no network): the full `node --test` suite in test/
-# (INCLUDING test/phase1-spacex-parity.test.js — the frozen-record parity tripwire)
-# plus `tsc --noEmit`. Zero env, zero secrets, zero DB, zero server: any test that
-# needs those does NOT belong in test/ — it belongs in scripts/verify-*.
+# WHAT GATES HERE — the CI-REQUIRED set, all in the one `hermetic-tests` job (the check branch protection requires),
+# every step blocking:
+#   - npm audit --omit=dev --audit-level=high (production dependencies only)
+#   - the full `node --test` suite in test/, proven hermetic (it passes under `env -i`, ~3 s wall time = physically
+#     no network), INCLUDING test/phase1-spacex-parity.test.js — the frozen-record parity tripwire
+#   - tsc --noEmit (TS/TSX, strict) and tsc -p tsconfig.check.json (checkJs over core lib scripts app components,
+#     loose: catches property typos in the .js/.mjs modules)
+#   - lint on CHANGED files only: eslint (eslint-config-next) on changed JS/TS files, prettier --check on files the
+#     change ADDS (an edited legacy file is not reformatted: no repo-wide reformat, git blame stays intact)
+#   - next build with dummy PUBLIC env only (the build needs no secret)
+# Zero secrets, zero DB, zero server: any test that needs those does NOT belong in test/ — it belongs in
+# scripts/gates/verify-*.
 #
-# WHAT DOES NOT GATE HERE — the live-API verify gates (scripts/verify-*.mjs): they
+# WHAT DOES NOT GATE HERE — the live-API verify gates (scripts/gates/verify-*.mjs): they
 # depend on gamma/CLOB/Supabase/deployed-app state and go red for upstream reasons
 # unrelated to our code (see primer GATE INVENTORY). They stay operator-run (their
 # env/secrets are deliberately NOT in GitHub) — running them here would reintroduce
@@ -15,6 +22,8 @@
 # ENFORCEMENT — this workflow only bites once branch protection requires the
 # "CI / hermetic-tests" check on main (operator step, see PR #7). Main then only
 # advances via merged PRs with CI green; Vercel builds from a main that can't go red.
+#
+# Actions are pinned by full commit SHA (the tag in the comment); Dependabot (.github/dependabot.yml) bumps them.
 
 name: CI
 
@@ -22,6 +31,9 @@ on:
   pull_request:
   push:
     branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -32,13 +44,35 @@ jobs:
     name: hermetic-tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the lint step diffs against origin/main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: npm audit (production dependencies, high and critical block)
+        run: npm audit --omit=dev --audit-level=high
       # The full hermetic suite — includes the SpaceX parity gate (4 tests).
       - run: node --test
       - run: npx tsc --noEmit
+      - name: tsc checkJs (tsconfig.check.json)
+        run: npx tsc -p tsconfig.check.json
+      - name: Lint changed files (eslint; prettier on added files)
+        run: |
+          set -euo pipefail
+          git diff --name-only --diff-filter=ACMR origin/main...HEAD -- '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' > lint-files.txt
+          git diff --name-only --diff-filter=A origin/main...HEAD > format-files.txt
+          echo "eslint: $(wc -l < lint-files.txt) changed file(s); prettier: $(wc -l < format-files.txt) added file(s)"
+          if [ -s lint-files.txt ]; then xargs -d '\n' npx eslint --no-warn-ignored < lint-files.txt; fi
+          if [ -s format-files.txt ]; then xargs -d '\n' npx prettier --check --ignore-unknown < format-files.txt; fi
+      - name: next build (dummy public env, no secrets)
+        run: npx next build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy

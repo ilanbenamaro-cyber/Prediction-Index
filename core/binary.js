@@ -9,7 +9,8 @@
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
-import { windowedVolumeSignal, bookDepthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier } from './confidence.js';
+import { assetOf } from './market-config.js';
+import { windowedVolumeSignal, depthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier } from './confidence.js';
 
 const SPREAD_HIGH = 0.04; // mirror the ladder's spread thresholds (4pp / 8pp)
 const SPREAD_MEDIUM = 0.08;
@@ -67,7 +68,9 @@ export function scoreBinaryConfidence({ probability, bestBid, bestAsk, totalVolu
   // no legitimate lift to make. When the spread instead dominates the tail, the caveat below fires.
   const decisive = probability != null && (probability <= DECISIVE_LOW || probability >= DECISIVE_HIGH);
   if (decisive && relSpread != null && relSpread <= REL_SPREAD_DOMINATES) {
-    relReasons.push(`decisive probability (${Math.round(probability * 100)}%) — price well-determined`);
+    // VX P2-10: a tail never rounds to "0%" / "100%" — under 1% reads "<1%", over 99% reads ">99%"
+    const pct = probability < 0.01 ? '<1%' : probability > 0.99 ? '>99%' : `${Math.round(probability * 100)}%`;
+    relReasons.push(`decisive probability (${pct}) — price well-determined`);
   }
   if (relSpread != null && relSpread > REL_SPREAD_DOMINATES) {
     relReasons.push(`spread is ${Math.round(relSpread * 100)}% of the implied probability`);
@@ -99,7 +102,7 @@ export function scoreBinaryConfidence({ probability, bestBid, bestAsk, totalVolu
     else { liqTiers.push('low'); liqReasons.push(`thin volume (${v})`); }
   }
   // L2) Book depth (Increment C) — can you transact at SIZE, worst-of with volume. Null → no-op.
-  const depth = bookDepthSignal(windowedVolume);
+  const depth = depthSignal(windowedVolume);
   if (depth) {
     liqTiers.push(depth.tier);
     if (depth.reason) liqReasons.push(depth.reason);
@@ -139,7 +142,7 @@ function buildBinaryNarrative(name, probability, confidence) {
  *   live: { fetched_at, endpoints, raw_inputs, raw_sha256, probability, probability_no,
  *           total_volume, yes_best_bid, yes_best_ask, midpoint_fallback }
  */
-export function buildBinaryRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined) {
+export function buildBinaryRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildBinaryRecord: a MarketConfig is required');
 
   const confidence = scoreBinaryConfidence({
@@ -160,7 +163,7 @@ export function buildBinaryRecord(live, methodologyVersion, config, lifecycle = 
     total_volume: live.total_volume ?? 0,
     confidence,
     narrative: buildBinaryNarrative(config.name, live.probability, confidence),
-    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
   };
   if (live.liquidity) derived.liquidity = live.liquidity; // Increment 1: windowed volume, omit-when-absent
 
@@ -177,7 +180,7 @@ export function buildBinaryRecord(live, methodologyVersion, config, lifecycle = 
     schema_version: SCHEMA_VERSION,
     methodology_version: methodologyVersion,
     assumptions_version: null, // binary carries no Tier-2 scenarios
-    asset: { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves },
+    asset: assetOf(config),
     snapshot,
   };
 }

@@ -1,5 +1,5 @@
 {
-  "version": "1.15.0",
+  "version": "1.21.0",
   "asset": "spacex-ipo-market-cap",
   "summary": "Derived valuation metrics from Polymarket 'closing market cap above $X' YES prices. Each 'above $X' market is a separate order book, so raw midpoints are arbitrage-adjusted (volume-weighted isotonic regression) into a monotone CDF before any metric is computed. Raw values are preserved alongside the adjusted ones. Two output tiers are kept strictly separate: TIER 1 (derived.market) are pure market transforms with no assumptions; TIER 2 (derived.scenarios) require external inputs and each carries a sourced, dated, ranged assumption (see assumptions.json). A scenario with no usable assumption renders 'input_required', never a fabricated number.",
   "metrics": {
@@ -7,7 +7,8 @@
       "method": "Volume-weighted Pool Adjacent Violators (PAVA) enforces a non-increasing CDF across thresholds. On a violation (an earlier P(>X) below a later one), adjacent markets pool to their volume-weighted mean, pulling the estimate toward the more liquid quote. Each market stores raw_prob and adjusted_prob; all metrics use the adjusted curve.",
       "robust": true,
       "assumptions": [
-        "Weight = market volume (fallback 1 when volume is unavailable, e.g. price-only history)."
+        "Weight = market volume (fallback 1 when volume is unavailable, e.g. price-only history).",
+        "1.21.0: GENERIC survival ladders (threshold parser 'money') and deadline timing curves weight each leg by 1 / max(spread, 1 tick) (MIN_TICK 0.001, Polymarket's finest; a leg with no two-sided quote weighs 1, the widest spread); a price-only day with no two-sided quote on any rung keeps volume weights. Pinned configs (the frozen SpaceX record) keep volume weights (D2)."
       ],
       "sensitivity_note": "Removes negative-probability artifacts that arise because the markets are not jointly arbitrage-constrained. Per-snapshot monotonicity_violations and max_adjustment are published."
     },
@@ -62,7 +63,7 @@
       "sensitivity_note": "No modelling assumptions beyond the isotonic adjustment."
     },
     "confidence": {
-      "method": "Worst-of several signals, each producing a human-readable reason: active-threshold count, monotonicity adjustments (count + max magnitude), mean bid/ask spread, thin-liquidity breadth (share of markets below a volume floor), and anomalies (inputs identical to prior snapshot, markets closed/not accepting orders, total volume far below the trailing 7-day median). Tier is capped at 'medium' for price-only history.",
+      "method": "Worst-of several signals, each producing a human-readable reason: active-threshold count, monotonicity adjustments (count + max magnitude), mean bid/ask spread, thin-liquidity breadth (share of markets below a volume floor), executable book depth near mid (1.20.0), and anomalies (inputs identical to prior snapshot, markets closed/not accepting orders, total volume far below the trailing 7-day median). Tier is capped at 'medium' for price-only history.",
       "robust": true,
       "assumptions": [
         "high: >=12 thresholds AND 0 adjustments AND mean spread < 0.04 AND deep books AND no anomalies.",
@@ -83,9 +84,17 @@
         "reference": "core/confidence.js windowedVolumeSignal (VOL24_HIGH_FLOOR)"
       },
       "book_depth_selection": {
-        "rule": "derived.liquidity.book_depth is the DOMINANT-outcome leg's resting-order depth — the leg the headline number rests on, proxied by the most-traded leg (highest all-time volume) — with a max-across-legs fallback only when the leader leg has no book data.",
+        "rule": "derived.liquidity.book_depth (gamma's aggregate resting-order $) is the DOMINANT-outcome leg's figure, proxied by the most-traded leg, with a max-across-legs fallback only when the leader leg has no figure. Since 1.20.0 it is DISPLAY ONLY: no tier reads it (see executable_depth).",
         "rationale": "The initial Increment-C selection (MAX per-leg, as described in the 1.7.0 changelog entry below) over-credited a market whose deepest book sat on an obscure low-volume longshot rather than the headline: the wrong direction for a trust signal. Corrected by red-team finding F1 (2026-06-30); this entry supersedes the 1.7.0 changelog's 'max per-leg' wording.",
-        "reference": "core/fetch.js aggregateLiquidity (leader-leg selection)"
+        "reference": "core/fetch.js aggregateLiquidity + leaderLeg"
+      },
+      "executable_depth": {
+        "rule": "The LIQUIDITY tier's depth signal reads the CLOB /books entry of the DOMINANT open leg (the most-traded leg that is not closed and accepts orders; core/fetch.js leaderLeg), one POST per compute. Mid = (best bid + best ask) / 2 of that book. For each side, depth = sum of price x size ($ notional) of the levels within +/-1c and +/-5c of mid (edges inclusive). Executable depth at a band = the THINNER of the two halves. Stored as derived.liquidity.depth { token_id, as_of, mid, spread, bid_1c, ask_1c, bid_5c, ask_5c }, outside raw_inputs (never hashed).",
+        "tiers": "HIGH: >= $1,000 within +/-1c AND >= $10,000 within +/-5c. MEDIUM: >= $1,000 within +/-5c. LOW: below. Worst-of with windowed volume in LIQUIDITY; never touches RELIABILITY.",
+        "missing": "A book with no bids or no asks has no midpoint, so it has no depth reading; a failed /books call likewise. Then derived.liquidity.depth is omitted and no depth tier is added. Neither the other half, the other band nor gamma's aggregate liquidity is substituted (D14: a missing half is never backfilled).",
+        "rationale": "Gamma's aggregate liquidity is one $ figure for a whole book, much of it far from the price; it said nothing about what a trader can do NEAR the price they act on (DQ P1-8). Thresholds are ticket sizes (does a $1k / $10k order fit near the price both ways), fixed in $, not population quantiles.",
+        "survey": "scripts/dry/depth-survey.mjs, 2026-12-18: 52 two-sided dominant-leg books (2 dev-watched + 50 of the top 200 live gamma events by 24h volume). Executable depth +/-1c p33 $43 / p50 $120 / p67 $462 / p90 $4,128; +/-5c p33 $196 / p50 $890 / p67 $3,220 / p90 $38,754. Tiers 10 HIGH / 15 MEDIUM / 27 LOW (gamma-liquidity tiers on the same set: 22 / 28 / 2). Full table in notes/2026-12-quant-v2-design-active.md.",
+        "reference": "core/depth.js depthBands / executableDepth / depthSignal; core/fetch.js fetchLeaderDepth"
       }
     },
     "raw_sha256": {
@@ -163,7 +172,7 @@
       "sensitivity_note": "Quarantined from Tier 1 and validated: no scenario number exists without a sourced+dated assumption; no assumption leaks into derived.market. The published feed uses the registry value; the dashboard lets a user explore their own without mutating the feed."
     },
     "source_of_record": {
-      "method": "The canonical price is the CLOB /midpoints value = (best_bid + best_ask) / 2 of the live order book. raw_inputs.midpoint (hence every raw_prob and all derived metrics) is this CLOB midpoint. Gamma outcomePrices is a platform-surfaced display price that can lag the book; it is used ONLY for metadata (token ids, volume, threshold) and as a cross-check, never as an input. On disagreement the CLOB midpoint is authoritative and the divergence is reported.",
+      "method": "The canonical price is the CLOB /midpoints value = (best_bid + best_ask) / 2 of the live order book, a point estimate only over a two-sided book (D5). When only one side of the book exists, raw_inputs.midpoint records that lone quote as observed (midpoint_source best_bid or best_ask), but it is a BOUND, not a midpoint: a lone ask says P <= ask, a lone bid says P >= bid; derived marks such legs bound_only, keeps them out of the isotonic fit and the de-vig, and caps reliability (since 1.19.0). raw_inputs.midpoint (hence every raw_prob and all derived metrics) is this CLOB midpoint. Gamma outcomePrices is a platform-surfaced display price that can lag the book; it is used ONLY for metadata (token ids, volume, threshold) and as a cross-check, never as an input. On disagreement the CLOB midpoint is authoritative and the divergence is reported.",
       "robust": true,
       "assumptions": [
         "None — both inputs are public, auth-free Polymarket endpoints."
@@ -171,15 +180,45 @@
       "sensitivity_note": "Accuracy is independently proven by scripts/verify-accuracy.js: dual-source fetch twice, cross-source agreement (±1pt), drift quantification, published-vs-live reconciliation (±2pt + drift) with a separate freshness verdict, and isotonic-validity of the live curve. Report-only; tolerances documented, not tuned to pass."
     },
     "freshness": {
-      "method": "TIER 1. derived.freshness is a pure function of the snapshot's own fetched_at plus one documented constant (no external input): { as_of, staleness_threshold_hours, stale_after = as_of + threshold, expected_cadence, policy }. The published record carries POLICY ONLY — no frozen age/stale flag, since age is a read-time quantity. Consumers (the dashboard and note) evaluate staleness with a single comparison, now > stale_after, and display an as-of age + stale badge. core/freshness.js is the single source of the policy.",
+      "method": "TIER 1. derived.freshness is a pure function of the snapshot's own fetched_at plus the documented schedule of the pipeline that produced it (no external input): { as_of, staleness_threshold_hours, stale_after = as_of + threshold, expected_cadence, policy }. The published record carries POLICY ONLY — no frozen age/stale flag, since age is a read-time quantity. Consumers (the dashboard and note) evaluate staleness with a single comparison, now > stale_after, and display an as-of age + stale badge. core/freshness.js is the single source of the policy.",
       "robust": true,
       "assumptions": [
         "None — derived solely from the snapshot's own timestamp."
       ],
-      "sensitivity_note": "Threshold = 17h, DERIVED from the snapshot schedule rather than chosen as a literal: the cron (update.yml, '0 0,12,14,16,18,20,22 * * *') runs every 2h 12:00-22:00 UTC plus 00:00, daily incl. weekends, so the largest scheduled gap is the 12h overnight pause (00:00->12:00 UTC). Threshold = 12h max gap + 2h one fully-missed run + 3h Actions queue jitter. A normal overnight pause never flags; anything past 17h is a genuine pipeline failure. core/freshness.js exports the SCHEDULE facts and computes the threshold from them; test/schedule-coupling.test.js re-derives the gaps from the workflow cron so schedule and threshold cannot silently desync. The weekday-only crons are the email runs, not the snapshot."
+      "sensitivity_note": "Threshold = 17h for both pipelines, DERIVED from the producing pipeline's snapshot schedule rather than chosen as a literal; the schedule is an input to core/freshness.js buildFreshness, so expected_cadence and policy describe the pipeline that actually produced the snapshot. (1) HOSTED records (every market served by the hosted product): the Vercel /api/snapshot cron (vercel.json) runs daily at 02:00 and 18:00 UTC, so the largest scheduled gap is 16h (02:00->18:00). Threshold = 16h max gap + 1h cron jitter: a market refreshed on either run never reads stale before the next run; on-demand views also refresh past the 15-min cache TTL. lib/freshness-schedule.mjs derives this schedule from vercel.json at build time. (2) The v1 SpaceX record (V1_ACTIONS, the default, unchanged so its archived record stays byte-identical): the retired v1 GitHub Actions cron (update.yml, '0 0,12,14,16,18,20,22 * * *') ran every 2h 12:00-22:00 UTC plus 00:00, so its largest gap was the 12h overnight pause. Threshold = 12h max gap + 2h one fully-missed run + 3h Actions queue jitter. test/schedule-coupling.test.js re-derives both gap profiles from vercel.json and update.yml so neither schedule can silently desync from its threshold."
     }
   },
   "changelog": [
+    {
+      "version": "1.21.0",
+      "date": "2026-12-19",
+      "change": "CURVE QUALITY (PR 4.7, DQ P2-1, P2-2, P1-10 hazard). (1) PAVA weights = 1 / max(spread, 1 tick) instead of lifetime $ volume for GENERIC survival ladders (median band too) and deadline timing curves (fit and median band); a leg with no two-sided quote weighs 1; pinned configs keep volume weights (SpaceX parity 4/4 byte-identical). (2) Each timing window carries bounds [bid_i - ask_(i-1), ask_i - bid_(i-1)] clamped to [0, 1] from the raw quotes (cumulative before the first live window = 0; the open last window [1 - ask_last, 1 - bid_last]); omitted when a needed quote is missing. Deadline legs carry their raw bid/ask (omit-when-absent). (3) Per-window hazard = window probability / (1 - cumulative before), computed display-side with bounds low = bounds.low / (1 - bid before), high = bounds.high / (1 - ask before); none for the open last window. No interpolation (D37). Schema 2.5.0 -> 2.6.0 (windows[].bounds, deadline legs bid/ask, all optional)."
+    },
+    {
+      "version": "1.20.0",
+      "date": "2026-12-18",
+      "change": "EXECUTABLE DEPTH -> LIQUIDITY (PR 4.6, DQ P1-8). The LIQUIDITY tier's book-depth signal now reads the dominant open leg's CLOB /books entry and measures $ within +/-1c and +/-5c of that book's mid (executable depth = the thinner half); tiers HIGH >= $1k at +/-1c and >= $10k at +/-5c, MEDIUM >= $1k at +/-5c, LOW below (ticket sizes; survey in metrics.confidence.executable_depth). gamma's aggregate liquidity (derived.liquidity.book_depth) is display-only and no longer tiers. A one-sided book or a failed /books call omits derived.liquidity.depth and adds no tier; nothing is substituted (D14). One extra CLOB POST per compute (one token); snapshot.endpoints lists /books when a reading came from it. Market pages print each acted-on price's age ('as of N min ago', from the record's fetched_at). raw_inputs and the hash recipe unchanged; the frozen SpaceX replay carries no liquidity object, so parity stays 4/4. Schema 2.4.0 -> 2.5.0 (derived.liquidity described, depth optional)."
+    },
+    {
+      "version": "1.19.0",
+      "date": "2026-12-18",
+      "change": "ONE-SIDED QUOTES ARE BOUNDS (ruling R8). A leg whose midpoint_source is best_bid or best_ask was priced from one side of the book: derived treats it as bound_only ('upper' = P <= ask, 'lower' = P >= bid). Categorical: bound legs carry no de-vig weight and probability null (dominant, entropy and consensus use the point-priced legs) while at least two point-priced legs remain; guarded boards mark them too. Survival: bound rungs are left out of the PAVA curve (listed in derived.bound_only) while at least two point rungs remain. Deadline curve: bound live legs are left out of the PAVA fit, windows and median, marked bound_only on the leg. Reliability is capped at MEDIUM when any priced leg is bound-only and LOW when more than half are (both confidence scorers, after the consensus lift). Displayed as '<= 0.1c' / '>= 40c'. The D5 source-of-record text now says a lone quote is a bound. raw_inputs byte-identical for the same book (hash recipe unchanged); records without midpoint_source (the frozen SpaceX replay) are untouched. Schema 2.3.0 -> 2.4.0 (derived.bound_only; deadline legs bound_only; categorical outcome probability may be null). SpaceX parity 4/4 byte-identical."
+    },
+    {
+      "version": "1.18.0",
+      "date": "2026-12-18",
+      "change": "BUCKET MASS GUARD. The bucket-PMF de-vig now applies the D13 band [0.8, 1.25] before any normalization. With no excluded leg, raw bucket mass outside the band -> the record carries raw prices only (derived.buckets_raw; no markets[], analytics or adjustment; implied_median, implied_mean, IQR, median band and mean range null), reliability LOW with reason bucket_mass_out_of_band. When non-bucket legs exist ('not X', 'any other outcome', priced by the same priceLeg chain; their prices are supplementary and never enter raw_inputs), the band applies to bucket + excluded mass and the PMF is conditional on X with P(X) = 1 - sum of excluded raw prices: below 5% the distribution is suppressed (reason bucket_condition_below_floor, 'the market prices X at p%; no distribution to show'), otherwise it is shown and labelled conditional (derived.bucket_guard.verdict 'conditional', narrative prefixed 'Conditional on not <leg> (market: p%)'). Bucket legs at the minimum tick (<= 0.1 cent) or priced from one side of the book carry no shape weight (derived.weightless_buckets lists them); a board with no weighted bucket left is raw prices only (bucket_shape_uninformative). New derived fields bucket_guard, buckets_raw, weightless_buckets are omit-when-absent: an ordinary board without tick-floor or one-sided buckets is unchanged. Schema 2.2.0 -> 2.3.0 (new bucket fields; a raw-only bucket record replaces markets[] with buckets_raw, and validate.js skips the CDF invariants for it). raw_inputs shape and hash recipe unchanged; SpaceX parity 4/4 byte-identical."
+    },
+    {
+      "version": "1.17.0",
+      "date": "2026-12-18",
+      "change": "SURVIVAL ROUTER + ABSOLUTE-DOLLAR LADDERS. (1) An all-$ board routes 'survival' only when it is a P(>X) curve: every leg has exactly one $ token, the legs share one question template once that token is masked, the parsed absolute-dollar thresholds are strictly distinct, and no leg joins two conditions with and/or ('at or above/below' and 'or more/less/higher/lower/above/below/greater' are comparators, not conjunctions). A board whose legs differ only by date goes to deadline_cdf when the D37 proof holds, else to categorical shown raw (never de-vigged: an in-band sum is downgraded to the 'ambiguous' raw verdict). Anything else (repeated thresholds, conjunctions, range legs, mixed above/below wording) is 'unsupported' (typed 422, no write). Live router pass 2026-12-18 over 14,722 open events: 35 boards left survival (31 -> unsupported, 4 -> categorical), no other route changed. (2) Generic (unpinned) ladders parse thresholds with parseMoney (K/M/B/T suffixes, commas) and store them as mantissas in the ladder's own unit, as the bucket shape does ('$1B' was read as 1 next to '$500M' as 500). The pinned SpaceX config keeps its mantissa pattern. (3) Tail-mass rule (generic ladders only; pinned configs such as SpaceX are untouched): when the open tail below the lowest rung or above the highest rung holds more than 20% of the adjusted probability, no mean is published (implied_mean and the mean range null; the page says how much mass sits beyond which rung) and reliability is LOW with reason tail_mass_unbounded; the median is published only inside the rung range, otherwise it reads as a bound ('< $0.1B'). (4) Builder guard: a generic survival record with non-increasing thresholds or a negative implied mean is refused with a typed 422 instead of being graded. The edge classifier keeps its pre-1.17.0 verdicts (deadline allow-list and proofs identical on the same input). raw_inputs shape and hash recipe unchanged (generic ladders' threshold values change with the parser); no schema change; SpaceX parity 4/4 byte-identical."
+    },
+    {
+      "version": "1.16.0",
+      "date": "2026-12-18",
+      "change": "FRESHNESS CADENCE TEXT per producing pipeline (string values only). derived.freshness.expected_cadence and policy on HOSTED records now describe the real hosted snapshot cron (vercel.json /api/snapshot, daily at 02:00 and 18:00 UTC; 16h max gap + 1h jitter = 17h) instead of the retired v1 GitHub Actions cron. The v1 SpaceX record keeps its original (true) v1 text. Field set unchanged, staleness_threshold_hours and stale_after unchanged (17h), no schema change; raw_inputs and hash recipe unchanged; SpaceX parity 4/4 byte-identical."
+    },
     {
       "version": "1.15.0",
       "date": "2026-12-17",

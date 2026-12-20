@@ -1,6 +1,6 @@
 // test/market-scan.test.js — PURE-logic gate for the rail's scan assembler
 // (lib/market-scan.assembleScanRows). The live firewall + DB reads are proven by
-// scripts/verify-2c2-rail.mjs (needs a real Supabase); this covers the
+// scripts/gates/verify-2c2-rail.mjs (needs a real Supabase); this covers the
 // deterministic transform: dedup/scope-merge, median formatting (via core/format.fmtT,
 // the SAME formatter the detail view uses), delta extraction from the record JSONB,
 // ordering (personal-first), and graceful handling of a watchlisted-but-unscanned row.

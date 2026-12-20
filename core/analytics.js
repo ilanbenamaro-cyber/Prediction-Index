@@ -24,7 +24,7 @@ const NORMAL_TAIL_RATIO = 1.9; // (P90-P10)/(P75-P25) for a normal distribution
 const DISPERSION_EPS = 0.03; // $T change in IQR width that counts as a real move
 const ACCEL_EPS = 0.002; // $T/day difference that counts as accel/decel
 
-// Legacy tracked thresholds (SpaceX) — the default standing-forecast rungs when
+// Legacy tracked thresholds (pinned market) — the default standing-forecast rungs when
 // no market config is supplied (keeps existing callers byte-identical).
 const DEFAULT_TRACKED = [
   { key: 'prob_1_8t', threshold: 1.8 },
@@ -153,7 +153,7 @@ function buildDescriptor(shape, dispersion) {
  *   asOf    : snapshot date (for the standing forecast)
  */
 export function buildAnalytics({ markets, iqr, median, priors = {}, asOf = null, config = null }) {
-  if (!config) throw new Error('buildAnalytics: a MarketConfig is required (no silent SpaceX defaults)');
+  if (!config) throw new Error('buildAnalytics: a MarketConfig is required (no implicit default market)');
   const labels = labelsFor(config);
   const eps = config?.analytics?.dispersion_eps ?? DISPERSION_EPS;
   const accelEps = config?.analytics?.accel_eps ?? ACCEL_EPS;

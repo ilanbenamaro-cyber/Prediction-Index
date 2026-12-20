@@ -55,6 +55,31 @@ test('selfBaseUrl: VERCEL_URL alone → https://<value>', async () => {
   );
 });
 
+/* PR 5.4: on a Vercel production deployment the generated VERCEL_URL sits behind Standard Deployment Protection, so
+ * the self-call prefers the project's production domain there; previews never borrow the production domain. */
+const PROD = { VERCEL_ENV: 'production', VERCEL_URL: 'app-abc123-team.vercel.app', VERCEL_PROJECT_PRODUCTION_URL: 'prediction-index.vercel.app' };
+
+test('selfBaseUrl(env): production prefers VERCEL_PROJECT_PRODUCTION_URL over the protected VERCEL_URL', () => {
+  assert.equal(selfBaseUrl(PROD), 'https://prediction-index.vercel.app');
+});
+
+test('selfBaseUrl(env): PUBLIC_APP_URL still wins on production (operator override)', () => {
+  assert.equal(selfBaseUrl({ ...PROD, PUBLIC_APP_URL: 'https://app.example.com/' }), 'https://app.example.com');
+});
+
+test('selfBaseUrl(env): a preview keeps its own VERCEL_URL, never the production domain', () => {
+  assert.equal(selfBaseUrl({ ...PROD, VERCEL_ENV: 'preview' }), 'https://app-abc123-team.vercel.app');
+});
+
+test('selfBaseUrl(env): production without a production domain falls back to VERCEL_URL', () => {
+  assert.equal(selfBaseUrl({ VERCEL_ENV: 'production', VERCEL_URL: 'app-abc123-team.vercel.app' }), 'https://app-abc123-team.vercel.app');
+});
+
+test('selfBaseUrl(env): blank values count as unset; a scheme in the platform value is not doubled', () => {
+  assert.equal(selfBaseUrl({ PUBLIC_APP_URL: '  ', VERCEL_ENV: 'production', VERCEL_PROJECT_PRODUCTION_URL: 'https://x.example.com/' }), 'https://x.example.com');
+  assert.equal(selfBaseUrl({ PUBLIC_APP_URL: '', VERCEL_URL: '' }), null);
+});
+
 test('selfBaseUrl: neither configured → null', async () => {
   await withStubs(
     { publicAppUrl: undefined, vercelUrl: undefined },

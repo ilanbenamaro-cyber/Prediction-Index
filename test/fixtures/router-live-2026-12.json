@@ -1,0 +1,1824 @@
+{
+ "_note": "Live gamma /events?slug= + CLOB /midpoints and /prices (YES tokens) captured 2026-12-18T17:19:53.521Z for the survival-router fixes (PR 1.8). Only the fields the router, the proof and the ladder/categorical fetchers read are kept; descriptions are kept only on the date-ladder boards (the proof reads them). last = /last-trade-price for tokens with no bid and no ask.",
+ "capturedAt": "2026-12-18T17:19:53.521Z",
+ "events": {
+  "ink-fdv-above-one-day-after-launch": {
+   "id": "60491",
+   "slug": "ink-fdv-above-one-day-after-launch",
+   "title": "Ink FDV above ___ one day after launch?",
+   "negRisk": false,
+   "endDate": "2027-01-01T05:00:00Z",
+   "markets": [
+    {
+     "id": "2365820",
+     "slug": "ink-fdv-above-100m-one-day-after-launch",
+     "question": "Ink FDV above $100M one day after launch?",
+     "groupItemTitle": "$100M",
+     "resolutionSource": "https://inkonchain.com/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0125\", \"0.9875\"]",
+     "clobTokenIds": "[\"76031544377055892909634427325494065810670102278524674929544175839523888572965\", \"13261876602013325752938392901406986302025101425494864399379099241733151712635\"]",
+     "volume": "315906.447854",
+     "volumeNum": 315906.447854,
+     "volume24hr": 2844.217,
+     "volume1wk": 56264.590189,
+     "liquidity": "23516.513019004",
+     "createdAt": "2026-05-26T23:03:50.66469Z",
+     "startDate": "2026-05-26T23:07:10.189827Z"
+    },
+    {
+     "id": "637456",
+     "slug": "ink-fdv-above-500m-one-day-after-launch-253-778",
+     "question": "Ink FDV above $500M one day after launch?",
+     "groupItemTitle": "$500M ",
+     "resolutionSource": "https://inkonchain.com/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.006\", \"0.994\"]",
+     "clobTokenIds": "[\"111038777903810500955184501816954346973829614534020117303301259782775956752807\", \"108830332357648093614878097095693133437816733704835183274262063910374798976168\"]",
+     "volume": "436888.896611",
+     "volumeNum": 436888.896611,
+     "volume24hr": 3120.6,
+     "volume1wk": 17711.590388,
+     "liquidity": "14309.56783",
+     "createdAt": "2025-10-16T15:21:20.264015Z",
+     "startDate": "2025-10-16T15:23:20.975Z"
+    },
+    {
+     "id": "637457",
+     "slug": "ink-fdv-above-1b-one-day-after-launch-289-587-241",
+     "question": "Ink FDV above $1B one day after launch?",
+     "groupItemTitle": "$1B",
+     "resolutionSource": "https://inkonchain.com/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0015\", \"0.9985\"]",
+     "clobTokenIds": "[\"1669403929476904842828383184875082532297077185996813535692439685266884704967\", \"20044115650716430426965705049717303626014883755010628726585624665838456945972\"]",
+     "volume": "286242.228135",
+     "volumeNum": 286242.228135,
+     "volume24hr": 499.66,
+     "volume1wk": 17474.412106,
+     "liquidity": "32761.91628",
+     "createdAt": "2025-10-16T15:21:21.105719Z",
+     "startDate": "2025-10-16T15:23:20.632Z"
+    },
+    {
+     "id": "916390",
+     "slug": "ink-fdv-above-2b-one-day-after-launch-664-291-334",
+     "question": "Ink FDV above $2B one day after launch?",
+     "groupItemTitle": "$2B",
+     "resolutionSource": "https://inkonchain.com/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0025\", \"0.9975\"]",
+     "clobTokenIds": "[\"28866225543465128139768756566484608339364822624537993610950548450652388284923\", \"93645472426873845959841350724010926189006909810584484349935259903268657129023\"]",
+     "volume": "50662.453492",
+     "volumeNum": 50662.453492,
+     "volume24hr": 69.02,
+     "volume1wk": 7875.97,
+     "liquidity": "31617.81559",
+     "createdAt": "2025-12-11T21:25:35.800387Z",
+     "startDate": "2025-12-11T21:26:54.457Z"
+    },
+    {
+     "id": "916437",
+     "slug": "ink-fdv-above-3b-one-day-after-launch-699-259-755",
+     "question": "Ink FDV above $3B one day after launch?",
+     "groupItemTitle": "$3B",
+     "resolutionSource": "https://inkonchain.com/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.004\", \"0.996\"]",
+     "clobTokenIds": "[\"62836153256928133814009769001621857001861776619852327874384799258416226066078\", \"61306886654549297838140695028741435237049446808101679684699773296968820258640\"]",
+     "volume": "39513.111242",
+     "volumeNum": 39513.111242,
+     "liquidity": "20737.87335",
+     "createdAt": "2025-12-11T21:32:22.476783Z",
+     "startDate": "2025-12-11T21:33:35.606Z"
+    },
+    {
+     "id": "1373645",
+     "slug": "ink-fdv-above-250m-one-day-after-launch-949-437",
+     "question": "Ink FDV above $250M one day after launch?",
+     "groupItemTitle": "$250M",
+     "resolutionSource": "https://inkonchain.com/",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0025\", \"0.9975\"]",
+     "clobTokenIds": "[\"49751776725733588244395184486412039518296526355814856771895286561834282437757\", \"84950906960480209831168400553816659978622068204888913207879523623113427418359\"]",
+     "volume": "261705.35838",
+     "volumeNum": 261705.35838,
+     "liquidity": "20175.21224",
+     "createdAt": "2026-02-13T17:24:17.950441Z",
+     "startDate": "2026-02-13T17:27:13.092Z"
+    }
+   ]
+  },
+  "when-will-bitcoin-hit-150k": {
+   "id": "36173",
+   "slug": "when-will-bitcoin-hit-150k",
+   "title": "When will Bitcoin hit $150k?",
+   "negRisk": false,
+   "endDate": "2027-01-01T05:00:00Z",
+   "markets": [
+    {
+     "id": "573652",
+     "slug": "will-bitcoin-hit-150k-by-september-30",
+     "question": "Will Bitcoin hit $150k by September 30?",
+     "groupItemTitle": "by September 30, 2025",
+     "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+     "resolutionSource": "",
+     "active": true,
+     "closed": true,
+     "acceptingOrders": false,
+     "endDate": "2025-10-01T04:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "clobTokenIds": "[\"45438797913102633064383001106517686274645969710370719545649954176250131739243\", \"3706912208194343773849417614386506880440846478227693664173634276917611780828\"]",
+     "volume": "778900.335643",
+     "volumeNum": 778900.335643,
+     "volume1wk": 120961.91287999987,
+     "createdAt": "2025-08-07T14:34:06.125002Z",
+     "startDate": "2025-08-07T16:29:14.886878Z",
+     "umaResolutionStatus": "resolved"
+    },
+    {
+     "id": "573653",
+     "slug": "will-bitcoin-hit-150k-by-december-31",
+     "question": "Will Bitcoin hit $150k by December 31?",
+     "groupItemTitle": "by December 31, 2025",
+     "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+     "resolutionSource": "",
+     "active": true,
+     "closed": true,
+     "acceptingOrders": false,
+     "endDate": "2026-01-01T04:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "clobTokenIds": "[\"51345161306887002552702771044155490460507594693596558109007253177086704498541\", \"66868216886403082820759431293138546785458727678004646516838062486050421464371\"]",
+     "volume": "1555669.585882",
+     "volumeNum": 1555669.585882,
+     "volume1wk": 208011.1676300001,
+     "createdAt": "2025-08-07T14:34:06.634478Z",
+     "startDate": "2025-08-07T16:29:42.972557Z",
+     "umaResolutionStatus": "resolved"
+    },
+    {
+     "id": "573654",
+     "slug": "will-bitcoin-hit-150k-by-march-31-2026",
+     "question": "Will Bitcoin hit $150k by March 31, 2026?",
+     "groupItemTitle": "by March 31, 2026",
+     "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+     "resolutionSource": "",
+     "active": true,
+     "closed": true,
+     "acceptingOrders": false,
+     "endDate": "2026-04-01T04:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "clobTokenIds": "[\"46866868857194367945413771860582064655745092128562966218540356888709464260149\", \"60813700210650265030095330536872262773206509817006423823871227216046493542827\"]",
+     "createdAt": "2025-08-07T14:34:07.151904Z",
+     "startDate": "2025-08-07T16:29:55.338268Z",
+     "umaResolutionStatus": "resolved"
+    },
+    {
+     "id": "573655",
+     "slug": "will-bitcoin-hit-150k-by-june-30-2026",
+     "question": "Will Bitcoin hit $150k by June 30, 2026?",
+     "groupItemTitle": "by June 30, 2026",
+     "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+     "resolutionSource": "",
+     "active": true,
+     "closed": true,
+     "acceptingOrders": false,
+     "endDate": "2026-07-01T04:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "clobTokenIds": "[\"13915689317269078219168496739008737517740566192006337297676041270492637394586\", \"13290642914521189871602119663452054126359842904805799115978921503195267156991\"]",
+     "volume": "22066951.68564701",
+     "volumeNum": 22066951.68564701,
+     "createdAt": "2025-08-07T14:34:07.611866Z",
+     "startDate": "2025-08-07T16:29:22.979697Z",
+     "umaResolutionStatus": "resolved"
+    },
+    {
+     "id": "573656",
+     "slug": "will-bitcoin-hit-150k-by-december-31-2026",
+     "question": "Will Bitcoin hit $150k by December 31, 2026?",
+     "groupItemTitle": "by December 31, 2026",
+     "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+     "resolutionSource": "https://www.binance.com/en/trade/BTC_USDT",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0035\", \"0.9965\"]",
+     "clobTokenIds": "[\"93694900555669388759405753550770573998169287228984912881955464376232163096213\", \"55119388124180116303253993098894090042427725500010038140578121972388485050538\"]",
+     "volume": "2949018.863179",
+     "volumeNum": 2949018.863179,
+     "volume24hr": 17.81,
+     "volume1wk": 9043.554,
+     "liquidity": "86135.85571",
+     "createdAt": "2025-08-07T14:34:08.095389Z",
+     "startDate": "2025-08-07T16:29:32.879Z"
+    },
+    {
+     "id": "3747576",
+     "slug": "will-bitcoin-hit-150k-by-june-30-2027",
+     "question": "Will Bitcoin hit $150k by June 30, 2027?",
+     "groupItemTitle": "by June 30, 2027",
+     "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+     "resolutionSource": "https://www.binance.com/en/trade/BTC_USDT",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-07-01T04:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.064\", \"0.936\"]",
+     "clobTokenIds": "[\"42990543765917539309368208128213768071290883468591899145869435688054433743926\", \"34358822649483826909206224391983036040373547202131391484105687053957516444296\"]",
+     "volume": "18887.046915",
+     "volumeNum": 18887.046915,
+     "liquidity": "33461.57208",
+     "createdAt": "2026-08-20T17:32:09.727699Z",
+     "startDate": "2026-08-20T17:32:24Z"
+    },
+    {
+     "id": "3747578",
+     "slug": "will-bitcoin-hit-150k-by-december-31-2027",
+     "question": "Will Bitcoin hit $150k by December 31, 2027?",
+     "groupItemTitle": "by December 31, 2027",
+     "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+     "resolutionSource": "https://www.binance.com/en/trade/BTC_USDT",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.105\", \"0.895\"]",
+     "clobTokenIds": "[\"62291487859092470191015895535694863460686602423902294417203674407721642265098\", \"12181029956371401504980280078232917011855401640608481530805687001788560085850\"]",
+     "volume": "56392.016405",
+     "volumeNum": 56392.016405,
+     "volume24hr": 9.09091,
+     "volume1wk": 3765.836933,
+     "liquidity": "39273.092612",
+     "createdAt": "2026-08-20T17:32:09.934517Z",
+     "startDate": "2026-08-20T17:32:24Z"
+    },
+    {
+     "id": "3747580",
+     "slug": "will-bitcoin-hit-150k-by-march-31-2027",
+     "question": "Will Bitcoin hit $150k by March 31, 2027?",
+     "groupItemTitle": "by March 31, 2027",
+     "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+     "resolutionSource": "https://www.binance.com/en/trade/BTC_USDT",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-04-01T04:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.034\", \"0.966\"]",
+     "clobTokenIds": "[\"77499579787445808917646863151077959080643344764878596561462895775349962673636\", \"14565608435562608021583207170176908339007068242274528376276956907470594200321\"]",
+     "volume": "11856.867942",
+     "volumeNum": 11856.867942,
+     "liquidity": "33903.24024",
+     "createdAt": "2026-08-20T17:32:10.326508Z",
+     "startDate": "2026-08-20T17:32:24Z"
+    },
+    {
+     "id": "3747581",
+     "slug": "will-bitcoin-hit-150k-by-september-30-2027",
+     "question": "Will Bitcoin hit $150k by September 30, 2027?",
+     "groupItemTitle": "by September 30, 2027",
+     "description": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) has a final \"High\" price equal to or greater than the price specified in the title by 11:59PM ET on the date specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+     "resolutionSource": "https://www.binance.com/en/trade/BTC_USDT",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-10-01T04:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.08\", \"0.92\"]",
+     "clobTokenIds": "[\"78425382900828481454368913682478209640477210805678483468073881269068597381797\", \"29591826800486188161647928050714591098067071279148480172487644736209470727656\"]",
+     "volume": "21021.870337",
+     "volumeNum": 21021.870337,
+     "liquidity": "23798.9272",
+     "createdAt": "2026-08-20T17:32:10.795383Z",
+     "startDate": "2026-08-20T17:32:24Z"
+    }
+   ]
+  },
+  "jensen-huang-resigned-or-removed-and-nvidia-market-cap-above-4t-end-of-2026": {
+   "id": "1367610",
+   "slug": "jensen-huang-resigned-or-removed-and-nvidia-market-cap-above-4t-end-of-2026",
+   "title": "Jensen Huang resigned or removed & Nvidia above $4T end of 2026?",
+   "negRisk": true,
+   "endDate": "2027-01-01T04:59:00Z",
+   "markets": [
+    {
+     "id": "6976743",
+     "slug": "jensen-huang-resigned-or-removed-and-nvidia-4t-end-of-2026-resigned-over",
+     "question": "Will Jensen Huang's resignation or removal be announced and Nvidia's market cap be above $4T at the end of 2026?",
+     "groupItemTitle": "Resigned/removed; Over $4T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0815\", \"0.9185\"]",
+     "clobTokenIds": "[\"23238002151482355283836133352526069452052493023158052380740368446219246935403\", \"64180950134686923890744456371774322707429285950973721795891319891257182624510\"]",
+     "volume": "198348.282046",
+     "volumeNum": 198348.282046,
+     "volume24hr": 3978.241962,
+     "volume1wk": 10614.540312,
+     "liquidity": "32326.44272",
+     "createdAt": "2026-11-11T23:46:56.415008Z",
+     "startDate": "2026-11-11T23:47:26Z"
+    },
+    {
+     "id": "6976744",
+     "slug": "jensen-huang-resigned-or-removed-and-nvidia-4t-end-of-2026-resigned-under",
+     "question": "Will Jensen Huang's resignation or removal be announced and Nvidia's market cap be below $4T at the end of 2026?",
+     "groupItemTitle": "Resigned/removed; Under $4T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.9195\", \"0.0805\"]",
+     "clobTokenIds": "[\"100408824189650655556942536380487668085223983507872782178713974046253226706791\", \"100721739131734649816222153276063461060600987779295369136096086720444854342251\"]",
+     "volume": "200450.436733",
+     "volumeNum": 200450.436733,
+     "volume24hr": 1825.466513,
+     "volume1wk": 15673.221493,
+     "liquidity": "23141.98696",
+     "createdAt": "2026-11-11T23:46:57.04387Z",
+     "startDate": "2026-11-11T23:47:26Z"
+    },
+    {
+     "id": "6976745",
+     "slug": "jensen-huang-resigned-or-removed-and-nvidia-4t-end-of-2026-not-resigned-over",
+     "question": "Will Jensen Huang's resignation or removal not be announced and Nvidia's market cap be above $4T at the end of 2026?",
+     "groupItemTitle": "Not resigned/removed; Over $4T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": true,
+     "acceptingOrders": false,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "clobTokenIds": "[\"4635569359919517497245692116048334653851915777383774754060444545586676205133\", \"72887661635083144262422723084165539993826443102128826590169882516759422971670\"]",
+     "volume": "25733.683225999997",
+     "volumeNum": 25733.683225999997,
+     "createdAt": "2026-11-11T23:46:57.476863Z",
+     "startDate": "2026-11-11T23:47:26Z",
+     "umaResolutionStatus": "resolved"
+    },
+    {
+     "id": "6976746",
+     "slug": "jensen-huang-resigned-or-removed-and-nvidia-4t-end-of-2026-not-resigned-under",
+     "question": "Will Jensen Huang's resignation or removal not be announced and Nvidia's market cap be below $4T at the end of 2026?",
+     "groupItemTitle": "Not resigned/removed; Under $4T",
+     "resolutionSource": "",
+     "active": true,
+     "closed": true,
+     "acceptingOrders": false,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "clobTokenIds": "[\"41377089272566624349223254189200931137439974535416446739781511853696947510853\", \"79842660529126950092008414575908580941214511253207372781380463742565598421077\"]",
+     "volume": "41801.826828000005",
+     "volumeNum": 41801.826828000005,
+     "createdAt": "2026-11-11T23:46:57.912008Z",
+     "startDate": "2026-11-11T23:47:26Z",
+     "umaResolutionStatus": "resolved"
+    }
+   ]
+  },
+  "will-satoshi-move-any-bitcoin-in-2026": {
+   "id": "153719",
+   "slug": "will-satoshi-move-any-bitcoin-in-2026",
+   "title": "Will Satoshi move any Bitcoin by...?",
+   "endDate": "2028-01-01T04:59:00Z",
+   "markets": [
+    {
+     "id": "1144471",
+     "slug": "will-satoshi-move-any-bitcoin-in-2026",
+     "question": "Will Satoshi move any Bitcoin in 2026?",
+     "groupItemTitle": "December 31, 2026",
+     "description": "This market will resolve to “Yes” if any wallet labeled as belonging to Satoshi Nakamoto on Arkham’s Intel Explorer shows an “Outflow” or “Swaps” transaction at any time between January 9, 2026, 1:00 PM ET and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to “No.”\n\nThe resolution source for this market is Arkham’s Intel Explorer, specifically the entity page for Satoshi Nakamoto available at https://intel.arkm.com/explorer/entity/satoshi-nakamoto\n\nIf Arkham becomes permanently unavailable, this market will resolve based on a consensus of credible sources.\n\n\n",
+     "resolutionSource": "https://intel.arkm.com/explorer/entity/satoshi-nakamoto",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0125\", \"0.9875\"]",
+     "clobTokenIds": "[\"112007327373263623178671509828927834172092799802464528122988153704237637965568\", \"69471008782374192790909758203453762302247599306255707151301915677252063291760\"]",
+     "volume": "22519550.43941",
+     "volumeNum": 22519550.43941,
+     "volume24hr": 38115.510887,
+     "volume1wk": 883866.690068,
+     "liquidity": "246533.667963034",
+     "createdAt": "2026-01-09T18:03:52.462137Z",
+     "startDate": "2026-01-09T18:05:01.825138Z",
+     "umaResolutionStatus": "disputed"
+    },
+    {
+     "id": "7559110",
+     "slug": "will-satoshi-move-any-bitcoin-by-december-31-2027",
+     "question": "Will Satoshi move any Bitcoin by December 31, 2027?",
+     "groupItemTitle": "December 31, 2027",
+     "description": "This market will resolve to “Yes” if any wallet labeled as belonging to Satoshi Nakamoto on Arkham’s Intel Explorer shows an “Outflow” or “Swaps” transaction at any time between market creation and December 31, 2027, 11:59 PM ET. Otherwise, this market will resolve to “No.”\n\nThe resolution source for this market is Arkham’s Intel Explorer, specifically the entity page for Satoshi Nakamoto available at https://intel.arkm.com/explorer/entity/satoshi-nakamoto\n\nIf Arkham becomes permanently unavailable, this market will resolve based on a consensus of credible sources.",
+     "resolutionSource": "https://intel.arkm.com/explorer/entity/satoshi-nakamoto",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.175\", \"0.825\"]",
+     "clobTokenIds": "[\"34766274742058567533981981178734675900941163285232477366935886328076703850562\", \"83402067134301533994907695002498659785355916873399829306177219802891121930345\"]",
+     "volume": "328947.698582",
+     "volumeNum": 328947.698582,
+     "volume24hr": 1675.187724,
+     "volume1wk": 35165.878997,
+     "liquidity": "99684.24669016",
+     "createdAt": "2026-12-03T13:41:34.081664Z",
+     "startDate": "2026-12-03T13:41:41Z",
+     "umaResolutionStatus": "disputed"
+    },
+    {
+     "id": "7559111",
+     "slug": "will-satoshi-move-any-bitcoin-by-june-30-2027",
+     "question": "Will Satoshi move any Bitcoin by June 30, 2027?",
+     "groupItemTitle": "June 30, 2027",
+     "description": "This market will resolve to “Yes” if any wallet labeled as belonging to Satoshi Nakamoto on Arkham’s Intel Explorer shows an “Outflow” or “Swaps” transaction at any time between market creation and June 30, 2027, 11:59 PM ET. Otherwise, this market will resolve to “No.”\n\nThe resolution source for this market is Arkham’s Intel Explorer, specifically the entity page for Satoshi Nakamoto available at https://intel.arkm.com/explorer/entity/satoshi-nakamoto\n\nIf Arkham becomes permanently unavailable, this market will resolve based on a consensus of credible sources.",
+     "resolutionSource": "https://intel.arkm.com/explorer/entity/satoshi-nakamoto",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-07-01T03:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.125\", \"0.875\"]",
+     "clobTokenIds": "[\"97047951952304121563496605741298117347531872394965325977694011127174476586331\", \"66219623570443193433246426673267723910069801722004906491843075755923125996273\"]",
+     "volume": "674309.407992",
+     "volumeNum": 674309.407992,
+     "volume24hr": 9352.650698,
+     "volume1wk": 204724.916015,
+     "liquidity": "78485.09225366",
+     "createdAt": "2026-12-03T13:41:34.666161Z",
+     "startDate": "2026-12-03T13:41:43Z"
+    }
+   ]
+  },
+  "h200-average-rental-price-in-december-2026": {
+   "id": "1461523",
+   "slug": "h200-average-rental-price-in-december-2026",
+   "title": "H200 average rental price in December 2026?",
+   "negRisk": false,
+   "endDate": "2027-01-01T04:59:00Z",
+   "markets": [
+    {
+     "id": "7362299",
+     "slug": "h200-average-rental-price-in-december-2026-above-8pt00",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $8.00?",
+     "groupItemTitle": "Above $8.00",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0055\", \"0.9945\"]",
+     "clobTokenIds": "[\"100943113390763548298866267090249083776729843675220647791975685673152913491358\", \"48934825403618690951470129906463770716032244912412594577093675887239097704670\"]",
+     "volume": "25510.76066",
+     "volumeNum": 25510.76066,
+     "volume24hr": 10.81,
+     "volume1wk": 1093.417999,
+     "liquidity": "11646.16819",
+     "createdAt": "2026-11-26T02:27:04.941465Z",
+     "startDate": "2026-11-26T02:27:34Z"
+    },
+    {
+     "id": "7362300",
+     "slug": "h200-average-rental-price-in-december-2026-above-7pt75",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $7.75?",
+     "groupItemTitle": "Above $7.75",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.005\", \"0.995\"]",
+     "clobTokenIds": "[\"38321520589406572240867969085288978279680412679963710740069717638556665579640\", \"37461649779821515545561464503047956761239331597735446377882506584571724959827\"]",
+     "volume": "27156.729441",
+     "volumeNum": 27156.729441,
+     "volume24hr": 1.73,
+     "volume1wk": 3.460333,
+     "liquidity": "7863.80443",
+     "createdAt": "2026-11-26T02:27:05.755177Z",
+     "startDate": "2026-11-26T02:27:34Z"
+    },
+    {
+     "id": "7362301",
+     "slug": "h200-average-rental-price-in-december-2026-above-7pt50",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $7.50?",
+     "groupItemTitle": "Above $7.50",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0055\", \"0.9945\"]",
+     "clobTokenIds": "[\"96419999647278531674371027530716363890034547103530972129444505568984751873771\", \"99240943107558102908977103707327519605825077161923447984733686025428869072643\"]",
+     "volume": "17763.31256",
+     "volumeNum": 17763.31256,
+     "volume24hr": 201.13,
+     "volume1wk": 685.359,
+     "liquidity": "5811.57607",
+     "createdAt": "2026-11-26T02:27:06.917566Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362302",
+     "slug": "h200-average-rental-price-in-december-2026-above-7pt25",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $7.25?",
+     "groupItemTitle": "Above $7.25",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0055\", \"0.9945\"]",
+     "clobTokenIds": "[\"72161251849321804455718340956063548548931183757464665992700744503831302991776\", \"90001236612391706965529910012717899003614413973436542840595351998088345172190\"]",
+     "volume": "30859.980441",
+     "volumeNum": 30859.980441,
+     "volume24hr": 19.25,
+     "volume1wk": 734.900166,
+     "liquidity": "6779.22732",
+     "createdAt": "2026-11-26T02:27:07.660669Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362303",
+     "slug": "h200-average-rental-price-in-december-2026-above-7pt00",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $7.00?",
+     "groupItemTitle": "Above $7.00",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0055\", \"0.9945\"]",
+     "clobTokenIds": "[\"104687096428800450645820418671426767891894130205151622614963031621579106563071\", \"58756867066914653577356992252286075178620393264537989350185852220745015235637\"]",
+     "volume": "58737.161266",
+     "volumeNum": 58737.161266,
+     "volume24hr": 121.61,
+     "volume1wk": 2873.69353,
+     "liquidity": "7069.00596",
+     "createdAt": "2026-11-26T02:27:08.388979Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362304",
+     "slug": "h200-average-rental-price-in-december-2026-above-6pt75",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $6.75?",
+     "groupItemTitle": "Above $6.75",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0045\", \"0.9955\"]",
+     "clobTokenIds": "[\"9970142750430480911519113325045151160635811183224316285766322264867784284164\", \"23796061460280890203259843453155869676616988683848432341973575539388594947143\"]",
+     "volume": "528037.21319",
+     "volumeNum": 528037.21319,
+     "volume24hr": 31.06,
+     "volume1wk": 49704.66829,
+     "liquidity": "13908.58366",
+     "createdAt": "2026-11-26T02:27:09.158107Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362305",
+     "slug": "h200-average-rental-price-in-december-2026-above-6pt50",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $6.50?",
+     "groupItemTitle": "Above $6.50",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0035\", \"0.9965\"]",
+     "clobTokenIds": "[\"66871593294834393720874903483945218708389453910811984417158000948586087022148\", \"61994011551318527778809261624194567526598296716397694471452630236790188662792\"]",
+     "volume": "638669.803194",
+     "volumeNum": 638669.803194,
+     "volume24hr": 170,
+     "volume1wk": 43255.47298,
+     "liquidity": "15392.49895085",
+     "createdAt": "2026-11-26T02:27:09.943501Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362306",
+     "slug": "h200-average-rental-price-in-december-2026-above-6pt25",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $6.25?",
+     "groupItemTitle": "Above $6.25",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0125\", \"0.9875\"]",
+     "clobTokenIds": "[\"109229422360073442440222961566198195913318632290123182729290416140439002324638\", \"109908943868518517769769128093077793120118307533099757345521386717922443901168\"]",
+     "volume": "965977.984879",
+     "volumeNum": 965977.984879,
+     "volume24hr": 5765.37,
+     "volume1wk": 183356.156073,
+     "liquidity": "19855.34057",
+     "createdAt": "2026-11-26T02:27:10.853266Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362307",
+     "slug": "h200-average-rental-price-in-december-2026-above-6pt00",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $6.00?",
+     "groupItemTitle": "Above $6.00",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.075\", \"0.925\"]",
+     "clobTokenIds": "[\"104818452489566025929560106847020232709650047441872600643891609961251455206582\", \"50345176189042337927475842475664812812548983536464822870885517875314387094745\"]",
+     "volume": "940317.94914",
+     "volumeNum": 940317.94914,
+     "volume24hr": 4119.076112,
+     "volume1wk": 232856.258051,
+     "liquidity": "45780.15738808",
+     "createdAt": "2026-11-26T02:27:11.57789Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362308",
+     "slug": "h200-average-rental-price-in-december-2026-above-5pt75",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $5.75?",
+     "groupItemTitle": "Above $5.75",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.175\", \"0.825\"]",
+     "clobTokenIds": "[\"85955475748706642633995271056556783246386292618374350159921835469072047959558\", \"27989810646883469309034596329383703867495570636031665838711077618324822463432\"]",
+     "volume": "81125.170321",
+     "volumeNum": 81125.170321,
+     "volume24hr": 2834.863118,
+     "volume1wk": 31206.51645,
+     "liquidity": "3667.27513122",
+     "createdAt": "2026-11-26T02:27:12.177526Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362309",
+     "slug": "h200-average-rental-price-in-december-2026-above-5pt50",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $5.50?",
+     "groupItemTitle": "Above $5.50",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.5145\", \"0.4855\"]",
+     "clobTokenIds": "[\"34239394021326037283012949208790466330925114288058050753618205309710867582168\", \"87570027626982324300430248198774127929921052557564574417688302930549908152080\"]",
+     "volume": "31102.601638",
+     "volumeNum": 31102.601638,
+     "volume24hr": 4700.282343,
+     "volume1wk": 15292.55824,
+     "liquidity": "2492.45643",
+     "createdAt": "2026-11-26T02:27:12.842962Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362310",
+     "slug": "h200-average-rental-price-in-december-2026-above-5pt25",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $5.25?",
+     "groupItemTitle": "Above $5.25",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.8965\", \"0.1035\"]",
+     "clobTokenIds": "[\"95808707604472433531774011075828936532670183861843510800379395716204957604766\", \"82427602785399440007932096957288635807954312228237367063501196832890444644805\"]",
+     "volume": "17863.359014",
+     "volumeNum": 17863.359014,
+     "volume24hr": 593.969952,
+     "volume1wk": 3975.999403,
+     "liquidity": "5575.22011",
+     "createdAt": "2026-11-26T02:27:13.429807Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    },
+    {
+     "id": "7362311",
+     "slug": "h200-average-rental-price-in-december-2026-above-5pt00",
+     "question": "Will the average Ornn H200 rental price in December 2026 be above $5.00?",
+     "groupItemTitle": "Above $5.00",
+     "resolutionSource": "https://data.ornn.com/markets/h200",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.981\", \"0.019\"]",
+     "clobTokenIds": "[\"103525907423477602810766275166672654210891166951545733477553184628915864242969\", \"59838187604630858881155075817872624906327195683542989651675245327626774337939\"]",
+     "volume": "22703.017943",
+     "volumeNum": 22703.017943,
+     "volume24hr": 12.12,
+     "volume1wk": 2267.285787,
+     "liquidity": "3466.47953",
+     "createdAt": "2026-11-26T02:27:14.196727Z",
+     "startDate": "2026-11-26T02:27:35Z"
+    }
+   ]
+  },
+  "opensea-fdv-above-one-day-after-launch": {
+   "id": "52130",
+   "slug": "opensea-fdv-above-one-day-after-launch",
+   "title": "Opensea FDV above ___ one day after launch?",
+   "negRisk": false,
+   "endDate": "2027-01-01T05:00:00Z",
+   "markets": [
+    {
+     "id": "618454",
+     "slug": "opensea-fdv-above-500m-one-day-after-launch-221-468-166-873-514-375-468-384",
+     "question": "Opensea FDV above $500M one day after launch?",
+     "groupItemTitle": "$500M ",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.005\", \"0.995\"]",
+     "clobTokenIds": "[\"42645635688384173938505005153732536262139883933750646945028210271328873690888\", \"91676177432668319691663213694187810112009835951397620031461215327421238319426\"]",
+     "volume": "2346927.595735",
+     "volumeNum": 2346927.595735,
+     "volume24hr": 68,
+     "volume1wk": 10851.270165,
+     "liquidity": "11622.003438032",
+     "createdAt": "2025-09-30T17:18:04.646996Z",
+     "startDate": "2025-09-30T17:19:46.624Z"
+    },
+    {
+     "id": "618455",
+     "slug": "opensea-fdv-above-1b-one-day-after-launch-426-422-754-756-879-328-494",
+     "question": "Opensea FDV above $1B one day after launch?",
+     "groupItemTitle": "$1B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.009\", \"0.991\"]",
+     "clobTokenIds": "[\"55736535775539231856682158017890031261644294952589300517957218393676136917293\", \"71718402031669298364238907670733752499185585238670546354636156779359681992646\"]",
+     "volume": "2190487.46433",
+     "volumeNum": 2190487.46433,
+     "liquidity": "4124.755545004",
+     "createdAt": "2025-09-30T17:18:05.328129Z",
+     "startDate": "2025-09-30T17:19:50.674Z"
+    },
+    {
+     "id": "618456",
+     "slug": "opensea-fdv-above-3b-one-day-after-launch-786-419-967-433-241-436",
+     "question": "Opensea FDV above $3B one day after launch?",
+     "groupItemTitle": "$3B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.003\", \"0.997\"]",
+     "clobTokenIds": "[\"10354824396290237452261900772542438328647475212250295212595180489652143431127\", \"83261092708741880503037907376981005952477099100574431635229306895516342056435\"]",
+     "volume": "851775.942479",
+     "volumeNum": 851775.942479,
+     "liquidity": "19336.752243",
+     "createdAt": "2025-09-30T17:18:05.970537Z",
+     "startDate": "2025-09-30T17:19:49.622Z"
+    },
+    {
+     "id": "620682",
+     "slug": "opensea-fdv-above-5b-one-day-after-launch-919-666-825-992-543-333",
+     "question": "Opensea FDV above $5B one day after launch?",
+     "groupItemTitle": "$5B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0045\", \"0.9955\"]",
+     "clobTokenIds": "[\"48038385638420877977396364502718350116889021443391903481044114768441218972760\", \"7742946842895540103245705204391121242771062476077199058127347573343705347619\"]",
+     "volume": "512679.530585",
+     "volumeNum": 512679.530585,
+     "liquidity": "22983.874453",
+     "createdAt": "2025-10-03T15:14:55.519481Z",
+     "startDate": "2025-10-03T15:15:58.738Z"
+    },
+    {
+     "id": "936450",
+     "slug": "opensea-fdv-above-2b-one-day-after-launch-771-639-367-482-177-837",
+     "question": "Opensea FDV above $2B one day after launch?",
+     "groupItemTitle": "$2B",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0045\", \"0.9955\"]",
+     "clobTokenIds": "[\"3783874556587832518151104525711027133710881159533628607061884012946071097261\", \"29716487828077677624936744987136860057352876387602701554356088666423234994000\"]",
+     "volume": "584279.206993",
+     "volumeNum": 584279.206993,
+     "volume24hr": 11,
+     "volume1wk": 2742.503445,
+     "liquidity": "19437.97018101",
+     "createdAt": "2025-12-14T21:15:22.577788Z",
+     "startDate": "2025-12-14T21:16:26.74Z"
+    },
+    {
+     "id": "1535122",
+     "slug": "opensea-fdv-above-100m-one-day-after-launch-172-151-588-987",
+     "question": "Opensea FDV above $100M one day after launch?",
+     "groupItemTitle": "$100M",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.004\", \"0.996\"]",
+     "clobTokenIds": "[\"38175379283808228327034811002747441529537312086974479792536732908990840238523\", \"74866639935465906228822387344939614806982371503507376045493150406757418241698\"]",
+     "volume": "330392.795457",
+     "volumeNum": 330392.795457,
+     "liquidity": "6584.07048191",
+     "createdAt": "2026-03-08T23:27:41.547397Z",
+     "startDate": "2026-03-08T23:31:51.499Z"
+    },
+    {
+     "id": "1535123",
+     "slug": "opensea-fdv-above-100m-one-day-after-launch-676-675-854-745-536",
+     "question": "Opensea FDV above $100M one day after launch?",
+     "groupItemTitle": "$100M",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0055\", \"0.9945\"]",
+     "clobTokenIds": "[\"15390584632108771016450588704807221443840679092964759511537241445184106992060\", \"33658047392919238444353129436813170820769777551810148530519389731519208048432\"]",
+     "volume": "204073.40686",
+     "volumeNum": 204073.40686,
+     "volume24hr": 5634.08,
+     "volume1wk": 19866.85915,
+     "liquidity": "5561.01717",
+     "createdAt": "2026-03-08T23:27:50.424604Z",
+     "startDate": "2026-03-08T23:31:55.829Z"
+    },
+    {
+     "id": "1535124",
+     "slug": "opensea-fdv-above-300m-one-day-after-launch-444-132-763-296",
+     "question": "Opensea FDV above $300M one day after launch?",
+     "groupItemTitle": "$300M",
+     "resolutionSource": "",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T05:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0055\", \"0.9945\"]",
+     "clobTokenIds": "[\"46636592743319383924405256772168587714503779223013840936712367884124732324660\", \"35420552064573957890054377289453060181883377972622279203964713014618594895479\"]",
+     "volume": "104509.402211",
+     "volumeNum": 104509.402211,
+     "liquidity": "6616.761267001",
+     "createdAt": "2026-03-08T23:28:20.196928Z",
+     "startDate": "2026-03-08T23:31:54.955Z"
+    }
+   ]
+  },
+  "aapl-week-december-18-2026": {
+   "id": "1546834",
+   "slug": "aapl-week-december-18-2026",
+   "title": "Apple (AAPL) closes week of Dec 14 at ___?",
+   "negRisk": true,
+   "endDate": "2026-12-18T21:00:00Z",
+   "markets": [
+    {
+     "id": "7755826",
+     "slug": "will-aapl-close-below-315-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at <$315 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "<$315",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.099\", \"0.901\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928036352\", \"1245389068436739871593418381668419726168814329396856236624969194817928036353\"]",
+     "volume": "105.362083",
+     "volumeNum": 105.362083,
+     "volume24hr": 12.01,
+     "volume1wk": 105.362083,
+     "liquidity": "656.93871",
+     "createdAt": "2026-12-11T23:00:02.311092Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755830",
+     "slug": "will-aapl-close-between-315-and-320-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at $315-$320 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "$315-$320",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.1005\", \"0.8995\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928036608\", \"1245389068436739871593418381668419726168814329396856236624969194817928036609\"]",
+     "volume": "11.033031",
+     "volumeNum": 11.033031,
+     "volume24hr": 11.033031,
+     "volume1wk": 11.033031,
+     "liquidity": "938.42195",
+     "createdAt": "2026-12-11T23:00:02.612356Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755834",
+     "slug": "will-aapl-close-between-320-and-325-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at $320-$325 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "$320-$325",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.101\", \"0.899\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928036864\", \"1245389068436739871593418381668419726168814329396856236624969194817928036865\"]",
+     "volume": "30",
+     "volumeNum": 30,
+     "volume24hr": 30,
+     "volume1wk": 30,
+     "liquidity": "832.65099",
+     "createdAt": "2026-12-11T23:00:02.885627Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755838",
+     "slug": "will-aapl-close-between-325-and-330-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at $325-$330 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "$325-$330",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.115\", \"0.885\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928037120\", \"1245389068436739871593418381668419726168814329396856236624969194817928037121\"]",
+     "volume": "170.71",
+     "volumeNum": 170.71,
+     "volume24hr": 170.71,
+     "volume1wk": 170.71,
+     "liquidity": "701.6505",
+     "createdAt": "2026-12-11T23:00:03.192845Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755842",
+     "slug": "will-aapl-close-between-330-and-335-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at $330-$335 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "$330-$335",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.245\", \"0.755\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928037376\", \"1245389068436739871593418381668419726168814329396856236624969194817928037377\"]",
+     "volume": "315.2",
+     "volumeNum": 315.2,
+     "volume24hr": 315.2,
+     "volume1wk": 315.2,
+     "liquidity": "796.1798",
+     "createdAt": "2026-12-11T23:00:03.508776Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755846",
+     "slug": "will-aapl-close-between-335-and-340-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at $335-$340 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "$335-$340",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.7\", \"0.3\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928037632\", \"1245389068436739871593418381668419726168814329396856236624969194817928037633\"]",
+     "volume": "310",
+     "volumeNum": 310,
+     "volume24hr": 310,
+     "volume1wk": 310,
+     "liquidity": "477.818",
+     "createdAt": "2026-12-11T23:00:03.795571Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755849",
+     "slug": "will-aapl-close-between-340-and-345-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at $340-$345 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "$340-$345",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.178\", \"0.822\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928037888\", \"1245389068436739871593418381668419726168814329396856236624969194817928037889\"]",
+     "volume": "10",
+     "volumeNum": 10,
+     "volume24hr": 10,
+     "volume1wk": 10,
+     "liquidity": "501.98061",
+     "createdAt": "2026-12-11T23:00:04.060616Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755854",
+     "slug": "will-aapl-close-between-345-and-350-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at $345-$350 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "$345-$350",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.1005\", \"0.8995\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928038144\", \"1245389068436739871593418381668419726168814329396856236624969194817928038145\"]",
+     "volume": "10",
+     "volumeNum": 10,
+     "volume24hr": 10,
+     "volume1wk": 10,
+     "liquidity": "652.25283",
+     "createdAt": "2026-12-11T23:00:04.448237Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755857",
+     "slug": "will-aapl-close-between-350-and-355-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at $350-$355 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "$350-$355",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.084\", \"0.916\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928038400\", \"1245389068436739871593418381668419726168814329396856236624969194817928038401\"]",
+     "volume": "10",
+     "volumeNum": 10,
+     "volume24hr": 10,
+     "volume1wk": 10,
+     "liquidity": "606.41658",
+     "createdAt": "2026-12-11T23:00:04.780234Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755860",
+     "slug": "will-aapl-close-between-355-and-360-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at $355-$360 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": "$355-$360",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.1105\", \"0.8895\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928038656\", \"1245389068436739871593418381668419726168814329396856236624969194817928038657\"]",
+     "volume": "10",
+     "volumeNum": 10,
+     "volume24hr": 10,
+     "volume1wk": 10,
+     "liquidity": "660.36125",
+     "createdAt": "2026-12-11T23:00:05.017602Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    },
+    {
+     "id": "7755864",
+     "slug": "will-aapl-close-above-360-week-december-18-2026",
+     "question": "Will Apple (AAPL) close at >$360 on the final day of trading of the week of Dec 14 – Dec 18?",
+     "groupItemTitle": ">$360",
+     "resolutionSource": "https://pythdata.app/explore/Equity.US.AAPL%2FUSD",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2026-12-18T21:00:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.154\", \"0.846\"]",
+     "clobTokenIds": "[\"1245389068436739871593418381668419726168814329396856236624969194817928038912\", \"1245389068436739871593418381668419726168814329396856236624969194817928038913\"]",
+     "volume": "10",
+     "volumeNum": 10,
+     "volume24hr": 10,
+     "volume1wk": 10,
+     "liquidity": "406.65557",
+     "createdAt": "2026-12-11T23:00:05.45128Z",
+     "startDate": "2026-12-11T23:01:23Z"
+    }
+   ]
+  },
+  "what-will-claude-opus-output-token-price-hit-in-2026": {
+   "id": "1073288",
+   "slug": "what-will-claude-opus-output-token-price-hit-in-2026",
+   "title": "What will Claude Opus's output token price hit in 2026?",
+   "negRisk": false,
+   "endDate": "2027-01-01T04:59:00Z",
+   "markets": [
+    {
+     "id": "4903913",
+     "slug": "will-claude-opus-output-price-be-50-or-above-in-2026",
+     "question": "Will Claude Opus's output price be at or above $50 in 2026?",
+     "groupItemTitle": "↑ $50",
+     "resolutionSource": "https://platform.claude.com/docs/en/about-claude/pricing",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.004\", \"0.996\"]",
+     "clobTokenIds": "[\"83882341804067438733542844092792928264004705393857599336751118521876090970575\", \"93918191743718236468761124760525190964130469156349874497189992902038000936268\"]",
+     "volume": "3502.6515210000002",
+     "volumeNum": 3502.6515210000002,
+     "liquidity": "492.35126",
+     "createdAt": "2026-09-24T08:36:36.392045Z",
+     "startDate": "2026-09-24T08:36:52Z"
+    },
+    {
+     "id": "4903914",
+     "slug": "will-claude-opus-output-price-be-30-or-above-in-2026",
+     "question": "Will Claude Opus's output price be at or above $30 in 2026?",
+     "groupItemTitle": "↑ $30",
+     "resolutionSource": "https://platform.claude.com/docs/en/about-claude/pricing",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0395\", \"0.9605\"]",
+     "clobTokenIds": "[\"58365371247063172297658106830285900984195708445803416098074695689967565057501\", \"96564504483276986606165118190021395858176226013271730819540577340714900085047\"]",
+     "volume": "4294.417325",
+     "volumeNum": 4294.417325,
+     "liquidity": "377.41224",
+     "createdAt": "2026-09-24T08:36:36.888628Z",
+     "startDate": "2026-09-24T08:36:52Z"
+    },
+    {
+     "id": "4903915",
+     "slug": "will-claude-opus-output-price-be-25-or-above-in-2026",
+     "question": "Will Claude Opus's output price be at or above $25 in 2026?",
+     "groupItemTitle": "↑ $25",
+     "resolutionSource": "https://platform.claude.com/docs/en/about-claude/pricing",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.1265\", \"0.8735\"]",
+     "clobTokenIds": "[\"111827549561122108682435632280215516300447923241279813414150343960873398641233\", \"69913396404180126661567970062500791721670944704451035865249607604728419045893\"]",
+     "volume": "2567.208373",
+     "volumeNum": 2567.208373,
+     "liquidity": "126.19848",
+     "createdAt": "2026-09-24T08:36:37.423253Z",
+     "startDate": "2026-09-24T08:36:54Z"
+    },
+    {
+     "id": "4903916",
+     "slug": "will-claude-opus-output-price-be-15-or-below-in-2026",
+     "question": "Will Claude Opus's output price be at or below $15 in 2026?",
+     "groupItemTitle": "↓ $15",
+     "resolutionSource": "https://platform.claude.com/docs/en/about-claude/pricing",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.175\", \"0.825\"]",
+     "clobTokenIds": "[\"85084500289478091040543431748013028258035880141281449512787938150875496566740\", \"9475255039085709629849774412780532884290575022852406220691783926616321194891\"]",
+     "volume": "3035.506666",
+     "volumeNum": 3035.506666,
+     "liquidity": "659.0379",
+     "createdAt": "2026-09-24T08:36:37.882524Z",
+     "startDate": "2026-09-24T08:36:54Z"
+    },
+    {
+     "id": "4903917",
+     "slug": "will-claude-opus-output-price-be-10-or-below-in-2026",
+     "question": "Will Claude Opus's output price be at or below $10 in 2026?",
+     "groupItemTitle": "↓ $10",
+     "resolutionSource": "https://platform.claude.com/docs/en/about-claude/pricing",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.135\", \"0.865\"]",
+     "clobTokenIds": "[\"50719518365629532985368096094138385312675306683328351862663015274533635381885\", \"92830182006933630882578551995137331849576093581402729710899594620554825117222\"]",
+     "volume": "2351.177645",
+     "volumeNum": 2351.177645,
+     "liquidity": "685.8686",
+     "createdAt": "2026-09-24T08:36:38.323688Z",
+     "startDate": "2026-09-24T08:36:54Z"
+    }
+   ]
+  },
+  "will-noble-launch-a-token-by": {
+   "id": "507120",
+   "slug": "will-noble-launch-a-token-by",
+   "title": "Will Noble launch a token by ___?",
+   "negRisk": false,
+   "endDate": "2028-01-01T05:00:00Z",
+   "markets": [
+    {
+     "id": "2315167",
+     "slug": "will-noble-launch-a-token-by-june-30-2026",
+     "question": "Will Noble launch a token by June 30, 2026?",
+     "groupItemTitle": "June 30, 2026",
+     "description": "This market will resolve to \"Yes\" if Noble officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Noble will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Noble (https://x.com/noble_xyz), however a consensus of credible reporting will also be used.",
+     "active": true,
+     "closed": true,
+     "acceptingOrders": false,
+     "endDate": "2026-07-01T03:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "clobTokenIds": "[\"4338229167184780829218224985526868909171110954749353859962220319084328645792\", \"36826689291076401257365035193807690706375118084402955726274110527949279594579\"]",
+     "volume": "16170.612084000013",
+     "volumeNum": 16170.612084000013,
+     "createdAt": "2026-05-20T20:22:22.872255Z",
+     "startDate": "2026-05-20T20:25:27.038925Z",
+     "umaResolutionStatus": "resolved"
+    },
+    {
+     "id": "2315168",
+     "slug": "will-noble-launch-a-token-by-september-30-2026",
+     "question": "Will Noble launch a token by September 30, 2026?",
+     "groupItemTitle": "September 30, 2026",
+     "description": "This market will resolve to \"Yes\" if Noble officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Noble will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Noble (https://x.com/noble_xyz), however a consensus of credible reporting will also be used.",
+     "resolutionSource": "",
+     "active": false,
+     "closed": true,
+     "acceptingOrders": false,
+     "endDate": "2026-10-01T03:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "clobTokenIds": "[\"53520401259524074146546655602065252172613554589217443105533174261921828949334\", \"72498102294639581490462919204401006197073075388504815894613646472267582359366\"]",
+     "liquidity": "0",
+     "createdAt": "2026-05-20T20:22:23.367607Z",
+     "startDate": "2026-05-20T20:25:32.635Z",
+     "umaResolutionStatus": "resolved"
+    },
+    {
+     "id": "2315169",
+     "slug": "will-noble-launch-a-token-by-december-31-2026",
+     "question": "Will Noble launch a token by December 31, 2026?",
+     "groupItemTitle": "December 31, 2026",
+     "description": "This market will resolve to \"Yes\" if Noble officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Noble will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Noble (https://x.com/noble_xyz), however a consensus of credible reporting will also be used.",
+     "resolutionSource": "https://x.com/noble_xyz",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.0125\", \"0.9875\"]",
+     "clobTokenIds": "[\"50919638407074972742677136493318574909896826873759127839119688507313725005724\", \"11312125545864748212907450071920747425661706247320686519672981966414612190612\"]",
+     "volume": "12685.002356999998",
+     "volumeNum": 12685.002356999998,
+     "liquidity": "2515.99698",
+     "createdAt": "2026-05-20T20:22:23.8544Z",
+     "startDate": "2026-05-20T20:25:35.496978Z"
+    },
+    {
+     "id": "2315170",
+     "slug": "will-noble-launch-a-token-by-march-31-2027",
+     "question": "Will Noble launch a token by March 31, 2027?",
+     "groupItemTitle": "March 31, 2027",
+     "description": "This market will resolve to \"Yes\" if Noble officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Noble will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Noble (https://x.com/noble_xyz), however a consensus of credible reporting will also be used.",
+     "resolutionSource": "",
+     "active": false,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-04-01T03:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.5\", \"0.5\"]",
+     "clobTokenIds": "[\"109131634131421617674547682855552793948584889699488199357351884604322832320233\", \"76818576510071489137985616278283211469818703086083668193936782130791655825172\"]",
+     "liquidity": "2",
+     "createdAt": "2026-05-20T20:22:24.1534Z",
+     "startDate": "2026-05-20T20:25:34.464Z"
+    },
+    {
+     "id": "2315171",
+     "slug": "will-noble-launch-a-token-by-june-30-2027",
+     "question": "Will Noble launch a token by June 30, 2027?",
+     "groupItemTitle": "June 30, 2027",
+     "description": "This market will resolve to \"Yes\" if Noble officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Noble will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Noble (https://x.com/noble_xyz), however a consensus of credible reporting will also be used.",
+     "resolutionSource": "https://x.com/noble_xyz",
+     "active": true,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-07-01T03:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.065\", \"0.935\"]",
+     "clobTokenIds": "[\"28151170015599744709583830482370966945268166065265685622399868578351390084333\", \"27996270933535271357849138866298302817923993899385123128022831470197556438482\"]",
+     "volume": "9918.039586999997",
+     "volumeNum": 9918.039586999997,
+     "liquidity": "3377.4688",
+     "createdAt": "2026-05-20T20:22:24.465254Z",
+     "startDate": "2026-05-20T20:25:31.62592Z"
+    },
+    {
+     "id": "2315172",
+     "slug": "will-noble-launch-a-token-by-september-30-2027",
+     "question": "Will Noble launch a token by September 30, 2027?",
+     "groupItemTitle": "September 30, 2027",
+     "description": "This market will resolve to \"Yes\" if Noble officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Noble will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Noble (https://x.com/noble_xyz), however a consensus of credible reporting will also be used.",
+     "resolutionSource": "",
+     "active": false,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2027-10-01T03:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.505\", \"0.495\"]",
+     "clobTokenIds": "[\"55931917840379424662961901711949599991618013427015449224761529195967856654047\", \"24343548602312705928748976616114281536240252635657993778180558786273994969115\"]",
+     "liquidity": "269.3901",
+     "createdAt": "2026-05-20T20:22:24.850888Z",
+     "startDate": "2026-05-20T20:25:26.774Z"
+    },
+    {
+     "id": "2315173",
+     "slug": "will-noble-launch-a-token-by-december-31-2027",
+     "question": "Will Noble launch a token by December 31, 2027?",
+     "groupItemTitle": "December 31, 2027",
+     "description": "This market will resolve to \"Yes\" if Noble officially launches a token by 11:59 PM ET on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nOnly an official token launched by Noble will qualify. Stablecoins, memecoins, LSTs and synthetic tokens will not count.\n\nThe token must be actively and publicly tradable. Announcements alone do not qualify.\n\nThe primary resolution source for this market will be information from Noble (https://x.com/noble_xyz), however a consensus of credible reporting will also be used.",
+     "resolutionSource": "",
+     "active": false,
+     "closed": false,
+     "acceptingOrders": true,
+     "endDate": "2028-01-01T04:59:00Z",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0.5\", \"0.5\"]",
+     "clobTokenIds": "[\"18934591316714399425254182523606767469929341227579503751537616291718710792208\", \"20232524179795551143809779339153487265464308217053621830371086576564788333395\"]",
+     "liquidity": "266.6403",
+     "createdAt": "2026-05-20T20:22:25.165596Z",
+     "startDate": "2026-05-20T20:25:32.376Z"
+    }
+   ]
+  }
+ },
+ "clob": {
+  "ink-fdv-above-one-day-after-launch": {
+   "mid": {
+    "111038777903810500955184501816954346973829614534020117303301259782775956752807": "0.006",
+    "1669403929476904842828383184875082532297077185996813535692439685266884704967": "0.0015",
+    "28866225543465128139768756566484608339364822624537993610950548450652388284923": "0.0025",
+    "49751776725733588244395184486412039518296526355814856771895286561834282437757": "0.0025",
+    "62836153256928133814009769001621857001861776619852327874384799258416226066078": "0.004",
+    "76031544377055892909634427325494065810670102278524674929544175839523888572965": "0.0125"
+   },
+   "book": {
+    "111038777903810500955184501816954346973829614534020117303301259782775956752807": {
+     "BUY": "0.005",
+     "SELL": "0.007"
+    },
+    "1669403929476904842828383184875082532297077185996813535692439685266884704967": {
+     "BUY": "0.001",
+     "SELL": "0.002"
+    },
+    "28866225543465128139768756566484608339364822624537993610950548450652388284923": {
+     "BUY": "0.002",
+     "SELL": "0.003"
+    },
+    "49751776725733588244395184486412039518296526355814856771895286561834282437757": {
+     "BUY": "0.002",
+     "SELL": "0.003"
+    },
+    "62836153256928133814009769001621857001861776619852327874384799258416226066078": {
+     "BUY": "0.001",
+     "SELL": "0.007"
+    },
+    "76031544377055892909634427325494065810670102278524674929544175839523888572965": {
+     "BUY": "0.006",
+     "SELL": "0.019"
+    }
+   },
+   "last": {}
+  },
+  "when-will-bitcoin-hit-150k": {
+   "mid": {
+    "42990543765917539309368208128213768071290883468591899145869435688054433743926": "0.064",
+    "62291487859092470191015895535694863460686602423902294417203674407721642265098": "0.105",
+    "77499579787445808917646863151077959080643344764878596561462895775349962673636": "0.034",
+    "78425382900828481454368913682478209640477210805678483468073881269068597381797": "0.08",
+    "93694900555669388759405753550770573998169287228984912881955464376232163096213": "0.0035"
+   },
+   "book": {
+    "42990543765917539309368208128213768071290883468591899145869435688054433743926": {
+     "BUY": "0.037",
+     "SELL": "0.091"
+    },
+    "62291487859092470191015895535694863460686602423902294417203674407721642265098": {
+     "BUY": "0.1",
+     "SELL": "0.11"
+    },
+    "77499579787445808917646863151077959080643344764878596561462895775349962673636": {
+     "BUY": "0.015",
+     "SELL": "0.053"
+    },
+    "78425382900828481454368913682478209640477210805678483468073881269068597381797": {
+     "BUY": "0.07",
+     "SELL": "0.09"
+    },
+    "93694900555669388759405753550770573998169287228984912881955464376232163096213": {
+     "BUY": "0.003",
+     "SELL": "0.004"
+    }
+   },
+   "last": {
+    "45438797913102633064383001106517686274645969710370719545649954176250131739243": {
+     "price": "0.001",
+     "side": "SELL"
+    },
+    "51345161306887002552702771044155490460507594693596558109007253177086704498541": {
+     "price": "0.053",
+     "side": "BUY"
+    },
+    "46866868857194367945413771860582064655745092128562966218540356888709464260149": {
+     "price": "0.002",
+     "side": "BUY"
+    },
+    "13915689317269078219168496739008737517740566192006337297676041270492637394586": {
+     "price": "0.001",
+     "side": "BUY"
+    }
+   }
+  },
+  "jensen-huang-resigned-or-removed-and-nvidia-market-cap-above-4t-end-of-2026": {
+   "mid": {
+    "100408824189650655556942536380487668085223983507872782178713974046253226706791": "0.919",
+    "23238002151482355283836133352526069452052493023158052380740368446219246935403": "0.081",
+    "4635569359919517497245692116048334653851915777383774754060444545586676205133": "0.5"
+   },
+   "book": {
+    "100408824189650655556942536380487668085223983507872782178713974046253226706791": {
+     "BUY": "0.91",
+     "SELL": "0.928"
+    },
+    "23238002151482355283836133352526069452052493023158052380740368446219246935403": {
+     "BUY": "0.069",
+     "SELL": "0.093"
+    },
+    "4635569359919517497245692116048334653851915777383774754060444545586676205133": {
+     "BUY": "0",
+     "SELL": "1"
+    }
+   },
+   "last": {
+    "4635569359919517497245692116048334653851915777383774754060444545586676205133": {
+     "price": "0.001",
+     "side": "BUY"
+    },
+    "41377089272566624349223254189200931137439974535416446739781511853696947510853": {
+     "price": "0.001",
+     "side": "BUY"
+    }
+   }
+  },
+  "will-satoshi-move-any-bitcoin-in-2026": {
+   "mid": {
+    "112007327373263623178671509828927834172092799802464528122988153704237637965568": "0.0125",
+    "34766274742058567533981981178734675900941163285232477366935886328076703850562": "0.175",
+    "97047951952304121563496605741298117347531872394965325977694011127174476586331": "0.125"
+   },
+   "book": {
+    "112007327373263623178671509828927834172092799802464528122988153704237637965568": {
+     "BUY": "0.012",
+     "SELL": "0.013"
+    },
+    "34766274742058567533981981178734675900941163285232477366935886328076703850562": {
+     "BUY": "0.17",
+     "SELL": "0.18"
+    },
+    "97047951952304121563496605741298117347531872394965325977694011127174476586331": {
+     "BUY": "0.12",
+     "SELL": "0.13"
+    }
+   },
+   "last": {}
+  },
+  "h200-average-rental-price-in-december-2026": {
+   "mid": {
+    "100943113390763548298866267090249083776729843675220647791975685673152913491358": "0.0055",
+    "103525907423477602810766275166672654210891166951545733477553184628915864242969": "0.981",
+    "104687096428800450645820418671426767891894130205151622614963031621579106563071": "0.004",
+    "104818452489566025929560106847020232709650047441872600643891609961251455206582": "0.075",
+    "109229422360073442440222961566198195913318632290123182729290416140439002324638": "0.0125",
+    "34239394021326037283012949208790466330925114288058050753618205309710867582168": "0.5145",
+    "38321520589406572240867969085288978279680412679963710740069717638556665579640": "0.005",
+    "66871593294834393720874903483945218708389453910811984417158000948586087022148": "0.0035",
+    "72161251849321804455718340956063548548931183757464665992700744503831302991776": "0.0045",
+    "85955475748706642633995271056556783246386292618374350159921835469072047959558": "0.175",
+    "95808707604472433531774011075828936532670183861843510800379395716204957604766": "0.897",
+    "96419999647278531674371027530716363890034547103530972129444505568984751873771": "0.0055",
+    "9970142750430480911519113325045151160635811183224316285766322264867784284164": "0.0045"
+   },
+   "book": {
+    "100943113390763548298866267090249083776729843675220647791975685673152913491358": {
+     "BUY": "0.003",
+     "SELL": "0.008"
+    },
+    "103525907423477602810766275166672654210891166951545733477553184628915864242969": {
+     "BUY": "0.98",
+     "SELL": "0.982"
+    },
+    "104687096428800450645820418671426767891894130205151622614963031621579106563071": {
+     "BUY": "0.003",
+     "SELL": "0.005"
+    },
+    "104818452489566025929560106847020232709650047441872600643891609961251455206582": {
+     "BUY": "0.07",
+     "SELL": "0.08"
+    },
+    "109229422360073442440222961566198195913318632290123182729290416140439002324638": {
+     "BUY": "0.011",
+     "SELL": "0.014"
+    },
+    "34239394021326037283012949208790466330925114288058050753618205309710867582168": {
+     "BUY": "0.514",
+     "SELL": "0.515"
+    },
+    "38321520589406572240867969085288978279680412679963710740069717638556665579640": {
+     "BUY": "0.002",
+     "SELL": "0.008"
+    },
+    "66871593294834393720874903483945218708389453910811984417158000948586087022148": {
+     "BUY": "0.003",
+     "SELL": "0.004"
+    },
+    "72161251849321804455718340956063548548931183757464665992700744503831302991776": {
+     "BUY": "0.003",
+     "SELL": "0.006"
+    },
+    "85955475748706642633995271056556783246386292618374350159921835469072047959558": {
+     "BUY": "0.17",
+     "SELL": "0.18"
+    },
+    "95808707604472433531774011075828936532670183861843510800379395716204957604766": {
+     "BUY": "0.889",
+     "SELL": "0.905"
+    },
+    "96419999647278531674371027530716363890034547103530972129444505568984751873771": {
+     "BUY": "0.003",
+     "SELL": "0.008"
+    },
+    "9970142750430480911519113325045151160635811183224316285766322264867784284164": {
+     "BUY": "0.004",
+     "SELL": "0.005"
+    }
+   },
+   "last": {}
+  },
+  "opensea-fdv-above-one-day-after-launch": {
+   "mid": {
+    "10354824396290237452261900772542438328647475212250295212595180489652143431127": "0.003",
+    "15390584632108771016450588704807221443840679092964759511537241445184106992060": "0.0055",
+    "3783874556587832518151104525711027133710881159533628607061884012946071097261": "0.0045",
+    "38175379283808228327034811002747441529537312086974479792536732908990840238523": "0.004",
+    "42645635688384173938505005153732536262139883933750646945028210271328873690888": "0.005",
+    "46636592743319383924405256772168587714503779223013840936712367884124732324660": "0.0055",
+    "48038385638420877977396364502718350116889021443391903481044114768441218972760": "0.0045",
+    "55736535775539231856682158017890031261644294952589300517957218393676136917293": "0.009"
+   },
+   "book": {
+    "10354824396290237452261900772542438328647475212250295212595180489652143431127": {
+     "BUY": "0.002",
+     "SELL": "0.004"
+    },
+    "15390584632108771016450588704807221443840679092964759511537241445184106992060": {
+     "BUY": "0.004",
+     "SELL": "0.007"
+    },
+    "3783874556587832518151104525711027133710881159533628607061884012946071097261": {
+     "BUY": "0.003",
+     "SELL": "0.006"
+    },
+    "38175379283808228327034811002747441529537312086974479792536732908990840238523": {
+     "BUY": "0.003",
+     "SELL": "0.005"
+    },
+    "42645635688384173938505005153732536262139883933750646945028210271328873690888": {
+     "BUY": "0.004",
+     "SELL": "0.006"
+    },
+    "46636592743319383924405256772168587714503779223013840936712367884124732324660": {
+     "BUY": "0.004",
+     "SELL": "0.007"
+    },
+    "48038385638420877977396364502718350116889021443391903481044114768441218972760": {
+     "BUY": "0.002",
+     "SELL": "0.007"
+    },
+    "55736535775539231856682158017890031261644294952589300517957218393676136917293": {
+     "BUY": "0.003",
+     "SELL": "0.015"
+    }
+   },
+   "last": {}
+  },
+  "aapl-week-december-18-2026": {
+   "mid": {
+    "1245389068436739871593418381668419726168814329396856236624969194817928036352": "0.098",
+    "1245389068436739871593418381668419726168814329396856236624969194817928036608": "0.0825",
+    "1245389068436739871593418381668419726168814329396856236624969194817928036864": "0.0995",
+    "1245389068436739871593418381668419726168814329396856236624969194817928037120": "0.11",
+    "1245389068436739871593418381668419726168814329396856236624969194817928037376": "0.18",
+    "1245389068436739871593418381668419726168814329396856236624969194817928037632": "0.675",
+    "1245389068436739871593418381668419726168814329396856236624969194817928037888": "0.17",
+    "1245389068436739871593418381668419726168814329396856236624969194817928038144": "0.089",
+    "1245389068436739871593418381668419726168814329396856236624969194817928038400": "0.1015",
+    "1245389068436739871593418381668419726168814329396856236624969194817928038656": "0.101",
+    "1245389068436739871593418381668419726168814329396856236624969194817928038912": "0.149"
+   },
+   "book": {
+    "1245389068436739871593418381668419726168814329396856236624969194817928036352": {
+     "BUY": "0",
+     "SELL": "0.196"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928036608": {
+     "BUY": "0.001",
+     "SELL": "0.164"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928036864": {
+     "BUY": "0.001",
+     "SELL": "0.198"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928037120": {
+     "BUY": "0.02",
+     "SELL": "0.2"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928037376": {
+     "BUY": "0.1",
+     "SELL": "0.26"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928037632": {
+     "BUY": "0.62",
+     "SELL": "0.73"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928037888": {
+     "BUY": "0.104",
+     "SELL": "0.236"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928038144": {
+     "BUY": "0.001",
+     "SELL": "0.177"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928038400": {
+     "BUY": "0.001",
+     "SELL": "0.202"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928038656": {
+     "BUY": "0.001",
+     "SELL": "0.201"
+    },
+    "1245389068436739871593418381668419726168814329396856236624969194817928038912": {
+     "BUY": "0",
+     "SELL": "0.298"
+    }
+   },
+   "last": {}
+  },
+  "what-will-claude-opus-output-token-price-hit-in-2026": {
+   "mid": {
+    "111827549561122108682435632280215516300447923241279813414150343960873398641233": "0.1275",
+    "50719518365629532985368096094138385312675306683328351862663015274533635381885": "0.14",
+    "58365371247063172297658106830285900984195708445803416098074695689967565057501": "0.0395",
+    "83882341804067438733542844092792928264004705393857599336751118521876090970575": "0.004",
+    "85084500289478091040543431748013028258035880141281449512787938150875496566740": "0.18"
+   },
+   "book": {
+    "111827549561122108682435632280215516300447923241279813414150343960873398641233": {
+     "BUY": "0.015",
+     "SELL": "0.24"
+    },
+    "50719518365629532985368096094138385312675306683328351862663015274533635381885": {
+     "BUY": "0.05",
+     "SELL": "0.23"
+    },
+    "58365371247063172297658106830285900984195708445803416098074695689967565057501": {
+     "BUY": "0.004",
+     "SELL": "0.075"
+    },
+    "83882341804067438733542844092792928264004705393857599336751118521876090970575": {
+     "BUY": "0.001",
+     "SELL": "0.007"
+    },
+    "85084500289478091040543431748013028258035880141281449512787938150875496566740": {
+     "BUY": "0.07",
+     "SELL": "0.29"
+    }
+   },
+   "last": {}
+  },
+  "will-noble-launch-a-token-by": {
+   "mid": {
+    "28151170015599744709583830482370966945268166065265685622399868578351390084333": "0.065",
+    "50919638407074972742677136493318574909896826873759127839119688507313725005724": "0.0125"
+   },
+   "book": {
+    "28151170015599744709583830482370966945268166065265685622399868578351390084333": {
+     "BUY": "0.06",
+     "SELL": "0.07"
+    },
+    "50919638407074972742677136493318574909896826873759127839119688507313725005724": {
+     "BUY": "0.007",
+     "SELL": "0.018"
+    },
+    "53520401259524074146546655602065252172613554589217443105533174261921828949334": {
+     "SELL": "1"
+    }
+   },
+   "last": {
+    "4338229167184780829218224985526868909171110954749353859962220319084328645792": {
+     "price": "0.001",
+     "side": "BUY"
+    },
+    "53520401259524074146546655602065252172613554589217443105533174261921828949334": {
+     "price": "0.5",
+     "side": ""
+    },
+    "109131634131421617674547682855552793948584889699488199357351884604322832320233": {
+     "price": "0.5",
+     "side": ""
+    },
+    "55931917840379424662961901711949599991618013427015449224761529195967856654047": {
+     "price": "0.5",
+     "side": ""
+    },
+    "18934591316714399425254182523606767469929341227579503751537616291718710792208": {
+     "price": "0.5",
+     "side": ""
+    }
+   }
+  }
+ }
+}

@@ -1,4 +1,4 @@
-// test/verify-scores-checks.test.js — pure checks behind scripts/verify-scores.mjs. No network, no env.
+// test/verify-scores-checks.test.js — pure checks behind scripts/gates/verify-scores.mjs. No network, no env.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -299,16 +299,21 @@ test('M2: checkUnscored splits open by basis', () => {
 
 // ---------------------------------------------------------------- script is read-only by construction
 
-test('scripts/verify-scores.mjs: guarded client, no mutating calls, D19 recipe names 0021', async () => {
+test('scripts/gates/verify-scores.mjs: guarded client, no mutating calls, rpc only record_counts, D19 recipes name 0021 and 0024', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../scripts/verify-scores.mjs', import.meta.url), 'utf8');
-  assert.match(src, /const sr = readOnlyGuard\(createClient\([^)]*\), true\)/);
-  assert.equal((src.match(/createClient\(/g) ?? []).length, 1);
+  const src = readFileSync(new URL('../scripts/gates/verify-scores.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const \{ url, banner, sr \} = operatorClients\(process\.argv\.slice\(2\), \{ label: 'verify-scores', allowRpc: \['record_counts'\], fetch: metered \}\);/);
+  assert.equal((src.match(/createClient\(/g) ?? []).length, 0);
   assert.doesNotMatch(src, /\.(insert|update|upsert|delete|rpc)\(/);
-  assert.doesNotMatch(src, /insertScores/);
+  assert.doesNotMatch(src, /insertScores|insertDisplays|backfillDisplays/);
   assert.match(src, /0021_signal_scores\.sql/);
+  assert.match(src, /0024_signal_score_display\.sql/);
   assert.match(src, /process\.exit\(2\)/);
   assert.match(src, /count: 'exact'/);
+  // DQ P0-5: no whole-log full-payload read; light keyset log + full payloads by seq only
+  assert.doesNotMatch(src, /readSignalLogs\b(?!Light|After)/);
+  assert.match(src, /readSignalLogsLight\(sr\)/);
+  assert.match(src, /readFullPayloads\(/);
 });
 
 test('candidate leg without marketId -> failure, not open forever', () => {
@@ -345,4 +350,35 @@ test('R14: evaluateCandidates skips the schema-probe fixture with a note, no fai
   assert.deepEqual(r.failures, []);
   assert.deepEqual(r.out, []);
   assert.deepEqual(r.notes, [`1 schema-probe test fixture skipped (edge|${SCHEMA_PROBE_EDGE_ID})`]);
+});
+
+// ---------------------------------------------------------------- display rows + record_counts() (migration 0024)
+import { checkDisplays, diffCounts } from '../lib/verify-scores-checks.mjs';
+import { buildDisplay } from '../lib/record-display.mjs';
+
+test('checkDisplays: equal rows pass; a drifted row, an orphan and a row without its event fail; missing rows are counted', () => {
+  const payload = { eventTitle: 'E', family: 'f', legs: [{ question: 'Q?' }], booksSha256: 'b' };
+  const rows = [1, 2, 3, 4].map((id) => ({ id, kind: 'edge', signal_id: `s${id}`, basis: 'qualified', event_seq: id, legs: [{ closedTime: '2026-12-03 10:00:00+00' }] }));
+  const pay = (r) => (r.id === 3 ? null : payload);
+  const ok = new Map([[1, buildDisplay(rows[0], payload)], [2, buildDisplay(rows[1], payload)]]);
+  const good = checkDisplays(rows, ok, pay);
+  assert.deepEqual(good.failures, []);
+  assert.equal(good.checked, 2);
+  assert.equal(good.missing, 2);
+  const bad = new Map([...ok, [2, { ...ok.get(2), eventTitle: 'rewritten' }], [3, { v: 1 }], [99, { v: 1 }]]);
+  const r = checkDisplays(rows, bad, pay);
+  assert.equal(r.failures.length, 3);
+  assert.match(r.failures.join('\n'), /#2: display row != recomputed display/);
+  assert.match(r.failures.join('\n'), /#3: display row exists but no opened\/resized event/);
+  assert.match(r.failures.join('\n'), /signal_score_display #99: no signal_scores row/);
+});
+
+test('diffCounts: every count and the anchor key set must match; null JS fields are skipped', () => {
+  const a = { edgeOpen: 1, calibrationOpen: 2, notCountedLogged: 3, missingDisplay: 4, countedAnchorKeys: ['edge|a', 'edge|b'] };
+  assert.deepEqual(diffCounts(a, { ...a, countedAnchorKeys: ['edge|b', 'edge|a'] }), []);
+  assert.deepEqual(diffCounts(a, { ...a, missingDisplay: null }), []);
+  const d = diffCounts(a, { ...a, edgeOpen: 2, countedAnchorKeys: ['edge|a'] });
+  assert.equal(d.length, 2);
+  assert.match(d[0], /edgeOpen: rpc 1 != js 2/);
+  assert.match(d[1], /countedAnchorKeys/);
 });

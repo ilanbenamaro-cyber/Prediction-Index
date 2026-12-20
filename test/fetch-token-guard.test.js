@@ -10,13 +10,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClobTokenIds, fetchTouchMeta, fetchBinaryMeta } from '../core/fetch.js';
+import { parseClobTokenIds, fetchTouchMeta, fetchBinaryMeta, setHttpTransport } from '../core/fetch.js';
 
-/** Run `fn` with global.fetch stubbed to return `payload` as the gamma JSON, restoring after. */
+/** Run `fn` with core's injected transport returning `payload` as the gamma JSON, restoring after. */
 async function withGammaResponse(payload, fn) {
-  const orig = globalThis.fetch;
-  globalThis.fetch = async () => ({ ok: true, status: 200, statusText: 'OK', json: async () => payload });
-  try { return await fn(); } finally { globalThis.fetch = orig; }
+  const prev = setHttpTransport({ getJson: async () => payload, postJson: async () => { throw new Error('unexpected POST'); } });
+  try { return await fn(); } finally { setHttpTransport(prev); }
 }
 
 // ── parseClobTokenIds (the pure guard) ─────────────────────────────────────────────────────────

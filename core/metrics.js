@@ -1,8 +1,8 @@
 // core/metrics.js — THE canonical implementation of every derived metric.
 //
 // Why this exists: a data product must have one source of truth for its numbers.
-// Every formula lives here exactly once; fetch/snapshot/backfill/renderers and the
-// local CLI (digest.js) all import from here. There must be no second copy of any
+// Every formula lives here exactly once; fetch/snapshot/backfill and the record
+// builders all import from here. There must be no second copy of any
 // formula anywhere in the tree (see acceptance: grep proves a single definition).
 //
 // A "snapshot" is an array of { threshold, prob } where prob = P(market cap >
@@ -56,35 +56,9 @@ export function computeIqr(snapshot) {
   };
 }
 
-/**
- * Per-bucket probability mass keyed by the bucket's lower threshold.
- * bucket(t_i) = P(>t_i) - P(>t_{i+1}); the top bucket = P(>t_max).
- * The "< lowest" bucket (1 - P(>t_min)) is added by computeDensity / consumers
- * so the full distribution sums to 1.
- */
-export function computeBucketProbs(snapshot) {
-  const s = normalize(snapshot);
-  return s.map((m, i) => {
-    const next = s[i + 1];
-    const bucket = next ? m.prob - next.prob : m.prob;
-    return { threshold: m.threshold, bucket_prob: bucket };
-  });
-}
-
-/** Copy of a markets array with bucket_prob attached to each entry. */
-export function withBucketProbs(markets) {
-  const byThreshold = new Map(
-    computeBucketProbs(markets).map((b) => [b.threshold, b.bucket_prob])
-  );
-  return markets.map((m) => ({
-    ...m,
-    bucket_prob: byThreshold.get(m.threshold) ?? null,
-  }));
-}
-
 // Default bucket-label builders reproduce the historical "$…T" forms. A market
 // config supplies its own builders (core/market-config.js) for other units; the
-// defaults keep every existing caller (and SpaceX) byte-identical.
+// defaults keep every existing caller (and the pinned market) byte-identical.
 const DEFAULT_LABELS = {
   lt: (t) => `<$${t}T`,
   between: (a, b) => `$${a}–${b}T`,
@@ -147,13 +121,3 @@ export const MEAN_TAIL_OFFSETS = {
   below: BELOW_TAIL_OFFSET,
   above: ABOVE_TAIL_OFFSET,
 };
-
-/** Number of monotonicity violations: points where P(>X) rises as X rises. */
-export function countMonotonicityViolations(snapshot) {
-  const s = normalize(snapshot);
-  let violations = 0;
-  for (let i = 0; i < s.length - 1; i++) {
-    if (s[i + 1].prob > s[i].prob) violations++;
-  }
-  return violations;
-}

@@ -54,6 +54,7 @@ export function classifyLifecycle(rungs, asOf = null) {
   const allResolved = rungs.every((r) => r.umaResolutionStatus === UMA_RESOLVED);
   const allClosed = rungs.every((r) => r.closed === true);
 
+  /** @type {string} */
   let state = LIFECYCLE.OPEN;
   if (allResolved) state = LIFECYCLE.RESOLVED;
   else if (allClosed) state = LIFECYCLE.CLOSED_PENDING;

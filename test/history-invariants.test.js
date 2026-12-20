@@ -6,7 +6,8 @@
 // every floating-point vector that actually occurred. Also pins the CSV field
 // constraint (Seam 8 P2-3): toCsv does no escaping, which is safe ONLY while no
 // producible field can contain a comma/quote/newline — this test is that
-// constraint, made executable.
+// constraint, made executable. Reads the frozen byte-identical copies of
+// docs/api/v1/{history-full.json,history.csv} under test/fixtures/v1-archive-*.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ import { validateHistoryEntry } from '../core/validate.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const history = JSON.parse(
-  readFileSync(join(ROOT, 'docs/api/v1/history-full.json'), 'utf8')
+  readFileSync(join(ROOT, 'test/fixtures/v1-archive-history-full.json'), 'utf8')
 );
 
 test('history-full is non-trivial (sanity)', () => {
@@ -46,7 +47,7 @@ test('ladder size may change across history but every day is internally consiste
   assert.ok([...sizes].every((n) => n >= 1));
 });
 
-// ── CSV constraint (renderers/api.js toCsv joins with ',' and does NOT escape) ──
+// ── CSV constraint (the retired v1 writer's toCsv joined with ',' and did NOT escape) ──
 
 const CSV_HOSTILE = /[,"\r\n]/;
 
@@ -66,7 +67,7 @@ test('no producible CSV field can contain a comma, quote, or newline', () => {
 });
 
 test('published history.csv rows all have the header field count', () => {
-  const csv = readFileSync(join(ROOT, 'docs/api/v1/history.csv'), 'utf8').trim();
+  const csv = readFileSync(join(ROOT, 'test/fixtures/v1-archive-history.csv'), 'utf8').trim();
   const rows = csv.split('\n');
   const headerCols = rows[0].split(',').length;
   rows.forEach((row, i) => {

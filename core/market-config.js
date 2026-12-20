@@ -1,10 +1,10 @@
 // core/market-config.js — per-market configuration as DATA, not code branches.
 //
-// Why this exists: the verified pipeline was tuned to one market (SpaceX). To
-// process ANY threshold-ladder event without `if (market === 'spacex')` anywhere,
+// Why this exists: the verified pipeline was tuned to one market (the frozen pinned record). To
+// process ANY threshold-ladder event without a per-market `if` anywhere,
 // every market-specific value (tail offsets, liquidity floor, confidence ladder
 // size, label units, tracked thresholds, narrative wording, scenario assumptions)
-// lives in a MarketConfig object. SpaceX is one pinned instance whose values equal
+// lives in a MarketConfig object. The frozen market is one pinned instance whose values equal
 // the historical constants exactly (so its output is byte-identical); a generic
 // market gets scale-free defaults derived from its own ladder.
 //
@@ -14,6 +14,38 @@
 // Pinned configs are IMPORTED (bundled into the JS) via the manifest, not read from
 // disk at runtime — so the serverless function never ENOENTs (see markets/manifest.mjs).
 import { PINNED_BY_NAME } from './markets/manifest.mjs';
+
+/** THE `$X` threshold pattern (source string; capture group 1 = the bare number). One copy for the whole repo:
+ *  the survival shape test (a leg is a `$` rung), the legacy pinned parser and the generic default all use it.
+ *  A pinned config stores its own copy in core/markets/*.json (frozen data, D2); a test asserts they agree. */
+export const SURVIVAL_PARSE_PATTERN = '\\$(\\d+\\.?\\d*)';
+/** Compiled once; non-global, so `.test()`/`.match()` carry no lastIndex state. */
+export const SURVIVAL_PARSE_RE = new RegExp(SURVIVAL_PARSE_PATTERN);
+
+/** Fail loud on a missing MarketConfig. There is NO implicit default market in core/ (D3, CQ P1-3). */
+export function requireConfig(config, fn) {
+  if (!config || typeof config !== 'object' || !config.event_slug) {
+    throw new Error(`${fn}: a MarketConfig with an event_slug is required (no implicit default market)`);
+  }
+  return config;
+}
+
+/** The record's `asset` block, built from a config (the former hardcoded ASSET now lives in the pinned JSON).
+ *  `title` (schema 2.7.0, PR 5.4) is the exchange's own event title, omit-when-absent (D15): set only when the config
+ *  carries a real title, never the slug a fetcher falls back to, so the page never has to slug-case one. */
+export function assetOf(config) {
+  const asset = { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves };
+  const title = gammaTitle(config.title, config.id, config.event_slug);
+  if (title) asset.title = title;
+  return asset;
+}
+
+/** A usable exchange title: a non-empty string that is not the market's slug (fetchers fall back to the slug). */
+export function gammaTitle(title, ...slugs) {
+  if (typeof title !== 'string') return null;
+  const t = title.trim();
+  return t && !slugs.includes(t) ? t : null;
+}
 
 /** Load a pinned market config by name (filename stem). structuredClone returns a
  *  fresh mutable object per call, preserving the old JSON.parse(readFileSync) contract. */
@@ -54,7 +86,7 @@ export const fmtValue = (config, x) => `${P(config)}${x}${S(config)}`;
  * Scale-free default config for any threshold-ladder market. Derives the
  * historically-tuned ratios from the ladder's median inter-threshold gap, so a
  * market on a different scale gets sensible offsets/grids without hand-tuning.
- * (For SpaceX's uniform 0.2 gap these reproduce 0.15/0.40 etc., but SpaceX uses
+ * (For the pinned market's uniform 0.2 gap these reproduce 0.15/0.40 etc., but it uses
  * its pinned config for zero risk — this is for markets we have not pinned.)
  *   thresholds: ascending numeric ladder
  *   meta: { id, name, platform, market_url, resolves, event_slug, unit_prefix, unit_suffix }
@@ -81,11 +113,12 @@ export function defaultConfigForLadder(thresholds, meta = {}) {
   return {
     id: meta.id ?? meta.event_slug ?? 'market',
     name: meta.name ?? meta.id ?? 'market',
+    title: meta.title ?? null,
     platform: meta.platform ?? 'prediction index',
     market_url: meta.market_url ?? null,
     resolves: meta.resolves ?? null,
     event_slug: meta.event_slug ?? null,
-    threshold: { parse_pattern: meta.parse_pattern ?? '\\$(\\d+\\.?\\d*)', unit_prefix: prefix, unit_suffix: suffix },
+    threshold: { parse_pattern: meta.parse_pattern ?? SURVIVAL_PARSE_PATTERN, unit_prefix: prefix, unit_suffix: suffix },
     mean: {
       below_offset: 0.75 * gap,
       above_offset: 2.0 * gap,

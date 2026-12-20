@@ -9,6 +9,8 @@
 // new colors; (3) compute FRESHNESS client-side (live `now`), mirroring docs/index.html
 // renderFreshness, so the stale pill is honest and there's no SSR hydration mismatch.
 
+import { StateChip } from '@/components/ui/StateChip';
+import { ConfidenceMeter } from '@/components/ui/ConfidenceMeter';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -16,6 +18,10 @@ import { removeMarket } from '@/app/(app)/actions';
 import { KBD } from './kbd';
 import { PendingMembers } from './PendingMembers';
 import { PendingNotice } from './PendingNotice';
+// type-only: lib/rail-membership.ts is server-only (the types are erased from this client bundle)
+import type { AdminPanelData, RailMembership } from '@/lib/rail-membership';
+import { fmtUsdCompact } from '@/lib/fmt.mjs';
+import { Sparkline, type SparkFormat } from '@/components/charts/Sparkline';
 
 export interface ScanRow {
   market_id: string;
@@ -40,17 +46,17 @@ export interface ScanRow {
   volume_24hr: number | null; // Increment 1: 24h primary liquidity signal
   near_settlement: boolean; // Enh 2: near-settlement clock
   has_scan: boolean;
+  // PR 5.5 quote board (lib/rail-quote.mjs): what the headline is ("0 cuts", "Yes", "median"), the 24h change
+  // ("▲ +0.4 pp", neutral arrows; null = no two consecutive days yet) and the 7-day series for the sparkline.
+  lead_label: string;
+  change_text: string | null;
+  change_dir: 'up' | 'down' | 'flat';
+  spark: { points: { date: string; value: number }[]; format: SparkFormat; unit: string; name: string };
+  history_error?: boolean;
 }
 
-const CONF_LABEL: Record<string, string> = { high: 'HIGH', medium: 'MED', low: 'LOW' };
+const CONF_LABEL: Record<string, string> = { high: 'high', medium: 'medium', low: 'low' };
 
-/** Compact 24h volume for the rail liquidity chip ($52K / $1.2M / $478). */
-function fmtVol24(v: number | null): string | null {
-  if (v == null) return null;
-  if (v >= 1e6) return `$${(v / 1e6).toFixed(1)}M`;
-  if (v >= 1e3) return `$${Math.round(v / 1e3)}K`;
-  return `$${Math.round(v)}`;
-}
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 
 function ageLabel(hours: number): string {
@@ -73,27 +79,24 @@ function Freshness({ now, staleAfter, fetchedAt, isFinal, lifecycleState }:
   const ageH = (now - Date.parse(fetchedAt)) / 3_600_000;
   const stale = staleAfter != null && now > Date.parse(staleAfter);
   return (
-    <span className={`wl-fresh ${stale ? 'is-stale' : 'faint'}`}>
-      {ageLabel(ageH)}{stale && <span className="wl-stale-pill"> stale</span>}
+    <span className="wl-fresh faint">
+      {ageLabel(ageH)}{stale && <> <StateChip icon="stale" field="stale-pill">stale</StateChip></>}
     </span>
   );
 }
 
-/** Signature element: the split signal bar's per-segment colors. Reliability (top) and
- *  liquidity (bottom) tier → semantic token; unknown half → structural border gray; a
- *  RESOLVED/final market carries no live signal → both segments go faint gray. */
-const TIER_VAR: Record<string, string> = { high: 'var(--c-high)', medium: 'var(--c-med)', low: 'var(--c-low)' };
-function signalBarVars(r: ScanRow): { rel: string; liq: string } {
-  if (r.lifecycle_state === 'RESOLVED' || r.is_final) return { rel: 'var(--text-faint)', liq: 'var(--text-faint)' };
-  return {
-    rel: r.reliability_tier ? TIER_VAR[r.reliability_tier] : 'var(--border-strong)',
-    liq: r.liquidity_tier ? TIER_VAR[r.liquidity_tier] : 'var(--border-strong)',
-  };
-}
-
 type View = { mode: 'personal' } | { mode: 'org'; orgId: string };
 
-export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Array<{ id: string; name: string }> }) {
+const NO_MEMBERSHIP: RailMembership = { pending: false, panels: {}, fallback: { kind: 'not-admin' } };
+
+export function WatchlistRows({ rows, orgs = [], membership = NO_MEMBERSHIP, initialOrgId }: {
+  rows: ScanRow[];
+  orgs?: Array<{ id: string; name: string }>;
+  /** Server-read org membership (lib/rail-membership.ts): the pending banner and each admin org's panel. */
+  membership?: RailMembership;
+  /** Open in this org's view instead of Personal (the UI gallery's org page; the app always starts on Personal). */
+  initialOrgId?: string;
+}) {
   const router = useRouter();
   const selected = useSearchParams().get('m');
   const [removing, startRemove] = useTransition();
@@ -112,8 +115,16 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
   // Item 3: Personal/Org toggle. Pure client-side filter over the union rows we already have
   // (each row carries `personal` + `org_ids`). Default is Personal; the toggle is hidden when the
   // user has no orgs (the list is then just their personal watchlist, unchanged).
-  const [view, setView] = useState<View>({ mode: 'personal' });
+  const [view, setView] = useState<View>(initialOrgId ? { mode: 'org', orgId: initialOrgId } : { mode: 'personal' });
   const activeOrg = view.mode === 'org' ? view.orgId : null;
+
+  // The admin panels' rows live here, not in PendingMembers, so an approve or a new join code survives switching the
+  // scope toggle away and back (the panel unmounts in the Personal view). A fresh server render replaces them.
+  const [panels, setPanels] = useState<Record<string, AdminPanelData>>(membership.panels);
+  useEffect(() => setPanels(membership.panels), [membership]);
+  const panelOf = (orgId: string) => panels[orgId] ?? membership.fallback;
+  const updatePanel = (orgId: string) => (update: (prev: AdminPanelData) => AdminPanelData) =>
+    setPanels((prev) => ({ ...prev, [orgId]: update(prev[orgId] ?? membership.fallback) }));
   const filtered = rows.filter((r) => (view.mode === 'personal' ? r.personal : r.org_ids.includes(view.orgId)));
 
   // Keyboard navigation (Enh 8): a focus CURSOR distinct from the URL selection — J/K move
@@ -210,8 +221,10 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
           )}
         </div>
       )}
-      <PendingNotice />
-      {view.mode === 'org' && <PendingMembers orgId={view.orgId} />}
+      <PendingNotice pending={membership.pending} />
+      {view.mode === 'org' && (
+        <PendingMembers key={view.orgId} orgId={view.orgId} data={panelOf(view.orgId)} onData={updatePanel(view.orgId)} />
+      )}
       {removeError && (
         <div className="wl-error faint" role="alert" data-field="remove-error">✗ {removeError}</div>
       )}
@@ -238,11 +251,8 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
         const relLabel = r.reliability_tier ? CONF_LABEL[r.reliability_tier] : '—';
         const liqLabel = r.liquidity_tier ? CONF_LABEL[r.liquidity_tier] : '—';
         const lifeClass = r.lifecycle_state ? LIFECYCLE_CLASS[r.lifecycle_state] : 'is-flat';
-        // Signature element: the split signal bar (reliability top / liquidity bottom) replaces
-        // the two confidence dots, the volume-tint gradient, and the state pill boxes. Rendered
-        // as an absolutely-positioned ::before (NOT border-left — that would enter the box model
-        // and shift the row layout). Staleness fades the bar: aged data = attenuated signal.
-        const bar = signalBarVars(r);
+        // Confidence is a neutral meter (ruling R3; the coloured split signal bar is gone): reliability
+        // as ●●○ with its words for screen readers; liquidity stays in the title and the detail view.
         const resolved = r.lifecycle_state === 'RESOLVED' || r.is_final;
         const stale = !resolved && now != null && r.stale_after != null && now > Date.parse(r.stale_after);
         return (
@@ -251,8 +261,7 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
               href={`/watchlist?m=${encodeURIComponent(r.market_id)}`}
               scroll={false}
               className={`wl-row${isSel ? ' wl-selected' : ''}${isFocus ? ' wl-focused' : ''}${stale ? ' is-stale-row' : ''}`}
-              style={{ ['--sig-rel' as string]: bar.rel, ['--sig-liq' as string]: bar.liq }}
-              title={`Reliability ${relLabel} · Liquidity ${liqLabel}`}
+              title={`Reliability: ${relLabel} · Liquidity: ${liqLabel}`}
               aria-current={isSel ? 'true' : undefined}
               data-market-id={r.market_id}
               data-selected={isSel ? 'true' : undefined}
@@ -267,13 +276,29 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
                 {r.kind === 'binary' && <span className="wl-chip label" title="binary (Yes/No) market">Y·N</span>}
                 {r.scopes.includes('org') && <span className="wl-chip label" title="shared org watchlist">ORG</span>}
               </div>
+              {/* PR 5.5 quote board: "0 cuts 99% · ▲ +0.4 pp 24h · sparkline" — every number beside what it is. */}
+              <div className="wl-row-quote">
+                <span className="wl-quote" data-field="quote">
+                  <span className="wl-lead" data-field="lead">{r.lead_label}</span>{' '}
+                  <span className="wl-median num" data-field="median">{r.median_display}</span>
+                </span>
+                <span className="wl-change num" data-field="change" data-dir={r.change_dir}>
+                  {r.change_text ?? '—'} <span className="wl-change-label">24h</span>
+                </span>
+                <span className="wl-spark">
+                  {r.history_error ? (
+                    <span className="faint" data-field="history-error">history unavailable</span>
+                  ) : (
+                    <Sparkline name={`${r.spark.name}, 7 days`} points={r.spark.points} format={r.spark.format} unit={r.spark.unit} width={72} height={20} />
+                  )}
+                </span>
+              </div>
               <div className="wl-row-data num">
-                <span className="wl-median" data-field="median">{r.median_display}</span>
-                <span className={`wl-delta is-${r.delta_dir}`} data-field="delta">{r.delta_display ?? '—'}</span>
                 {/* Increment 1: 24h volume — the primary liquidity signal (recent, not all-time). */}
-                {fmtVol24(r.volume_24hr) && (
-                  <span className="wl-vol24 faint" data-field="volume-24h" title="24h volume (recent liquidity)">{fmtVol24(r.volume_24hr)}/24h</span>
+                {r.volume_24hr != null && (
+                  <span className="wl-vol24 faint" data-field="volume-24h" title="24h volume (recent liquidity)">{fmtUsdCompact(r.volume_24hr)}/24h</span>
                 )}
+                {!resolved && <ConfidenceMeter dimension="Reliability" tier={r.reliability_tier} compact field="row-reliability" />}
                 <Freshness now={now} staleAfter={r.stale_after} fetchedAt={r.fetched_at} isFinal={r.is_final} lifecycleState={r.lifecycle_state} />
               </div>
             </Link>

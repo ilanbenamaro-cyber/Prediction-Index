@@ -50,7 +50,7 @@ test('binary: a decisive probability with a tail-minority spread adds a "well-de
   // is already HIGH; the decisive reason is the added positive basis.
   const decisive = scoreBinaryConfidence({ probability: 0.99, bestBid: '0.988', bestAsk: '0.992', totalVolume: 500 });
   assert.equal(decisive.reliability.tier, 'high');
-  assert.ok(decisive.reliability.reasons.some((r) => /decisive probability \(99%\) — price well-determined/.test(r)));
+  assert.ok(decisive.reliability.reasons.some((r) => /decisive probability \((99%|>99%)\) — price well-determined/.test(r)));
   // A non-decisive line gets no such basis.
   const mid = scoreBinaryConfidence({ probability: 0.50, bestBid: '0.488', bestAsk: '0.492', totalVolume: 500 });
   assert.ok(!mid.reliability.reasons.some((r) => /decisive/.test(r)));
@@ -63,4 +63,11 @@ test('binary: a decisive probability whose spread EATS the tail is NOT well-dete
   assert.notEqual(c.reliability.tier, 'high');
   assert.ok(!c.reliability.reasons.some((r) => /well-determined/.test(r)));
   assert.ok(c.reliability.reasons.some((r) => /% of the implied probability/.test(r)));
+});
+
+test('binary: a decisive tail never reads "0%" or "100%" in the basis (VX P2-10)', () => {
+  const low = scoreBinaryConfidence({ probability: 0.004, bestBid: '0.003', bestAsk: '0.005', totalVolume: 500 });
+  assert.ok(low.reliability.reasons.some((r) => r.includes('decisive probability (<1%)')), low.reliability.reasons.join(' | '));
+  const high = scoreBinaryConfidence({ probability: 0.996, bestBid: '0.995', bestAsk: '0.997', totalVolume: 500 });
+  assert.ok(high.reliability.reasons.some((r) => r.includes('decisive probability (>99%)')), high.reliability.reasons.join(' | '));
 });

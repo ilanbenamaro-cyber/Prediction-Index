@@ -9,7 +9,8 @@
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
-import { nearSettlement, windowedVolumeSignal, bookDepthSignal, spreadToleranceMultiplier, expiryNote, worstTier } from './confidence.js';
+import { assetOf } from './market-config.js';
+import { nearSettlement, windowedVolumeSignal, depthSignal, spreadToleranceMultiplier, expiryNote, worstTier } from './confidence.js';
 
 /** Whole days from `fromIso` to a `YYYY-MM-DD` resolution date, or null if unknown. */
 function daysUntil(resolves, fromIso) {
@@ -87,7 +88,7 @@ export function scoreTouchConfidence({ rawInputs, totalVolume, midpointFallback 
     else { liqTiers.push('low'); liqReasons.push(`thin volume (${v})`); }
   }
   // Book depth (Increment C) — can you transact at SIZE, worst-of with volume. Null → no-op.
-  const depth = bookDepthSignal(windowedVolume);
+  const depth = depthSignal(windowedVolume);
   if (depth) {
     liqTiers.push(depth.tier);
     if (depth.reason) liqReasons.push(depth.reason);
@@ -132,7 +133,7 @@ function buildTouchNarrative(name, rangeLabelLow, rangeLabelHigh, confidence) {
 }
 
 /** Build the full canonical directional-touch record from a fetchTouchSnapshot result. */
-export function buildTouchRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined) {
+export function buildTouchRecord(live, methodologyVersion, config, lifecycle = null, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildTouchRecord: a MarketConfig is required');
   const unit = live.unit ?? '';
   const daysToExpiry = daysUntil(config.resolves, live.fetched_at);
@@ -158,7 +159,7 @@ export function buildTouchRecord(live, methodologyVersion, config, lifecycle = n
     total_volume: live.total_volume ?? 0,
     confidence,
     narrative: buildTouchNarrative(config.name, low_label, high_label, confidence),
-    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
   };
   if (live.liquidity) derived.liquidity = live.liquidity; // Increment 1: windowed volume, omit-when-absent
 
@@ -175,7 +176,7 @@ export function buildTouchRecord(live, methodologyVersion, config, lifecycle = n
     schema_version: SCHEMA_VERSION,
     methodology_version: methodologyVersion,
     assumptions_version: null,
-    asset: { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves },
+    asset: assetOf(config),
     snapshot,
   };
 }

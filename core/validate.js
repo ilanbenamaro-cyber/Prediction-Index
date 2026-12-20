@@ -3,7 +3,7 @@
 // Why this exists: a data product must fail loudly rather than publish a wrong
 // number. snapshot.js calls validateRecord() and aborts (non-zero exit) if any
 // invariant is broken. Two layers:
-//   1. JSON Schema (docs/api/v1/schema.json) via ajv — structural contract.
+//   1. JSON Schema (core/schema/record.schema.json) via ajv — structural contract.
 //   2. Statistical invariants the schema can't express — the adjusted CDF is
 //      non-increasing, every bucket_prob >= 0, buckets sum to 1.0, and each
 //      bucket_prob equals adjusted_i - adjusted_{i+1}.
@@ -11,7 +11,7 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 // Schema is IMPORTED (bundled into the JS), not read from disk — so the serverless
 // function never ENOENTs on an un-traced file (see core/markets/manifest.mjs).
-import schemaJson from '../docs/api/v1/schema.json' with { type: 'json' };
+import schemaJson from './schema/record.schema.json' with { type: 'json' };
 
 const BUCKET_SUM_EPSILON = 1e-6;
 const MONO_EPSILON = 1e-9;
@@ -186,7 +186,8 @@ export function validateRecord(record) {
   // Ladder-only invariant: binary, directional-touch, and categorical records have no
   // CDF/markets[] (the schema's allOf enforces each shape). Skip the bucket checks for those.
   const NON_LADDER = new Set(['binary', 'directional_touch', 'categorical', 'deadline_cdf']);
-  if (d && !NON_LADDER.has(d.kind)) errors.push(...bucketErrors(d.markets, 'derived'));
+  // A raw-only bucket record (1.18.0 mass guard) has no normalized curve: buckets_raw replaces markets[].
+  if (d && !NON_LADDER.has(d.kind) && d.bucket_guard?.raw_only !== true) errors.push(...bucketErrors(d.markets, 'derived'));
   if (d?.kind === 'deadline_cdf') errors.push(...timingErrors(d));
   errors.push(...firewallErrors(record));
   errors.push(...lifecycleErrors(record));

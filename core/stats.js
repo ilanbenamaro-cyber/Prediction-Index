@@ -23,6 +23,32 @@ function weightOf(volume) {
   return volume != null && volume > 0 ? volume : 1;
 }
 
+// ── spread weights (methodology 1.21.0, DQ P2-1) ──
+// Lifetime $ volume lets a stale, historically busy rung outvote a fresh tight quote. Generic survival ladders and
+// timing curves weight each leg by 1 / max(spread, 1 tick) instead: the tighter the current book, the more its
+// midpoint is trusted. MIN_TICK = 0.001 is Polymarket's finest tick; a non-locked two-sided book's spread is never
+// below its own tick, so the floor only binds on a locked (spread 0) book. A leg with no two-sided quote (last-trade,
+// settled, one-sided) gets the weight of the widest possible spread (1 → weight 1).
+export const MIN_TICK = 0.001;
+
+/** 1 / max(ask − bid, MIN_TICK) for a two-sided quote; 1 when either side is missing or the pair is invalid. */
+export function spreadWeight(bid, ask) {
+  const b = bid == null ? NaN : Number(bid), a = ask == null ? NaN : Number(ask);
+  if (!Number.isFinite(b) || !Number.isFinite(a) || a < b) return 1;
+  return 1 / Math.max(a - b, MIN_TICK);
+}
+
+/** PAVA weights for a list of legs: 'spread' (1.21.0) when asked AND at least one leg has a two-sided quote, else
+ *  volume (pinned configs, price-only history days). `quoteOf(leg)` → { bid, ask }. */
+export function pavaWeights(legs, weighting, quoteOf) {
+  if (weighting === 'spread') {
+    const qs = legs.map(quoteOf);
+    const twoSided = (q) => q.bid != null && q.ask != null && Number.isFinite(Number(q.bid)) && Number.isFinite(Number(q.ask)) && Number(q.ask) >= Number(q.bid);
+    if (qs.some(twoSided)) return qs.map((q) => spreadWeight(q.bid, q.ask));
+  }
+  return legs.map((l) => weightOf(l.volume));
+}
+
 /**
  * Pool Adjacent Violators — weighted L2 isotonic regression enforcing a
  * NON-INCREASING sequence. On a violation (an earlier value below a later one)
@@ -55,19 +81,20 @@ export function pava(values, weights) {
   return out;
 }
 
-/** Isotonic-adjust a markets array's prob field. Returns sorted markets + adjusted[]. */
-function isotonicProbs(markets) {
+/** Isotonic-adjust a markets array's prob field. Returns sorted markets + adjusted[]. weighting 'spread' reads each
+ *  market's optional best_bid/best_ask (1.21.0); the default 'volume' is the pinned behaviour (D2 parity). */
+function isotonicProbs(markets, weighting = 'volume') {
   const sorted = [...markets].sort((a, b) => a.threshold - b.threshold);
   const adjusted = pava(
     sorted.map((m) => m.prob),
-    sorted.map((m) => weightOf(m.volume))
+    pavaWeights(sorted, weighting, (m) => ({ bid: m.best_bid ?? null, ask: m.best_ask ?? null }))
   );
   return { sorted, adjusted };
 }
 
 /**
  * Resolve the thin-book volume floor. A pinned market supplies an absolute USD
- * floor (SpaceX: 50_000). A generic market (floor == null) scales it to its own
+ * floor (pinned market: 50_000). A generic market (floor == null) scales it to its own
  * book — 10% of the median non-zero rung volume — so a small market is not judged
  * entirely "thin" against a large-market absolute. Falls back to the legacy floor
  * when there is no volume to scale against.
@@ -89,11 +116,11 @@ function resolveFloor(markets, floor) {
  *   max_adjustment            // max |raw - adjusted|
  * }
  */
-export function adjustSnapshot(markets, { liquidityFloor = LIQUIDITY_FLOOR } = {}) {
+export function adjustSnapshot(markets, { liquidityFloor = LIQUIDITY_FLOOR, weighting = 'volume' } = {}) {
   if (!markets || markets.length === 0) {
     return { markets: [], monotonicity_violations: 0, max_adjustment: 0 };
   }
-  const { sorted, adjusted } = isotonicProbs(markets);
+  const { sorted, adjusted } = isotonicProbs(markets, weighting);
   const tiers = volumeTiers(sorted, liquidityFloor);
   // Price-only days have no volume → liquidity is UNKNOWN, never "thin".
   const liquidity = tiers.hasVolume
@@ -139,19 +166,19 @@ export function adjustSnapshot(markets, { liquidityFloor = LIQUIDITY_FLOOR } = {
  * central median by them. Returns { central, low, high } or null when there is no
  * usable two-sided book. Never synthesizes a missing quote.
  */
-export function medianBand(rawInputs, centralMedian) {
+export function medianBand(rawInputs, centralMedian, weighting = 'volume') {
   if (!rawInputs) return null;
   const side = (key) =>
     rawInputs
       .filter((r) => r[key] != null)
-      .map((r) => ({ threshold: r.threshold, prob: Number(r[key]), volume: r.volume }));
+      .map((r) => ({ threshold: r.threshold, prob: Number(r[key]), volume: r.volume, best_bid: r.best_bid, best_ask: r.best_ask }));
 
   const bids = side('best_bid');
   const asks = side('best_ask');
   if (bids.length < 2 || asks.length < 2) return null;
 
-  const bidAdj = isotonicProbs(bids);
-  const askAdj = isotonicProbs(asks);
+  const bidAdj = isotonicProbs(bids, weighting);
+  const askAdj = isotonicProbs(asks, weighting);
   const medBid = quantileValuation(
     bidAdj.sorted.map((m, i) => ({ threshold: m.threshold, prob: bidAdj.adjusted[i] })),
     0.5

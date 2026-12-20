@@ -1,0 +1,22 @@
+// lib/fmt.d.mts — types for lib/fmt.mjs (the one display formatter).
+type Num = number | string | null | undefined;
+type When = string | number | Date | null | undefined;
+export declare const DASH: '—';
+export declare function finite(v: unknown): number | null;
+export declare function fmtNum(v: Num, o?: { digits?: number; sign?: boolean }): string;
+export declare function fmtUsd(v: Num, o?: { digits?: number; sign?: boolean; floor?: boolean }): string;
+export declare function fmtUsdCompact(v: Num): string;
+export declare function fmtPct(p: Num, o?: { digits?: number; sign?: boolean; floor?: boolean }): string;
+export declare function fmtRate(p: Num): string;
+export declare function fmtPp(delta: Num, o?: { digits?: number; sign?: boolean; space?: boolean }): string;
+export declare function fmtCents(v: Num, o?: { digits?: number }): string;
+export declare function fmtShares(v: Num): string;
+export declare function fmtUnit(v: Num, unit: string, o?: { digits?: number; sign?: boolean }): string;
+export declare function fmtDec(v: Num, digits?: number): string;
+export declare function fmtDateTime(t: When, o?: { year?: boolean }): string;
+export declare function fmtRelative(t: When, nowMs?: number): string;
+export declare function fmtDay(iso: string | null | undefined): string;
+export declare function fmtDayShort(date: string | null | undefined, o?: { year?: boolean }): string;
+export declare function fmtAge(sec: number | null | undefined): string;
+export declare function fmtDays(v: number | null | undefined): string;
+export declare function fmtMinutes(m: number | null | undefined): string;

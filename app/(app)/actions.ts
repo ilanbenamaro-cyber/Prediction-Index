@@ -4,9 +4,10 @@
 // Server actions run server-side with the right identity for each step: the COMPUTE
 // uses the service-role DEPS (writeRecord — never exposed to the client); the ADD/REMOVE
 // use the cookie-bound user client so RLS is the guard (lib/watchlist surfaces the DB's
-// decision as typed errors). After a mutation, revalidatePath('/', 'layout') re-renders
-// the LAYOUT segment — where the watchlist rail (a Server Component) lives — so the new
-// or removed market appears without a full reload or a client-state layer.
+// decision as typed errors). After a watchlist mutation, revalidatePath('/watchlist') re-renders
+// only the /watchlist route — where the rail (a Server Component in the page since D31) lives —
+// so the new or removed market appears without a full reload, and no other route's render is
+// invalidated for a rail change (FE P2-12). The detail-page Add control updates its own state.
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -14,9 +15,10 @@ import { serveMarket, MARKET_ID_RE } from '@/lib/serve-market.mjs';
 import { DEPS } from '@/lib/market-deps.mjs';
 import { readCache, writeRecord } from '@/lib/cache.mjs';
 import { computeMarketRecord } from '@/lib/compute.mjs';
-import { addPersonal, addOrg, removePersonal, removeOrg, MarketNotInCatalogError } from '@/lib/watchlist.mjs';
-import { readBackfillStatus, needsBackfill } from '@/lib/market-history.mjs';
+import { addPersonal, addOrg, removePersonal, removeOrg, MarketNotInCatalogError, NotAuthenticatedError, NotPermittedError } from '@/lib/watchlist.mjs';
+import { readBackfillStatus, needsBackfill } from '@/lib/history-store.mjs';
 import { triggerBackfill } from '@/lib/trigger-backfill.mjs';
+import { safeError } from '@/lib/safe-error.mjs';
 
 export interface ActionResult {
   ok: boolean;
@@ -24,7 +26,16 @@ export interface ActionResult {
   error?: string;
 }
 
-const msg = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+// The client shows `error` as-is, so it never carries raw DB / upstream text: our own typed refusals keep their copy,
+// anything else is logged server-side by safeError and answered with the fallback plus a ref.
+function actionError(e: unknown, fallback: string, context: string): string {
+  if (e instanceof NotAuthenticatedError) return 'not signed in: sign in again, then retry';
+  if (e instanceof NotPermittedError) return 'not permitted: you can only change lists you own or belong to';
+  // compute refusals with a 4xx code (unsupported / not a usable market) are written for the user (lib/compute.mjs)
+  const code = (e as { code?: unknown })?.code;
+  if (e instanceof Error && Number.isInteger(code) && (code as number) >= 400 && (code as number) < 500) return e.message;
+  return `${fallback} (ref ${safeError(e, context).ref})`;
+}
 
 /**
  * Compute-then-add. The ordering is load-bearing: serveMarket() runs the verified
@@ -35,15 +46,23 @@ export async function addMarket(slug: string, orgId: string | null): Promise<Act
   const id = (slug ?? '').trim();
   if (!id) return { ok: false, error: 'no market selected' };
 
+  // 0. verify the caller (live getUser() token check, fail-closed) BEFORE any compute — same as refreshMarket.
+  const supabase = await createClient();
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData?.user) return { ok: false, error: 'not authenticated' };
+
   // 1. compute (catalog side-effect). Non-200 = not a usable ladder / upstream / etc.
   const { status, body } = (await serveMarket({ id, deps: DEPS })) as { status: number; body: { error?: string } };
   if (status !== 200) {
+    if (status >= 500) {
+      const { ref } = safeError(new Error(body?.error ?? `status ${status}`), `addMarket ${id}`);
+      return { ok: false, error: `could not compute this market right now (ref ${ref})` };
+    }
     const why = status === 404 ? 'not a supported threshold-ladder market' : (body?.error ?? `compute failed (${status})`);
     return { ok: false, error: why };
   }
 
   // 2. add as the signed-in user (RLS enforces). Idempotent.
-  const supabase = await createClient();
   try {
     if (orgId) await addOrg(supabase, orgId, id);
     else await addPersonal(supabase, id);
@@ -53,10 +72,10 @@ export async function addMarket(slug: string, orgId: string | null): Promise<Act
     if (e instanceof MarketNotInCatalogError) {
       return { ok: false, error: 'computed, but the catalog row is missing — please retry' };
     }
-    return { ok: false, error: msg(e, 'could not add to watchlist') };
+    return { ok: false, error: actionError(e, 'could not add to watchlist', `addMarket ${id}`) };
   }
 
-  revalidatePath('/', 'layout'); // rail (layout-level Server Component) re-renders
+  revalidatePath('/watchlist'); // the rail lives on /watchlist only (FE P2-12)
 
   // 3. Backfill market_history from CLOB price history — fire-and-forget AFTER the response
   // flushes (the user already sees the market). The dedicated /api/backfill route ACKs 202 and
@@ -84,10 +103,10 @@ export async function removeMarket(marketId: string, orgId: string | null): Prom
     if (orgId) await removeOrg(supabase, orgId, id);
     else await removePersonal(supabase, id);
   } catch (e) {
-    return { ok: false, error: msg(e, 'could not remove from watchlist') };
+    return { ok: false, error: actionError(e, 'could not remove from watchlist', `removeMarket ${id}`) };
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath('/watchlist');
   return { ok: true, slug: id };
 }
 
@@ -129,7 +148,7 @@ export async function refreshMarket(slug: string): Promise<ActionResult> {
     // fetched_at — without declaring replace, writeRecord's loud no-op check would false-throw.
     await writeRecord(id, record, lifecycle, config, { replace: writeReplace });
   } catch (e) {
-    return { ok: false, error: msg(e, 'could not refresh market') };
+    return { ok: false, error: actionError(e, 'could not refresh market', `refreshMarket ${id}`) };
   }
   revalidatePath('/', 'page'); // detail only — rail (layout) untouched
   return { ok: true, slug: id };

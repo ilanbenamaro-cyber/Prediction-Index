@@ -4,9 +4,10 @@
 // instant) is computed once in core/freshness.js and embedded in the record; the
 // client only supplies `now` (stale = now > stale_after), so there's no duplicated
 // threshold. Computed after mount to stay honest and avoid an SSR hydration mismatch.
-// RESOLVED/final records are never stale (no stale_after).
+// RESOLVED/final records are never stale (no stale_after). Stale is a neutral chip (ruling R3), never red.
 
 import { useEffect, useState } from 'react';
+import { StateChip } from '@/components/ui/StateChip';
 
 function ageLabel(hours: number): string {
   if (!isFinite(hours) || hours < 1) return 'just now';
@@ -34,9 +35,16 @@ export function DetailFreshness({ asOf, staleAfter, fetchedAt, isFinal }: {
   const ageH = (now - ref) / 3_600_000;
   const stale = staleAfter != null && now > Date.parse(staleAfter);
   return (
-    <span className={`detail-fresh ${stale ? 'is-stale' : 'faint'}`} data-field="freshness">
+    <span className="detail-fresh faint" data-field="freshness">
       {ageLabel(ageH)}
-      {stale && <span className="detail-stale-pill" data-field="stale-pill"> STALE</span>}
+      {stale && (
+        <>
+          {' '}
+          <StateChip icon="stale" field="stale-pill">
+            Stale
+          </StateChip>
+        </>
+      )}
     </span>
   );
 }

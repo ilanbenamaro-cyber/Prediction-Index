@@ -1,0 +1,10 @@
+node_modules
+.next
+docs
+notes
+test/fixtures
+supabase
+package-lock.json
+# kept hand-formatted: test/home-read-rpcs.test.js matches its source text; test/file-size.test.js caps line count
+scripts/dry/measure-egress.mjs
+app/(gallery)/dev/gallery/_lib/views.tsx

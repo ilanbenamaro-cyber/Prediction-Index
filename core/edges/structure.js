@@ -7,23 +7,13 @@
 
 import { parseByDeadline } from '../categorical.js';
 import { parseBucketLeg } from '../bucket.js';
+import { SURVIVAL_PARSE_RE } from '../market-config.js';
 import { parseClobTokenIds, ladderShapeFromMarkets } from '../fetch.js';
 
-const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
-const MASKS = [
-  /\$\s?\d[\d,]*(?:\.\d+)?\s?[kmbt]?\b/g,                                   // money
-  /-?\d+(?:\.\d+)?\s*%/g,                                                    // percent
-  new RegExp(`\\b${MONTH}\\.?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d))?(?:,?\\s*\\d{4})?\\b`, 'g'), // month [day] [year]
-  /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,                                     // numeric dates
-  /\bq[1-4](?:\s*,?\s*\d{4})?\b/g,                                           // quarters
-  /\b\d{4}\b/g,                                                              // bare years
-];
-
-function maskText(s) {
-  let t = String(s ?? '').toLowerCase();
-  for (const re of MASKS) t = t.replace(re, '§');
-  return t.replace(/§(?:\s*§)+/g, '§').replace(/\s+/g, ' ').trim();
-}
+// Question/description masks live in core/text/templates.js (shared with the compute router); re-exported here.
+export { dateMask, thresholdTemplate } from '../text/templates.js';
+import { MASKS, maskText, dateMask, thresholdTemplate } from '../text/templates.js';
+import { resolutionOf } from './resolution.js';
 
 const rs = (m) => String(m?.resolutionSource ?? '').trim();
 
@@ -44,11 +34,13 @@ function distinct(keys) {
 }
 
 function toLeg(m, key, tokens) {
+  const resolution = resolutionOf(m); // PR 6.4: UMA state, omitted when not flagged (D15)
   return {
     marketId: m.id, question: m.question, key,
     yesToken: String(tokens[0]), noToken: String(tokens[1]),
     endDate: m.endDate ?? null,
     ...(m.slug ? { slug: String(m.slug) } : {}), // display only (Polymarket link), omitted when absent
+    ...(resolution ? { resolution } : {}),
   };
 }
 
@@ -66,17 +58,7 @@ function isYesNo(m, tokens) {
 
 const NEGATION_RE = /\b(not|never|fail|fails|failed|no|nothing|neither|nor|cannot|can't|won't|doesn't|isn't|aren't|wasn't|without)\b|n't\b/i;
 const hasNegation = (rows) => rows.some((r) => NEGATION_RE.test(String(r.m.question ?? '')));
-const norm = (t) => t.replace(/§(?:\s*§)+/g, '§').replace(/\s+/g, ' ').trim();
-/** DEADLINE template: mask ONLY date-like tokens; money/percent must match exactly across legs. */
-const dateMask = (q) => norm(MASKS.slice(2).reduce((t, re) => t.replace(re, '§'), String(q ?? '').toLowerCase()));
 const sameDeadlineTemplate = (rows) => rows.every((r) => dateMask(r.m.question) === dateMask(rows[0].m.question));
-/** THRESHOLD template: exactly ONE $<number> token per leg, masked; everything else must match exactly. */
-function thresholdTemplate(q) {
-  const t = String(q ?? '').toLowerCase();
-  const re = new RegExp(MASKS[0].source, 'g');
-  if ((t.match(re) ?? []).length !== 1) return null;
-  return norm(t.replace(re, '§'));
-}
 const sameThresholdTemplate = (rows) => {
   const t = rows.map((r) => thresholdTemplate(r.m.question));
   return t[0] != null && t.every((x) => x === t[0]);
@@ -106,7 +88,7 @@ export function deadlineDateForm(question) {
   return null;
 }
 
-// ── Deadline allow-list (design docs/2026-12-deadline-allowlist-design-review.md, owner-approved 2026-12-07) ──
+// ── Deadline allow-list (design notes/2026-12-deadline-allowlist-design-review.md, owner-approved 2026-12-07) ──
 // A deadline pair nests only if the RULES define a growing window. Text-only, reject-first: anything not
 // recognised here is unverified. Fixtures: test/fixtures/deadline-rules-live.json (live wording).
 const YES_IF_RE = /resolve to\s*["“”'‘’]?yes["“”'‘’]?\s+if\b/i;
@@ -137,7 +119,7 @@ const ON_DATE_RE = new RegExp(String.raw`\b(?:on|at the (?:close|end|start) of) 
 // rules that defer to text we cannot read (an external rules document, a sub-condition list)
 const EXTERNAL_RULES_RE = /\bfull rules\b|\b(?:conditions|criteria) (?:listed|described|set out) below\b/i;
 const WRITTEN_DATE_RE = new RegExp(String.raw`^${DATE_WORDS}$`, 'i');
-// ── D36 "by" form (design docs/2026-12-deadline-by-rule-design-review.md, owner-approved 2026-12-08) ──
+// ── D36 "by" form (design notes/2026-12-deadline-by-rule-design-review.md, owner-approved 2026-12-08) ──
 // "by <END>" with D33's END forms; the primary sentence must carry exactly one ("by law enforcement" doesn't count)
 const BY_END_RE = new RegExp(String.raw`\bby ${W_END}`, 'gi');
 // start words: a bare "by" has no start, so any start wording outside "by <END>" is unrecognised
@@ -333,6 +315,15 @@ function wordedDirection(q) {
   return a === b ? null : (a ? 'above' : 'below');
 }
 
+// The edge classifier keeps the PRE-1.17.0 router verdict: every leg $-worded and not touch / bucket. The compute
+// router's stricter survival test (distinct thresholds, one template, no conjunction) is not an edge rule; this
+// classifier runs its own template / direction / distinct-key checks below.
+const DOLLAR_RE = SURVIVAL_PARSE_RE;
+function allDollarLadder(markets) {
+  const shape = ladderShapeFromMarkets(markets);
+  return shape !== 'directional_touch' && shape !== 'bucket_pmf' && markets.every((m) => DOLLAR_RE.test(m?.question ?? ''));
+}
+
 function tryThreshold(rows) {
   const qs = rows.map((r) => String(r.m.question ?? ''));
   if (hasNegation(rows) || !sameThresholdTemplate(rows)) return null;
@@ -343,7 +334,7 @@ function tryThreshold(rows) {
   if (ends.some((t) => !Number.isFinite(t)) || ends.some((t) => t !== ends[0])) return null;
   // Touch boards (P(touch), not P(>X)) are out of phase 1: a dip-to ladder runs the OPPOSITE way.
   if (qs.some((q) => TOUCH_WORD_RE.test(q))) return null;
-  if (ladderShapeFromMarkets(rows.map((r) => r.m)) !== 'survival') return null;
+  if (!allDollarLadder(rows.map((r) => r.m))) return null;
   const dirs = qs.map(wordedDirection);
   if (dirs.some((d) => d == null || d !== dirs[0])) return null;
   const parsed = rows.map((r) => singleBound(r.m.question));
@@ -365,6 +356,7 @@ export function classifyEventStructure(event) {
     .filter((r) => isYesNo(r.m, r.tokens));
   if (rows.length < 2) return null;
 
+  /** @type {{ family: string, rows: any[], rulesWindow?: boolean, direction?: any } | null} */
   let picked = tryDeadline(rows) ?? tryThreshold(rows);
   if (!picked && event.negRisk === true) {
     const real = rows.filter((r) => !isPlaceholderLabel(r.m));
@@ -374,13 +366,14 @@ export function classifyEventStructure(event) {
     // as 'survival' and are dropped here.
     // defence in depth: touch / survival-shaped boards are never an exclusive partition
     const shape = ladderShapeFromMarkets(real.map((r) => r.m));
-    if (shape === 'directional_touch' || shape === 'survival') return null;
+    if (shape === 'directional_touch' || allDollarLadder(real.map((r) => r.m))) return null;
     picked = { family: 'exclusive', rows: real.map((r, i) => ({ ...r, key: i })) };
   }
   if (!picked) return null;
 
   if (!sameRules(picked.rows.map((r) => r.m), picked.family)) return null;
 
+  /** @type {Array<ReturnType<typeof toLeg> & { createdLo?: number|null, createdHi?: number|null }>} deadline legs carry a creation range */
   const legs = picked.rows
     .map((r) => {
       const leg = toLeg(r.m, r.key, r.tokens);

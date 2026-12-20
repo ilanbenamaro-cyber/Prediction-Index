@@ -2,11 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseOppParams, oppHref, buildOpportunities, edgeItem, calItem, forEvent, binsSummary, FLICKER_REOPENS } from '../lib/opportunities-format.mjs';
+import { edgeListRowFromCurrent } from '../lib/opportunities-list-read.mjs';
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
 const fresh = new Date(NOW - 30_000).toISOString();
 const hex = (c) => c.repeat(16);
-const edgeRow = (c, o = {}) => ({
+// an edges_current row; the page reads the edges_list shape (booksUsed reduced to leg_asks, migration 0023)
+const edgeCurRow = (c, o = {}) => ({
+  id: hex(c),
   first_seen_at: new Date(NOW - 3 * 3_600_000).toISOString(),
   edge: {
     id: hex(c), family: 'threshold', eventId: 'e1', eventSlug: 'btc-above', eventTitle: 'BTC above ___ on Dec 31?',
@@ -17,6 +20,7 @@ const edgeRow = (c, o = {}) => ({
     tradable: true, reason: null, computedAt: fresh, ...o,
   },
 });
+const edgeRow = (c, o = {}) => edgeListRowFromCurrent(edgeCurRow(c, o));
 const calRow = (c, o = {}) => ({
   first_seen_at: fresh,
   signal: {
@@ -27,7 +31,7 @@ const calRow = (c, o = {}) => ({
 });
 
 test('params: dust floor by default, chips, strict open key', () => {
-  assert.deepEqual(parseOppParams({}), { type: 'all', includeUntradable: false, open: null, minUsd: 1 });
+  assert.deepEqual(parseOppParams({}), { type: 'all', includeUntradable: false, showDust: false, hurdleApr: 0.04, open: null, minUsd: 1 });
   assert.equal(parseOppParams({ small: '1' }).minUsd, undefined);
   assert.equal(parseOppParams({ min: '5' }).minUsd, 5);
   assert.equal(parseOppParams({ type: 'statistical' }).type, 'statistical');
@@ -86,7 +90,8 @@ test('cards carry legs with asks and Polymarket links; calibration shows the sid
   const it = edgeItem(edgeRow('a'), { nowMs: NOW });
   assert.deepEqual(it.legs.map((l) => [l.side, l.ask, l.url]), [
     ['YES', 0.71, 'https://polymarket.com/event/btc-above/btc-110k'], ['NO', 0.274, 'https://polymarket.com/event/btc-above/btc-115k']]);
-  assert.equal(it.title, 'BTC above ___ on Dec 31?');
+  assert.equal(it.title, 'BTC above $110k–$115k on Dec 31?'); // VX P1-14: the blank filled from the legs
+  assert.equal(it.eventSlug, 'btc-above');
   const c = calItem(calRow('e'), { nowMs: NOW });
   assert.ok(Math.abs(c.bin.rate - 0.81) < 1e-9 && Math.abs(c.bin.lo - 0.78) < 1e-9 && Math.abs(c.bin.hi - 0.84) < 1e-9);
   assert.equal(c.url, 'https://polymarket.com/event/nba-lal/lal');

@@ -2,7 +2,9 @@
 // Never fabricates: legs without a valid ask ladder are left out / produce no edge.
 
 import { createHash } from 'node:crypto';
-import { normalizeAsks, walkBasket } from './book.js';
+import { normalizeAsks, walkBasketTopUp } from './book.js';
+import { FEE_MODEL } from './fee-models.js';
+import { RESOLUTION_RULE, worstResolution } from './resolution.js';
 
 const r6 = (x) => Math.round(x * 1e6) / 1e6;
 const DAY_MS = 86400000;
@@ -26,7 +28,7 @@ function tokenOf(leg, side) {
   return side === 'YES' ? leg.yesToken : leg.noToken;
 }
 
-/** Deadline allow-list (docs/2026-12-deadline-allowlist-design-review.md): legs created in one batch differ by
+/** Deadline allow-list (notes/2026-12-deadline-allowlist-design-review.md): legs created in one batch differ by
  *  seconds in no fixed order; a later-deadline leg created more than this after the early one can miss an event. */
 export const DEADLINE_CREATION_TOLERANCE_MS = 10 * 60_000;
 
@@ -75,16 +77,29 @@ function minOrderOf(book) {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** Untradable reason, in precedence order; null when tradable (or net simply positive). */
-function reasonOf({ feeUnknown, pastEnd, family, deadlineVerified, belowMin, netPositive }) {
+/** Untradable reasons in precedence order (D28; PR 6.4 inserted `resolution_disputed` after `past_end_date`). Edges
+ *  stored without `resolutionRule` were computed under the order without it (lib/verify-edges-checks.mjs replays each
+ *  row under its own order). */
+export const REASON_ORDER = Object.freeze(['fee_unknown', 'past_end_date', 'resolution_disputed', 'deadline_unverified', 'below_min_order', 'net_not_positive']);
+
+/** Untradable reason, in precedence order; null when tradable (or net simply positive). `netPositive` is the net
+ *  under the WORSE of the two fee models (PR 4.2): not positive there maps to `net_not_positive`. */
+function reasonOf({ feeUnknown, pastEnd, disputed, family, deadlineVerified, belowMin, netPositive }) {
   if (feeUnknown) return 'fee_unknown';
   if (pastEnd) return 'past_end_date';
+  // PR 6.4: a leg whose UMA resolution is disputed may settle late or against its wording: never guaranteed
+  if (disputed) return 'resolution_disputed';
   // deadline nesting is unverifiable unless the allow-list verified this pair (rules window + creation order)
   if (family === 'deadline' && deadlineVerified !== true) return 'deadline_unverified';
   if (belowMin) return 'below_min_order';
   return netPositive ? null : 'net_not_positive';
 }
 
+/**
+ * @param {object} structure
+ * @param {Map<string, object>} books
+ * @param {{ feeFnOf?: (token: string) => Function|null, now?: number|Date }} [opts] both required (a missing one throws TypeError)
+ */
 export function detectEdges(structure, books, { feeFnOf, now } = {}) {
   if (!structure || !Array.isArray(structure.legs)) return [];
   if (typeof feeFnOf !== 'function') throw new TypeError('detectEdges: feeFnOf is required');
@@ -108,13 +123,15 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
     const fns = tokens.map((t) => feeFnOf(t));
     const feeUnknown = fns.some((f) => typeof f !== 'function');
     const feeOfs = fns.map((f) => (typeof f === 'function' ? f : () => 0));
-    const walk = walkBasket(ls, payout, feeOfs);
+    const walk = walkBasketTopUp(ls, payout, feeOfs); // PR 4.2: top-up sizing, worst of two fee models
     if (!walk || !(walk.gross > 0)) continue;
 
     const legs = picks.map((p, i) => ({
       marketId: p.leg.marketId, token: tokens[i], side: p.side, question: p.leg.question,
       ...(p.leg.slug ? { slug: p.leg.slug } : {}), // display only; not part of id or books hash
+      ...(p.leg.resolution === 'proposed' || p.leg.resolution === 'disputed' ? { resolution: p.leg.resolution } : {}), // PR 6.4
     }));
+    const resolution = worstResolution(legs.map((l) => l.resolution));
     const netPerShare = r6(walk.net / walk.shares);
     const ends = picks.map((p) => (p.leg.endDate ? Date.parse(p.leg.endDate) : NaN));
     const daysToResolution = ends.every(Number.isFinite) ? r6((Math.max(...ends) - nowMs) / DAY_MS) : null;
@@ -124,7 +141,7 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
     const mins = tokens.map((t) => minOrderOf(books.get(t))).filter((x) => x !== null);
     const minOrderShares = mins.length ? Math.max(...mins) : null;
     const belowMin = minOrderShares !== null && walk.shares < minOrderShares;
-    const reason = reasonOf({ feeUnknown, pastEnd, family: structure.family, deadlineVerified, belowMin, netPositive: walk.net > 0 });
+    const reason = reasonOf({ feeUnknown, pastEnd, disputed: resolution === 'disputed', family: structure.family, deadlineVerified, belowMin, netPositive: walk.net > 0 });
     const tradable = reason === null;
     edges.push({
       id: edgeId(structure.family, structure.eventId, legs),
@@ -138,14 +155,19 @@ export function detectEdges(structure, books, { feeFnOf, now } = {}) {
       shares: walk.shares,
       perShareCost: walk.perShareCost,
       gross: walk.gross,
-      net: walk.net,
+      net: walk.net, // the worse of the two fee models at top-up sizing (PR 4.2)
       netPerShare,
+      feeModel: FEE_MODEL, // marks the rule version (PR 4.2); the per-model nets are omitted when a fee is unknown
+      ...(feeUnknown ? {} : { netUsdcFee: walk.netUsdcFee, netShareFee: walk.netShareFee }),
+      legShares: walk.legShares, // shares to BUY per leg (≥ shares: the top-up for a fee taken in shares)
       annualized,
       daysToResolution,
       minOrderShares,
       tradable,
       reason,
       ...(structure.family === 'deadline' ? { deadlineVerified: deadlineVerified === true } : {}),
+      resolutionRule: RESOLUTION_RULE, // marks the 6.4 reason order (like feeModel marks the 4.2 fee rule)
+      ...(resolution ? { resolution } : {}), // the worst leg flag (disputed > proposed), omitted when none (D15)
       booksSha256: sha256(canonicalJson(walk.booksTouched)),
       booksUsed: walk.booksTouched,
       computedAt,

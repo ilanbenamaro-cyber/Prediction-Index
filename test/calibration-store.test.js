@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import {
   upsertSamples, recordMarkets, filterUnprocessed, readAggregates, writeBins, readLatestBins, writeCalScan, readCalCurrent,
 } from '../lib/calibration-store.mjs';
+import { fakeDb } from './helpers/fake-postgrest.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const sql = (p) => read(p).replace(/--.*$/gm, '').replace(/\s+/g, ' ').toLowerCase();
@@ -119,7 +120,7 @@ test('writeBins: latest after write; re-writing an older version makes it latest
 });
 
 test('calibration writeScan: anchor carries bins_version; closed event carries reason', async () => {
-  const c = fake();
+  const c = fakeDb(); // honours the select list (readCalCurrent is a projected read)
   const s = (id, extra = {}) => ({ id, shares: 10, perShareCost: 0.9, netPerShare: 0.05, binsVersion: 'bv1', booksSha256: 'h', booksUsed: [[{ price: 0.9, size: 10 }]], ...extra });
   await writeCalScan({ next: new Map([['a', s('a')]]), diff: { opened: [s('a')], resized: [], closed: [] } }, c);
   assert.deepEqual(c.T.calibration_anchors.map((r) => [r.signal_id, r.bins_version, r.opened_seq]), [['a', 'bv1', 1]]);

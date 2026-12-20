@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { detectEdges } from '../core/edges/detect.js';
 import { validateEdge } from '../core/edges/validate.js';
 import { classifyEventStructure } from '../core/edges/structure.js';
+import { ratingConfigOf } from '../core/calibration/category.js';
 import { findCandidates } from '../core/calibration/candidates.js';
 
 const leg = (n, extra = {}) => ({
@@ -43,9 +44,9 @@ test('structure: event slug/title carried, verdict unchanged', () => {
 
 test('calibration candidates carry slugs for links', () => {
   const NOW = Date.parse('2026-12-01T12:00:00Z');
-  const live = { 'sports|10|H2': { rate: 0.95, lo: 0.93, hi: 0.966, direction: 'over' } };
+  const live = { 'sports|10|H2': { rate: 0.95, lo: 0.93, hi: 0.966, meanPrice: 0.91, direction: 'over' } };
   const m = { id: 'm1', slug: 'lakers-win', question: 'Lakers win?', endDate: new Date(NOW + 7 * 86_400_000).toISOString(), outcomes: '["Yes", "No"]', volumeNum: 50_000, clobTokenIds: ['y', 'n'], bestAsk: 0.9 };
-  const r = findCandidates([{ id: 'e', slug: 'nba-lal-bos', title: 'Lakers vs Celtics', tags: ['NBA'], markets: [m] }], live, { now: NOW, feeFnOfMarket: () => () => 0, feeIndexOf: () => 0 });
+  const r = findCandidates([{ id: 'e', slug: 'nba-lal-bos', title: 'Lakers vs Celtics', tags: ['NBA'], markets: [m] }], live, { now: NOW, feeFnOfMarket: () => () => 0, feeIndexOf: () => 0 }, ratingConfigOf(null));
   assert.equal(r.candidates[0].slug, 'lakers-win');
   assert.equal(r.candidates[0].eventSlug, 'nba-lal-bos');
   assert.equal(r.candidates[0].eventTitle, 'Lakers vs Celtics');

@@ -1,9 +1,10 @@
 // core/price-history.js — PURE reconstruction of a daily per-leg price series from
-// Polymarket's CLOB prices-history responses (the history-backfill foundation, I1).
+// Polymarket's daily per-token price history (the history-backfill foundation, I1).
 //
 // Why this exists: backfilling market_history when a user adds a market means rebuilding
 // one daily snapshot per UTC day from each leg's historical price series
-// (`GET /prices-history?market=<token>&interval=max&fidelity=1440` → `{history:[{t,p}]}`).
+// (`[{t,p}]` from lib/ingest/price-history-v2.mjs, data-api v2; it replaced the retired CLOB
+// `GET /prices-history?…&fidelity=1440` → `{history:[{t,p}]}` and returns the same contract).
 // Two measured facts drive the logic (see the plan's evidence):
 //   • daily buckets land a few seconds past 00:00 UTC and the exact second VARIES per token,
 //     so legs only align when each point is floored to its UTC DATE (matching by raw `t` fails);

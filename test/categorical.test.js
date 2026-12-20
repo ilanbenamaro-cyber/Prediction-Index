@@ -5,7 +5,7 @@
 // PMF (display normalization — the RAW observed midpoints stay in raw_inputs, never
 // normalized, per constraint #2), then derives the dominant outcome, Shannon entropy, and
 // a consensus strength. These tests cover the pure math + the record builder's shape and
-// provenance. Live compute is verified by scripts/verify-categorical.mjs (handed off).
+// provenance. Live compute is verified by scripts/gates/verify-categorical.mjs (handed off).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

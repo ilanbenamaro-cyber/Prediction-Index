@@ -11,6 +11,7 @@
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
+import { assetOf } from './market-config.js';
 import { daysUntil } from './confidence.js';
 import { scoreCategoricalConfidence } from './categorical.js';
 import { legDeadline, deadlineFromIso } from './timing/legs.js';
@@ -33,7 +34,7 @@ function buildTimingNarrative(timing) {
   return from == null ? `Markets put the median before ${fmtDay(to)}.` : `Markets put the median between ${fmtDay(from)} and ${fmtDay(to)}.`;
 }
 
-export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecycle = null, proof, freshnessThresholdHours = undefined) {
+export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecycle = null, proof, freshnessThresholdHours = undefined, freshnessSchedule = undefined) {
   if (!config) throw new Error('buildDeadlineCdfRecord: a MarketConfig is required');
   if (!proof) throw new Error('buildDeadlineCdfRecord: a Proof is required');
 
@@ -72,6 +73,9 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     id: l.id, label: l.label, deadline: l.deadline.iso,
     raw_probability: l.raw, ...(l.adjusted_probability != null ? { adjusted_probability: l.adjusted_probability } : {}),
     volume: l.volume, midpoint_source: l.midpoint_source, ...(l.settled ? { settled: l.settled } : {}),
+    ...(l.bound_only ? { bound_only: l.bound_only } : {}), // R8: one-sided quote (omit-when-absent)
+    // 1.21.0: the leg's raw quote (omit-when-absent), so the page can bound each window's hazard display-side
+    ...(l.bid != null ? { bid: l.bid } : {}), ...(l.ask != null ? { ask: l.ask } : {}),
   }));
 
   const confidence = scoreCategoricalConfidence({
@@ -82,6 +86,7 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     entropy: null, dominantProb: null, // no PMF here: the consensus lift must not fire
   });
 
+  /** @type {Record<string, any>} open-ended derived block (schema-validated); optional fields added below */
   const derived = {
     kind: 'deadline_cdf',
     legs,
@@ -100,7 +105,7 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     total_volume: live.total_volume ?? 0,
     confidence,
     narrative: buildTimingNarrative(timing),
-    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle),
+    freshness: buildFreshness(live.fetched_at, null, freshnessThresholdHours, lifecycle, freshnessSchedule),
   };
   if (live.liquidity) derived.liquidity = live.liquidity;
 
@@ -117,7 +122,7 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     schema_version: SCHEMA_VERSION,
     methodology_version: methodologyVersion,
     assumptions_version: null,
-    asset: { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves },
+    asset: assetOf(config),
     snapshot,
   };
 }

@@ -3,7 +3,7 @@
 -- (atomic consumption + provisioning), and adds the org-code rotation RPC.
 -- Requires 0012 (tables, status column, helpers). 0014 (RLS sweep) follows.
 --
--- Design: docs/design/self-service-invites-design.md §6 (operator-approved v2).
+-- Design: notes/design/self-service-invites-design.md §6 (operator-approved v2).
 --
 -- LOAD-BEARING SPLIT — validate-in-hook, consume-in-trigger:
 --   The hook only READS (never writes, never raises — see the F1 wrapper), so a
