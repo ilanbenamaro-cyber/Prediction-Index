@@ -25,6 +25,9 @@ export interface RecordPanel {
   title: string;
   hitLabel: string;
   months: RecordMonth[];
+  /** Kit series colour (default 1). The track record gives each panel its own series so the two panels never share
+   *  a colour (PR 5.7); still never a kind colour. */
+  s?: 1 | 2 | 3;
 }
 
 /** 'YYYY-MM' → "Nov 2026". */
@@ -33,7 +36,9 @@ export function monthLabel(m: string): string {
   return `${MONTHS[Number(mo) - 1] ?? mo} ${y}`;
 }
 
-function Panel({ p }: { p: RecordPanel }) {
+/** One panel's chart (the track record renders each inside its own kind panel). */
+export function RecordBarsPanel({ p }: { p: RecordPanel }) {
+  const sk = p.s ?? 1;
   const months = [...p.months].sort((a, b) => a.month.localeCompare(b.month));
   const state = collecting(months.length, 1);
   if (state.status === 'collecting') {
@@ -58,7 +63,7 @@ function Panel({ p }: { p: RecordPanel }) {
   const cx = (i: number) => i * bw + bw / 2;
   const barW = Math.min(bw * 0.64, 140);
   const rect = (i: number, top: number, bottom: number, cls: string) => (
-    <rect className={cls} data-s="1" x={u(cx(i) - barW / 2)} y={u(top)} width={u(barW)} height={u(Math.max(0, bottom - top))} />
+    <rect className={cls} data-s={String(sk)} x={u(cx(i) - barW / 2)} y={u(top)} width={u(barW)} height={u(Math.max(0, bottom - top))} />
   );
   const svg = (
     <>
@@ -74,7 +79,7 @@ function Panel({ p }: { p: RecordPanel }) {
   );
   const points: StepPoint[] = months.map((m, i) => ({
     x: cx(i) / VB_W,
-    dots: [{ y: ys(m.scored), s: 1 }],
+    dots: [{ y: ys(m.scored), s: sk }],
     text: `${monthLabel(m.month)}: ${m.scored} scored, ${m.hits} ${p.hitLabel.toLowerCase()}`,
   }));
   const total = months.reduce((s, m) => s + m.scored, 0);
@@ -84,8 +89,8 @@ function Panel({ p }: { p: RecordPanel }) {
       field={`record-bars-${p.key}`}
       title={p.title}
       legend={[
-        { label: p.hitLabel, s: 1, style: 'bar' },
-        { label: 'Other scored', s: 1, style: 'soft' },
+        { label: p.hitLabel, s: sk, style: 'bar' },
+        { label: 'Other scored', s: sk, style: 'soft' },
       ]}
       summary={sentence([
         `${p.title}: ${total} scored over ${months.length} month${months.length === 1 ? '' : 's'}`,
@@ -118,7 +123,7 @@ export function RecordBars({ panels }: { panels: RecordPanel[] }) {
     <div className="ck-pair" data-field="record-bars">
       {panels.map((p) => (
         <div key={p.key} className="dist-panel">
-          <Panel p={p} />
+          <RecordBarsPanel p={p} />
         </div>
       ))}
     </div>

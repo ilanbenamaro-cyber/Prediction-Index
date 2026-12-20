@@ -161,7 +161,7 @@ test('countsFromRpc: bigint strings accepted; malformed rows throw', () => {
   assert.throws(() => countsFromRpc({ edge_open: 1, calibration_open: 1, not_counted_logged: 1, missing_display: -1 }), /bad missing_display/);
 });
 
-test('the cached page entry holds ONE page per table: stays far below the 2 MB data-cache limit at 20k rows', () => {
+test('the cached page entry holds ONE page of rows: stays far below the 2 MB data-cache limit at 20k rows', () => {
   const { T } = recordWorld(30);
   const base = T.signal_scores;
   const scores = [];
@@ -171,8 +171,9 @@ test('the cached page entry holds ONE page per table: stays far below the 2 MB d
   const entry = JSON.stringify(trackRecordPage(v, 1, 1, { asOf: '2026-12-18T12:00:00.000Z', source: 'display' }));
   assert.ok(entry.length < 200 * 1024, `${entry.length} B`);
   const p = trackRecordPage(v, 9999, 'x', { asOf: 'x', source: 'display' });
-  assert.equal(p.scored.page, p.scored.pages);
-  assert.equal(p.notCounted.page, 1);
+  assert.equal(p.table.page, p.table.pages);
+  assert.equal(p.table.status, 'counted');
+  assert.equal(p.table.kind, 'all');
 });
 
 test('pageParam / asOfUtc', () => {

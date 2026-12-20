@@ -12,6 +12,10 @@ export declare const RECORD_PAGE_SIZE: number;
 export declare const RECORD_SUB_LEAD: string;
 export declare const NOT_COUNTED_NOTE: string;
 export declare const TABLE_MISSING_NOTE: string;
+export declare const RECORD_LEAD: string;
+export declare const RECORD_SINCE: string;
+/** null until PR 6.3 ships the CSV export */
+export declare const RECORD_CSV_HREF: string | null;
 export declare function binInterval(predicted: { lo: number | null; hi: number | null } | null | undefined): { lo: number; hi: number } | null;
 
 export interface Card {
@@ -32,7 +36,11 @@ export interface Card {
   alpha: MeanCI | null;
   /** "Too early to call (n = 36)" unless n ≥ MIN_N_TO_CALL and the CI excludes 0; null when nothing is scored */
   verdict: Verdict | null;
+  /** stored counts per month scored (UTC 'YYYY-MM'), status 'scored' rows only, oldest first */
+  byMonth: MonthCount[];
 }
+
+export interface MonthCount { month: string; scored: number; hits: number }
 
 export interface Interval { k: number; n: number; rate: number; lo: number; hi: number }
 export interface MeanCI { n: number; mean: number; sd: number | null; lo: number | null; hi: number | null }
@@ -108,12 +116,19 @@ export interface RecordCounts {
 
 export interface PageOf<T> { rows: T[]; page: number; pages: number }
 
-/** One cached /track-record page: the model with ONE page of each table. */
+export type RecordKind = 'all' | 'guaranteed' | 'statistical';
+export type RecordStatus = 'counted' | 'scored' | 'void' | 'excluded' | 'not-counted';
+export declare const RECORD_KINDS: readonly RecordKind[];
+export declare const RECORD_STATUSES: readonly RecordStatus[];
+export declare function kindParam(v: unknown): RecordKind;
+export declare function statusParam(v: unknown): RecordStatus;
+export declare function filterRows(v: TrackRecord, filter: { kind?: unknown; status?: unknown } | null | undefined): TableRow[];
+
+/** One cached /track-record page: the model with ONE page of the filtered rows. */
 export interface TrackRecordPage extends Omit<TrackRecord, 'scored' | 'notCounted'> {
   scoredTotal: number;
-  scored: PageOf<TableRow>;
   notCountedTotal: number;
-  notCounted: PageOf<TableRow>;
+  table: PageOf<TableRow> & { kind: RecordKind; status: RecordStatus; total: number };
   /** when the data was read (ISO) */
   asOf: string;
   /** 'display' = signal_score_display read; 'events' = the old full read (migration 0024 missing) */
@@ -128,5 +143,5 @@ export declare function buildTrackRecord(input: {
 }): TrackRecord;
 export declare function pageSlice<T>(rows: T[], page: unknown, size?: number): PageOf<T>;
 export declare function pageParam(v: unknown): number;
-export declare function trackRecordPage(v: TrackRecord, p: unknown, np: unknown, meta: { asOf: string; source: 'display' | 'events' }): TrackRecordPage;
+export declare function trackRecordPage(v: TrackRecord, p: unknown, filter: unknown, meta: { asOf: string; source: 'display' | 'events' }): TrackRecordPage;
 export declare function asOfUtc(iso: string | null | undefined): string | null;
