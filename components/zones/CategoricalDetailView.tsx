@@ -254,11 +254,12 @@ export function CategoricalDetailView({ record, envelope, hist, addControl, opps
       {outcomes.length > 0 && (
         <section className="detail-section">
           <h2 className="detail-h2">Outcomes <span className="faint">· current snapshot</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
-          <div className="detail-table-wrap">
+          <div className="detail-table-wrap" tabIndex={0} role="region" aria-label="Outcomes table">
             <table className="detail-table num" data-field="categorical-table">
+              <caption className="sr-only">Each outcome with its price and all-time volume</caption>
               {guarded ? (
                 <>
-                  <thead><tr><th className="tl">Outcome</th><th>Raw price</th><th>All-time volume</th></tr></thead>
+                  <thead><tr><th scope="col" className="tl">Outcome</th><th scope="col">Raw price</th><th scope="col">All-time volume</th></tr></thead>
                   <tbody>
                     {outcomes.map((o, i) => (
                       <tr key={i} id={rowAnchor(`o:${o.label}`)}>
@@ -271,7 +272,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl, opps
                 </>
               ) : (
                 <>
-                  <thead><tr><th className="tl">Outcome</th><th>Probability</th><th>Raw (pre-devig)</th><th>All-time volume</th></tr></thead>
+                  <thead><tr><th scope="col" className="tl">Outcome</th><th scope="col">Probability</th><th scope="col">Raw (pre-devig)</th><th scope="col">All-time volume</th></tr></thead>
                   <tbody>
                     {outcomes.map((o, i) => (
                       <tr key={i} id={rowAnchor(`o:${o.label}`)} className={i === 0 ? 'cat-row-top' : ''}>

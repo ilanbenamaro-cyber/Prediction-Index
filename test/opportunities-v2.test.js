@@ -12,7 +12,8 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { parseSort, sortParam, nextSort, ariaSort, sortRows, pageRows, listModeCss, DEFAULT_PAGE_ROWS, ALL_ROWS } from '../lib/data-table.mjs';
+import { readFileSync } from 'node:fs';
+import { parseSort, sortParam, nextSort, ariaSort, sortRows, pageRows, listModeAttrs, listModeStaticCss, LIST_MAX_COLS, DEFAULT_PAGE_ROWS, ALL_ROWS } from '../lib/data-table.mjs';
 import { isModalWidth, trapNext, openerSelector, inertSiblings, DRAWER_SIDE_MIN_PX, MODAL_QUERY } from '../lib/drawer-focus.mjs';
 import { statRiskLines, bestTail, countsLine, oppHref } from '../lib/opportunities-format.mjs';
 import { countNew, recentAges, explainerState, shouldPoll, newPillText, EXPLAINER_DONE, POLL_MS } from '../lib/live-status.mjs';
@@ -84,13 +85,20 @@ test('DataTable paging: the first 25, then "Show all" (rows=all) shows every row
   assert.deepEqual(pageRows(list, 'nope').shown, 25);
 });
 
-test('DataTable phone layout: one scoped rule per slot, from fixed ids and slots only', () => {
-  const css = listModeCss('all', ['lead', 'title', 'value', 'hide', 'hide', 'action']);
-  assert.match(css, /^@media \(max-width:640px\)\{/);
-  assert.match(css, /#all td:is\(:nth-child\(4\),:nth-child\(5\)\)\{display:none\}/);
-  assert.match(css, /#all td:is\(:nth-child\(6\)\)\{grid-area:action;/);
-  assert.throws(() => listModeCss('all"}', ['lead']), /bad id/);
-  assert.throws(() => listModeCss('all', ['nope']), /unknown slot/);
+test('DataTable phone layout: a data-l<n> attribute per column, read by the static DT-LIST rules in globals.css', () => {
+  assert.deepEqual(listModeAttrs(['lead', 'title', 'value', 'hide', 'hide', 'action']), {
+    'data-l1': 'lead', 'data-l2': 'title', 'data-l3': 'value', 'data-l4': 'hide', 'data-l5': 'hide', 'data-l6': 'action',
+  });
+  assert.throws(() => listModeAttrs(['nope']), /unknown slot/);
+  assert.throws(() => listModeAttrs(Array(LIST_MAX_COLS + 1).fill('hide')), /more than/);
+  const css = listModeStaticCss();
+  assert.match(css, /^@media \(max-width: 640px\) \{\n/);
+  assert.match(css, /\.dt-wrap\[data-l4="hide"\] td:nth-child\(4\)/);
+  assert.match(css, /\.dt-wrap\[data-l6="action"\] td:nth-child\(6\)[^{]*\{ grid-area:action;/);
+  const g = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  const block = g.match(/\/\* DT-LIST:BEGIN[^\n]*\n[^\n]*\*\/\n([\s\S]*?)\n\/\* DT-LIST:END \*\//);
+  assert.ok(block, 'globals.css has the DT-LIST block');
+  assert.equal(block[1], css, 'globals.css holds exactly the generated rules');
 });
 
 test('DataTable renders a caption, scope="col" headers, sort links with aria-sort, and "Show all N"', () => {
@@ -116,7 +124,8 @@ test('DataTable renders a caption, scope="col" headers, sort links with aria-sor
   assert.match(html, /<span class="sr-only">Open<\/span>/);
   assert.match(html, /1 of 40 shown/);
   assert.match(html, /href="\/x\?rows=all" data-field="show-all">Show all 40</);
-  assert.match(html, /<style>@media \(max-width:640px\)\{#t1 /);
+  assert.match(html, /<div class="dt-wrap" id="t1" data-l1="title" data-l2="value" data-l3="action">/);
+  assert.doesNotMatch(html, /<style/, 'no inline style element (CSP, PR 5.9)');
 });
 
 test('the home keeps sort and "Show all" in the URL with its other params; filter changes drop "Show all"', () => {

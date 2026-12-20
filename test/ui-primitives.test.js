@@ -117,9 +117,9 @@ test('UserMenu + TopBar: a disclosure with the email and the sign-out Server Act
   const m = render(h(UserMenu, { email: 'trader@example.test' }));
   assert.match(
     m,
-    /^<details class="user-menu" data-field="user-menu"><summary class="user-menu-btn" aria-label="Account menu, signed in as trader@example.test">/,
+    /^<details class="user-menu" data-field="user-menu"><summary class="user-menu-btn"><span class="user-menu-avatar" data-initial="T" aria-hidden="true"><\/span><span class="sr-only">Account menu, signed in as <\/span><span class="user-menu-email">trader@example.test<\/span>/,
   );
-  assert.match(m, /<span class="user-menu-avatar" aria-hidden="true">T<\/span>/);
+  assert.doesNotMatch(m, /<summary[^>]*aria-label=/, 'the visible email is part of the name (WCAG 2.5.3, PR 5.9)');
   assert.match(m, /data-field="user-email">trader@example.test</);
   assert.match(m, /<form[^>]*class="user-menu-form"/);
   assert.match(m, /<button class="btn btn-neutral btn-block" type="submit" data-field="sign-out">Sign out<\/button>/);

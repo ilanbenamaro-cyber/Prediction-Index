@@ -131,31 +131,6 @@ function SignupForm() {
           <Link href="/how-it-works" data-field="how-it-works-link">How it works</Link>
         </div>
       </form>
-
-      <style>{`
-        .login-wrap { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:24px 16px; }
-        .login-card { width:100%; max-width:360px; background:var(--surface-1); border:1px solid var(--border);
-          border-radius:var(--radius); padding:28px 26px; display:flex; flex-direction:column; gap:14px; }
-        .login-brand { display:flex; align-items:center; gap:var(--sp-2); margin:0; font-size:var(--fs-21); font-weight:600;
-          line-height:var(--lh-tight); color:var(--text); }
-        .login-brand .topbar-mark { flex:0 0 auto; }
-        .login-sub { margin:-6px 0 6px; color:var(--text-2); font-size:var(--fs-body); line-height:var(--lh-data); }
-        .login-sub span { display:block; color:var(--text-3); font-size:var(--fs-12); }
-        .login-field { display:flex; flex-direction:column; gap:5px; }
-        .login-field input { background:var(--bg); border:1px solid var(--border-input); color:var(--text);
-          border-radius:var(--radius-sm); padding:9px 11px; font-size:var(--fs-body); font-family:var(--font-mono); }
-        .login-field input:focus { border-color:var(--focus); }
-        .login-field input[data-field="signup-code"] { text-transform:uppercase; letter-spacing:0.5px; }
-        .login-err { color:var(--neg); font-size:var(--fs-12); }
-        .login-ok { color:var(--text); font-size:var(--fs-12); line-height:var(--lh-prose);
-          background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:11px; }
-        .login-btn { margin-top:6px; background:var(--info); color:var(--bg); border:none;
-          border-radius:var(--radius-sm); padding:10px; font-size:var(--fs-body); font-weight:600;
-          cursor:pointer; transition:opacity var(--dur-state) var(--ease); }
-        .login-btn:disabled { opacity:0.6; cursor:default; }
-        .login-foot { font-size:var(--fs-12); text-align:center; margin-top:2px; display:flex; flex-direction:column; align-items:center; gap:var(--sp-1); }
-        .login-foot a { display:inline-flex; align-items:center; min-height:var(--target-min); }
-      `}</style>
     </main>
   );
 }

@@ -192,7 +192,7 @@ export function recordHref(p: number, kind: RecordKind = 'all', status: RecordSt
 
 export function RecordTable({ rows, caption, hypothetical = false }: { rows: TableRow[]; caption: string; hypothetical?: boolean }) {
   return (
-    <div className="opp-table-wrap">
+    <div className="opp-table-wrap" tabIndex={0} role="region" aria-label="Scored signals">
       <table className="opp-table rec-table" data-field="record-rows">
         <caption className="rec-caption">{caption}</caption>
         <thead>

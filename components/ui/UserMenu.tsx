@@ -8,13 +8,13 @@ export function UserMenu({ email }: { email: string }) {
   const initial = (email.trim()[0] ?? '?').toUpperCase();
   return (
     <details className="user-menu" data-field="user-menu">
-      <summary className="user-menu-btn" aria-label={`Account menu, signed in as ${email}`}>
-        <span className="user-menu-avatar" aria-hidden="true">
-          {initial}
-        </span>
-        <span className="user-menu-email" aria-hidden="true">
-          {email}
-        </span>
+      {/* The name is the visible email plus words before it (WCAG 2.5.3: no aria-label that hides the visible text,
+          PR 5.9). The initial is drawn by CSS from data-initial, so it is not part of the name; below 860px the email
+          is visually hidden but still read. */}
+      <summary className="user-menu-btn">
+        <span className="user-menu-avatar" data-initial={initial} aria-hidden="true" />
+        <span className="sr-only">Account menu, signed in as </span>
+        <span className="user-menu-email">{email}</span>
         <span className="user-menu-caret" aria-hidden="true">
           ▾
         </span>

@@ -58,9 +58,10 @@ export function TouchProbabilityTable({ rows, near, unit, resolves = null, chips
     const hidden = rows.length - active.length;
     const body = showAll ? rows : active;
     return (
-      <div className="detail-table-wrap" data-field="touch-table-wrap" data-mode="near">
+      <div className="detail-table-wrap" tabIndex={0} role="region" aria-label="Touch probabilities" data-field="touch-table-wrap" data-mode="near">
         <table className="detail-table num" data-field="touch-table">
-          <thead><tr><th className="tl">Level</th><th title={tipHigh} data-field="th-touch-high">P(touch ≥)</th><th title={tipLow} data-field="th-touch-low">P(touch ≤)</th><th>All-time volume</th></tr></thead>
+          <caption className="sr-only">Chance the price touches each level before resolution</caption>
+          <thead><tr><th scope="col" className="tl">Level</th><th scope="col" title={tipHigh} data-field="th-touch-high">P(touch ≥)</th><th scope="col" title={tipLow} data-field="th-touch-low">P(touch ≤)</th><th scope="col">All-time volume</th></tr></thead>
           <tbody>{body.map((r) => <DataRow key={r.level} r={r} unit={unit} chips={chips} />)}</tbody>
         </table>
         {hidden > 0 && (
@@ -78,9 +79,10 @@ export function TouchProbabilityTable({ rows, near, unit, resolves = null, chips
   // Otherwise: full table, consecutive 0%/0% rows collapsed.
   const items = collapseZeroRuns(rows);
   return (
-    <div className="detail-table-wrap" data-field="touch-table-wrap" data-mode="full">
+    <div className="detail-table-wrap" tabIndex={0} role="region" aria-label="Touch probabilities" data-field="touch-table-wrap" data-mode="full">
       <table className="detail-table num" data-field="touch-table">
-        <thead><tr><th className="tl">Level</th><th title={tipHigh} data-field="th-touch-high">P(touch ≥)</th><th title={tipLow} data-field="th-touch-low">P(touch ≤)</th><th>All-time volume</th></tr></thead>
+          <caption className="sr-only">Chance the price touches each level before resolution</caption>
+        <thead><tr><th scope="col" className="tl">Level</th><th scope="col" title={tipHigh} data-field="th-touch-high">P(touch ≥)</th><th scope="col" title={tipLow} data-field="th-touch-low">P(touch ≤)</th><th scope="col">All-time volume</th></tr></thead>
         <tbody>
           {items.map((it, i) => 'collapsed' in it
             ? <tr key={`c${i}`} className="touch-collapsed" data-field="touch-collapsed"><td className="tl faint" colSpan={4}>{`${it.collapsed} level${it.collapsed === 1 ? '' : 's'} at 0%`}</td></tr>

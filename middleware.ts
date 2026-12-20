@@ -12,6 +12,9 @@
 // UI gallery (PR 5.0): /dev/gallery and /dev/gallery/... skip the gate ONLY when UI_GALLERY === 'on' (local
 // .env.local); with the flag off (Vercel) they take the normal gate below, and the gallery itself 404s
 // (lib/ui-gallery.mjs).
+// CSP (PR 5.9): every page response (not /api/*) carries a per-request nonce policy as
+// Content-Security-Policy-Report-Only (lib/csp.mjs), and the same policy plus x-nonce on the request so Next puts the
+// nonce on its scripts. Report-only: it blocks nothing yet; the enforced headers stay in next.config.mjs.
 // Uses the ANON key only; never the service-role key.
 //
 // RUNTIME: Node.js (not Edge). Edge middleware did not materialize NEXT_PUBLIC_*
@@ -22,11 +25,35 @@ import { createServerClient, type SetAllCookies } from '@supabase/ssr';
 import { isNonSessionApiPath } from '@/lib/cron-route-status.mjs';
 import { loginNextParam, safeNext } from '@/lib/safe-next.mjs';
 import { galleryBypassesGate } from '@/lib/ui-gallery.mjs';
+import { CSP_REPORT_ONLY_HEADER, NONCE_HEADER, buildCsp, cspApplies, makeNonce } from '@/lib/csp.mjs';
+
+type Csp = { nonce: string; value: string } | null;
+
+/** One nonce per request, for pages only. */
+function cspFor(request: NextRequest): Csp {
+  if (!cspApplies(request.nextUrl.pathname)) return null;
+  const nonce = makeNonce();
+  const value = buildCsp({ nonce, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, dev: process.env.NODE_ENV !== 'production' });
+  return { nonce, value };
+}
+
+/** NextResponse.next() carrying the policy: on the request (Next reads the nonce from it) and on the response. */
+function nextWithCsp(request: NextRequest, csp: Csp): NextResponse {
+  if (!csp) return NextResponse.next({ request });
+  const headers = new Headers(request.headers);
+  headers.delete('content-security-policy'); // Next prefers this one; a client-sent value must never pick the nonce
+  headers.set(NONCE_HEADER, csp.nonce);
+  headers.set(CSP_REPORT_ONLY_HEADER, csp.value);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set(CSP_REPORT_ONLY_HEADER, csp.value);
+  return response;
+}
 
 export async function middleware(request: NextRequest) {
   // Fixture-only gallery, flag on: no session read, no redirect (exact prefix match; flag off → the gate below).
-  if (galleryBypassesGate(request.nextUrl.pathname)) return NextResponse.next({ request });
-  let response = NextResponse.next({ request });
+  if (galleryBypassesGate(request.nextUrl.pathname)) return nextWithCsp(request, cspFor(request));
+  const csp = cspFor(request);
+  let response = nextWithCsp(request, csp);
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -46,7 +73,7 @@ export async function middleware(request: NextRequest) {
         },
         setAll(cookiesToSet: Parameters<SetAllCookies>[0], headers: Parameters<SetAllCookies>[1]) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
+          response = nextWithCsp(request, csp);
           cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
           // @supabase/ssr (0.12.x) passes no-store cache headers with the first cookie write: a response that sets
           // auth cookies must never be cached and replayed to another user.

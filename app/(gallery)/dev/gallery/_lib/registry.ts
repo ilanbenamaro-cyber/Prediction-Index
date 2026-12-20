@@ -107,7 +107,7 @@ export const COMPONENTS: ComponentEntry[] = [
   {
     file: 'components/zones/KeyboardShortcuts.tsx',
     routes: SHELL,
-    unchecked: 'Mounted on every shell page, but it renders no markup until you press ? (the shortcuts legend opens as an overlay).',
+    marker: 'data-field="kbd-legend"',
   },
   { file: 'components/ui/ErrorState.tsx', routes: ['components', 'primitives', 'error'], marker: 'data-field="error-state"' },
   // PR 5.8 page states and the method page's diagrams

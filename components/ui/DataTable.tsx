@@ -3,10 +3,11 @@
 // sorted URL (`?sort=`, lib/data-table.mjs) with aria-sort, the first rows then a "Show all N" link, and below 640px
 // a list layout from the SAME markup (each row becomes a two-line item: lead · title · value / action, the title cell
 // carrying its own second line), so the page never ships the rows twice. Columns say where their cells go with `list`;
-// the placement is one scoped nth-child rule per column (lib/data-table.mjs listModeCss), never an attribute per cell.
+// the placement is a data-l<n> attribute per column on the wrapper read by static nth-child rules in globals.css
+// (lib/data-table.mjs listModeAttrs; no inline <style>, PR 5.9 CSP), never an attribute per cell.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ariaSort, listModeCss, nextSort, type SortState } from '@/lib/data-table.mjs';
+import { ariaSort, listModeAttrs, nextSort, type SortState } from '@/lib/data-table.mjs';
 
 /** Where a cell sits in the phone list layout: lead (badge), title (both lines), value (line 1, right), action
  *  (line 2, right), or hide (not shown in the list layout; its header stays a sort link if sortable). */
@@ -59,13 +60,7 @@ export function DataTable({
 }) {
   const s = sort ?? null;
   return (
-    <div className="dt-wrap" id={id}>
-      <style>
-        {listModeCss(
-          id,
-          columns.map((c) => c.list),
-        )}
-      </style>
+    <div className="dt-wrap" id={id} {...listModeAttrs(columns.map((c) => c.list))}>
       <table className="dt" data-field={field ?? 'data-table'}>
         <caption className="dt-caption">{caption}</caption>
         <thead>
