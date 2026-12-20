@@ -8,6 +8,7 @@ import { OPPS_ERROR_TITLE, type sidebarState, type landingState } from '@/lib/op
 import { polymarketUrl } from '@/lib/screener-format.mjs';
 import { type Item } from '@/components/opportunities/Opportunities';
 import { KindBadge } from '@/components/ui/KindBadge';
+import { ResolutionChip } from '@/components/ui/StateChip';
 import { LinkOut } from '@/components/ui/LinkOut';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { oppHref, rowAnchor } from '@/lib/market-opps-format.mjs';
@@ -36,6 +37,7 @@ export function MarketOpportunitiesCard({ slug, st, rowLinks = {}, retryHref }: 
                     <KindBadge kind={it.kind} short />
                     <span className="mkt-opp-trade num">{lines[i]}</span>
                   </Link>
+                  <ResolutionChip status={it.resolution} />
                   {rows.length > 0 && (
                     <a className="mkt-opp-rows" href={`#${rowAnchor(rows[0])}`} data-field="opp-rows">
                       {rows.length === 1 ? 'Show its row in the table' : `Show its ${rows.length} rows in the table`}

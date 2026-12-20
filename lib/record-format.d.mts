@@ -89,6 +89,8 @@ export interface TableRow {
   booksSha256: string | null;
   /** title of the verify cell: the resolution hash and the qualifying quote's books hash */
   verifyTitle: string | null;
+  /** UMA flag logged with the scored event (PR 6.4; display v2), absent when not flagged */
+  resolution?: 'proposed' | 'disputed';
 }
 
 export interface TrackRecord {

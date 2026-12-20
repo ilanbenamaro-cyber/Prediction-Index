@@ -1,7 +1,9 @@
 // components/ui/LegList.tsx — an edge's legs as a numbered list (plan 10.4): side, question, the best walked ask and
 // a link to that market on Polymarket (or its market id, for edges recorded before slugs were stored). Server
-// component; rows come from lib/detail-view.mjs legRows.
+// component; rows come from lib/detail-view.mjs legRows. A leg whose UMA resolution is proposed or disputed carries a
+// neutral ResolutionChip (PR 6.4).
 import { LinkOut } from './LinkOut';
+import { ResolutionChip } from './StateChip';
 
 export interface LegRow {
   key: string;
@@ -11,6 +13,8 @@ export interface LegRow {
   marketId: string;
   ask: string;
   href: string | null;
+  /** UMA state of this leg's market at scan time (PR 6.4), absent when not flagged */
+  resolution?: 'proposed' | 'disputed';
 }
 
 export function LegList({ legs }: { legs: LegRow[] }) {
@@ -36,6 +40,7 @@ export function LegList({ legs }: { legs: LegRow[] }) {
                   market id {l.marketId}
                 </span>
               )}
+              <ResolutionChip status={l.resolution} />
             </span>
           </span>
         </li>

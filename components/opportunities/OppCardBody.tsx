@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { KindBadge } from '@/components/ui/KindBadge';
-import { StateChip, type StateIcon } from '@/components/ui/StateChip';
+import { StateChip, ResolutionChip, type StateIcon } from '@/components/ui/StateChip';
 import { LiveQuote } from './LiveQuote';
 
 /** A card's data. Optional fields are left out when empty (Opportunities.tsx cardData drops null and false), so the
@@ -30,6 +30,8 @@ export interface CardData {
   bin?: string;
   exposure?: string;
   untr?: [StateIcon, string, string];
+  /** UMA resolution flag (PR 6.4): the worst leg's for an edge, the market's for a signal */
+  res?: 'proposed' | 'disputed';
   dim?: boolean;
   trade?: { href: string; tradable: boolean; stale: boolean; at: string | null };
   /** full page when there is no Polymarket link */
@@ -100,6 +102,11 @@ export function OppCardBody({ c, spark = null }: { c: CardData; spark?: ReactNod
       {c.exposure && (
         <div className="opp-line muted" data-field="exposure">
           {c.exposure}
+        </div>
+      )}
+      {c.res && (
+        <div className="opp-line">
+          <ResolutionChip status={c.res} />
         </div>
       )}
       {c.untr && (

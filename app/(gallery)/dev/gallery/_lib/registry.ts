@@ -205,4 +205,10 @@ export const FEATURES: FeatureEntry[] = [
   { name: 'Record hit rate with Wilson interval', pr: '4.5', routes: ['track-record'], marker: 'data-field="hit-rate-' },
   { name: 'Record alpha with confidence interval', pr: '4.5', routes: ['track-record'], marker: 'data-field="alpha-' },
   { name: 'Record small-n verdict', pr: '4.5', routes: ['track-record'], marker: 'data-field="verdict-' },
+  // PR 6.4: the neutral UMA resolution chip (StateChip ResolutionChip) wherever a leg, edge, signal or score shows
+  { name: 'Resolution proposed chip (card, leg, edge)', pr: '6.4', routes: ['opportunities', 'opportunities/drawer', 'edge'], marker: 'data-field="resolution-proposed"' },
+  { name: 'Resolution proposed chip (signal)', pr: '6.4', routes: ['opportunities/signal', 'calibration'], marker: 'data-field="resolution-proposed"' },
+  { name: 'Resolution disputed: untradable edge', pr: '6.4', routes: ['opportunities/all'], marker: 'data-field="resolution-disputed"' },
+  { name: 'Resolution chip on market tables', pr: '6.4', routes: ['market/binary', 'market/deadline-cdf'], marker: 'data-field="resolution-proposed"' },
+  { name: 'Resolution chip on a record row', pr: '6.4', routes: ['track-record'], marker: 'data-field="resolution-proposed"' },
 ];

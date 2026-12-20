@@ -1,7 +1,8 @@
 // components/screener/EdgeDetail.tsx — one guaranteed edge (plan 10.6; audit VX P1-5, CQ P2-5). Server component; the
 // client islands are the Trade button (LiveQuote) and the hash check. ONE rendering in two modes:
 //   full    (/edge/[id]): title + kind badge; hero; LegList · MathLine · DepthLadder per leg; SpellTimeline and the
-//           collapsed event log; a sticky action card (status, TradeTicket, Trade, hash, resolution risk, fee model);
+//           collapsed event log; a sticky action card (status + the UMA resolution chip of PR 6.4, TradeTicket, Trade,
+//           hash, resolution risk, fee model);
 //   compact (the Opportunities drawer): the same pieces in one column, without the page header and the raw log.
 // Colour follows ruling R3: green only on the hero value of a live edge, the hero card's rule, the badge and a live
 // Trade button; every state is a neutral StateChip.
@@ -26,7 +27,7 @@ import { EdgeBooksVerify } from './EdgeBooksVerify';
 import { LiveQuote } from '@/components/opportunities/LiveQuote';
 import { KindBadge } from '@/components/ui/KindBadge';
 import { LinkOut } from '@/components/ui/LinkOut';
-import { StateChip } from '@/components/ui/StateChip';
+import { StateChip, ResolutionChip } from '@/components/ui/StateChip';
 import { TradeTicket } from '@/components/ui/TradeTicket';
 import { LegList } from '@/components/ui/LegList';
 import { MathLine } from '@/components/ui/MathLine';
@@ -43,6 +44,7 @@ interface Leg {
   side: 'YES' | 'NO';
   question: string;
   slug?: string;
+  resolution?: 'proposed' | 'disputed';
 }
 export interface EdgeData {
   id: string;
@@ -70,6 +72,8 @@ export interface EdgeData {
   netUsdcFee?: number;
   netShareFee?: number;
   legShares?: number[];
+  resolutionRule?: 'uma_status_v1';
+  resolution?: 'proposed' | 'disputed';
 }
 export interface EdgeEvent {
   seq: number;
@@ -145,6 +149,12 @@ export function EdgeDetail({
       <div className="dp-status">
         {status}
         {!current && edge.reason ? <span className="faint"> last state: untradable, {edge.reason}</span> : null}
+        {edge.resolution ? (
+          <>
+            {' '}
+            <ResolutionChip status={edge.resolution} />
+          </>
+        ) : null}
       </div>
       <TradeTicket item={edge} />
       {tr.href ? (

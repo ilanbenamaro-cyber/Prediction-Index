@@ -45,7 +45,7 @@ test('back-fill reads only display fields by JSON path (edges: the first leg que
   }
   const edgeCols = ev.find((l) => l.t === 'edge_events').cols;
   assert.match(edgeCols, /p_legq:edge->legs->0->question/);
-  assert.deepEqual(pathKeys(edgeCols, 'edge').sort(), ['booksSha256', 'eventTitle', 'family', 'legs']);
+  assert.deepEqual(pathKeys(edgeCols, 'edge').sort(), ['booksSha256', 'eventTitle', 'family', 'legs', 'resolution']); // resolution: display v2 (PR 6.4)
   const scoreReads = db.log.filter((l) => l.t === 'signal_scores');
   assert.ok(scoreReads.every((l) => l.cols === 'id' || l.cols === 'id, kind, event_seq, legs'));
   assert.ok(scoreReads.filter((l) => l.cols.includes('legs')).every((l) => l.desc.some((d) => d[0] === 'in' && d[1] === 'id' && d[2].length <= 200)));

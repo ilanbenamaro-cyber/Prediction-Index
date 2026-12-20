@@ -141,7 +141,7 @@ test('fee_unknown keeps feeModel and legShares (= shares) but omits the per-mode
 });
 
 test('edge schema 1.1.0: feeModel needs legShares; a per-model net needs feeModel and its partner; old rows validate', () => {
-  assert.equal(EDGE_SCHEMA_VERSION, '1.1.0');
+  assert.equal(EDGE_SCHEMA_VERSION, '1.2.0'); // 1.2.0: PR 6.4 resolutionRule + resolution flags (additive)
   const [e] = detect(books2([[0.87, 100]], [[0.098, 100]]));
   const { feeModel, netUsdcFee, netShareFee, legShares, ...old } = e;
   assert.deepEqual(validateEdge(old), { ok: true });

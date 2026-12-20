@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import { LinkOut } from '@/components/ui/LinkOut';
 import { KindBadge } from '@/components/ui/KindBadge';
-import { StateChip } from '@/components/ui/StateChip';
+import { StateChip, ResolutionChip } from '@/components/ui/StateChip';
 import { TradeTicket } from '@/components/ui/TradeTicket';
 import { LiveQuote } from '@/components/opportunities/LiveQuote';
 import { ReliabilityDiagram } from '@/components/charts/ReliabilityDiagram';
@@ -175,6 +175,12 @@ export function CalibrationPanel({ d, nowMs = Date.now(), canonical = null }: { 
                     : 'Not on the calibration list'}
                 </StateChip>
               )}
+              {sig?.resolution ? (
+                <>
+                  {' '}
+                  <ResolutionChip status={sig.resolution} />
+                </>
+              ) : null}
             </div>
             {sig && <TradeTicket item={sig} />}
             {tr.href ? (

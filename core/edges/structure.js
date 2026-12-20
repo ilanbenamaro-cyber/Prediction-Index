@@ -13,6 +13,7 @@ import { parseClobTokenIds, ladderShapeFromMarkets } from '../fetch.js';
 // Question/description masks live in core/text/templates.js (shared with the compute router); re-exported here.
 export { dateMask, thresholdTemplate } from '../text/templates.js';
 import { MASKS, maskText, dateMask, thresholdTemplate } from '../text/templates.js';
+import { resolutionOf } from './resolution.js';
 
 const rs = (m) => String(m?.resolutionSource ?? '').trim();
 
@@ -33,11 +34,13 @@ function distinct(keys) {
 }
 
 function toLeg(m, key, tokens) {
+  const resolution = resolutionOf(m); // PR 6.4: UMA state, omitted when not flagged (D15)
   return {
     marketId: m.id, question: m.question, key,
     yesToken: String(tokens[0]), noToken: String(tokens[1]),
     endDate: m.endDate ?? null,
     ...(m.slug ? { slug: String(m.slug) } : {}), // display only (Polymarket link), omitted when absent
+    ...(resolution ? { resolution } : {}),
   };
 }
 

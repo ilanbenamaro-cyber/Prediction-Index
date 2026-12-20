@@ -93,7 +93,10 @@ if (!parity) {
   }
 }
 if (!displaysSimulated) {
-  const stale = [...displays].filter(([id, d]) => oldIds.has(id) && !isDeepStrictEqual(d, simDisplays.get(id))).length;
+  // each stored row is compared with the rebuild at ITS builder version (lib/record-display.mjs, v2 = PR 6.4)
+  const byId = new Map(old.scores.map((r) => [Number(r.id), r]));
+  const stale = [...displays].filter(([id, d]) => oldIds.has(id)
+    && !isDeepStrictEqual(d, Number.isInteger(d?.v) ? buildDisplay(byId.get(id), payloadOf(byId.get(id)), d.v) : simDisplays.get(id))).length;
   if (stale) { failed = true; console.log(`  ${stale} stored display row(s) differ from buildDisplay of the old read`); }
 }
 

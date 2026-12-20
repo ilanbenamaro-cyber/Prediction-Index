@@ -14,6 +14,7 @@ import { LABEL } from '@/lib/calibration-format.mjs';
 import { sortRows, pageRows, sortParam, ALL_ROWS, ROW_KEY_SLOT, type SortState } from '@/lib/data-table.mjs';
 import { sparkSeries } from '@/lib/opportunities-spark.mjs';
 import { POLYMARKET_ORIGIN } from '@/lib/live-quote.mjs';
+import { resolutionChip } from '@/lib/resolution-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
 import { EdgeDetail } from '@/components/screener/EdgeDetail';
 import { LiveQuote } from './LiveQuote';
@@ -21,7 +22,7 @@ import { AllRows, type AllRow } from './AllRows';
 import { OppCardBody, type CardData } from './OppCardBody';
 import { TradeTicket } from '@/components/ui/TradeTicket';
 import { KindBadge } from '@/components/ui/KindBadge';
-import { StateChip, type StateIcon } from '@/components/ui/StateChip';
+import { StateChip, ResolutionChip, type StateIcon } from '@/components/ui/StateChip';
 import { FilterChips } from '@/components/ui/FilterChips';
 import { DataTable, type Column } from '@/components/ui/DataTable';
 import { Drawer } from '@/components/ui/Drawer';
@@ -78,6 +79,7 @@ function cardBase(it: Item, detailsHref: string) {
     untr: u ? ([u.icon as StateIcon, u.text, it.missing ? 'missing' : 'untradable'] as [StateIcon, string, string]) : null,
     trade: it.url ? { href: it.url, tradable: it.tradable, stale: it.stale, at: it.computedAt } : null,
     open: it.url ? null : it.href, details: detailsHref,
+    res: it.resolution ?? null, // PR 6.4: neutral UMA chip
   };
 }
 
@@ -166,6 +168,8 @@ export function allRow(it: Item): AllRow {
   if (it.hurdleChip) chips.push(['hurdle', it.hurdleChip, 'below-hurdle']);
   if (it.missing) chips.push(['missing', MISSING_TEXT, 'missing']);
   else if (stabilityTone(it) === 'flickering') chips.push(['flicker', it.stability.label, 'stability']);
+  const res = resolutionChip(it.resolution); // PR 6.4
+  if (res) chips.push(['risk', res.text, res.field]);
   const url: string | null = it.url ?? null;
   const path = url && url.startsWith(POLYMARKET_ORIGIN) ? url.slice(POLYMARKET_ORIGIN.length) : null;
   return [
@@ -274,6 +278,11 @@ function SignalDrawerBody({ d, it, rec, canonical, tradable }: { d: any; it: Ite
           <span className={it?.missing ? '' : 'tone-s'} data-kind-value="statistical">{fmtUsd(rec.evPerShare * rec.shares, { floor: true })}</span>
         </div>
         <div className="muted">pessimistic bound still beats ask + fee by {fmtCents(rec.edgeAtBound)}/sh · bins v{rec.binsVersion}</div>
+        {rec.resolution && (
+          <div>
+            <ResolutionChip status={rec.resolution} />
+          </div>
+        )}
       </div>
 
       <TradeTicket item={rec} />
