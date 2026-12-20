@@ -126,7 +126,7 @@ test('home: hurdle headline, neutral below-hurdle chip, annualized and lock-up o
   assert.match(headlineOf(render({ hurdle: '8' })), /Nothing above your 8%\/yr hurdle/);
   const dust = render({ dust: '1' });
   assert.match(dust, /[-−]\$1\.03/);
-  assert.doesNotMatch(dust, /class="r num tone-g">[-−]\$/); // a negative net is never green
+  assert.doesNotMatch(dust, /tone-g[^"]*"[^>]*>[-−]\$/); // a negative net is never green
   assert.match(dust, /class="state-chip" data-field="dust" data-state="dust">.*?<span class="state-chip-text">dust: fees exceed the edge</);
   assert.match(dust, /data-field="dust-count">2 dust shown/);
 });
@@ -145,7 +145,8 @@ test('home: statistical signals grouped by driver and event, expandable without 
   assert.match(html, /1 signal ≈ 1 exposure \(sports, ≤ 3 days to end\)/);
   assert.match(html, /data-field="exposure-summary"> · 13 signals listed ≈ 2 exposures/);
   assert.match(html, /data-field="exposure">1 of 12 signals ≈ 1 exposure \(crypto, ≤ 3 days to end\)</);
-  assert.match(html, /Crypto event 0 · 3 signals/);
+  // PR 5.3: an opened group names its first three events with their counts, then how many more
+  assert.match(html, /<p class="opp-group-events">Crypto event \d · 3 signals; Crypto event \d · 3 signals; Crypto event \d · 3 signals; and 1 more event<\/p>/);
   // a group's summary line carries no money at all
   for (const m of html.matchAll(/<summary>(.*?)<\/summary>/g)) assert.doesNotMatch(m[1], /\$/);
   // guaranteed edges are not in a group

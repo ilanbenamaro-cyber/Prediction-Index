@@ -1,10 +1,10 @@
-// app/(app)/page.tsx — Opportunities, the home page (D31). Guaranteed contradiction edges and statistical calibration
-// signals in separate sections, then the full table; filters and the Details drawer live in the URL. Old market
-// deep links (/?m=<slug>) redirect to the market page.
+// app/(app)/page.tsx — Opportunities, the home page (D31; layout PR 5.3). Guaranteed contradiction edges and statistical
+// calibration signals in separate sections, then the full table; filters, sort and the Details drawer live in the URL.
+// Old market deep links (/?m=<slug>) redirect to the market page.
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { TITLES } from '@/lib/page-titles.mjs';
-import { readOpportunities, readDrawer } from '@/lib/opportunities-read.mjs';
+import { readOpportunities, readDrawer, readCardSpells } from '@/lib/opportunities-read.mjs';
 import { parseOppParams, oppHref } from '@/lib/opportunities-format.mjs';
 import { loadOpportunities, OPPS_ERROR_TITLE } from '@/lib/opportunities-view.mjs';
 import { safeError } from '@/lib/safe-error.mjs';
@@ -49,10 +49,28 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
       drawerErrorRef = safeError(e, `opportunities drawer ${f.open}`).ref;
     }
   }
+  // card sparklines: a failed read logs with a ref and the cards render without them (never takes the page down)
+  let spark = {};
+  try {
+    spark = await readCardSpells(v.guaranteedCards.map((it: { id: string }) => it.id));
+  } catch (e) {
+    safeError(e, 'opportunities card sparklines');
+  }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rec: any = drawer ? ((drawer as any).edge ?? (drawer as any).signal) : null;
   const canonical = rec?.booksUsed ? canonicalJson(rec.booksUsed) : null;
   return (
-    <HomeView data={data} v={v} f={f} sp={sp} drawer={drawer} drawerMissing={drawerMissing} drawerErrorRef={drawerErrorRef} canonical={canonical} />
+    <HomeView
+      data={data}
+      v={v}
+      f={f}
+      sp={sp}
+      drawer={drawer}
+      drawerMissing={drawerMissing}
+      drawerErrorRef={drawerErrorRef}
+      canonical={canonical}
+      spark={spark}
+      nowMs={nowMs}
+    />
   );
 }

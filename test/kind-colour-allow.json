@@ -10,6 +10,9 @@
     { "selector": ".btn-g", "element": "Button primary-g: the guaranteed Trade button (solid fill, 7:1 ink)" },
     { "selector": ".btn-s", "element": "Button primary-s: the statistical Trade button (solid fill, 7:1 ink)" },
     { "selector": ".opp-card.is-stat", "element": "a statistical opportunity card: its kind edge" },
+    { "selector": ".opp-card.is-g", "element": "a guaranteed opportunity card: its kind edge (2px top)" },
+    { "selector": ".opp-sec.is-g > .opp-sec-head", "element": "the guaranteed section's rule (2px top line of its heading)" },
+    { "selector": ".opp-sec.is-s > .opp-sec-head", "element": "the statistical section's rule (2px top line of its heading)" },
     { "selector": ".opp-group", "element": "a statistical exposure group (statistical items only): its kind edge" },
     { "selector": ".opp-ext.tone-g", "element": "the icon-only Trade link of a live guaranteed row" },
     { "selector": ".opp-ext.tone-s", "element": "the icon-only Trade link of a live statistical row" },
@@ -23,11 +26,6 @@
       "file": "components/opportunities/HomeView.tsx",
       "match": "Best: <span className=\"num tone-g\">",
       "element": "the headline: the best guaranteed edge's value"
-    },
-    {
-      "file": "components/opportunities/HomeView.tsx",
-      "match": "<span className=\"tone-s\">Statistical · not guaranteed</span>",
-      "element": "the statistical section's heading (its section rule)"
     },
     {
       "file": "components/opportunities/Opportunities.tsx",

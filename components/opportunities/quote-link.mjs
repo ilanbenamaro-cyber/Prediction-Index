@@ -16,12 +16,15 @@ export function QuoteLink({ href, kind, tradable, stale, variant = 'card', legs 
   return createElement(
     'a',
     {
-      className: b.className, href, target: '_blank', rel: 'noopener noreferrer', title: b.title,
+      // no title: the words (or the icon's aria-label) already name the link, and a tooltip repeating them only adds
+      // weight to every card and table row (PR 5.3)
+      className: b.className, href, target: '_blank', rel: 'noopener noreferrer',
       'aria-label': iconOnly ? `${b.title} ${NEW_TAB}` : undefined,
       'data-field': field, 'data-quote': b.live ? 'live' : b.aged ? 'aged' : 'untradable',
     },
-    words,
-    createElement('span', { 'aria-hidden': 'true', key: 'arrow' }, iconOnly ? '↗' : ' ↗'),
-    iconOnly ? null : createElement('span', { className: 'sr-only', key: 'sr' }, ` ${NEW_TAB}`),
+    // icon-only: the aria-label names the link and replaces its content for screen readers, so the glyph is bare
+    ...(iconOnly
+      ? ['↗']
+      : [words, createElement('span', { 'aria-hidden': 'true', key: 'arrow' }, ' ↗'), createElement('span', { className: 'sr-only', key: 'sr' }, ` ${NEW_TAB}`)]),
   );
 }

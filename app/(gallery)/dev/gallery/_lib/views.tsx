@@ -7,6 +7,9 @@ import { join } from 'node:path';
 import {
   FIXTURE_NOTE,
   homeFixture,
+  volumeHomeFixture,
+  galleryDrawer,
+  gallerySpark,
   drawerFixture,
   signalDrawerFixture,
   edgePageFixture,
@@ -26,6 +29,7 @@ import { KindBadge } from '@/components/ui/KindBadge';
 import { KeyboardShortcuts } from '@/components/zones/KeyboardShortcuts';
 import { HomeView } from '@/components/opportunities/HomeView';
 import { OppCard, OppChips, HurdleNav, type Item } from '@/components/opportunities/Opportunities';
+import { ExposureGroups } from '@/components/opportunities/ExposureGroup';
 import { LiveQuote } from '@/components/opportunities/LiveQuote';
 import { MarketOpportunitiesCard, MarketsLanding } from '@/components/opportunities/MarketOpportunities';
 import { EdgeDetail } from '@/components/screener/EdgeDetail';
@@ -326,14 +330,17 @@ export function ComponentsView() {
       </div>
 
       <h2 className="gal-h2">Filters and hurdle</h2>
-      <OppChips sp={sp} />
-      <HurdleNav sp={sp} apr={v.hurdle?.apr ?? 0.04} />
+      <OppChips sp={sp} base="/dev/gallery/components" />
+      <HurdleNav sp={sp} apr={v.hurdle?.apr ?? 0.04} base="/dev/gallery/components" />
 
       <h2 className="gal-h2">Opportunity cards</h2>
-      <div className="opp-cards">
-        <OppCard it={g} sp={sp} />
-        <OppCard it={s} sp={sp} />
+      <div className="opp-grid">
+        <OppCard it={g} sp={sp} base="/dev/gallery/opportunities" spark={gallerySpark(now, [g])[g.id]} />
+        <OppCard it={s} sp={sp} base="/dev/gallery/opportunities" />
       </div>
+
+      <h2 className="gal-h2">Exposure group</h2>
+      <ExposureGroups groups={v.statGroups} />
 
       <h2 className="gal-h2">Trade links</h2>
       <div className="gal-row">
@@ -411,16 +418,45 @@ export function ComponentsView() {
 
 /** The home page in four states: default; everything shown (dust, small, untradable, hurdle 0); a guaranteed edge's
  *  drawer; a statistical signal's drawer. `sp` is the URL state the real page would parse. */
-export function OpportunitiesView({ variant = '' }: { variant?: '' | 'all' | 'drawer' | 'signal' }) {
+type GallerySP = Record<string, string | undefined>;
+const OPP_BASE: Record<string, string> = { '': '/dev/gallery/opportunities', volume: '/dev/gallery/opportunities/volume' };
+
+/**
+ * The Opportunities home on fixtures. The main and prod-volume pages read their own search params (filters, sort,
+ * "Show all", ?open= for the drawer) with links that stay on the same gallery page, so the drawer can be opened and
+ * closed from the list and focus returns to its opener. The drawer / signal / all pages are fixed snapshots.
+ */
+export function OpportunitiesView({ variant = '', sp: raw = {} }: { variant?: '' | 'all' | 'drawer' | 'signal' | 'volume'; sp?: GallerySP }) {
   const now = Date.now();
   if (variant === 'drawer' || variant === 'signal') {
     const { key, drawer } = variant === 'drawer' ? drawerFixture(now) : signalDrawerFixture(now);
     const { data, v, f, sp } = homeFixture(now, { open: key });
     const rec = (drawer as any).edge ?? (drawer as any).signal;
-    return <HomeView data={data} v={v} f={f} sp={sp} drawer={drawer} canonical={canonicalJson(rec.booksUsed)} />;
+    return (
+      <HomeView data={data} v={v} f={f} sp={sp} drawer={drawer} canonical={canonicalJson(rec.booksUsed)} spark={gallerySpark(now, v.guaranteedCards)} base={OPP_BASE['']} nowMs={now} />
+    );
   }
-  const { data, v, f, sp } = homeFixture(now, variant === 'all' ? { dust: '1', all: '1', small: '1' } : {});
-  return <HomeView data={data} v={v} f={f} sp={sp} />;
+  if (variant === 'all') {
+    const { data, v, f, sp } = homeFixture(now, { dust: '1', all: '1', small: '1' });
+    return <HomeView data={data} v={v} f={f} sp={sp} spark={gallerySpark(now, v.guaranteedCards)} base={OPP_BASE['']} nowMs={now} />;
+  }
+  const { data, v, f, sp } = variant === 'volume' ? volumeHomeFixture(now, raw) : homeFixture(now, raw);
+  const drawer = f.open ? galleryDrawer(now, f.open) : null;
+  const rec = drawer ? ((drawer as any).edge ?? (drawer as any).signal) : null;
+  return (
+    <HomeView
+      data={data}
+      v={v}
+      f={f}
+      sp={sp}
+      drawer={drawer}
+      drawerMissing={!!f.open && !drawer}
+      canonical={rec?.booksUsed ? canonicalJson(rec.booksUsed) : null}
+      spark={gallerySpark(now, v.guaranteedCards)}
+      base={OPP_BASE[variant] ?? OPP_BASE['']}
+      nowMs={now}
+    />
+  );
 }
 
 function okView(now: number) {

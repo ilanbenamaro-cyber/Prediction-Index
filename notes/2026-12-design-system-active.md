@@ -228,6 +228,15 @@ chart sets follow in PRs 5.2 to 5.6, each with its own gallery entry:
   layout under 640px); drawer (side panel from 860px, a modal sheet below with the page made inert, Escape to close,
   focus returned); trade ticket (numbered orders with limit prices, fee line, capital, lock-up, worst case); maths line;
   leg list; hash verification; exposure group; search combobox (ARIA 1.2 pattern); shortcuts dialog.
+  PR 5.3 built the data table (`components/ui/DataTable.tsx`, logic in `lib/data-table.mjs`), the drawer
+  (`components/ui/Drawer.tsx`, `lib/drawer-focus.mjs`; the drawer shows the shared `TradeTicket` from PR 5.6) and the
+  exposure group on the home page.
+- **Page weight (PR 5.3):** a server-rendered element costs its markup and again its element tree in the page's flight
+  payload. Long repeated lists (the home's table rows and cards) therefore render from compact, server-formatted data
+  in one small client component each (`AllRows`, `OppCardBody`): the payload carries the data once, the markup is the
+  same, and nothing is formatted on the client. Each client component costs about 0.5 KB of chunk list per page, so
+  islands are merged where they share a place (the scan status and the first-visit explainer are one). Budget for
+  `/`: 90 KB of HTML at prod volume (`/dev/gallery/opportunities/volume`, 20 edges and 130 signals).
 - **Charts:** sparkline, price history, distribution, timing curve, touch ladder, categorical bars, depth ladder, spell
   timeline, reliability diagram, record bars.
 

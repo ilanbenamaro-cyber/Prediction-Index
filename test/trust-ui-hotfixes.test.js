@@ -93,10 +93,15 @@ test('shouldRefresh: only aged + visible, at most once per minute', () => {
   assert.equal(shouldRefresh({ aged: false, visible: true, lastRefreshMs: 0, nowMs: NOW }), false);
 });
 
-test('Opportunities.tsx renders every Trade link through LiveQuote (no hard-coded kind button left)', () => {
+test('the home renders every Trade link through LiveQuote (no hard-coded kind button left)', () => {
   const src = readFileSync(new URL('../components/opportunities/Opportunities.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /btn-g|btn-s'|className="opp-ext"/);
-  assert.equal((src.match(/<LiveQuote /g) ?? []).length, 4); // card, table row, drawer leg, drawer button
+  // PR 5.3: the table body and the card markup render from compact data in their own files
+  const rows = readFileSync(new URL('../components/opportunities/AllRows.tsx', import.meta.url), 'utf8');
+  const card = readFileSync(new URL('../components/opportunities/OppCardBody.tsx', import.meta.url), 'utf8');
+  for (const s of [src, rows, card]) assert.doesNotMatch(s, /btn-g|btn-s'|className="opp-ext"/);
+  assert.equal((src.match(/<LiveQuote /g) ?? []).length, 2); // drawer leg, drawer button
+  assert.equal((rows.match(/<LiveQuote /g) ?? []).length, 1); // table row
+  assert.equal((card.match(/<LiveQuote /g) ?? []).length, 1); // card
 });
 
 // --- keyboard scope ----------------------------------------------------------------------------------------------

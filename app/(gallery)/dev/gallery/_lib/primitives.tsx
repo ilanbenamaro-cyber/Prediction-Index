@@ -21,6 +21,9 @@ import { ErrorDemo } from './ErrorDemo';
 import { AsOf } from '@/components/ui/AsOf';
 import { Num } from '@/components/ui/Num';
 import { SrOnly } from '@/components/ui/SrOnly';
+import { DataTable, type Column } from '@/components/ui/DataTable';
+import { Drawer } from '@/components/ui/Drawer';
+import { parseSort, sortRows, sortParam } from '@/lib/data-table.mjs';
 
 const HERE = '/dev/gallery/primitives';
 const FIXED_AT = '2026-12-17T14:47:09Z';
@@ -36,7 +39,20 @@ const STATE_EXAMPLES: Array<[StateIcon, string]> = [
   ['dust', 'Dust: fees exceed the edge'],
 ];
 
-export function PrimitivesView() {
+const DT_COLS: Column[] = [
+  { key: 'name', label: 'Board', list: 'title' },
+  { key: 'size', label: 'Size', align: 'right', sortable: true, firstDir: 'desc', list: 'value' },
+  { key: 'days', label: 'Days', align: 'right', sortable: true, firstDir: 'asc', list: 'hide' },
+];
+const DT_ROWS = [
+  { key: 'a', name: 'Board A', size: 2057, days: 14 },
+  { key: 'b', name: 'Board B', size: 412, days: 3 },
+  { key: 'c', name: 'Board C', size: 9800, days: 41 },
+];
+
+export function PrimitivesView({ sort: rawSort = '-size' }: { sort?: string }) {
+  const sort = parseSort(rawSort, DT_COLS);
+  const dtRows = sortRows(DT_ROWS, sort, (r, k) => (k === 'size' ? r.size : k === 'days' ? r.days : null));
   return (
     <div className="page-inner gal-components" data-field="gallery-primitives">
       <PageHeader
@@ -184,6 +200,27 @@ export function PrimitivesView() {
       <NotFoundState level={2} field="not-found" search={false} />
       <PageSkeleton title="Track record" label="Loading the track record" layout="record" level={2} />
       <ErrorDemo digest="2154038578" />
+
+      <h2 className="gal-h2">Data table and drawer</h2>
+      <DataTable
+        caption="Sortable table: the sort lives in the URL; below 640px each row becomes a list item"
+        columns={DT_COLS}
+        rows={dtRows.map((r) => ({ key: r.key, cells: [r.name, <Num key="s" value={r.size} format="usd" />, `${r.days}d`] }))}
+        sort={sort}
+        sortHref={(s) => `${HERE}?sort=${sortParam(s) ?? ''}`}
+        total={8}
+        showAllHref={HERE}
+        field="gallery-data-table"
+        id="gallery-table"
+      />
+      <Drawer closeHref={HERE} inline titleId="gal-drawer-title" field="gallery-drawer">
+        <div className="drawer-head">
+          <h3 className="drawer-title" id="gal-drawer-title">
+            Drawer (shown in place)
+          </h3>
+        </div>
+        <p className="muted drawer-lede">From 860px a side panel; below, a modal sheet over a backdrop with the page inert, Escape to close and focus returned to its opener.</p>
+      </Drawer>
 
       <h2 className="gal-h2">Numbers and time</h2>
       <div className="gal-row num">
