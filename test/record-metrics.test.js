@@ -262,15 +262,17 @@ test('render: the real /track-record page shows the metrics and no summed dollar
   globalThis[PAGE_GLOBAL] = trackRecordPage(v, 1, 1, { asOf: '2026-12-18T12:00:00Z', source: 'display' });
   const html = renderToStaticMarkup(await TrackRecordPage({ searchParams: Promise.resolve({}) }));
 
-  assert.match(html, /data-field="verdict-statistical"><b>Too early to call \(n = 36\)<\/b>/);
-  assert.match(html, /data-field="verdict-guaranteed"><b>Too early to call \(n = 3\)<\/b>/);
+  assert.match(html, /data-field="verdict-statistical" data-call="too_early"><b>Too early to call \(n = 36\)<\/b>/);
   assert.match(html, /Won 44% \(95% Wilson interval 30%–60%\)/);
   assert.match(html, /Paid ≥ promised 100% \(95% Wilson interval 44%–100%\)/);
   assert.match(html, /data-field="alpha-statistical">Alpha per share [−+]?\d+\.\d pp \(95% CI [−+]?\d+\.\d pp to [−+]?\d+\.\d pp\)/);
-  assert.match(html, /mean ask paid \d+\.\d{1,2}%/); // explicit precision (fmtRate), never "<1%"
+  // the bins' dot plot is drawn at the mean ask paid, with explicit precision (fmtRate), never "<1%"
+  const bins = html.slice(html.indexOf('data-field="bins-held"'));
+  assert.match(bins, /<th scope="col">Priced<\/th>/);
+  assert.match(bins, /<td>\d+\.\d{1,2}%<\/td>/);
 
-  // the summary (cards + bins, before the scored table) carries no dollar figure at all
-  const summary = html.slice(html.indexOf('data-field="card-guaranteed"'), html.indexOf('data-field="scored-table"'));
+  // the two panels (before the rows table) carry no dollar figure at all
+  const summary = html.slice(html.indexOf('data-field="card-guaranteed"'), html.indexOf('data-field="record-rows-section"'));
   assert.ok(summary.length > 500, 'summary slice found');
   assert.doesNotMatch(summary, /\$/);
 

@@ -33,7 +33,25 @@ export function reliabilityDomain(bins: ReliabilityBin[], ask: number | null): [
   return [Math.max(0, mn - pad), Math.min(1, mx + pad)];
 }
 
-export function ReliabilityDiagram({ bins, ask = null, askLabel = 'Ask' }: { bins: ReliabilityBin[]; ask?: number | null; askLabel?: string }) {
+export function ReliabilityDiagram({
+  bins,
+  ask = null,
+  askLabel = 'Ask',
+  s = 1,
+  title = 'Priced versus resolved',
+  note = 'x: the price paid. y: how often that price band resolved. On the dashed line a price was exactly right.',
+  collectingText = 'No live calibration bins yet: a band needs enough resolved markets before it is drawn.',
+}: {
+  bins: ReliabilityBin[];
+  ask?: number | null;
+  askLabel?: string;
+  /** Kit series colour of the dots and whiskers (default 1; never a kind colour). */
+  s?: 1 | 2 | 3;
+  title?: string;
+  note?: string;
+  collectingText?: string;
+}) {
+  const ds = String(s);
   const bs = [...bins].sort((a, b) => a.price - b.price);
   const state = collecting(bs.length, 1);
   if (state.status === 'collecting') {
@@ -43,7 +61,7 @@ export function ReliabilityDiagram({ bins, ask = null, askLabel = 'Ask' }: { bin
         field="reliability"
         summary=""
         state={state}
-        collectingText="No live calibration bins yet: a band needs enough resolved markets before it is drawn."
+        collectingText={collectingText}
         plotted={0}
         table={{ caption: '', columns: [], rows: [] }}
       />
@@ -61,20 +79,20 @@ export function ReliabilityDiagram({ bins, ask = null, askLabel = 'Ask' }: { bin
       <path className="ck-grid" d={ticks.map((v) => `M0,${u(ys(v))}H${VB_W}`).join('')} />
       <path className="ck-ref" data-field="reliability-diagonal" d={`M${u(xs(lo))},${u(ys(lo))}L${u(xs(hi))},${u(ys(hi))}`} />
       {bs.map((b, i) => (
-        <path key={i} className="ck-whisker" data-s="1" d={`M${u(xs(b.price))},${u(ys(b.lo))}V${u(ys(b.hi))}`} />
+        <path key={i} className="ck-whisker" data-s={ds} d={`M${u(xs(b.price))},${u(ys(b.lo))}V${u(ys(b.hi))}`} />
       ))}
-      <path className="ck-dots" data-s="1" data-n={bs.length} d={dotsPath(bs.map((b) => [xs(b.price), ys(b.rate)]))} />
+      <path className="ck-dots" data-s={ds} data-n={bs.length} d={dotsPath(bs.map((b) => [xs(b.price), ys(b.rate)]))} />
       {ask != null && (
         <g data-field="reliability-ask">
           <path className="ck-ring" d={dotsPath([[xs(ask), ys(ask)]])} />
-          <path className="ck-dots" data-s="1" d={dotsPath([[xs(ask), ys(ask)]])} />
+          <path className="ck-dots" data-s={ds} d={dotsPath([[xs(ask), ys(ask)]])} />
         </g>
       )}
     </>
   );
   const points: StepPoint[] = bs.map((b) => ({
     x: xs(b.price) / VB_W,
-    dots: [{ y: ys(b.rate), s: 1 }],
+    dots: [{ y: ys(b.rate), s }],
     text: `${b.label}: priced ${fmtRate(b.price)}, resolved ${fmtRate(b.rate)} (95% interval ${fmtRate(b.lo)}–${fmtRate(b.hi)}, n ${b.n})`,
   }));
   const askBin = ask != null ? bs.reduce((best, b) => (Math.abs(b.price - ask) < Math.abs(best.price - ask) ? b : best), bs[0]) : null;
@@ -83,11 +101,11 @@ export function ReliabilityDiagram({ bins, ask = null, askLabel = 'Ask' }: { bin
     <ChartShell
       kind="reliability"
       field="reliability"
-      title="Priced versus resolved"
+      title={title}
       legend={[
-        { label: 'Resolved rate, 95% interval', s: 1, style: 'dot' },
+        { label: 'Resolved rate, 95% interval', s, style: 'dot' },
         { label: 'Resolved as priced', s: 'ref', style: 'dash' },
-        ...(ask != null ? [{ label: askLabel, s: 1 as const, style: 'ring' as const }] : []),
+        ...(ask != null ? [{ label: askLabel, s, style: 'ring' as const }] : []),
       ]}
       summary={sentence([
         bs.length === 1
@@ -118,7 +136,7 @@ export function ReliabilityDiagram({ bins, ask = null, askLabel = 'Ask' }: { bin
         columns: ['Bin', 'Priced', 'Resolved', '95% interval', 'n'],
         rows: bs.map((b) => [b.label, fmtRate(b.price), fmtRate(b.rate), `${fmtRate(b.lo)}–${fmtRate(b.hi)}`, String(b.n)]),
       }}
-      note="x: the price paid. y: how often that price band resolved. On the dashed line a price was exactly right."
+      note={note}
     />
   );
 }

@@ -13,8 +13,6 @@
     { "selector": ".opp-group", "element": "a statistical exposure group (statistical items only): its kind edge" },
     { "selector": ".opp-ext.tone-g", "element": "the icon-only Trade link of a live guaranteed row" },
     { "selector": ".opp-ext.tone-s", "element": "the icon-only Trade link of a live statistical row" },
-    { "selector": ".rec-card.is-stat", "element": "the statistical panel of the track record: its kind edge" },
-    { "selector": ".rec-calbar i", "element": "the 'Did the bins hold?' bar, inside the statistical panel only" },
     { "selector": ".rec-badge.is-g", "element": "the track-record row badge for a guaranteed edge (its kind badge)" },
     { "selector": ".rec-badge.is-s", "element": "the track-record row badge for a statistical signal (its kind badge)" }
   ],
@@ -39,17 +37,12 @@
     {
       "file": "components/record/TrackRecord.tsx",
       "match": "const gainTone = (kind: K) => (kind === 'guaranteed' ? 'tone-g' : 'tone-s');",
-      "element": "a gain in the record, in its own panel's kind colour (never across panels)"
+      "element": "a realized gain in the record, in its own panel's kind colour, inside that panel only (the rows table stays neutral)"
     },
     {
       "file": "components/record/TrackRecord.tsx",
-      "match": "<b className={g ? 'tone-g' : 'tone-s'}>{g ? 'Guaranteed' : 'Statistical'}</b>",
-      "element": "each record panel's kind heading"
-    },
-    {
-      "file": "components/record/TrackRecord.tsx",
-      "match": "<b className=\"tone-s\">Did the bins hold?</b>",
-      "element": "the heading of the statistical-only bins panel"
+      "match": "<span className={g ? 'tone-g' : 'tone-s'}>{g ? 'Guaranteed' : 'Statistical'}</span>",
+      "element": "each record panel's kind heading (inside its own panel)"
     },
     {
       "file": "app/(gallery)/dev/gallery/_lib/primitives.tsx",

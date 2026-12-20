@@ -98,7 +98,7 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/screener/EdgeDetail.tsx', routes: ['edge'], marker: 'class="ed"' },
   { file: 'components/screener/CalibrationPanel.tsx', routes: ['calibration'], marker: 'data-zone="calibration-market"' },
   { file: 'components/screener/ScreenerStyles.tsx', routes: ['calibration'], marker: '.scr-table' },
-  { file: 'components/record/TrackRecord.tsx', routes: ['track-record'], marker: 'rec-card' },
+  { file: 'components/record/TrackRecord.tsx', routes: ['track-record'], marker: 'rec-panel' },
   { file: 'components/record/TrackRecordView.tsx', routes: ['track-record'], marker: 'data-field="record-sub"' },
   { file: 'components/zones/MarketDetailView.tsx', routes: DETAIL, marker: 'data-zone="detail-view"' },
   { file: 'components/zones/BinaryDetailView.tsx', routes: ['market/binary'], marker: 'data-field="probability"' },

@@ -452,8 +452,9 @@ export function CalibrationView() {
   return <CalibrationPanel d={calibrationFixture(Date.now()) as CalMarketData} />;
 }
 
-export function TrackRecordGalleryView() {
-  return <TrackRecordView v={trackRecordFixture(Date.now()) as any} />;
+/** The track record from the seeded fixture; the row filters and pager link back to the gallery route. */
+export function TrackRecordGalleryView({ kind, status, p }: { kind?: string; status?: string; p?: string } = {}) {
+  return <TrackRecordView v={trackRecordFixture(Date.now(), { kind, status }, Number(p) || 1) as any} base="/dev/gallery/track-record" />;
 }
 
 export const HowItWorksView = HowItWorksPage;

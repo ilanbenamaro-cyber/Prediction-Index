@@ -1,10 +1,9 @@
-// app/(app)/track-record/page.tsx — the signal record (phase 3, spec §6, layout A). Reads stored, insert-once scores
-// only (no gamma) and renders components/record/TrackRecordView.tsx: summary cards first (guaranteed and statistical
-// kept apart, never a dollar total, O4), then "did the bins hold", the scored table (newest first, paged with ?p=) and
-// the collapsed "not counted" list (paged with ?np=). The data is the cached page model (lib/record-read.mjs:
-// signal_scores + signal_score_display + record_counts(), never the event logs; 5-min cache), so the sub-line says
-// when it was read ("as of HH:MM UTC"). A read error shows ErrorState with a reference (lib/safe-error.mjs), never the
-// raw message.
+// app/(app)/track-record/page.tsx — the signal record (plan 10.6, PR 5.7). Reads stored, insert-once scores only (no
+// gamma) and renders components/record/TrackRecordView.tsx: the guaranteed and statistical panels (kept apart, never a
+// dollar total, O4), then every row, filtered by ?kind= and ?status= and paged with ?p=. The data is the cached page
+// model (lib/record-read.mjs: signal_scores + signal_score_display + record_counts(), never the event logs; 5-min
+// cache), so the header says when it was read ("as of HH:MM UTC"). A read error shows ErrorState with a reference
+// (lib/safe-error.mjs), never the raw message.
 import { readTrackRecordPage } from '@/lib/record-read.mjs';
 import type { TrackRecordPage as Model } from '@/lib/record-format.mjs';
 import { safeError } from '@/lib/safe-error.mjs';
@@ -18,11 +17,10 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function TrackRecordPage({ searchParams }: { searchParams: Promise<SP> }) {
   const raw = await searchParams;
-  const npRaw = one(raw.np);
 
   let v: Model;
   try {
-    v = await readTrackRecordPage(one(raw.p), npRaw);
+    v = await readTrackRecordPage(one(raw.p), one(raw.kind), one(raw.status));
   } catch (e) {
     const { ref } = safeError(e, 'track-record');
     return (
@@ -32,5 +30,5 @@ export default async function TrackRecordPage({ searchParams }: { searchParams: 
       </div>
     );
   }
-  return <TrackRecordView v={v} npOpen={npRaw != null} />;
+  return <TrackRecordView v={v} />;
 }

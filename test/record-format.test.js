@@ -68,11 +68,12 @@ test('F2: the page source renders no TBD and no RECORD_FLIP_LOG_FROM', async () 
   const { readFileSync } = await import('node:fs');
   // the page body lives in components/record/TrackRecordView.tsx since PR 5.0 (the UI gallery renders it)
   const page = readFileSync(new URL('../app/(app)/track-record/page.tsx', import.meta.url), 'utf8');
-  const src = readFileSync(new URL('../components/record/TrackRecordView.tsx', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../components/record/TrackRecordView.tsx', import.meta.url), 'utf8')
+    + readFileSync(new URL('../components/record/TrackRecord.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(page + src, /TBD|RECORD_FLIP_LOG_FROM/);
   assert.match(page, /<TrackRecordView /);
   assert.match(src, /NOT_COUNTED_NOTE/);
-  assert.match(src, /RECORD_SUB_LEAD/);
+  assert.match(src, /RECORD_LEAD/); // PR 5.7 header (plan 10.6)
 });
 
 test('M6: sub-line lead copy', () => {
@@ -145,7 +146,7 @@ test('no field outside per-row entries is a dollar amount summed across rows (O4
   const v = buildTrackRecord(fixture());
   assert.deepEqual(Object.keys(v).sort(),
     ['binsHeld', 'guaranteed', 'lastScoredAt', 'missingDisplay', 'notCounted', 'notCountedLogged', 'scored', 'statistical', 'tableMissing']);
-  const cardKeys = ['alpha', 'awaiting', 'byFamily', 'excluded', 'excludedReasons', 'hitRate', 'medianReturn', 'open',
+  const cardKeys = ['alpha', 'awaiting', 'byFamily', 'byMonth', 'excluded', 'excludedReasons', 'hitRate', 'medianReturn', 'open',
     'promisedMetOrWon', 'scored', 'verdict', 'void'];
   assert.deepEqual(Object.keys(v.guaranteed).sort(), cardKeys);
   assert.deepEqual(Object.keys(v.statistical).sort(), cardKeys);

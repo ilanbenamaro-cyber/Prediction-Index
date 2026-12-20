@@ -190,10 +190,17 @@ test('fmtRate snapshot: calibration prices / rates keep explicit precision, neve
 });
 
 test('calibration rates on the track record bins and the Opportunities card / drawer use fmtRate, not fmtPct', () => {
+  // PR 5.7: the record's bins are the ReliabilityDiagram dot plot (x = mean ask paid, y = observed rate), whose
+  // readouts and data table format every rate with fmtRate
   const tr = readFileSync(new URL('../components/record/TrackRecord.tsx', import.meta.url), 'utf8');
-  const bins = tr.split('\n').filter((l) => !/^\s*\/\//.test(l) && /observed \{b\.observed|mean ask paid|bin predicted/.test(l));
-  assert.equal(bins.length, 3);
-  for (const l of bins) assert.doesNotMatch(l, /fmtPct\(/, l.trim());
+  assert.match(tr, /price: b\.meanAsk as number,\s+rate: b\.observed\.rate,\s+lo: b\.observed\.lo,\s+hi: b\.observed\.hi/);
+  const rd = readFileSync(new URL('../components/charts/ReliabilityDiagram.tsx', import.meta.url), 'utf8');
+  const rates = rd.split('\n').filter((l) => /rows: bs\.map|priced \$\{|resolved \$\{fmt/.test(l));
+  assert.ok(rates.length >= 2);
+  for (const l of rates) {
+    assert.doesNotMatch(l, /fmtPct\(/, l.trim());
+    assert.match(l, /fmtRate\(/, l.trim());
+  }
   const opp = readFileSync(new URL('../components/opportunities/Opportunities.tsx', import.meta.url), 'utf8');
   const similar = opp.split('\n').filter((l) => /similar markets.*\{fmt\w+\(/.test(l));
   assert.equal(similar.length, 2);

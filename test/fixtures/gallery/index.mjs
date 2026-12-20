@@ -184,11 +184,11 @@ export function calibrationFixture(nowMs) {
   };
 }
 
-/** /track-record page model: the seeded record world (scores + logs), page 1 of each table. */
-export function trackRecordFixture(nowMs) {
+/** /track-record page model: the seeded record world (scores + logs), one page of the filtered rows. */
+export function trackRecordFixture(nowMs, filter = {}, p = 1) {
   const { T } = recordWorld(5);
   const v = buildTrackRecord({ scores: T.signal_scores, logs: logsOf(T) });
-  return trackRecordPage(v, 1, 1, { asOf: iso(nowMs - 4 * 60_000), source: 'display' });
+  return trackRecordPage(v, p, filter, { asOf: iso(nowMs - 4 * 60_000), source: 'display' });
 }
 
 /** Watchlist rail rows (ScanRow), one per kind and lifecycle state. */

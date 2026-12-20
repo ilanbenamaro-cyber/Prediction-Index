@@ -97,17 +97,14 @@ if (!displaysSimulated) {
   if (stale) { failed = true; console.log(`  ${stale} stored display row(s) differ from buildDisplay of the old read`); }
 }
 
-// 4. the cached entry (one page of each table) against the 2 MB limit
+// 4. the cached entry (one page of the filtered rows) against the 2 MB limit
 let maxEntry = { bytes: 0, gzip: 0 };
-const pages = Math.max(1, Math.ceil(newModel.scored.length / 50));
-const npages = Math.max(1, Math.ceil(newModel.notCounted.length / 50));
-for (let p = 1; p <= pages; p++) {
-  const e = sized(trackRecordPage(newModel, p, 1, { asOf: new Date().toISOString(), source: 'display' }));
-  if (e.bytes > maxEntry.bytes) maxEntry = e;
-}
-for (let np = 1; np <= npages; np++) {
-  const e = sized(trackRecordPage(newModel, 1, np, { asOf: new Date().toISOString(), source: 'display' }));
-  if (e.bytes > maxEntry.bytes) maxEntry = e;
+for (const status of ['counted', 'not-counted']) {
+  const n = status === 'counted' ? newModel.scored.length : newModel.notCounted.length;
+  for (let p = 1; p <= Math.max(1, Math.ceil(n / 50)); p++) {
+    const e = sized(trackRecordPage(newModel, p, { status }, { asOf: new Date().toISOString(), source: 'display' }));
+    if (e.bytes > maxEntry.bytes) maxEntry = e;
+  }
 }
 const firstEntry = sized(trackRecordPage(newModel, 1, 1, { asOf: new Date().toISOString(), source: 'display' }));
 

@@ -172,24 +172,13 @@ export function calibrationReliability(nowMs) {
   };
 }
 
-/** Scored per month, from the seeded record world's scored rows (edge rows → guaranteed, calibration → statistical). */
+/** Scored per month, from the seeded record world's stored monthly counts (each panel's card.byMonth). */
 export function recordFixture(nowMs) {
   const v = trackRecordFixture(nowMs);
-  const panel = (key, kind, title, hitLabel, hit) => {
-    const by = new Map();
-    for (const r of v.scored.rows.filter((x) => x.kind === kind)) {
-      const m = r.scoredAt.slice(0, 7);
-      const cur = by.get(m) ?? { month: m, scored: 0, hits: 0 };
-      cur.scored += 1;
-      if (hit(r)) cur.hits += 1;
-      by.set(m, cur);
-    }
-    return { key, title, hitLabel, months: [...by.values()] };
-  };
   return {
     panels: [
-      panel('guaranteed', 'edge', 'Guaranteed', 'Promise met', (r) => r.promisedMet === true),
-      panel('statistical', 'calibration', 'Statistical', 'Won', (r) => r.won === true),
+      { key: 'guaranteed', title: 'Guaranteed', hitLabel: 'Promise met', months: v.guaranteed.byMonth },
+      { key: 'statistical', title: 'Statistical', hitLabel: 'Won', months: v.statistical.byMonth },
     ],
   };
 }
