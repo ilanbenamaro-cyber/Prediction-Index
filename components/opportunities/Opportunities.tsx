@@ -6,7 +6,7 @@
 // sections and are never summed or ranked together (lib/opportunities-format.mjs; a sorted table sorts within kind).
 import Link from 'next/link';
 import { fmtCents, fmtDays, fmtAge, fmtUsd, fmtDec, fmtMinutes, fmtShares } from '@/lib/fmt.mjs';
-import { historySpells, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
+import { historySpells, whyLegsLine, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import {
   oppHref, MISSING_TEXT, valueTone, stabilityTone, untradableLine, hurdleLinks, HURDLE_LABEL, DUST_TEXT, statRiskLines,
 } from '@/lib/opportunities-format.mjs';
@@ -92,6 +92,7 @@ export function GuaranteedCard({ it, detailsHref, spark }: { it: Item; detailsHr
     facts: [`${fmtCents(it.perShare)}/sh`, fmtUsd(it.sizeUsd, { floor: true }), it.aprText, `${fmtDays(it.days)}d`],
     lock: it.lockText ?? null,
     legs: it.legs.map((l: any) => `${l.side} ${l.label} @ ${fmtDec(l.ask, 3)}`).join(' + '),
+    why: whyLegsLine(it),
     stab: {
       label: s.label,
       tail: s.label === 'flickering' ? `reopened ${s.reopens}× in 24h` : openFor(s.openForMin) ?? 'open',

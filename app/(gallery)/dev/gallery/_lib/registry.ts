@@ -232,4 +232,6 @@ export const FEATURES: FeatureEntry[] = [
   { name: 'Resolution disputed: untradable edge', pr: '6.4', routes: ['opportunities/all'], marker: 'data-field="resolution-disputed"' },
   { name: 'Resolution chip on market tables', pr: '6.4', routes: ['market/binary', 'market/deadline-cdf'], marker: 'data-field="resolution-proposed"' },
   { name: 'Resolution chip on a record row', pr: '6.4', routes: ['track-record'], marker: 'data-field="resolution-proposed"' },
+  // audit closure (2026-12-19): the guarantee in one sentence (PR P1-7) on the cards, in the drawer and on the edge page
+  { name: 'Why the legs never all lose', pr: 'P1-7', routes: [...HOME, 'opportunities/drawer', 'edge'], marker: 'data-field="why-line"' },
 ];

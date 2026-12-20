@@ -1,5 +1,6 @@
 // components/ui/TradeTicket.tsx — what to type into Polymarket for one opportunity (plan 10.4): numbered orders with
-// limit prices ("Buy 2,061 NO of B at ≤ 0.954"), then capital, lock-up, min order, worst case and the fee line; a
+// limit prices ("Buy 2,061 NO of B at ≤ 0.954") under one plain sentence saying why the legs never all lose (edges,
+// PR P1-7), then capital, lock-up, min order, worst case and the fee line; a
 // 'below_min_order' edge or signal says so on a neutral chip (R3). Server component.
 // `item` is the stored edge or calibration signal; every string comes from lib/detail-view.mjs ticketModel (the 4.2
 // buyLines / feeModelLine format functions), so the ticket never computes a new number.
@@ -13,6 +14,11 @@ export function TradeTicket({ item, title = 'Orders' }: { item: any; title?: str
   return (
     <div className="ticket" data-field="trade-ticket" data-kind={t.kind}>
       <h3 className="ticket-h">{title}</h3>
+      {t.why && (
+        <p className="ticket-why" data-field="why-line">
+          {t.why}
+        </p>
+      )}
       <ol className="ticket-orders num" data-field="buy-lines">
         {t.orders.map((o, i) => (
           <li key={i} data-field="buy-line">
