@@ -17,6 +17,7 @@ import { buildHistory, narrativeBitsOf } from '../../../lib/detail-data.mjs';
 import { recordWorld, logsOf } from '../../helpers/record-fixture.mjs';
 import MARKET_RECORDS from './market-records.json' with { type: 'json' };
 import { railQuote } from '../../../lib/rail-quote.mjs';
+import { volumeEdgeRows, volumeCalRows, volumeEdges, volumeSignalRecords } from './volume.mjs';
 
 export const FIXTURE_NOTE = 'Fixture data from test/fixtures: not live markets, no database, no sign-in.';
 
@@ -124,6 +125,13 @@ export function homeFixture(nowMs, sp = {}) {
   return { data: { bins: { live: 3, collecting: 40, unconfirmed: 7 } }, v, f, sp };
 }
 
+/** The Opportunities home at prod volume (20 edges, 130 signals; ./volume.mjs), for HTML-weight and height checks. */
+export function volumeHomeFixture(nowMs, sp = {}) {
+  const f = parseOppParams(sp);
+  const v = buildOpportunities({ edgeRows: volumeEdgeRows(nowMs), calRows: volumeCalRows(nowMs), filters: f, nowMs });
+  return { data: { bins: { live: 9, collecting: 52, unconfirmed: 11 } }, v, f, sp };
+}
+
 /** An edge's event log, newest first: open now (opened 2 h ago, resized 40 min ago) and two earlier spells this
  *  week, logged at a smaller net per share (fixture states: only the net differs from the current edge). */
 function edgeEvents(edge, nowMs) {
@@ -164,6 +172,45 @@ export function signalDrawerFixture(nowMs) {
     drawer: { kind: 'statistical', signal, current: true, firstSeenAt: iso(nowMs - 3 * 3_600_000),
       events: [{ seq: 1, kind: 'opened', at: iso(nowMs - 3 * 3_600_000), edge: signal }], olderOmitted: false, absentScans: 0, gaps: 0 },
   };
+}
+
+/**
+ * Drawer data (readDrawer's shape) for any key the gallery lists ("e:<id>" / "c:<id>"), from the small fixture or the
+ * prod-volume one; null for an unknown key (the page then shows "no longer on record", as the app does).
+ */
+export function galleryDrawer(nowMs, key) {
+  const [kind, id] = String(key ?? '').split(':');
+  if (kind === 'e') {
+    const edge = [...galleryEdges(nowMs), ...volumeEdges(nowMs)].find((e) => e.id === id);
+    if (!edge) return null;
+    return { kind: 'guaranteed', edge, current: true, firstSeenAt: iso(nowMs - 2 * 3_600_000), updatedAt: edge.computedAt,
+      events: edgeEvents(edge, nowMs), olderOmitted: false, absentScans: 0, gaps: 0 };
+  }
+  if (kind === 'c') {
+    const signal = [...calRows(nowMs).map((r) => r.signal), ...volumeSignalRecords(nowMs)].find((x) => x.id === id);
+    if (!signal) return null;
+    return { kind: 'statistical', signal, current: true, firstSeenAt: iso(nowMs - 3 * 3_600_000),
+      events: [{ seq: 1, kind: 'opened', at: iso(nowMs - 3 * 3_600_000), edge: signal }], olderOmitted: false, absentScans: 0, gaps: 0 };
+  }
+  return null;
+}
+
+/**
+ * Card sparkline points (readEdgeSpells' shape) for the given edges: a deterministic walk of the logged net per share
+ * over the last six hours, ending one step below today's value (the card adds the current row as the last point).
+ * @param {number} nowMs @param {any[]} items @returns {Record<string, {at: string, nps: number}[]>}
+ */
+export function gallerySpark(nowMs, items) {
+  /** @type {Record<string, {at: string, nps: number}[]>} */
+  const out = {};
+  for (const it of items ?? []) {
+    const n = 7;
+    out[it.id] = Array.from({ length: n }, (_, i) => ({
+      at: iso(nowMs - (n - i) * 50 * 60_000),
+      nps: Math.round(it.perShare * (0.7 + 0.3 * ((i * 37 + it.id.charCodeAt(0)) % 10) / 10) * 1e6) / 1e6,
+    }));
+  }
+  return out;
 }
 
 /** /edge/[id] (EdgeDetail props, minus `canonical`, which the page derives from booksUsed). */

@@ -1,11 +1,18 @@
-// components/opportunities/HomeView.tsx — the Opportunities home page body (D31), split out of app/(app)/page.tsx so
-// a hermetic test can render it with fixtures (renderToStaticMarkup via scripts/dev/tsx-hooks.mjs). The page does
-// the reads; this renders the view model from lib/opportunities-format.mjs and never computes money itself.
+// components/opportunities/HomeView.tsx — the Opportunities home page body (D31; layout PR 5.3, plan 10.6), split out
+// of the page so a hermetic test can render it with fixtures (renderToStaticMarkup via scripts/dev/tsx-hooks.mjs). The
+// page does the reads; this renders the view model from lib/opportunities-format.mjs and never computes money itself.
+//   headline (best single tradable guaranteed edge above the hurdle) · live status · counts line · filters ·
+//   GUARANTEED cards · STATISTICAL compact cards + exposure groups · ALL table · details drawer.
 import { ErrorState } from '@/components/ui/ErrorState';
 import { StateChip } from '@/components/ui/StateChip';
-import { fmtAge, fmtUsd } from '@/lib/fmt.mjs';
-import { oppHref } from '@/lib/opportunities-format.mjs';
-import { OppCard, OppChips, OppTable, OppDrawer, HurdleNav, StatGroups, type Item } from './Opportunities';
+import { Drawer } from '@/components/ui/Drawer';
+import { fmtUsd } from '@/lib/fmt.mjs';
+import { oppHref, bestTail, countsLine } from '@/lib/opportunities-format.mjs';
+import { parseSort } from '@/lib/data-table.mjs';
+import { recentAges } from '@/lib/live-status.mjs';
+import { OppChips, AllTable, OppDrawer, HurdleNav, GuaranteedCard, StatCard, TABLE_COLUMNS, type Item, type SparkEvents } from './Opportunities';
+import { ExposureGroups } from './ExposureGroup';
+import { LiveStatus } from './LiveStatus';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type SP = Record<string, string | undefined>;
@@ -19,6 +26,9 @@ export function HomeView({
   drawerMissing = false,
   drawerErrorRef = null,
   canonical = null,
+  spark = {},
+  base = '/',
+  nowMs = Date.now(),
 }: {
   data: any;
   v: any;
@@ -28,56 +38,71 @@ export function HomeView({
   drawerMissing?: boolean;
   drawerErrorRef?: string | null;
   canonical?: string | null;
+  /** logged net-per-share points per guaranteed card (edge id); absent → no sparkline */
+  spark?: SparkEvents;
+  /** the page's path: '/' in the app, the gallery's own path in the gallery */
+  base?: string;
+  nowMs?: number;
 }) {
   const showG = f.type !== 'statistical';
   const showS = f.type !== 'guaranteed';
+  const href = (patch: SP) => oppHref(sp, patch, base);
+  const tail = bestTail(v.best);
+  const sort = parseSort(sp.sort, TABLE_COLUMNS);
+  const open = !!(drawer || drawerMissing || drawerErrorRef);
   return (
-    <div className={`opp-layout ${drawer || drawerMissing || drawerErrorRef ? 'has-drawer' : ''}`}>
+    <div className={`opp-layout${open ? ' has-drawer' : ''}`}>
       <div className="page-inner opp-main">
-        <div className="opp-head">
-          <div>
-            <h1 className="page-title" data-field="headline">
-              {v.best ? (
-                <>
-                  Best: <span className="num tone-g">{fmtUsd(v.best.valueUsd, { sign: true })}</span> locked in
-                </>
-              ) : (
-                v.emptyHeadline
-              )}
-            </h1>
-            <div className="muted opp-head-sub">
-              {v.counts.guaranteed} guaranteed · {v.counts.statistical} statistical · after fees, at today&apos;s asks
-            </div>
-          </div>
-          <div className="opp-live" data-field="scan-status">
-            <span className={`dot is-${v.scan.state}`} aria-hidden="true" />
-            {v.scan.state === 'unknown' ? (
-              <>no open edges{v.scan.lastChangeSec != null ? ` · last change ${fmtAge(v.scan.lastChangeSec)} ago` : ''}</>
-            ) : (
+        <header className="opp-head">
+          <h1 className="opp-headline" data-field="headline">
+            {v.best ? (
               <>
-                {v.scan.state} · scanned {fmtAge(v.scan.ageSec)} ago
+                Best: <span className="num tone-g">{fmtUsd(v.best.valueUsd, { sign: true })}</span> locked in
+                {tail && <span className="opp-headline-tail">{tail}</span>}
               </>
+            ) : (
+              v.emptyHeadline
             )}
+          </h1>
+          <div className="opp-counts" data-field="counts">
+            <span>{countsLine(v.counts)}</span>
+            <details className="opp-hurdle-pop">
+              <summary>
+                {`your hurdle ${v.hurdle.text} `}
+                <span className="opp-change">change</span>
+              </summary>
+              <HurdleNav sp={sp} apr={v.hurdle.apr} base={base} />
+            </details>
           </div>
-        </div>
+          <LiveStatus
+            state={v.scan.state}
+            scannedAt={v.scan.newestComputedAt}
+            ageSec={v.scan.ageSec}
+            lastChangeSec={v.scan.lastChangeSec}
+            renderedAtSec={Math.floor(nowMs / 1000)}
+            ages={recentAges(
+              v.table.map((it: Item) => it.firstSeenAt),
+              nowMs,
+            )}
+          />
+        </header>
         {v.scan.banner && (
           <div className="opp-banner" role="alert">
             <StateChip icon="stale">Stale</StateChip> {v.scan.banner}
           </div>
         )}
-        <OppChips sp={sp} />
-        <HurdleNav sp={sp} apr={v.hurdle.apr} />
+        <OppChips sp={sp} base={base} />
 
         {showG && (
-          <section className="opp-sec">
+          <section className="opp-sec is-g" aria-labelledby="sec-g">
             <div className="opp-sec-head">
-              <span>Guaranteed · locked in at entry</span>
+              <h2 id="sec-g">Guaranteed · locked in at entry</h2>
               <span className="muted">sizes don&apos;t add up across cards: edges share legs</span>
             </div>
             {v.guaranteedCards.length ? (
               <div className="opp-grid">
                 {v.guaranteedCards.map((it: Item) => (
-                  <OppCard key={it.key} it={it} sp={sp} />
+                  <GuaranteedCard key={it.key} it={it} detailsHref={href({ open: it.key })} spark={spark[it.id]} />
                 ))}
               </div>
             ) : (
@@ -87,17 +112,17 @@ export function HomeView({
         )}
 
         {showS && (
-          <section className="opp-sec">
+          <section className="opp-sec is-s" aria-labelledby="sec-s">
             <div className="opp-sec-head">
-              <span className="tone-s">Statistical · not guaranteed</span>
+              <h2 id="sec-s">Statistical · not guaranteed</h2>
               <span className="muted">
                 based on how similar markets resolved
                 {v.exposureSummary && <span data-field="exposure-summary"> · {v.exposureSummary}</span>}
               </span>
             </div>
-            <div className="opp-grid">
+            <div className="opp-grid is-compact">
               {v.statisticalCards.map((it: Item) => (
-                <OppCard key={it.key} it={it} sp={sp} />
+                <StatCard key={it.key} it={it} detailsHref={href({ open: it.key })} />
               ))}
               {v.statisticalCards.length < 3 && (
                 <div className="opp-card opp-placeholder" data-field="bins-note">
@@ -117,32 +142,37 @@ export function HomeView({
                 </div>
               )}
             </div>
+            <ExposureGroups groups={v.statGroups} />
           </section>
         )}
 
-        <section className="opp-sec">
+        <section className="opp-sec" aria-labelledby="sec-all">
           <div className="opp-sec-head">
-            <span>All opportunities · {v.counts.shown}</span>
+            <h2 id="sec-all">{`All opportunities · ${v.counts.shown}`}</h2>
             <span className="muted" data-field="hidden-counts">
               {[
                 v.counts.hiddenSmall > 0 && (
                   <span key="small">
-                    {v.counts.hiddenSmall} under ${f.minUsd} hidden · <a href={oppHref(sp, { small: '1', min: undefined })}>show</a>
+                    {`${v.counts.hiddenSmall} under $${f.minUsd} hidden · `}
+                    <a href={href({ small: '1', min: undefined, rows: undefined })}>show</a>
                   </span>
                 ),
                 v.counts.hiddenUntradable > 0 && (
                   <span key="untr">
-                    {v.counts.hiddenUntradable} untradable hidden · <a href={oppHref(sp, { all: '1' })}>show</a>
+                    {`${v.counts.hiddenUntradable} untradable hidden · `}
+                    <a href={href({ all: '1', rows: undefined })}>show</a>
                   </span>
                 ),
                 v.counts.hiddenDust > 0 && (
                   <span key="dust" data-field="dust-count">
-                    {v.counts.hiddenDust} dust hidden (fees exceed the edge) · <a href={oppHref(sp, { dust: '1' })}>show</a>
+                    {`${v.counts.hiddenDust} dust hidden (fees exceed the edge) · `}
+                    <a href={href({ dust: '1', rows: undefined })}>show</a>
                   </span>
                 ),
                 f.showDust && v.counts.dust > 0 && (
                   <span key="dust-on" data-field="dust-count">
-                    {v.counts.dust} dust shown · <a href={oppHref(sp, { dust: undefined })}>hide</a>
+                    {`${v.counts.dust} dust shown · `}
+                    <a href={href({ dust: undefined })}>hide</a>
                   </span>
                 ),
               ]
@@ -151,30 +181,27 @@ export function HomeView({
             </span>
           </div>
           {v.table.length ? (
-            <>
-              <OppTable items={v.table.filter((it: Item) => it.kind === 'guaranteed')} sp={sp} />
-              <StatGroups groups={v.statGroups} sp={sp} />
-            </>
+            <AllTable items={v.table} sp={sp} base={base} sort={sort} />
           ) : (
             <div className="opp-empty muted">Nothing passes these filters. Try &ldquo;Show under $1&rdquo;.</div>
           )}
         </section>
       </div>
-      {drawer && <OppDrawer d={drawer} it={v.openItem} sp={sp} canonical={canonical} />}
+      {drawer && <OppDrawer d={drawer} it={v.openItem} sp={sp} canonical={canonical} base={base} />}
       {!drawer && (drawerMissing || drawerErrorRef) && (
-        <aside className="opp-drawer" role="alert" data-field="drawer-error">
-          <div className="opp-drawer-head">
-            <div className="tone-r">Details unavailable</div>
-            <a href={oppHref(sp, { open: undefined })} className="opp-close" aria-label="Close details">
+        <Drawer closeHref={href({ open: undefined })} openerKey={f.open} label="Details unavailable" field="drawer-error" alert>
+          <div className="drawer-head" role="alert">
+            <div className="drawer-title">Details unavailable</div>
+            <a href={href({ open: undefined })} className="drawer-close" aria-label="Close details">
               <span aria-hidden="true">✕</span>
             </a>
           </div>
           {drawerErrorRef ? (
-            <ErrorState title="Couldn’t load these details" errorRef={drawerErrorRef} retryHref={oppHref(sp, {})} />
+            <ErrorState title="Couldn’t load these details" errorRef={drawerErrorRef} retryHref={href({})} />
           ) : (
             <div className="muted">This opportunity is no longer on record.</div>
           )}
-        </aside>
+        </Drawer>
       )}
     </div>
   );

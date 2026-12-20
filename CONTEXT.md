@@ -148,7 +148,7 @@ Full gate table (runs-where, live-API dependency, "if red, check first"): archiv
 - ⚠ Edge screener: ≈ 141/428 deadline boards stay `deadline_unverified` (list in the by-rule design note); fee asset unconfirmed until a real fill; `below_min_order` not replayable.
 - ⚠ Signal record: anchorless events surface only in `verify-scores`; carried exclusions not re-derived; `verify-scores --prod` near its 60 s budget.
 - ⚠ Egress: crons ≈ 1.18 GiB/day on prod data (target 0.9); PR 2.2/2.3 address the two biggest reads; every prod after-deploy check waits on the push queue.
-- ⚠ UI: Details drawer doesn't move focus; `/?m=<number>` deep-links go to `/watchlist`.
+- ⚠ UI: `/?m=<number>` deep-links go to `/watchlist`.
 - ⚠ `nba-lebron-james-next-team` (prod browse): resolved market, OPEN latest snapshot (R7 AMBER) → dry-run → OK → apply.
 - ⚠ Backfill history swings up to 0.94/day (cron max 0.34): investigate before narration uses it.
 - ⚠ Time-CDF: threshold-nested ladders unshaped; abbreviated/numeric/quarter dates `unparsed`; validator accepts out-of-range band indices (UI guards). PR #39.

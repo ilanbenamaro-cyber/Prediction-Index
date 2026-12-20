@@ -201,13 +201,15 @@ test('calibration rates on the track record bins and the Opportunities card / dr
     assert.doesNotMatch(l, /fmtPct\(/, l.trim());
     assert.match(l, /fmtRate\(/, l.trim());
   }
+  // PR 5.3: the card's and the drawer's "resolved NO 99.7% (99.3–99.9) vs pay 98.2%" is built once, in
+  // lib/opportunities-format.mjs statRiskLines, and the TSX renders that string
+  const fmtLib = readFileSync(new URL('../lib/opportunities-format.mjs', import.meta.url), 'utf8');
+  const fn = fmtLib.slice(fmtLib.indexOf('const rate1 ='), fmtLib.indexOf('export function bestTail'));
+  assert.match(fn, /const rate1 = \(p\) => fmtRate\(p\);/);
+  assert.doesNotMatch(fn, /fmtPct\(/);
   const opp = readFileSync(new URL('../components/opportunities/Opportunities.tsx', import.meta.url), 'utf8');
-  const similar = opp.split('\n').filter((l) => /similar markets.*\{fmt\w+\(/.test(l));
-  assert.equal(similar.length, 2);
-  for (const l of similar) {
-    assert.doesNotMatch(l, /fmtPct\(/, l.trim());
-    assert.match(l, /fmtRate\(/);
-  }
+  assert.equal(opp.match(/statRiskLines\(it\)/g)?.length >= 2, true, 'card and drawer use the shared line');
+  assert.doesNotMatch(opp, /fmtPct\(|fmtRate\(/, 'no rate formatted in the TSX');
 });
 
 test('fmtPp / fmtCents / fmtShares / fmtDec / fmtUnit snapshots', () => {

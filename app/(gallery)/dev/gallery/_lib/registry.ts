@@ -33,6 +33,7 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'opportunities/all', title: 'Opportunities · all', about: 'The home page with dust, small and untradable rows shown.', shell: true },
   { path: 'opportunities/drawer', title: 'Opportunities · drawer', about: 'The home page with a guaranteed edge open in the Details drawer.', shell: true },
   { path: 'opportunities/signal', title: 'Opportunities · signal', about: 'The home page with a statistical signal open in the Details drawer.', shell: true },
+  { path: 'opportunities/volume', title: 'Opportunities · prod volume', about: 'The home page at prod volume: 20 edges and 130 signals (HTML weight and phone height).', shell: true },
   { path: 'markets', title: 'Markets landing', about: 'Markets with opportunities right now.', shell: true },
   ...SHAPES.map((s) => ({ path: `market/${s}`, title: `Market · ${s}`, about: `Market page: ${SHAPE_ABOUT[s]}.`, shell: true })),
   { path: 'watchlist', title: 'Watchlist', about: 'The rail (one row per kind and lifecycle) beside a market.', shell: true },
@@ -47,7 +48,7 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'signup', title: 'Sign-up', about: 'The invite-acceptance form (never submitted from here).', shell: false },
 ];
 
-const HOME = ['opportunities', 'opportunities/all', 'opportunities/drawer', 'opportunities/signal'];
+const HOME = ['opportunities', 'opportunities/all', 'opportunities/drawer', 'opportunities/signal', 'opportunities/volume'];
 const SHELL = ROUTES.filter((r) => r.shell).map((r) => r.path);
 const MARKETS = SHAPES.map((s) => `market/${s}`);
 
@@ -86,6 +87,8 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/ui/AsOf.tsx', routes: ['primitives'], marker: 'data-field="as-of"' },
   { file: 'components/ui/Num.tsx', routes: ['primitives'], marker: '<span class="num">$1,234.50</span>' },
   { file: 'components/ui/SrOnly.tsx', routes: ['primitives', ...HOME], marker: 'class="sr-only"' },
+  { file: 'components/ui/DataTable.tsx', routes: ['primitives', ...HOME], marker: 'class="dt-wrap"' },
+  { file: 'components/ui/Drawer.tsx', routes: ['primitives', 'opportunities/drawer', 'opportunities/signal'], marker: 'role="dialog"' },
   { file: 'components/zones/MarketSearch.tsx', routes: SHELL, marker: 'cmdbar-search' },
   {
     file: 'components/zones/KeyboardShortcuts.tsx',
@@ -101,6 +104,10 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/opportunities/HomeView.tsx', routes: HOME, marker: 'data-field="headline"' },
   { file: 'components/opportunities/Opportunities.tsx', routes: ['components', ...HOME], marker: 'data-field="opp-card"' },
   { file: 'components/opportunities/LiveQuote.tsx', routes: ['components', ...HOME], marker: 'data-field="trade"' },
+  { file: 'components/opportunities/OppCardBody.tsx', routes: ['components', ...HOME], marker: 'class="opp-card-hero"' },
+  { file: 'components/opportunities/AllRows.tsx', routes: HOME, marker: 'class="opp-row-title"' },
+  { file: 'components/opportunities/LiveStatus.tsx', routes: HOME, marker: 'data-field="scan-status"' },
+  { file: 'components/opportunities/ExposureGroup.tsx', routes: ['components', ...HOME], marker: 'class="opp-group"' },
   { file: 'components/opportunities/MarketOpportunities.tsx', routes: MARKETS, marker: 'data-field="market-opportunities"' },
   { file: 'components/screener/EdgeBooksVerify.tsx', routes: ['opportunities/drawer', 'opportunities/signal', 'edge', 'calibration'], marker: 'data-field="books-proof"' },
   // PR 5.6: one EdgeDetail, full on the edge page and compact in the drawer (CQ P2-5)
@@ -135,7 +142,7 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/charts/ChartShell.tsx', routes: ['charts', ...CHARTS_LIVE], marker: 'data-field="chart-data"' },
   { file: 'components/charts/ChartFrame.tsx', routes: ['charts', ...CHARTS_LIVE], marker: 'class="ck-frame" role="img"' },
   { file: 'components/charts/ChartStepper.tsx', routes: ['charts', ...CHARTS_LIVE], marker: 'data-field="chart-stepper"' },
-  { file: 'components/charts/Sparkline.tsx', routes: ['charts', 'watchlist'], marker: 'data-chart="sparkline"' },
+  { file: 'components/charts/Sparkline.tsx', routes: ['charts', 'watchlist', ...HOME, 'components'], marker: 'data-chart="sparkline"' },
   { file: 'components/charts/PriceHistoryChart.tsx', routes: ['charts', ...DETAIL], marker: 'data-field="history-chart"' },
   { file: 'components/charts/DistributionChart.tsx', routes: ['charts', 'market/survival', 'market/bucket'], marker: 'data-chart="distribution-cdf"' },
   { file: 'components/charts/TimingCurveChart.tsx', routes: ['charts'], marker: 'data-chart="timing-curve"' },

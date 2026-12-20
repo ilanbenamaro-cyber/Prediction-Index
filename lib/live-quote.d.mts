@@ -1,5 +1,6 @@
 // lib/live-quote.d.mts — types for lib/live-quote.mjs.
 export declare const TICK_MS: number;
+export declare const POLYMARKET_ORIGIN: string;
 export declare const REFRESH_MIN_MS: number;
 export declare const AGED_TEXT: string;
 export type QuoteVariant = 'card' | 'drawer' | 'ext';
