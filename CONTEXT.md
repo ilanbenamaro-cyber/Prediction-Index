@@ -10,10 +10,11 @@ ai-workspace: run git as `git -C Projects/polymarket-tracker …`. Code map: `no
 
 ## Resume here (updated 2026-12-19)
 
-- **Last done:** enhancement Phases 1–6 built, gated and merged into the LOCAL branch `enh/integration` (58 queue
-  branches, 2167/2167 tests, both typechecks, lint 0 errors, build green); migrations 0023–0033 applied + verified on DEV
-  only. Pushes/PRs/prod SQL are refused for the executor; queue + prod SQL list: `.private/2026-12-owner-queue-active.md`.
-- **Next step:** Phase 7 closure (open audit items, CSP enforce branch), then the owner pushes the queue in order.
+- **Last done:** enhancement plan Phases 0–7 built, gated and merged into the LOCAL branch `enh/integration` (59 queue
+  branches, 2196/2196 tests, both typechecks, lint 0 errors, build green; all 20 dev gates PASS); migrations 0023–0033 on
+  DEV only. Audit closure: 161 findings → fixed in code / pending deploy / owner / rejected-deferred, 0 open.
+- **Next step:** the owner pushes the queue in `.private/2026-12-owner-queue-active.md` in order and applies prod SQL
+  0023→0033 as listed; then run the read-only prod gates and the after-deploy checks per row.
 - **Blockers:** owner: push the queue in order (prod calibration and scoring stall until it lands), prod migrations 0023→0033 in the listed order, Supabase Pro before **2027-01-10** (O1), revoke the leaked
   token (O2), sign in again on localhost for signed-in UI checks.
 
@@ -87,6 +88,7 @@ Pre-2026-12 rows (D1–D26) detail: `notes/archive/workflows-2026-08/decisions.m
 | D43 | **Fees and carry (PRs 4.2–4.4, fee-model note):** worse of two fee models with top-up sizing; headline needs annualized ≥ user hurdle (4%/yr, `?hurdle=`); dust hidden; exposures grouped, never summed. | One instruction guaranteed under both fee models. |
 | D44 | **Quote quality (PRs 4.5–4.7):** liquidity from book depth ±1¢/±5¢; "as of" by every price; spread-weighted PAVA (not SpaceX); window bounds + hazard; record CIs, "Too early to call" below n 30. | Tiers must match what can be filled. |
 | D45 | **Design system (Phase 5, design-system note):** 10.2 tokens test-enforced (contrast floors, no literals); green/amber = kind only, red = loss/error, blue = interactive, all else neutral chips/meters (grep-enforced); server-rendered SVG chart kit (d3 pure, never in the browser) with summaries, keyboard stepping and data tables; `/dev/gallery` (fixtures, `UI_GALLERY=on` only) is where UI is checked without sign-in; nonce CSP in Report-Only. | One visual language; trust rules survive the redesign. |
+| D46 | **Product surface (Phase 6):** public static `/welcome`, `/how-it-works`, `/terms` (draft, O5), footer disclaimer everywhere; public `/track-record` only behind `FLAG_PUBLIC_TRACK_RECORD` (off); in-app alerts from the same tradable predicate (0033; email/Telegram dormant); CSV exports from cached reads; UMA "disputed" legs untradable (`resolution_disputed`); gated `/api/*` answers 401; password reset at `/reset-password`. Enforced CSP waits on prod observation (`feat/csp-enforce`). | Grow without publishing live signals or claims before legal review. |
 
 ## Hard rules
 
