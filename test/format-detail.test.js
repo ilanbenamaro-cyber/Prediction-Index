@@ -180,10 +180,11 @@ test('titleFromSlug + displayTitle repair date ranges end-to-end', () => {
 
 // ── FIX 4: platform label normalization (stored 'polymarket' predates the rebrand) ──
 import { platformLabel } from '../lib/format-detail.mjs';
-test('platformLabel: null/undefined/polymarket render as "prediction index"; other values pass through', () => {
-  assert.equal(platformLabel(null), 'prediction index');
-  assert.equal(platformLabel(undefined), 'prediction index');
-  assert.equal(platformLabel('polymarket'), 'prediction index');
+test('platformLabel: the subtitle names the exchange, Polymarket (VX P2-4); other values pass through', () => {
+  assert.equal(platformLabel(null), 'Polymarket');
+  assert.equal(platformLabel(undefined), 'Polymarket');
+  assert.equal(platformLabel('polymarket'), 'Polymarket');
+  assert.equal(platformLabel('prediction index'), 'Polymarket');
   assert.equal(platformLabel('kalshi'), 'kalshi');
 });
 

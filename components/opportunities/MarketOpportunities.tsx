@@ -10,26 +10,40 @@ import { type Item } from '@/components/opportunities/Opportunities';
 import { KindBadge } from '@/components/ui/KindBadge';
 import { LinkOut } from '@/components/ui/LinkOut';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { oppHref, rowAnchor } from '@/lib/market-opps-format.mjs';
 
-export function MarketOpportunitiesCard({ slug, st }: { slug: string; st: ReturnType<typeof sidebarState> }) {
+/** Rows each opportunity trades, by item key (lib/market-opps-format.mjs rowOppLinks byItem). */
+export type RowLinks = Record<string, string[]>;
+
+export function MarketOpportunitiesCard({ slug, st, rowLinks = {}, retryHref }: { slug: string; st: ReturnType<typeof sidebarState>; rowLinks?: RowLinks; retryHref?: string }) {
   return (
-    <aside className="mkt-side" data-field="market-opportunities">
+    <aside className="mkt-side" data-field="market-opportunities" aria-labelledby="mkt-side-title">
       <div className="mkt-side-card">
-        <div className="mkt-side-title">Opportunities in this market</div>
+        <h2 className="mkt-side-title" id="mkt-side-title">Opportunities in this market</h2>
         {st.state === 'error' ? (
-          <ErrorState title={OPPS_ERROR_TITLE} errorRef={st.ref} retryHref={`/markets?m=${encodeURIComponent(slug)}`} />
+          <ErrorState title={OPPS_ERROR_TITLE} errorRef={st.ref} retryHref={retryHref ?? `/markets?m=${encodeURIComponent(slug)}`} />
         ) : st.state === 'empty' ? (
           <div className="muted">None right now. Edges and calibration signals for this market appear here when they open.</div>
         ) : (
           (() => {
             const items = st.items as Item[];
             const lines = sidebarLines(items);
-            return items.map((it, i) => (
-              <Link key={it.key} href={`/?open=${encodeURIComponent(it.key)}&small=1`} className="mkt-opp" data-field="market-opp">
-                <KindBadge kind={it.kind} short />
-                <span className="mkt-opp-trade num">{lines[i]}</span>
-              </Link>
-            ));
+            return items.map((it, i) => {
+              const rows = rowLinks[it.key] ?? [];
+              return (
+                <div key={it.key} className="mkt-opp-item">
+                  <Link href={oppHref(it)} className="mkt-opp" data-field="market-opp">
+                    <KindBadge kind={it.kind} short />
+                    <span className="mkt-opp-trade num">{lines[i]}</span>
+                  </Link>
+                  {rows.length > 0 && (
+                    <a className="mkt-opp-rows" href={`#${rowAnchor(rows[0])}`} data-field="opp-rows">
+                      {rows.length === 1 ? 'Show its row in the table' : `Show its ${rows.length} rows in the table`}
+                    </a>
+                  )}
+                </div>
+              );
+            });
           })()
         )}
         <LinkOut className="mkt-pm" href={polymarketUrl(slug) ?? '#'}>

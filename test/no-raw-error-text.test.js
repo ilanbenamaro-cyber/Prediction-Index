@@ -39,7 +39,7 @@ const ALLOW = [
   ['app/(auth)/signup/page.tsx', 'mapSignupError(error.message)', 'mapped: hook refusals get plain copy; GoTrue password-policy text passes (lib/signup-errors.mjs)'],
   // (MarketDetailView's serve-error branch moved to lib/detail-data.mjs in PR 3.6: >= 500 → safeError ref, 4xx → copy;
   //  pinned by test/detail-data.test.js.)
-  ['components/zones/MarketDetailView.tsx', 'message={d.message}', 'lib/detail-data.mjs sets message only for status < 500 with serveMarket 4xx copy; >= 500 gets errorRef'],
+  ['components/market/MarketPage.tsx', 'message={d.message}', 'lib/detail-data.mjs sets message only for status < 500 with serveMarket 4xx copy; >= 500 gets errorRef'],
   // B
   ['app/(auth)/login/page.tsx', '{error}', 'set only from mapLoginError (lib/login-errors.mjs)'],
   ['app/(auth)/signup/page.tsx', '{error}', 'set only from mapSignupError or local validation copy'],

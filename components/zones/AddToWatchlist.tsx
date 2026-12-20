@@ -63,12 +63,14 @@ export function AddToWatchlist({ slug, orgs, initial }:
       {/* 2+ orgs: pick a target, then Add */}
       {usePicker && (
         <span className="detail-add-picker">
+          {/* VX P2-9: a visible label, so the picker says what it picks */}
+          <label className="detail-add-label" htmlFor={`add-target-${slug}`}>Add to watchlist:</label>
           <select
+            id={`add-target-${slug}`}
             className="detail-add-select mono"
             value={effective}
             onChange={(e) => setPicked(e.target.value)}
             disabled={pending}
-            aria-label="Add to which watchlist"
             data-field="add-target"
           >
             {open.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}

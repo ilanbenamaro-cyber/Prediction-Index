@@ -11,6 +11,7 @@
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
+import { assetOf } from './market-config.js';
 import { daysUntil } from './confidence.js';
 import { scoreCategoricalConfidence } from './categorical.js';
 import { legDeadline, deadlineFromIso } from './timing/legs.js';
@@ -121,7 +122,7 @@ export function buildDeadlineCdfRecord(live, methodologyVersion, config, lifecyc
     schema_version: SCHEMA_VERSION,
     methodology_version: methodologyVersion,
     assumptions_version: null,
-    asset: { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves },
+    asset: assetOf(config),
     snapshot,
   };
 }

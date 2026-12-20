@@ -9,7 +9,7 @@
 import { LifecycleChip } from '@/components/ui/StateChip';
 import { LinkOut } from '@/components/ui/LinkOut';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
-import { displayTitle, pointChange, touchNarrative, daysToExpiryLabel, barrierPathUncertainty, platformLabel } from '@/lib/format-detail.mjs';
+import { marketTitle, pointChange, touchNarrative, daysToExpiryLabel, barrierPathUncertainty, platformLabel } from '@/lib/format-detail.mjs';
 import { TouchLadderChart } from '@/components/charts/TouchLadderChart';
 import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
@@ -21,6 +21,7 @@ import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, TouchPoint } from './market-record';
 import { fmtDateTime, fmtRelative, fmtUsd, fmtUnit } from '@/lib/fmt.mjs';
+import type { MarketOppsUI } from '@/components/market/RowOppChips';
 
 
 
@@ -36,7 +37,7 @@ function resolvedTouchLabel(high: TouchPoint[], low: TouchPoint[], unit: string)
   return hit.length ? `touched ${hit.join(', ')}` : 'neither level was touched';
 }
 
-export function TouchDetailView({ record, envelope, hist, addControl }: { record: MarketRecord; envelope: ServeBody; hist?: HistoryUI; addControl?: React.ReactNode }) {
+export function TouchDetailView({ record, envelope, hist, addControl, opps }: { record: MarketRecord; envelope: ServeBody; hist?: HistoryUI; addControl?: React.ReactNode; opps?: MarketOppsUI }) {
   const s = record?.snapshot ?? {};
   const d = s?.derived ?? {};
   const asset = record?.asset ?? {};
@@ -80,7 +81,7 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
     <article className="detail-view" data-zone="detail-view" data-kind="directional_touch" data-market-id={envelope?.market_id} data-lifecycle={lifecycleState}>
       <header className="detail-head">
         <div>
-          <h1 className="detail-title" data-field="title">{displayTitle(asset.name, envelope?.market_id)}</h1>
+          <h1 className="detail-title" data-field="title">{marketTitle(record, envelope?.market_id)}</h1>
           <div className="detail-sub muted">
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — it no longer applies. */}
@@ -136,6 +137,8 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
         </div>
       </div>
 
+      {opps?.strip}
+
       {/* TRUST BAND — identical to the ladder/binary detail (v1 ITEM 11 confidence checklist).
           Directly under the headline, BEFORE the range bar: every other view puts trust co-equal
           with the number ("can I trust this" reads before the chart), and touch was the one view
@@ -160,6 +163,10 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
         <TouchLadderChart highPts={high} lowPts={low} unit={unit}
           range={{ low: range.low ?? null, high: range.high ?? null, lowLabel: range.low_label ?? '—', highLabel: range.high_label ?? '—' }} />
       </section>
+
+      {/* PRICE HISTORY first (PR 5.4): P(touch) lines when the series is available (Bug 3: touch probabilities, not the
+          barrier price), else the range midpoint, labelled as such. */}
+      {hist && <TrendHistorySection hist={hist} unit={unit} label={hist.series ? 'Touch probability' : 'Range midpoint'} />}
 
       {/* KEY METRICS (v1 ITEMS 5 + 8) — the range midpoint with its 30d move + range width +
           volume, each with a plain-English sub-label. The midpoint is the touch headline scalar. */}
@@ -196,15 +203,9 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
       {rows.length > 0 && (
         <section className="detail-section">
           <h2 className="detail-h2">Touch probabilities <span className="faint">· current snapshot</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
-          <TouchProbabilityTable rows={rows} near={near} unit={unit} resolves={asset.resolves ?? null} />
+          <TouchProbabilityTable rows={rows} near={near} unit={unit} resolves={asset.resolves ?? null} chips={opps?.byRow} />
         </section>
       )}
-
-      {/* TREND & HISTORY — P(touch) probability lines when the series is available (Bug 3: the
-          chart plots touch probabilities, not the barrier price); the velocity/dispersion cards
-          above it still track the range-midpoint headline scalar. Falls back to the midpoint
-          single line (labelled as such) when the series can't be derived. */}
-      {hist && <TrendHistorySection hist={hist} unit={unit} label={hist.series ? 'Touch probability' : 'Range midpoint'} />}
 
       <details className="detail-method">
         <summary>How these numbers are computed (methodology v{record.methodology_version ?? '—'})</summary>

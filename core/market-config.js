@@ -30,9 +30,21 @@ export function requireConfig(config, fn) {
   return config;
 }
 
-/** The record's `asset` block, built from a config (the former hardcoded ASSET now lives in the pinned JSON). */
+/** The record's `asset` block, built from a config (the former hardcoded ASSET now lives in the pinned JSON).
+ *  `title` (schema 2.7.0, PR 5.4) is the exchange's own event title, omit-when-absent (D15): set only when the config
+ *  carries a real title, never the slug a fetcher falls back to, so the page never has to slug-case one. */
 export function assetOf(config) {
-  return { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves };
+  const asset = { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves };
+  const title = gammaTitle(config.title, config.id, config.event_slug);
+  if (title) asset.title = title;
+  return asset;
+}
+
+/** A usable exchange title: a non-empty string that is not the market's slug (fetchers fall back to the slug). */
+export function gammaTitle(title, ...slugs) {
+  if (typeof title !== 'string') return null;
+  const t = title.trim();
+  return t && !slugs.includes(t) ? t : null;
 }
 
 /** Load a pinned market config by name (filename stem). structuredClone returns a
@@ -101,6 +113,7 @@ export function defaultConfigForLadder(thresholds, meta = {}) {
   return {
     id: meta.id ?? meta.event_slug ?? 'market',
     name: meta.name ?? meta.id ?? 'market',
+    title: meta.title ?? null,
     platform: meta.platform ?? 'prediction index',
     market_url: meta.market_url ?? null,
     resolves: meta.resolves ?? null,

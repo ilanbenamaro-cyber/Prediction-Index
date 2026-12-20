@@ -9,6 +9,7 @@
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
+import { assetOf } from './market-config.js';
 import { windowedVolumeSignal, depthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier } from './confidence.js';
 
 const SPREAD_HIGH = 0.04; // mirror the ladder's spread thresholds (4pp / 8pp)
@@ -67,7 +68,9 @@ export function scoreBinaryConfidence({ probability, bestBid, bestAsk, totalVolu
   // no legitimate lift to make. When the spread instead dominates the tail, the caveat below fires.
   const decisive = probability != null && (probability <= DECISIVE_LOW || probability >= DECISIVE_HIGH);
   if (decisive && relSpread != null && relSpread <= REL_SPREAD_DOMINATES) {
-    relReasons.push(`decisive probability (${Math.round(probability * 100)}%) — price well-determined`);
+    // VX P2-10: a tail never rounds to "0%" / "100%" — under 1% reads "<1%", over 99% reads ">99%"
+    const pct = probability < 0.01 ? '<1%' : probability > 0.99 ? '>99%' : `${Math.round(probability * 100)}%`;
+    relReasons.push(`decisive probability (${pct}) — price well-determined`);
   }
   if (relSpread != null && relSpread > REL_SPREAD_DOMINATES) {
     relReasons.push(`spread is ${Math.round(relSpread * 100)}% of the implied probability`);
@@ -177,7 +180,7 @@ export function buildBinaryRecord(live, methodologyVersion, config, lifecycle = 
     schema_version: SCHEMA_VERSION,
     methodology_version: methodologyVersion,
     assumptions_version: null, // binary carries no Tier-2 scenarios
-    asset: { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves },
+    asset: assetOf(config),
     snapshot,
   };
 }

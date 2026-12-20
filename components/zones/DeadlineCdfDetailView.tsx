@@ -13,8 +13,11 @@ import { LinkOut } from '@/components/ui/LinkOut';
 import Link from 'next/link';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { boundText } from '@/lib/bounds-format.mjs';
-import { displayTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
-import { windowLabel, medianText, bandText, notComparableText, orderBreakItems, windowHazards, windowBoundsText, hazardText } from '@/lib/deadline-cdf-format.mjs';
+import { marketTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
+import { windowLabel, medianText, bandText, notComparableText, orderBreakItems, windowHazards, windowBoundsText, hazardText, legDateNote, movementCollectingNote } from '@/lib/deadline-cdf-format.mjs';
+import { TimingCurveChart } from '@/components/charts/TimingCurveChart';
+import { RowOppChips, type MarketOppsUI } from '@/components/market/RowOppChips';
+import { rowAnchor } from '@/lib/market-opps-format.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { ShapeNotice } from './ShapeNotice';
@@ -30,16 +33,16 @@ import { fmtDateTime, fmtRelative, fmtDay, fmtPct } from '@/lib/fmt.mjs';
 
 /** One horizon's change for one leg: "+1.2 pp", "—" (no matching day), or "collecting (n/N days)". */
 function MoveBit({ h, deadline, label }: { h: LegMovementHorizon | undefined; deadline: string; label: string }) {
-  if (!h) return null;
-  if (h.status === 'collecting') return <span className="faint">{label} collecting ({h.days_have}/{h.days_needed} days)</span>;
+  // collecting is said once above the bars (movementCollectingNote), not on every row (VX P2-8)
+  if (!h || h.status === 'collecting') return null;
   const v = h.by_deadline[deadline] ?? null;
   // neutral on purpose: the sign is in the text; up/down colours are D31's green/red meanings
   return <span className="tl-move">{label} {v == null ? '—' : `${fmtDeltaPp(v)} pp`}</span>;
 }
 
-export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges, addControl }: {
+export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges, addControl, opps }: {
   record: MarketRecord; envelope: ServeBody; hist?: HistoryUI; movement?: LegMovement | null;
-  edges?: { id: string; legIds: string[] }[]; addControl?: React.ReactNode;
+  edges?: { id: string; legIds: string[] }[]; addControl?: React.ReactNode; opps?: MarketOppsUI;
 }) {
   const s = record?.snapshot ?? {};
   const d = (s?.derived ?? { kind: 'deadline_cdf' }) as DeadlineCdfDerived;
@@ -71,7 +74,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
     <article className="detail-view" data-zone="detail-view" data-kind="deadline_cdf" data-market-id={envelope?.market_id} data-lifecycle={lifecycleState}>
       <header className="detail-head">
         <div>
-          <h1 className="detail-title" data-field="title">{displayTitle(asset.name, envelope?.market_id)}</h1>
+          <h1 className="detail-title" data-field="title">{marketTitle(record, envelope?.market_id)}</h1>
           <div className="detail-sub muted">
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {!isFinal && daysToExpiryLabel(asset.resolves) && <span data-field="days-to-expiry"> · {daysToExpiryLabel(asset.resolves)}</span>}
@@ -128,6 +131,8 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
         </div>
       </div>
 
+      {opps?.strip}
+
       {/* TRUST BAND — identical to every other detail */}
       <div className="detail-trust" data-field="trust">
         <ConfidenceBasisGroup confidence={conf} />
@@ -142,6 +147,9 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
           {rawSha && canonical ? <HashVerify canonical={canonical} publishedHash={rawSha} /> : <span className="faint">unavailable</span>}
         </div>
       </div>
+
+      {/* PRICE HISTORY first (PR 5.4): the chance by the last date over time */}
+      {hist && <TrendHistorySection hist={hist} unit="" label={lastCurveLeg ? `Chance by ${lastCurveLeg.label}` : 'Chance by the last date'} />}
 
       <ShapeNotice label="DEADLINE LADDER" field="timing-notice">
         Each date asks whether it happens <b>by</b> that date, so the chance can only grow with time. Where prices dip
@@ -176,14 +184,18 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
       <section className="detail-section">
         <h2 className="detail-h2">Chance it happens by each date <span className="faint">· {hasCurve ? 'adjusted' : 'raw market prices'}</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
         {!hasCurve && !happened && <p className="tl-note faint" data-field="no-curve-note">Not enough priced dates for a timing curve; prices shown raw.</p>}
+        {!happened && (
+          <TimingCurveChart legs={legs.map((l) => ({ label: l.label, deadline: l.deadline, adjusted_probability: l.adjusted_probability ?? null }))} windows={windows} hasCurve={hasCurve} asOf={(s.fetched_at ?? '').slice(0, 10)} medianIdx={medianIdx >= 0 ? medianIdx : null} />
+        )}
+        {hasCurve && movementCollectingNote(movement) && <p className="tl-note faint" data-field="movement-collecting">{movementCollectingNote(movement)}</p>}
         <div className="tl-bars" data-field="timing-bars">
           {legs.map((l) => {
             const v = valueOf(l);
             return (
-              <div className="tl-row" key={l.id} data-field="timing-leg">
+              <div className="tl-row" key={l.id} id={rowAnchor(`d:${l.id}`)} data-field="timing-leg">
                 <div className="tl-label">
-                  <span className="tl-name">{l.label}</span>
-                  <span className="tl-date faint num">{fmtDay(l.deadline)}</span>
+                  <span className="tl-name">{l.label}<RowOppChips chips={opps?.byRow[`d:${l.id}`]} /></span>
+                  {legDateNote(l.label, l.deadline) && <span className="tl-date faint num">{legDateNote(l.label, l.deadline)}</span>}
                 </div>
                 <div className="tl-track" aria-hidden="true">
                   {v != null && <div className="tl-fill" style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} />}
@@ -193,8 +205,8 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
                   {l.settled === 'yes' && <span>settled Yes · </span>}
                   {l.settled === 'no' && <span>settled No · </span>}
                   {hasCurve && l.raw_probability != null && <span className="faint">raw {fmtPct(l.raw_probability)} · </span>}
-                  {hasCurve && l.adjusted_probability != null && movement
-                    ? <><MoveBit h={movement.d7} deadline={l.deadline} label="7d" /> · <MoveBit h={movement.d30} deadline={l.deadline} label="30d" /></>
+                  {hasCurve && l.adjusted_probability != null && movement && (movement.d7?.status !== 'collecting' || movement.d30?.status !== 'collecting')
+                    ? <><MoveBit h={movement.d7} deadline={l.deadline} label="7d" />{movement.d7?.status !== 'collecting' && movement.d30?.status !== 'collecting' ? ' · ' : ''}<MoveBit h={movement.d30} deadline={l.deadline} label="30d" /></>
                     : null}
                 </div>
               </div>
@@ -231,7 +243,6 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
         </section>
       )}
 
-      {hist && <TrendHistorySection hist={hist} unit="" label={lastCurveLeg ? `Chance by ${lastCurveLeg.label}` : 'Chance by the last date'} />}
 
       <details className="detail-method">
         <summary>How these numbers are computed (methodology v{record.methodology_version ?? '—'})</summary>

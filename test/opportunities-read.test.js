@@ -194,7 +194,7 @@ test('cache wrapper: unstable_cache, key opps-v1, 30 s, one cached list for home
   assert.match(src, /checkCacheEntrySize\(d\)/);
   assert.match(src, /return hydrateOpportunities\(await cachedList\(\)\);/);
   assert.doesNotMatch(src, /from\('edges_current'\)/, 'the list never reads edges_current directly');
-  for (const page of ['app/(app)/page.tsx', 'app/(app)/markets/page.tsx']) {
+  for (const page of ['app/(app)/page.tsx', 'app/(app)/markets/page.tsx', 'lib/market-opps.ts']) {
     const p = read(page);
     assert.match(p, /loadOpportunities\(readOpportunities,/, `${page} reads through the cached list`);
     assert.doesNotMatch(p, /catch \{/, `${page} swallows no error`);
@@ -206,6 +206,8 @@ test('cache wrapper: unstable_cache, key opps-v1, 30 s, one cached list for home
   const views = read('components/opportunities/MarketOpportunities.tsx');
   assert.equal(views.match(errorState)?.length, 2, 'sidebar and landing each render ErrorState on a read error');
   assert.doesNotMatch(views, /catch \{|supabase|\.from\(/);
-  assert.match(read('app/(app)/markets/page.tsx'), /<MarketOpportunitiesCard slug=\{slug\} st=\{sidebarState\(await marketView\(/);
-  assert.match(read('app/(app)/markets/page.tsx'), /<MarketsLanding st=\{landingState\(await marketView\('markets landing'\)\)\} \/>/);
+  // PR 5.4: one market view for /markets and /watchlist; its sidebar reads through lib/market-opps.ts
+  assert.match(read('lib/market-opps.ts'), /sidebarState\(await loadOpportunities\(readOpportunities, \{ filters: MARKET_FILTERS/);
+  assert.match(read('components/market/MarketPage.tsx'), /loadMarketOpps\(id\)/);
+  assert.match(read('app/(app)/markets/page.tsx'), /<MarketsLanding st=\{landingState\(await loadOpportunities\(readOpportunities, \{ filters: MARKET_FILTERS, context: 'markets landing' \}\)\)\} \/>/);
 });

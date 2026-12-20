@@ -212,7 +212,7 @@ test('fetchLeaderDepth: a failed /books call or a one-sided book → null (logge
 test('schema >= 2.5.0: derived.liquidity.depth validates when present and is optional (omit-when-absent)', async () => {
   const { SCHEMA_VERSION } = await import('../core/snapshot.js');
   const { default: schema } = await import('../core/schema/record.schema.json', { with: { type: 'json' } });
-  assert.ok(['2.5.0', '2.6.0'].includes(SCHEMA_VERSION));
+  assert.ok(['2.5.0', '2.6.0', '2.7.0'].includes(SCHEMA_VERSION));
   const liq = schema.properties.snapshot.properties.derived.properties.liquidity;
   assert.deepEqual(liq.properties.depth.required, ['token_id', 'as_of', 'mid', 'spread', 'bid_1c', 'ask_1c', 'bid_5c', 'ask_5c']);
   assert.equal(liq.required, undefined); // depth itself is optional

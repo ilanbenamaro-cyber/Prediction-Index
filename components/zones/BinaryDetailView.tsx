@@ -8,7 +8,7 @@
 import { LifecycleChip } from '@/components/ui/StateChip';
 import { LinkOut } from '@/components/ui/LinkOut';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
-import { displayTitle, pointChange, binaryNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, noProbLabel, platformLabel } from '@/lib/format-detail.mjs';
+import { marketTitle, pointChange, binaryNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, noProbLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { HashVerify } from './HashVerify';
@@ -17,6 +17,7 @@ import { PriceAge } from './PriceAge';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, ResolvedLeg } from './market-record';
+import type { MarketOppsUI } from '@/components/market/RowOppChips';
 import { fmtDateTime, fmtRelative, fmtPct, fmtPp, fmtUsd } from '@/lib/fmt.mjs';
 
 
@@ -28,7 +29,7 @@ function binaryOutcome(outcome: ResolvedLeg[] | undefined): string | null {
   return yes ? `resolved ${yes.outcome.toUpperCase()}` : null;
 }
 
-export function BinaryDetailView({ record, envelope, hist, addControl }: { record: MarketRecord; envelope: ServeBody; hist?: HistoryUI; addControl?: React.ReactNode }) {
+export function BinaryDetailView({ record, envelope, hist, addControl, opps }: { record: MarketRecord; envelope: ServeBody; hist?: HistoryUI; addControl?: React.ReactNode; opps?: MarketOppsUI }) {
   const s = record?.snapshot ?? {};
   const d = s?.derived ?? {};
   const asset = record?.asset ?? {};
@@ -69,7 +70,7 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
     <article className="detail-view" data-zone="detail-view" data-kind="binary" data-market-id={envelope?.market_id} data-lifecycle={lifecycleState}>
       <header className="detail-head">
         <div>
-          <h1 className="detail-title" data-field="title">{displayTitle(asset.name, envelope?.market_id)}</h1>
+          <h1 className="detail-title" data-field="title">{marketTitle(record, envelope?.market_id)}</h1>
           <div className="detail-sub muted">
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — "days to expiry" reads
@@ -134,6 +135,8 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
         </div>
       </div>
 
+      {opps?.strip}
+
       {/* TRUST BAND — identical to the ladder detail (v1 ITEM 11 confidence checklist) */}
       <div className="detail-trust" data-field="trust">
         <ConfidenceBasisGroup confidence={conf} />
@@ -150,6 +153,9 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
             : <span className="faint">unavailable</span>}
         </div>
       </div>
+
+      {/* PRICE HISTORY first (PR 5.4): the YES-probability series; collecting until enough days accrue */}
+      {hist && <TrendHistorySection hist={hist} unit="" label="YES probability" />}
 
       {/* KEY METRICS (v1 ITEMS 5 + 8) — the YES probability with its 30d move + 7d momentum +
           volume, each with a plain-English sub-label, and a synthesis line tying them together. */}
@@ -179,8 +185,6 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
           instead of live-market present-tense prose. */}
       <p className="detail-narrative" data-field="narrative">{`${binaryNarrative({ prob: p ?? undefined, change30, change7, reliabilityTier: conf.reliability?.tier ?? null, liquidityTier: conf.liquidity?.tier ?? null, resolvedLabel: isFinal ? (outcome ?? 'settled') : null }) || d.narrative || ''}${hist?.synthesis ? ` ${hist.synthesis}` : ''}`}</p>
 
-      {/* TREND & HISTORY — YES-probability series (Phase 1); collecting until 7 days accrue */}
-      {hist && <TrendHistorySection hist={hist} unit="" label="YES probability" />}
     </article>
   );
 }

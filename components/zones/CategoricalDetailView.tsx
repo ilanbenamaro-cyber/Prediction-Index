@@ -13,7 +13,7 @@ import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { isPlaceholderLeg } from '@/core/categorical.js';
 import { boundText } from '@/lib/bounds-format.mjs';
 import { isUnprovenDateLadder, dateOrdered, dateLadderNarrative, UNPROVEN_DATES_LABEL, UNPROVEN_DATES_NOTICE } from '@/lib/categorical-dates.mjs';
-import { displayTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
+import { marketTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { CategoricalBars } from '@/components/charts/CategoricalBars';
@@ -23,6 +23,8 @@ import { DetailFreshness } from './DetailFreshness';
 import { PriceAge } from './PriceAge';
 import { RefreshButton } from './RefreshButton';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
+import { RowOppChips, type MarketOppsUI } from '@/components/market/RowOppChips';
+import { rowAnchor } from '@/lib/market-opps-format.mjs';
 import type { MarketRecord, ServeBody, CategoricalOutcome } from './market-record';
 import { fmtDateTime, fmtRelative, fmtDec, fmtPct, fmtUsd } from '@/lib/fmt.mjs';
 
@@ -49,7 +51,7 @@ function resolvedWinner(outcomes: CategoricalOutcome[] | undefined): string | nu
   return winners.length > 0 ? `resolved: ${winners.join(', ')}` : null;
 }
 
-export function CategoricalDetailView({ record, envelope, hist, addControl }: { record: MarketRecord; envelope: ServeBody; hist?: HistoryUI; addControl?: React.ReactNode }) {
+export function CategoricalDetailView({ record, envelope, hist, addControl, opps }: { record: MarketRecord; envelope: ServeBody; hist?: HistoryUI; addControl?: React.ReactNode; opps?: MarketOppsUI }) {
   const s = record?.snapshot ?? {};
   const d = s?.derived ?? {};
   const asset = record?.asset ?? {};
@@ -96,7 +98,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
     <article className="detail-view" data-zone="detail-view" data-kind="categorical" data-market-id={envelope?.market_id} data-lifecycle={lifecycleState}>
       <header className="detail-head">
         <div>
-          <h1 className="detail-title" data-field="title">{displayTitle(asset.name, envelope?.market_id)}</h1>
+          <h1 className="detail-title" data-field="title">{marketTitle(record, envelope?.market_id)}</h1>
           <div className="detail-sub muted">
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — it no longer applies. */}
@@ -165,6 +167,8 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
         </div>
       </div>
 
+      {opps?.strip}
+
       {/* TRUST BAND — identical to every other detail (v1 ITEM 11 confidence checklist) */}
       <div className="detail-trust" data-field="trust">
         <ConfidenceBasisGroup confidence={conf} />
@@ -195,6 +199,9 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
               : `These outcomes are not mutually exclusive (raw sum ≈ ${fmtDec(excl?.basis?.filtered_sum ?? 0)}, not 1). Probabilities are shown RAW; consensus, entropy, and single-winner readings do not apply.`}
         </ShapeNotice>
       )}
+
+      {/* PRICE HISTORY first (PR 5.4): top-4 outcome lines when the series is available, else the dominant outcome. */}
+      {hist && <TrendHistorySection hist={hist} unit="" label={hist.series ? 'Outcome probabilities' : 'Dominant-outcome probability'} />}
 
       {/* KEY METRICS (v1 ITEMS 5 + 8) — the leading-outcome probability with its 30d move +
           consensus (entropy) + volume, each with a plain-English sub-label. */}
@@ -254,8 +261,8 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
                   <thead><tr><th className="tl">Outcome</th><th>Raw price</th><th>All-time volume</th></tr></thead>
                   <tbody>
                     {outcomes.map((o, i) => (
-                      <tr key={i}>
-                        <td className="tl">{o.label}</td>
+                      <tr key={i} id={rowAnchor(`o:${o.label}`)}>
+                        <td className="tl">{o.label}<RowOppChips chips={opps?.byRow[`o:${o.label}`]} /></td>
                         <td>{o.bound_only ? boundText(o.bound_only, o.raw_probability) : fmtPct(o.raw_probability, { digits: 1 })}</td>
                         <td>{fmtUsd(o.volume, { digits: 0 })}</td>
                       </tr>
@@ -267,8 +274,8 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
                   <thead><tr><th className="tl">Outcome</th><th>Probability</th><th>Raw (pre-devig)</th><th>All-time volume</th></tr></thead>
                   <tbody>
                     {outcomes.map((o, i) => (
-                      <tr key={i} className={i === 0 ? 'cat-row-top' : ''}>
-                        <td className="tl">{o.label}</td>
+                      <tr key={i} id={rowAnchor(`o:${o.label}`)} className={i === 0 ? 'cat-row-top' : ''}>
+                        <td className="tl">{o.label}<RowOppChips chips={opps?.byRow[`o:${o.label}`]} /></td>
                         <td>{o.bound_only ? boundText(o.bound_only, o.raw_probability) : fmtPct(o.probability, { digits: 1 })}</td>
                         <td className="faint">{o.bound_only ? 'one side only' : fmtPct(o.raw_probability, { digits: 1 })}</td>
                         <td>{fmtUsd(o.volume, { digits: 0 })}</td>
@@ -282,9 +289,6 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
         </section>
       )}
 
-      {/* TREND & HISTORY — top-4 outcome probability lines when the series is available (multi-
-          series pass); falls back to the dominant-outcome single line otherwise. */}
-      {hist && <TrendHistorySection hist={hist} unit="" label={hist.series ? 'Outcome probabilities' : 'Dominant-outcome probability'} />}
 
       <details className="detail-method">
         <summary>How these numbers are computed (methodology v{record.methodology_version ?? '—'})</summary>

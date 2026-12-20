@@ -9,6 +9,7 @@
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
+import { assetOf } from './market-config.js';
 import { nearSettlement, windowedVolumeSignal, depthSignal, spreadToleranceMultiplier, expiryNote, worstTier } from './confidence.js';
 
 /** Whole days from `fromIso` to a `YYYY-MM-DD` resolution date, or null if unknown. */
@@ -175,7 +176,7 @@ export function buildTouchRecord(live, methodologyVersion, config, lifecycle = n
     schema_version: SCHEMA_VERSION,
     methodology_version: methodologyVersion,
     assumptions_version: null,
-    asset: { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves },
+    asset: assetOf(config),
     snapshot,
   };
 }

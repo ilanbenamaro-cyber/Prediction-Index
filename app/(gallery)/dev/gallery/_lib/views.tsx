@@ -14,6 +14,7 @@ import {
   trackRecordFixture,
   watchlistFixture,
   marketFixture,
+  marketOppsFixture,
 } from '@/test/fixtures/gallery/index.mjs';
 import { canonicalJson } from '@/core/edges/detect.js';
 import { landingState, sidebarState } from '@/lib/opportunities-view.mjs';
@@ -34,7 +35,8 @@ import { MathLine } from '@/components/ui/MathLine';
 import { legRows } from '@/lib/detail-view.mjs';
 import { CalibrationPanel, type CalMarketData } from '@/components/screener/CalibrationPanel';
 import { TrackRecordView } from '@/components/record/TrackRecordView';
-import { MarketDetailView, DetailEmpty, DetailSkeleton } from '@/components/zones/MarketDetailView';
+import { DetailEmpty, DetailSkeleton } from '@/components/zones/MarketDetailView';
+import { MarketView as SharedMarketView } from '@/components/market/MarketView';
 import { AddToWatchlist } from '@/components/zones/AddToWatchlist';
 import { RailFrame, RailSkeleton } from '@/components/zones/WatchlistRail';
 import { WatchlistRows, type ScanRow } from '@/components/zones/WatchlistRows';
@@ -430,22 +432,16 @@ export function MarketsLandingView() {
   return <MarketsLanding st={landingState(okView(Date.now()))} />;
 }
 
-/** One market page (app/(app)/markets/page.tsx layout): the detail beside its opportunities card. */
+/** One market page: the ONE market view both routes render (components/market/MarketView.tsx, PR 5.4), from fixtures. */
 export function MarketView({ shape }: { shape: Shape }) {
   const m = marketFixture(shape);
   if (!m) return null;
   const slug = `gallery-${shape}`;
-  const addControl = <AddToWatchlist slug={slug} orgs={[]} initial={{ personal: false, orgIds: [] }} />;
-  return (
-    <div className="mkt-layout">
-      <div className="mkt-main">
-        <MarketDetailView {...(m as any)} addControl={addControl} />
-      </div>
-      <MarketOpportunitiesCard slug={slug} st={sidebarState(okView(Date.now()), slug)} />
-    </div>
-  );
+  const addControl = <AddToWatchlist slug={slug} orgs={[{ id: 'gal-org', name: 'Desk' }, { id: 'gal-org-2', name: 'Research' }]} initial={{ personal: false, orgIds: [] }} />;
+  return <SharedMarketView slug={slug} detail={{ ...(m as any), addControl }} opps={marketOppsFixture(shape) as any} />;
 }
 
+/** /watchlist?m=: the rail beside the same market view. */
 export function WatchlistView() {
   const rows = watchlistFixture(Date.now()) as ScanRow[];
   const m = marketFixture('categorical')!;
@@ -455,7 +451,7 @@ export function WatchlistView() {
         <WatchlistRows rows={rows} />
       </RailFrame>
       <section className="detail" data-zone="detail">
-        <MarketDetailView {...(m as any)} />
+        <SharedMarketView slug="gallery-categorical" detail={m as any} opps={marketOppsFixture('categorical') as any} retryHref="/watchlist?m=gallery-categorical" />
       </section>
     </div>
   );

@@ -261,3 +261,34 @@ export function marketFixture(shape) {
     timingEdges: [],
   };
 }
+
+/* ── the market pages' opportunities (PR 5.4): items whose legs trade rows of the stored records, so the two-way
+ *    G/S links show. Hand-built in the item shape lib/opportunities-format.mjs produces (fields the market view reads);
+ *    not live data. ── */
+const oppG = (key, trade, valueUsd, legs) => ({ kind: 'guaranteed', key, id: key.slice(2), trade, title: trade, valueUsd, tradable: true, legs });
+const oppS = (key, leg, valueUsd) => ({ kind: 'statistical', key, id: key.slice(2), trade: `${leg.side} @ ${leg.ask.toFixed(3)}`, title: leg.question, valueUsd, tradable: true, legs: [leg] });
+const MARKET_OPPS = {
+  survival: [
+    oppG('e:gal-ink-1', 'YES $500M? + NO $1B?', 4.12, [
+      { side: 'YES', question: 'Will Ink FDV be above $500M one day after launch?', ask: 0.62 },
+      { side: 'NO', question: 'Will Ink FDV be above $1B one day after launch?', ask: 0.36 },
+    ]),
+    oppS('c:gal-ink-2', { side: 'NO', question: 'Will Ink FDV be above $2B one day after launch?', ask: 0.951 }, 18.4),
+  ],
+  'deadline-cdf': [
+    oppG('e:gal-noble-1', 'YES December 31, 2026? + NO June 30, 2027?', 2.07, [
+      { side: 'YES', question: 'Will Noble launch a token by December 31, 2026?', ask: 0.08 },
+      { side: 'NO', question: 'Will Noble launch a token by June 30, 2027?', ask: 0.9 },
+    ]),
+    oppS('c:gal-noble-2', { side: 'NO', question: 'Will Noble launch a token by June 30, 2027?', groupItemTitle: 'June 30, 2027', ask: 0.874 }, 9.3),
+  ],
+  categorical: [oppS('c:gal-fed-1', { side: 'NO', question: 'Will the Fed cut rates 2 times in 2026?', groupItemTitle: '2 (50 bps)', ask: 0.962 }, 12.6)],
+  touch: [oppS('c:gal-wti-1', { side: 'NO', question: 'Will WTI hit $100 in January 2027?', ask: 0.941 }, 7.9)],
+  binary: [oppS('c:gal-bin-1', { side: 'NO', question: 'Will X happen before 2027?', ask: 0.994 }, 3.1)],
+};
+
+/** The opportunities panel state of a gallery market page (lib/opportunities-view.mjs sidebarState shape). */
+export function marketOppsFixture(shape) {
+  const items = MARKET_OPPS[shape] ?? [];
+  return items.length ? { state: 'list', items } : { state: 'empty' };
+}

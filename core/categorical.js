@@ -15,6 +15,7 @@
 import { buildFreshness } from './freshness.js';
 import { EXCLUSIVE_SUM_MIN, EXCLUSIVE_SUM_MAX } from './bands.js';
 import { SCHEMA_VERSION } from './snapshot.js';
+import { assetOf } from './market-config.js';
 import { windowedVolumeSignal, depthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier, boundOnlySignal, isBoundSource, boundSide } from './confidence.js';
 
 const SPREAD_HIGH = 0.04; // mirror the ladder/binary/touch spread thresholds (4pp / 8pp)
@@ -476,7 +477,7 @@ export function buildCategoricalRecord(live, methodologyVersion, config, lifecyc
     schema_version: SCHEMA_VERSION,
     methodology_version: methodologyVersion,
     assumptions_version: null, // categorical carries no Tier-2 scenarios
-    asset: { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves },
+    asset: assetOf(config),
     snapshot,
   };
 }
