@@ -8,15 +8,18 @@ multi-market product since 2026-06-17 with accounts, watchlists, history and the
 Repo `ilanbenamaro-cyber/Prediction-Index` (PUBLIC; the old polymarket-tracker URL redirects). Its own git repo inside
 ai-workspace: run git as `git -C Projects/polymarket-tracker …`. Code map: `notes/ARCHITECTURE.md`; setup: `README.md`.
 
-## Resume here (updated 2026-12-19)
+## Resume here (updated 2026-12-20)
 
-- **Last done:** enhancement plan Phases 0–7 built, gated and merged into the LOCAL branch `enh/integration` (59 queue
-  branches, 2196/2196 tests, both typechecks, lint 0 errors, build green; all 20 dev gates PASS); migrations 0023–0033 on
-  DEV only. Audit closure: 161 findings → fixed in code / pending deploy / owner / rejected-deferred, 0 open.
-- **Next step:** the owner pushes the queue in `.private/2026-12-owner-queue-active.md` in order and applies prod SQL
-  0023→0033 as listed; then run the read-only prod gates and the after-deploy checks per row.
-- **Blockers:** owner: push the queue in order (prod calibration and scoring stall until it lands), prod migrations 0023→0033 in the listed order, Supabase Pro before **2027-01-10** (O1), revoke the leaked
-  token (O2), sign in again on localhost for signed-in UI checks.
+- **Last done:** enhancement plan LIVE on prod: PR #44 (merge `bed3543`) + PR #52 (0034, `bdc745d`); prod SQL 0023→0034
+  applied and verified (ledger 34/34, grants 36/36); every prod gate PASS (edges, scores, calibration + crosscheck,
+  plausibility 0 RED, grants, migrations); score backlog cleared (311 scored), calibration rebuilt (bins `36c3cfa3…`, 0 live
+  signals as D42 predicts); `/api/health` green except snapshot (first new-code run 18:00 UTC, not yet seen).
+- **Next step:** after >= 1 day of prod with 0 `Content-Security-Policy-Report-Only` console messages across every route,
+  merge the held branch `feat/csp-enforce` (rollback: `FLAG_CSP_ENFORCE=off` + redeploy); first confirm `snapshot` is ok
+  in `/api/health`.
+- **Blockers:** owner: Supabase Pro before **2027-01-10** (O1; crons ≈ 188 MiB/day ≈ 5.5 GiB/mo, still over Free),
+  revoke the leaked token (O2), Dependabot alerts (O3), $1 fee fill (O4), legal review before any public flag (O5),
+  domain (O6), the O8 data fixes. Queue + detail: `.private/2026-12-owner-queue-active.md`.
 
 ## Stack & deploy
 
@@ -31,8 +34,8 @@ ai-workspace: run git as `git -C Projects/polymarket-tracker …`. Code map: `no
   `core/deadline-cdf.js`. **UI** (D31): routes in `notes/ARCHITECTURE.md`; state in the URL.
 - **DB/auth: Supabase.** Dev ref `dxoyxjxcfbgygvjvrrfk`, prod `pcmdavmstcwxjpmpmhce`. `.env.local` = dev; `.env.prod`
   (gitignored) only via operator `--prod` (`scripts/operator-env.mjs` prints the target, refuses mismatches).
-  Migrations `supabase/migrations/0001…0033` (+ `_down`) applied by hand in order: 0001–0022 dev + prod; 0023–0033 dev
-  only. Ledger 0031 `schema_migrations`; every later migration ends with its ledger insert (`verify-migrations --ledger-line`).
+  Migrations `supabase/migrations/0001…0034` (+ `_down`) applied by hand in order, dev then prod; all applied on both
+  (2026-12-20). Ledger 0031 `schema_migrations`; every later migration ends with its ledger insert (`verify-migrations --ledger-line`).
 - **CI:** `ci.yml` `hermetic-tests` REQUIRED on `main` (steps in README; zero secrets, SHA-pinned). Live gates operator-run.
 - **Legacy v1:** Pages serves `docs/` (frozen SpaceX record, provenance anchor); v1 pipeline deleted 2026-12. pm2 is gone
   (never re-add); owner removes the stale entry: `pm2 delete polymarket-tracker && pm2 save`.
@@ -111,15 +114,15 @@ Pre-2026-12 rows (D1–D26) detail: `notes/archive/workflows-2026-08/decisions.m
 4. Gamma: `endDate` ≠ resolution time; drop legs without `clobTokenIds`; some closed pages 500 at `limit=100` (use 20); `/markets?id=` closed only with `closed=true`; ~74% settle via `resolutionStatus`; keyset `limit` > 50 needs gzip.
 5. Two `next dev` on one `.next` wedge every route (`pkill -f next-server; rm -rf .next`). Suspect caches first (`.next`, browser, `x-vercel-cache`, 15-min record cache). Work in `.worktrees/<name>` (copy `.env.local`).
 6. A breaking `derived` reshape has THREE surfaces: code/fixtures, committed `docs/api/v1/`, stored DB records (RESOLVED rows never recompute). Never invent an enum; `Number(null) === 0`.
-7. PostgREST traps: `ignoreDuplicates` upserts silently no-op (re-read); a view's `select *` freezes at create time (`CREATE OR REPLACE VIEW` + `notify pgrst`); views need `security_invoker = on`.
+7. PostgREST traps: `ignoreDuplicates` upserts silently no-op (re-read); a view's `select *` freezes at create time (`CREATE OR REPLACE VIEW` + `notify pgrst`); views need `security_invoker = on`; reads AND set-returning RPCs cap at 1,000 rows (stable order + `count:'exact'`); multi-MB jsonb writes 520 (chunk). A `.mjs` is typed only by a sibling `.d.mts`.
 8. Bearer routes must be exempt from session middleware (`lib/cron-route-status.mjs`, exact match) or they 200-redirect to /login.
 9. `gate:history` runs a REAL snapshot (dev only); `gate:plausibility` exits 1 on dev by design. Dev has no cron: run `/api/universe` then `/api/scan` locally with `CRON_SECRET` first. `--prod --apply` may be classifier-blocked → ask the owner.
 10. Price history only via `lib/ingest/price-history-v2.mjs` (D40): 1-day buckets are NOT equivalent; terminal ticks have width-dependent timestamps; unknown token = 200 + empty; send a User-Agent.
 11. UI checks: built-in browser on a local `next start`; the owner signs in (never type a password); 1440×900 + 375×812.
 12. Classifier fixtures need LIVE wording from every family; dry-scan before trusting a change.
-13. PostgREST caps reads AND set-returning RPC results at 1,000 rows (page with a stable order + `count:'exact'`); multi-MB jsonb writes 520 (chunk). A `.mjs` is typed only by a sibling `.d.mts`.
-14. `next/font/google` Inter fails on Vercel only → Inter self-hosted (`@fontsource-variable/inter`); check the preview.
-15. `$`-template heredocs trip the Bash check → use the file tool; the secret hook false-positives on an empty staged set.
+13. `$`-template heredocs trip the Bash check → use the file tool; the secret hook false-positives on an empty staged set.
+14. Dev is tiny (≈ 240 events vs prod ≈ 60k): time every new RPC/read on PROD before release (editor `explain analyze`; the API's `statement_timeout` is 8 s). Unpacking jsonb payloads is the usual culprit → partial index with the test as predicate (0034: `record_counts` 25 s → 0.2 s).
+15. Prod SQL editor: a destructive statement (even a `delete` inside a function body) opens "Potential issue detected" and the script does NOT run while a stale "Success" stays on screen → after each apply run `gate:migrations -- --prod`. Load files by hash-checked `monaco` `setValue` (paste and localhost fetch are blocked).
 
 ## Verification commands
 
@@ -148,10 +151,12 @@ Full gate table (runs-where, live-API dependency, "if red, check first"): archiv
 
 - ⚠ Calibration: Vercel memory peak not shown (universe avg 1.13 of 2.05 GB) → watch. Open: resolved legs of open events, named outcomes (C7). Low: `writeBins` "latest" uses the writer's clock; JS vs SQL rounding at an exact .5 in the 7th decimal.
 - ⚠ Edge screener: ≈ 141/428 deadline boards stay `deadline_unverified` (list in the by-rule design note); fee asset unconfirmed until a real fill; `below_min_order` not replayable.
-- ⚠ Signal record: anchorless events surface only in `verify-scores`; carried exclusions not re-derived; `verify-scores --prod` near its 60 s budget.
-- ⚠ Egress: crons ≈ 1.18 GiB/day on prod data (target 0.9); PR 2.2/2.3 address the two biggest reads; every prod after-deploy check waits on the push queue.
+- ⚠ Signal record: anchorless events surface only in `verify-scores`; carried exclusions not re-derived; `verify-scores --prod` ≈ 51 s, near its 60 s budget (gamma pass 33 s).
+- ⚠ Egress: crons ≈ 188 MiB/day measured on prod data after Phases 1–2 (from ≥ 2.02 GiB); not yet re-measured from Supabase's usage page after the deploy.
+- ⚠ PR #43 (park deadline calibration) is open and conflicts with this file: its "D38" is taken here → rebase, renumber to D47, resolve `CONTEXT.md`.
+- ⚠ Not verified on prod: signed-in pages (home, market view, watchlist, alerts, `/track-record` render) and the password-reset email flow; `snapshot` heartbeat.
 - ⚠ UI: `/?m=<number>` deep-links go to `/watchlist`.
-- ⚠ `nba-lebron-james-next-team` (prod browse): resolved market, OPEN latest snapshot (R7 RED) → dry-run → OK → apply.
+- ⚠ `nba-lebron-james-next-team` (prod browse): resolved market, OPEN latest snapshot (R7 AMBER) → dry-run → OK → apply (O8).
 - ⚠ Backfill history swings up to 0.94/day (cron max 0.34): investigate before narration uses it.
 - ⚠ Time-CDF: threshold-nested ladders unshaped; abbreviated/numeric/quarter dates `unparsed`; validator accepts out-of-range band indices (UI guards). PR #39.
 - ⚠ Parked (unobserved live, D12): laso rung order; `TOUCH_RE .some()`; BUCKET_RE needs "between"; touch `boundLabel` hardcodes `$`; `nullif(lower(email),'')` hook hardening; GC v2 single-transaction delete.
