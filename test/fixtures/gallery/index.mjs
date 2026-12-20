@@ -16,6 +16,7 @@ import { buildTrackRecord, trackRecordPage } from '../../../lib/record-format.mj
 import { buildHistory, narrativeBitsOf } from '../../../lib/detail-data.mjs';
 import { recordWorld, logsOf } from '../../helpers/record-fixture.mjs';
 import MARKET_RECORDS from './market-records.json' with { type: 'json' };
+import { railQuote } from '../../../lib/rail-quote.mjs';
 
 export const FIXTURE_NOTE = 'Fixture data from test/fixtures: not live markets, no database, no sign-in.';
 
@@ -223,11 +224,24 @@ export function watchlistFixture(nowMs) {
   const base = { scopes: ['personal'], personal: true, org_id: null, org_ids: [], is_final: false, near_settlement: false, has_scan: true };
   const fetched = iso(nowMs - 2 * 3_600_000);
   const staleAfter = iso(nowMs + 15 * 3_600_000);
+  // PR 5.5 quote board fields come from lib/rail-quote.mjs over a hand-written 8-day scalar history per row (the
+  // shape market_history has), so the gallery shows what the rail computes; not live data.
+  const hist = (kind, key, vals, extra = {}) =>
+    vals.map((v, i) => ({ snapshot_date: `2026-12-${String(10 + i).padStart(2, '0')}`, snapshot_hour: 18, source: 'cron', kind, [key]: v, ...extra }));
+  const cat = { snapshot: { derived: { kind: 'categorical', dominant_outcome: '2 (50 bps)' } } };
+  const lad = { snapshot: { derived: { markets: [{ label: '>$2T' }] } } };
+  const bin = { snapshot: { derived: { kind: 'binary' } } };
+  const tch = { snapshot: { derived: { kind: 'directional_touch', unit: '' } } };
+  const q = (kind, rec, rows) => railQuote(kind, rec, rows);
   return [
-    { ...base, market_id: '9001', title: 'Fed rate cuts in 2026', kind: 'categorical', median_display: '2 cuts 41%', reliability_tier: 'high', liquidity_tier: 'high', lifecycle_state: 'OPEN', stale_after: staleAfter, fetched_at: fetched, delta_display: '+0.4 pp', delta_dir: 'up', volume: 18_400_000, volume_24hr: 240_000 },
-    { ...base, market_id: '9002', title: 'Amazon market cap at end of 2026', kind: 'threshold_ladder', median_display: '$2.41T', reliability_tier: 'medium', liquidity_tier: 'low', lifecycle_state: 'OPEN', stale_after: staleAfter, fetched_at: fetched, delta_display: '−1.2%', delta_dir: 'down', volume: 920_000, volume_24hr: 8_100 },
-    { ...base, market_id: '9003', title: 'Will X happen before 2027?', kind: 'binary', median_display: '<1%', reliability_tier: 'low', liquidity_tier: 'medium', lifecycle_state: 'CLOSED_PENDING', stale_after: iso(nowMs - 3_600_000), fetched_at: iso(nowMs - 20 * 3_600_000), delta_display: null, delta_dir: 'flat', volume: 125_000, volume_24hr: null, near_settlement: true },
-    { ...base, market_id: '9004', title: 'WTI hits ___ in January', kind: 'directional_touch', median_display: '$68 – $92', reliability_tier: null, liquidity_tier: null, lifecycle_state: 'RESOLVED', is_final: true, stale_after: null, fetched_at: iso(nowMs - 3 * DAY), delta_display: null, delta_dir: 'flat', volume: 1_234_567, volume_24hr: null },
+    { ...base, market_id: '9001', title: 'Fed rate cuts in 2026', kind: 'categorical', median_display: '41%', reliability_tier: 'high', liquidity_tier: 'high', lifecycle_state: 'OPEN', stale_after: staleAfter, fetched_at: fetched, delta_display: null, delta_dir: 'flat', volume: 18_400_000, volume_24hr: 240_000,
+      ...q('categorical', cat, hist('categorical', 'dominant_prob', [0.36, 0.37, 0.39, 0.38, 0.4, 0.4, 0.406, 0.41], { dominant_outcome: '2 (50 bps)' })) },
+    { ...base, market_id: '9002', title: 'Amazon market cap at end of 2026', kind: 'threshold_ladder', median_display: '$2.41T', reliability_tier: 'medium', liquidity_tier: 'low', lifecycle_state: 'OPEN', stale_after: staleAfter, fetched_at: fetched, delta_display: null, delta_dir: 'flat', volume: 920_000, volume_24hr: 8_100,
+      ...q('threshold_ladder', lad, hist('threshold_ladder', 'implied_median', [2.5, 2.48, 2.47, 2.45, 2.44, 2.44, 2.43, 2.41])) },
+    { ...base, market_id: '9003', title: 'Will X happen before 2027?', kind: 'binary', median_display: '<1%', reliability_tier: 'low', liquidity_tier: 'medium', lifecycle_state: 'CLOSED_PENDING', stale_after: iso(nowMs - 3_600_000), fetched_at: iso(nowMs - 20 * 3_600_000), delta_display: null, delta_dir: 'flat', volume: 125_000, volume_24hr: null, near_settlement: true,
+      ...q('binary', bin, hist('binary', 'probability', [0.004])) },
+    { ...base, market_id: '9004', title: 'WTI hits $60–$100 in January', kind: 'directional_touch', median_display: '$68 – $92', reliability_tier: null, liquidity_tier: null, lifecycle_state: 'RESOLVED', is_final: true, stale_after: null, fetched_at: iso(nowMs - 3 * DAY), delta_display: null, delta_dir: 'flat', volume: 1_234_567, volume_24hr: null,
+      ...q('directional_touch', tch, hist('directional_touch', 'touch_range_lo', [70, 69, 68], { touch_range_hi: 92 })) },
   ];
 }
 

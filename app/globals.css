@@ -413,7 +413,13 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
   font-size: var(--fs-12); line-height: var(--lh-data);
 }
 .wl-median { font-size: var(--fs-15); color: var(--text); }
-.wl-delta { flex: 0 0 auto; }
+/* PR 5.5 quote board line: lead label + value · 24h change (neutral: ruling R3) · 7-day sparkline */
+.wl-row-quote { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-1); }
+.wl-quote { display: inline-flex; align-items: baseline; gap: var(--sp-1); min-width: 0; }
+.wl-lead { font-size: var(--fs-12); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16ch; }
+.wl-change { flex: 0 0 auto; font-size: var(--fs-12); color: var(--text-2); }
+.wl-change-label { color: var(--text-3); }
+.wl-spark { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; font-size: var(--fs-11); }
 .wl-conf { font-size: var(--fs-11); letter-spacing: var(--track-label); font-weight: 600; }
 .wl-fresh { margin-left: auto; flex: 0 0 auto; font-size: var(--fs-11); }
 .wl-stale-pill { text-transform: uppercase; letter-spacing: var(--track-label); }
@@ -625,7 +631,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 
 /* remove-from-rail (×) — hover-revealed, right-aligned over the row */
 .wl-li { position: relative; }
-.wl-remove { position: absolute; top: 50%; right: var(--sp-2); transform: translateY(-50%); opacity: 0;
+.wl-remove { position: absolute; top: var(--sp-1); right: var(--sp-1); opacity: 0;
   background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius-sm);
   color: var(--text-3); cursor: pointer; font-size: var(--fs-15); line-height: 1;
   width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
@@ -633,6 +639,14 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .wl-li:hover .wl-remove, .wl-remove:focus-visible { opacity: 1; }
 .wl-remove:hover { color: var(--neg); border-color: var(--border-strong); }
 .wl-remove:disabled { opacity: 0.4; cursor: default; }
+.wl-row-top { padding-right: var(--sp-6); }
+/* FE P2-6: a touch screen has no hover, so the remove button is always visible there, at a 44px target */
+@media (hover: none), (pointer: coarse) {
+  .wl-remove { opacity: 1; width: var(--target-coarse); height: var(--target-coarse); top: 0; right: 0; }
+  /* the whole row makes room, so the button never covers the quote line or the sparkline */
+  .wl-row { padding-right: calc(var(--target-coarse) + var(--sp-1)); }
+  .wl-row-top { padding-right: 0; }
+}
 
 /* ── pending members / approval panel (self-service invites) ── */
 .wl-pending-note {

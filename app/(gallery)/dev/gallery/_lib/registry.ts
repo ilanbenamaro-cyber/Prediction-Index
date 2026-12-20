@@ -135,7 +135,7 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/charts/ChartShell.tsx', routes: ['charts', ...CHARTS_LIVE], marker: 'data-field="chart-data"' },
   { file: 'components/charts/ChartFrame.tsx', routes: ['charts', ...CHARTS_LIVE], marker: 'class="ck-frame" role="img"' },
   { file: 'components/charts/ChartStepper.tsx', routes: ['charts', ...CHARTS_LIVE], marker: 'data-field="chart-stepper"' },
-  { file: 'components/charts/Sparkline.tsx', routes: ['charts'], marker: 'data-chart="sparkline"' },
+  { file: 'components/charts/Sparkline.tsx', routes: ['charts', 'watchlist'], marker: 'data-chart="sparkline"' },
   { file: 'components/charts/PriceHistoryChart.tsx', routes: ['charts', ...DETAIL], marker: 'data-field="history-chart"' },
   { file: 'components/charts/DistributionChart.tsx', routes: ['charts', 'market/survival', 'market/bucket'], marker: 'data-chart="distribution-cdf"' },
   { file: 'components/charts/TimingCurveChart.tsx', routes: ['charts'], marker: 'data-chart="timing-curve"' },
