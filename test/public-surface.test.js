@@ -20,7 +20,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { PUBLIC_PAGES, PUBLIC_STATIC_PATHS, SIGNED_OUT_HOME, isPublicPath, isPublicStaticPath, indexablePaths, robotsRules } from '../lib/public-paths.mjs';
 import { FLAG_DEFAULTS, readFlags } from '../lib/flags.mjs';
 import { buildCsp, buildStaticCsp } from '../lib/csp.mjs';
-import { FOOTER_DISCLAIMERS, TERMS_DRAFT_NOTE } from '../lib/legal-copy.mjs';
+import { FOOTER_DISCLAIMERS, TERMS_DATE, TERMS_DRAFT_NOTE } from '../lib/legal-copy.mjs';
 import { publicTrackRecordPage, publicStatusParam, PUBLIC_RECORD_STATUSES } from '../lib/record-format.mjs';
 import { welcomeModel, recordHeadline, fillBlank } from '../lib/welcome-format.mjs';
 import { canonicalJson } from '../core/edges/detect.js';
@@ -377,4 +377,15 @@ test('/welcome renders: promise, sign in, request access, the example with its h
   assert.doesNotMatch(out, /data-field="welcome-record"/, 'no record headline unless the page passes one (flag on)');
   assert.match(out, /<a href="\/signup" class="btn btn-quiet" data-field="welcome-accept-invite">Accept an invite<\/a>/, 'invite-only: no open sign-up');
   for (const bad of ['NaN', 'undefined', '[object Object]']) assert.ok(!out.includes(bad), bad);
+});
+
+test('TERMS_DATE is a real calendar day that is not in the future (the day the draft was written)', () => {
+  assert.match(TERMS_DATE, /^\d{4}-\d{2}-\d{2}$/);
+  const t = Date.parse(`${TERMS_DATE}T00:00:00Z`);
+  assert.ok(Number.isFinite(t), 'TERMS_DATE parses');
+  assert.equal(new Date(t).toISOString().slice(0, 10), TERMS_DATE, 'TERMS_DATE is a real day (no 2026-02-30)');
+  // compared with the UTC day: a date written later today anywhere on Earth is still at most one day ahead of UTC
+  const todayUtc = Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+  assert.ok(t <= todayUtc + 86_400_000, `TERMS_DATE ${TERMS_DATE} is in the future`);
+  assert.equal(TERMS_DATE, '2026-12-19', 'the PR 6.1 draft was written on 2026-12-19; change this only with the text');
 });
