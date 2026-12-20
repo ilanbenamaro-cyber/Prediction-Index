@@ -7,6 +7,8 @@
 // (gamma/DB error, or over budget with no slice done) OR a complete run with errors > 0 (valid rows still written);
 // 200 only for a complete, error-free run (a capped run with remaining > 0 is complete).
 // Lease + heartbeat: lib/cron-run.mjs withCronJob (an overlapping run answers 200 skipped_locked and writes nothing).
+// Alerts (plan 6.2): the rows this run inserted (deps.onScored) feed lib/alerts/run.mjs runScoreAlerts after the run
+// (summary field `alerts`; never changes the status; missing 0033 tables = alerts off, logged).
 
 import { isCronBearer } from '@/lib/cron-auth.mjs';
 import { withCronJob, CRON_LEASE_TTL_S } from '@/lib/cron-run.mjs';
@@ -16,6 +18,8 @@ import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
 import { runScore } from '@/lib/score-run.mjs';
 import { readUnscoredLegs, readSignalLogsFor, readLiveScores, insertScores } from '@/lib/record-store.mjs';
 import { insertDisplays, backfillDisplays } from '@/lib/record-display-store.mjs';
+import { runScoreAlerts } from '@/lib/alerts/run.mjs';
+import { alertDeps } from '@/lib/alerts/wire.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,10 +39,17 @@ export async function GET(req: Request): Promise<Response> {
   }
   const { status, body } = await withCronJob('score', CRON_LEASE_TTL_S.score, async () => {
     try {
+      const scored: Parameters<typeof runScoreAlerts>[1]['scores'] = [];
       const summary = await runScore(
-        { ingest: createPoller(), store: { readUnscoredLegs, readSignalLogsFor, readLiveScores, insertScores, insertDisplays, backfillDisplays }, log: console.log },
+        {
+          ingest: createPoller(),
+          store: { readUnscoredLegs, readSignalLogsFor, readLiveScores, insertScores, insertDisplays, backfillDisplays },
+          log: console.log,
+          onScored: (rows: typeof scored) => scored.push(...rows),
+        },
         { budgetMs: BUDGET_MS, now: Date.now() },
       );
+      (summary as Record<string, unknown>).alerts = await runScoreAlerts(alertDeps(), { scores: scored, nowMs: Date.now() });
       const status = httpStatusForScore(summary);
       return { status, body: status >= 500 ? redactRunSummary(summary, 'score') : summary, summary };
     } catch (e) {

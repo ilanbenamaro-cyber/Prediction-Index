@@ -25,6 +25,7 @@ const { requireGallery } = await import(`../${GAL}/_lib/guard.ts`);
 const V = await import(`../${GAL}/_lib/views.tsx`);
 const { ROUTES, COMPONENTS, FEATURES, SHAPES } = await import(`../${GAL}/_lib/registry.ts`);
 const P = await import(`../${GAL}/_lib/primitives.tsx`);
+const A = await import(`../${GAL}/_lib/alerts-view.tsx`);
 const { MARKET_SHAPES, marketRecord } = await import('./fixtures/gallery/index.mjs');
 
 test('flag: only the exact string "on" enables the gallery', () => {
@@ -110,6 +111,7 @@ function viewFor(path) {
   const shell = (el) => createElement(V.AppShell, null, el);
   if (path.startsWith('market/')) return shell(createElement(V.MarketView, { shape: path.slice('market/'.length) }));
   if (path.startsWith('opportunities/')) return shell(createElement(V.OpportunitiesView, { variant: path.slice('opportunities/'.length) }));
+  if (path === 'alerts' || path.startsWith('alerts/')) return shell(createElement(A.AlertsGalleryView, { variant: path.slice('alerts/'.length) }));
   const map = {
     '': V.IndexView,
     tokens: V.TokensView,

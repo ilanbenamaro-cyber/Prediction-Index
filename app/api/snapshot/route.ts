@@ -19,6 +19,9 @@
 // auth, builds the id list, wires the real deps, and returns the batch's summary.
 //
 // Lease + heartbeat: lib/cron-run.mjs withCronJob (an overlapping run answers 200 skipped_locked and writes nothing).
+//
+// Alerts (plan 6.2): after the batch, lib/alerts/run.mjs runSnapshotAlerts evaluates the `move` rules on the captures
+// THIS run wrote (summary field `alerts`; never changes the status; missing 0033 tables = alerts off, logged).
 
 import { isCronBearer } from '@/lib/cron-auth.mjs';
 import { withCronJob, CRON_LEASE_TTL_S } from '@/lib/cron-run.mjs';
@@ -28,6 +31,8 @@ import { allWatchedMarketIds, marketsSnapshottedOn, writeHistory, marketsNeeding
 import { runSnapshotBatch } from '@/lib/cron-batch.mjs';
 import { selfBaseUrl } from '@/lib/trigger-backfill.mjs';
 import { internalErrorBody } from '@/lib/safe-error.mjs';
+import { runSnapshotAlerts } from '@/lib/alerts/run.mjs';
+import { alertDeps } from '@/lib/alerts/wire.mjs';
 
 // Node runtime: core/ + the service-role Supabase client require Node APIs (not edge).
 export const runtime = 'nodejs';
@@ -109,6 +114,10 @@ async function runSnapshot(): Promise<{ status: number; body: object; summary?: 
     return { status: 500, body: internalErrorBody(e, 'snapshot: snapshot batch failed') };
   }
 
+  // past the soft budget the alert step is skipped (logged in the summary), never risking the hard kill
+  (summary as Record<string, unknown>).alerts = Date.now() - Date.parse(startedAt) > SOFT_BUDGET_MS
+    ? { status: 'skipped_budget' }
+    : await runSnapshotAlerts(alertDeps(), { runStartedAt: startedAt, nowMs: Date.now() });
   // Observable in Vercel deployment logs (success/failed/skipped counts + per-market errors).
   console.log('[snapshot]', JSON.stringify(summary));
   return { status: 200, body: summary, summary };

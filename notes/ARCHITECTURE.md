@@ -57,7 +57,13 @@ Rule: formulas live once, in `core/` (D3). `lib/` orchestrates and stores; the U
   `scan-run.mjs`, `calibration-refresh-run.mjs`, `score-run.mjs`, `backfill.mjs`.
 - **Cron plumbing:** `cron-run.mjs` (`withCronJob`: lease + heartbeat, 0026), `cron-auth.mjs` (bearer),
   `cron-route-status.mjs` (middleware exemptions, exact match), `health.mjs` (pure half of `/api/health`).
-- **Flags** `flags.mjs` (committed defaults, env overrides, loud on bad values).
+- **Flags** `flags.mjs` (committed defaults, env overrides, loud on bad values; `alertChannels()`: email / Telegram
+  dormant until their keys exist).
+- **Alerts** `lib/alerts/` (plan 6.2, migration 0033): `rules.mjs` (pure: rule kinds, params, THE predicate
+  tradable + fresh + present, matching, dedupe keys), `run.mjs` (end of `/api/scan`, `/api/score`, `/api/snapshot`;
+  never throws, missing tables = off), `store.mjs` (service role, crons only), `inbox.mjs` (session client, RLS: the
+  page and the bell), `deliver.mjs` (Resend / Telegram adapters, re-check the book at send time), `wire.mjs`; words in
+  `lib/alerts-format.mjs`.
 - **Read models and formatting:** `opportunities-*.mjs`, `edge-read.mjs`, `calibration-read.mjs`, `record-*.mjs`,
   `detail-data.mjs`; display formatting in `fmt.mjs` (the one formatter) and the `*-format.mjs` modules.
 - **Gate checks** (pure halves of the gates): `verify-edges-checks.mjs`, `verify-calibration-checks.mjs`,
@@ -67,7 +73,8 @@ Rule: formulas live once, in `core/` (D3). `lib/` orchestrates and stores; the U
 ## app/ (routes and crons)
 
 - **Pages** `app/(app)/`: `/` Opportunities, `/markets`, `/watchlist`, `/how-it-works`, `/edge/[id]`,
-  `/calibration/[marketId]`, `/track-record`; `/screener*` redirect. Auth pages `app/(auth)/{login,signup}`.
+  `/calibration/[marketId]`, `/track-record`, `/alerts` (inbox + rule editor; the bell in the top bar);
+  `/screener*` redirect. Auth pages `app/(auth)/{login,signup}`.
 - **UI gallery** `app/(gallery)/dev/gallery/` (local only, `UI_GALLERY=on`; 404 and gated otherwise, `lib/ui-gallery.mjs`):
   every page view and component on fixtures from `test/fixtures/gallery/`. Design tokens and rules:
   `notes/2026-12-design-system-active.md`.

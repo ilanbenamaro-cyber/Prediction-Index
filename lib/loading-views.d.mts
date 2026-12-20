@@ -7,4 +7,4 @@ export interface LoadingView {
   label: string;
   layout: SkeletonLayout;
 }
-export declare const LOADING_VIEWS: Record<'home' | 'markets' | 'watchlist' | 'edge' | 'calibration' | 'howItWorks' | 'notFound' | 'trackRecord', LoadingView>;
+export declare const LOADING_VIEWS: Record<'home' | 'markets' | 'watchlist' | 'edge' | 'calibration' | 'howItWorks' | 'notFound' | 'trackRecord' | 'alerts', LoadingView>;

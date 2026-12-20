@@ -5,6 +5,8 @@
 // header; set CRON_SECRET in Preview AND Production. An aborted run writes nothing (see the runner)
 // and answers 503 with the summary as the body; 200 only for a complete run.
 // Lease + heartbeat: lib/cron-run.mjs withCronJob (an overlapping run answers 200 skipped_locked and writes nothing).
+// Alerts (plan 6.2): a complete run ends with lib/alerts/run.mjs runScanAlerts on the scan's own results (summary field
+// `alerts`; never changes the status; missing 0033 tables = alerts off, logged).
 
 import { isCronBearer } from '@/lib/cron-auth.mjs';
 import { withCronJob, CRON_LEASE_TTL_S } from '@/lib/cron-run.mjs';
@@ -14,6 +16,8 @@ import { internalErrorBody, redactRunSummary } from '@/lib/safe-error.mjs';
 import { runScan } from '@/lib/scan-run.mjs';
 import { readUniverse, readCurrent, writeScan } from '@/lib/edges-store.mjs';
 import { readCalCurrent, writeCalScan } from '@/lib/calibration-store.mjs';
+import { runScanAlerts } from '@/lib/alerts/run.mjs';
+import { alertDeps } from '@/lib/alerts/wire.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,7 +43,7 @@ export async function GET(req: Request): Promise<Response> {
         ? { readUniverse, readCurrent, writeScan, readCalCurrent, writeCalScan }
         : { readUniverse, readCurrent, writeScan };
       const summary = await runScan(
-        { ingest, store, log: console.log },
+        { ingest, store, log: console.log, alerts: (ctx: Parameters<typeof runScanAlerts>[1]) => runScanAlerts(alertDeps(), ctx) },
         { budgetMs: BUDGET_MS, now: Date.now() },
       );
       // fail loud: an aborted run is 503 (body = the summary), so the cron dashboard shows red; an aborted

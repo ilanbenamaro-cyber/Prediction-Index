@@ -40,6 +40,9 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'edge', title: 'Edge page', about: 'One guaranteed edge: hero, legs, maths, depth per leg, spell timeline, and the action card.', shell: true },
   { path: 'calibration', title: 'Calibration page', about: 'One market against its bins: the reliability diagram, both sides, and the action card.', shell: true },
   { path: 'track-record', title: 'Track record', about: 'Scored signals from the seeded record world.', shell: true },
+  { path: 'alerts', title: 'Alerts', about: 'The inbox (unread and read alerts of every rule type) beside the rule editor.', shell: true },
+  { path: 'alerts/delivery', title: 'Alerts · delivery', about: 'The rule editor with email and Telegram keys present, and a refused-change notice.', shell: true },
+  { path: 'alerts/empty', title: 'Alerts · first visit', about: 'No rules and no alerts yet: the empty inbox and the add-a-rule forms.', shell: true },
   { path: 'how-it-works', title: 'How it works', about: 'The method page: five steps, one diagram each (static).', shell: true },
   { path: 'not-found', title: 'Not found', about: 'The 404 inside the shell, as /nope renders it signed in.', shell: true },
   { path: 'loading', title: 'Loading states', about: 'Every route’s loading skeleton (app/(app)/**/loading.tsx).', shell: true },
@@ -48,6 +51,7 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'signup', title: 'Sign-up', about: 'The invite-acceptance form (never submitted from here).', shell: false },
 ];
 
+const ALERTS = ['alerts', 'alerts/delivery', 'alerts/empty'];
 const HOME = ['opportunities', 'opportunities/all', 'opportunities/drawer', 'opportunities/signal', 'opportunities/volume'];
 const SHELL = ROUTES.filter((r) => r.shell).map((r) => r.path);
 const MARKETS = SHAPES.map((s) => `market/${s}`);
@@ -71,6 +75,16 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/ui/NavLinks.tsx', routes: SHELL, marker: 'data-field="nav-top"' },
   { file: 'components/ui/BottomBar.tsx', routes: SHELL, marker: 'data-field="nav-bottom"' },
   { file: 'components/ui/UserMenu.tsx', routes: SHELL, marker: 'data-field="user-menu"' },
+  // plan 6.2 alerts: the bell on every shell page (fixture count), the page on the alerts routes
+  { file: 'components/ui/AlertBell.tsx', routes: SHELL, marker: 'data-field="alert-bell-count"' },
+  { file: 'components/alerts/AlertsView.tsx', routes: [...ALERTS, 'components'], marker: 'data-zone="alerts"' },
+  { file: 'components/alerts/AlertsInbox.tsx', routes: ALERTS, marker: 'data-field="alerts-inbox"' },
+  { file: 'components/alerts/AlertRules.tsx', routes: ALERTS, marker: 'data-field="rule-add"' },
+  {
+    file: 'components/alerts/AlertBellLive.tsx',
+    routes: [],
+    unchecked: 'The async server half of the bell: it reads the signed-in user\'s unread count from Supabase, so the fixture-only gallery renders AlertBell with a fixture count instead.',
+  },
   { file: 'components/ui/PageHeader.tsx', routes: ['primitives'], marker: 'data-field="page-header"' },
   { file: 'components/ui/Card.tsx', routes: ['primitives'], marker: 'class="card card-g"' },
   { file: 'components/ui/StatTile.tsx', routes: ['primitives'], marker: 'data-field="stat-tile"' },
