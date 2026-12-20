@@ -102,6 +102,12 @@ Rule: formulas live once, in `core/` (D3). `lib/` orchestrates and stores; the U
 - `.github/workflows/health.yml`: polls `/api/health`, one issue per red job.
 - `.github/dependabot.yml`: npm weekly, actions monthly.
 
+## Design notes for features not built yet
+
+- Book archive (per-minute top-5 levels to object storage, Parquet, volume and cost): `notes/2026-12-book-archive-design-draft.md`.
+- Public API v0 (keyed, read-only endpoints, envelope, limits, terms questions): `notes/2026-12-public-api-v0-design-draft.md`.
+- Cross-venue equivalence registry (rule-diff first, Kalshi access, why deferred): `notes/2026-12-cross-venue-registry-design-draft.md`.
+
 ## test/
 
 - `node --test`, hermetic (no env, no network). `test/fixtures/` holds frozen oracles, including the SpaceX parity
