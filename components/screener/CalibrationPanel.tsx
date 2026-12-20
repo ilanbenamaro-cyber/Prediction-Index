@@ -3,12 +3,12 @@
 // render, labelled with their time, never written); no ask -> "no executable ask", never a number.
 import Link from 'next/link';
 import { LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
-import { BAND_LABELS, HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel, calFeeLines } from '@/lib/calibration-format.mjs';
+import { HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel, calFeeLines } from '@/lib/calibration-format.mjs';
 import { polymarketUrl } from '@/lib/screener-format.mjs';
 import { fmtCents, fmtDateTime, fmtDec, fmtNum, fmtShares } from '@/lib/fmt.mjs';
 import { ScreenerStyles } from '@/components/screener/ScreenerStyles';
 
-type Side = { side: 'YES' | 'NO'; ask: number | null; band: number | null; binKey: string | null; bin: any };
+type Side = { side: 'YES' | 'NO'; ask: number | null; band: number | null; bandLabel: string | null; binKey: string | null; bin: any };
 export interface CalMarketData {
   market: { id: string; question: string | null; endDate: string | null; closed: boolean; volume: number; slug: string | null };
   eventSlug: string | null; eventTitle: string | null;
@@ -53,7 +53,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
                 <tr key={s.side}>
                   <td className="mono">{s.side}</td>
                   <td className="r mono">{s.ask == null ? 'no executable ask' : fmtDec(s.ask, 3)}</td>
-                  <td className="mono">{s.band == null ? '—' : BAND_LABELS[s.band]}</td>
+                  <td className="mono">{s.bandLabel ?? '—'}</td>
                   <td className="mono" data-field="bin-status">{STATUS[pm.status] ?? pm.status}</td>
                   <td className="r mono">{fmtNum(pm.n)}</td>
                   <td className="r mono">{pm.rate == null ? '—' : `${fmtDec(pm.rate, 3)} [${fmtDec(pm.lo, 3)}–${fmtDec(pm.hi, 3)}]`}</td>

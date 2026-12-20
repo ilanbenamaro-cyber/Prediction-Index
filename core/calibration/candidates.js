@@ -22,6 +22,7 @@ function tokensOf(m) {
  * @param {object[]} events UniverseEvent[] (lib/ingest/poller.mjs listUniverse)
  * @param {Record<string, {rate:number, lo:number, hi:number}>} liveBins
  * @param {{now:number, feeFnOfMarket:(m:object)=>Function|null, feeIndexOf:(m:object)=>number|null}} opts
+ * @param {object} cfg the rating config of the bins version (ratingConfigOf(bins.config)): its bands and gap rule
  * @returns {{candidates: object[], dropped: number, considered: number}}
  */
 export function findCandidates(events, liveBins, { now, feeFnOfMarket, feeIndexOf }, cfg = CONFIG) {
@@ -48,14 +49,16 @@ export function findCandidates(events, liveBins, { now, feeFnOfMarket, feeIndexO
       let best = -Infinity;
       const ask = quote(m.bestAsk);
       if (ask !== null) {
-        const bin = liveBins[binKey(category, bandOf(ask, cfg), horizon)];
-        if (bin && sideAgreesWithBin('YES', bin) && nearBinMean(ask, bin, cfg)) best = Math.max(best, worstBoundEdge(bin.lo, ask, feeFn));
+        const band = bandOf(ask, cfg);
+        const bin = liveBins[binKey(category, band, horizon)];
+        if (bin && sideAgreesWithBin('YES', bin) && nearBinMean(ask, bin, cfg, band)) best = Math.max(best, worstBoundEdge(bin.lo, ask, feeFn));
       }
       const bid = quote(m.bestBid);
       if (bid !== null) {
         const noAsk = 1 - bid; // the NO ask implied by the YES bid (so the bid is the NO side's implied YES)
-        const bin = liveBins[binKey(category, bandOf(bid, cfg), horizon)];
-        if (bin && sideAgreesWithBin('NO', bin) && nearBinMean(bid, bin, cfg)) best = Math.max(best, worstBoundEdge(1 - bin.hi, noAsk, feeFn));
+        const band = bandOf(bid, cfg);
+        const bin = liveBins[binKey(category, band, horizon)];
+        if (bin && sideAgreesWithBin('NO', bin) && nearBinMean(bid, bin, cfg, band)) best = Math.max(best, worstBoundEdge(1 - bin.hi, noAsk, feeFn));
       }
       if (best > -cfg.prefilterMargin) scored.push({ cand, best });
     }

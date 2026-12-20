@@ -5,7 +5,9 @@ import { findCandidates } from '../core/calibration/candidates.js';
 import { runUniverseRefresh } from '../lib/universe-run.mjs';
 import { encodeUniverse, decodeUniverse, decodeShardedUniverse, decodeCal } from '../lib/universe-codec.mjs';
 import { runScan, diffCalibration } from '../lib/scan-run.mjs';
-import CONFIG from '../core/calibration/config.json' with { type: 'json' };
+import { ratingConfigOf } from '../core/calibration/category.js';
+
+const V1 = ratingConfigOf(null); // these bins are v1 (12 bands); v2 rating: test/calibration-v2.test.js
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const END = new Date(NOW + 7 * 86_400_000).toISOString(); // H2
@@ -30,7 +32,7 @@ test('findCandidates: eligibility (C5, C6, Yes/No, fee) and the gamma prefilter 
     mkt('nofee', { feeSchedule: undefined }),
     mkt('noedge', { bestAsk: 0.95, bestBid: 0.5 }),
     mkt('noonly', { bestAsk: 0.5, bestBid: 0.97 }), // NO ask .03 -> implied YES .97, band 11
-  ])], LIVE, opts);
+  ])], LIVE, opts, V1);
   assert.deepEqual(r.candidates.map((c) => c.marketId).sort(), ['noonly', 'ok']);
   assert.equal(r.candidates[0].category, 'sports');
   assert.equal(r.candidates.find((c) => c.marketId === 'ok').fee, 0);
@@ -40,24 +42,24 @@ test('findCandidates: margin boundary, missing bestBid skips only NO, tag preced
   // YES score (PR 4.2, top-up) = lo − (ask + fee(ask)) / (1 − fee(ask)/ask) vs −0.01
   // a bin whose mean sits at these asks, so only the margin decides (the price-gap guard has its own test)
   const near = { ...LIVE, 'sports|10|H2': { ...LIVE['sports|10|H2'], meanPrice: 0.94 } };
-  const at = (ask) => findCandidates([evt('e', [mkt('m', { bestAsk: ask, bestBid: undefined })])], near, opts).candidates.length;
+  const at = (ask) => findCandidates([evt('e', [mkt('m', { bestAsk: ask, bestBid: undefined })])], near, opts, V1).candidates.length;
   assert.equal(at(0.933), 1); // .93 − (.933 + .0031256)/.99665 = −.009272 > −.01
   assert.equal(at(0.935), 0); // .93 − (.935 + .0030388)/.99675 = −.011097 (was −.0080 under the USDC-only rule)
   assert.equal(at(0.945), 0); // −.0176
-  const p = findCandidates([evt('e', [mkt('m')], ['Politics', 'Sports'])], LIVE, opts);
+  const p = findCandidates([evt('e', [mkt('m')], ['Politics', 'Sports'])], LIVE, opts, V1);
   assert.equal(p.candidates[0].category, 'sports');
   const many = Array.from({ length: 5 }, (_, i) => mkt(`c${i}`, { bestAsk: 0.9 + i * 0.001, bestBid: undefined })); // all band 10
-  const capped = findCandidates([evt('e', many)], LIVE, opts, { ...structuredClone(CONFIG), maxCandidates: 2 });
+  const capped = findCandidates([evt('e', many)], LIVE, opts, { ...V1, maxCandidates: 2 });
   assert.equal(capped.candidates.length, 2);
   assert.equal(capped.dropped, 3);
   assert.deepEqual(capped.candidates.map((c) => c.marketId), ['c0', 'c1']); // largest prefilter edges kept
   // missing bestBid skips only the NO side: a NO-only market without a bid is not a candidate
-  assert.equal(findCandidates([evt('e', [mkt('n', { bestAsk: 0.5, bestBid: undefined })])], LIVE, opts).candidates.length, 0);
+  assert.equal(findCandidates([evt('e', [mkt('n', { bestAsk: 0.5, bestBid: undefined })])], LIVE, opts, V1).candidates.length, 0);
 });
 
 test('findCandidates: direction guard — YES scored only in over bins, NO only in under bins', () => {
   const flip = (d10, d11) => ({ 'sports|10|H2': { ...LIVE['sports|10|H2'], direction: d10 }, 'sports|11|H2': { ...LIVE['sports|11|H2'], direction: d11 } });
-  const ids = (live) => findCandidates([evt('e', [mkt('ok'), mkt('noonly', { bestAsk: 0.5, bestBid: 0.97 })])], live, opts).candidates.map((c) => c.marketId).sort();
+  const ids = (live) => findCandidates([evt('e', [mkt('ok'), mkt('noonly', { bestAsk: 0.5, bestBid: 0.97 })])], live, opts, V1).candidates.map((c) => c.marketId).sort();
   assert.deepEqual(ids(LIVE), ['noonly', 'ok']);
   assert.deepEqual(ids(flip('under', 'under')), ['noonly']); // YES in an under bin: not scored
   assert.deepEqual(ids(flip('over', 'over')), ['ok']); // NO in an over bin: not scored

@@ -5,6 +5,11 @@ import { createHash } from 'node:crypto';
 import { detectCalibration } from '../core/calibration/signal.js';
 import { validateSignal } from '../core/calibration/validate.js';
 import { canonicalJson } from '../core/edges/detect.js';
+import { ratingConfigOf } from '../core/calibration/category.js';
+
+// v1 bins (12 bands, 1¢ price-gap guard): the rating config a stored v1 bins row is read with (calibration v2 tests:
+// test/calibration-v2.test.js)
+const V1 = ratingConfigOf(null);
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const END = new Date(NOW + 7 * 86_400_000).toISOString(); // H2
@@ -21,7 +26,7 @@ const cand = (over = {}) => ({
 const book = (levels, extra = {}) => ({ asks: levels.map(([p, s]) => ({ price: String(p), size: String(s) })).reverse(), ...extra });
 const fee5 = (p) => 0.05 * p * (1 - p);
 const opts = (over = {}) => ({ liveBins, binsVersion: 'v1', feeFnOf: () => fee5, feeInfoOf: () => ({ feesEnabled: true }), now: NOW, ...over });
-const run = (books, c = cand(), o = opts()) => detectCalibration(c, new Map(Object.entries(books)), o);
+const run = (books, c = cand(), o = opts()) => detectCalibration(c, new Map(Object.entries(books)), o, V1);
 
 test('YES signal: exact EV and bound edge at one level; schema-valid', () => {
   const [s, ...rest] = run({ y1: book([[0.9, 100]]) });

@@ -10,8 +10,15 @@
 // same live keys; every calibration_current signal validates, re-hashes its books and replays from its own books +
 // bin + feeInfo, on a bin live in its version; every opened signal id has an earliest-seq anchor with bins_version;
 // AGE (PR 1.6): RED when the latest bins' built_at OR the newest calibration_markets.processed_at is > 30 h old
-// (lib/calibration-age.mjs; the same rule as plausibility R16).
-// --crosscheck: each markets row with resolution_status='resolved' -> gamma event by slug -> Yes/No counts from the
+// (lib/calibration-age.mjs; the same rule as plausibility R16). MONTHLY REVIEW (PR 4.1): from the 2nd 06:00 UTC, RED when
+// v2 was live before this month began and no v2 bins build happened on the 1st (checkMonthlyReview).
+// CALIBRATION V2 (PR 4.1, migration 0032): when the v2 RPC exists, its aggregates must equal the JS twin
+// (aggregateSamplesV2) over every sample, a v2 latest bins row must rebuild from them, its status basis must follow
+// the monthly rule against the previous bins row (checkStatusPlan), and its calibration_bin_flips rows must be exactly
+// the implied flips (checkFlips). A v2 latest with the RPC missing fails; a v1 latest with the RPC missing is a note
+// (0032 not applied yet: deploy order).
+// --crosscheck: (a) JS vs SQL for calibration v2 — the v2 RPC MUST exist and equal the JS twin (missing = failure);
+// (b) each markets row with resolution_status='resolved' -> gamma event by slug -> Yes/No counts from the
 // calibration outcome parser must equal our stored settled counts; zero comparable -> not run.
 // Final line: "PASS (...)" or "FAIL (...)". Exit (D19): 0 all passed · 1 real failure · 2 not run by design + recipe.
 
@@ -20,18 +27,21 @@ import { requestJson, HttpError } from '../../lib/ingest/http.mjs';
 import { decodeUniverse, decodeCal } from '../../lib/universe-codec.mjs';
 import { isMissingTable } from '../../lib/edges-store.mjs';
 import { readAllPages } from '../../lib/db/postgrest.mjs';
-import { readAggregates, readLatestBins, readBins, sampleFromRow } from '../../lib/calibration-store.mjs';
+import {
+  readAggregates, readAggregatesV2, readLatestBins, readPreviousBins, readBins, readBinFlips, sampleFromRow,
+} from '../../lib/calibration-store.mjs';
+import { CONFIG, isV2Knobs } from '../../core/calibration/category.js';
 import { classifyProbe } from '../../lib/verify-edges-checks.mjs';
 import { checkCalibrationAge } from '../../lib/calibration-age.mjs';
 import { outcomeOf, isYesNoExact } from '../../core/calibration/sample.js';
 import {
-  checkBinsVersion, checkAggregates, checkCounts, checkCategories, checkUniverseCal, checkSignal, checkCalAnchors,
-  crosscheckEvent, summaryLine,
+  checkBinsVersion, checkAggregates, checkAggregatesV2, checkStatusPlan, checkFlips, checkMonthlyReview, checkCounts, checkCategories,
+  checkUniverseCal, checkSignal, checkCalAnchors, crosscheckEvent, summaryLine,
 } from '../../lib/verify-calibration-checks.mjs';
 
 const TABLES = ['calibration_markets', 'calibration_samples', 'calibration_bins', 'calibration_current', 'calibration_events', 'calibration_anchors'];
 const argv = process.argv.slice(2);
-const { banner, sr: c } = operatorClients(argv.includes('--prod') ? ['--prod'] : [], { label: 'verify-calibration', allowRpc: ['calibration_aggregates'] });
+const { banner, sr: c } = operatorClients(argv.includes('--prod') ? ['--prod'] : [], { label: 'verify-calibration', allowRpc: ['calibration_aggregates', 'calibration_aggregates_v2'] });
 console.log(`[verify-calibration] ${banner} (read-only)`);
 
 const absent = [], probeErrors = [];
@@ -66,13 +76,40 @@ if (nErr) failures.push(`newest processed_at: ${nErr.message}`);
 else take(checkCalibrationAge({ binsBuiltAt: latest.builtAt, newestProcessedAt: newest?.[0]?.processed_at ?? null, now: Date.now() }));
 
 const aggs = await readAggregates(c);
-take(checkBinsVersion({ latest, aggs }));
+let v2Missing = null;
+const aggsV2 = await readAggregatesV2(CONFIG.bands, c, (m) => { v2Missing = m; });
+const latestIsV2 = isV2Knobs(latest.config);
+if (aggsV2 === null) {
+  if (latestIsV2) failures.push(`calibration v2: latest bins ${latest.version} are v2 but the v2 RPC is missing (${v2Missing})`);
+  else notes.push('calibration v2 RPC missing (migration 0032 not applied): v1 bins checked with v1 rules');
+}
+take(checkBinsVersion({ latest, aggs, aggsV2 }));
+if (latestIsV2) {
+  const previous = await readPreviousBins(c);
+  take(checkStatusPlan(latest, previous));
+  const { error: fErr } = await c.from('calibration_bin_flips').select('id').limit(0);
+  if (fErr) failures.push(`calibration_bin_flips: ${fErr.code ?? ''} ${fErr.message} (apply migration 0032)`);
+  else take(checkFlips(latest, previous, await readBinFlips(latest.version, c)));
+}
+{
+  // a missed monthly review is RED from the 2nd 06:00 UTC (checkMonthlyReview)
+  const now = Date.now();
+  const d = new Date(now);
+  const monthStart = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+  const dayAfter = new Date(Date.parse(monthStart) + 86_400_000).toISOString();
+  const before = await c.from('calibration_bins').select('version').lt('built_at', monthStart).not('config->>methodologyVersion', 'is', null).limit(1);
+  const day1 = await c.from('calibration_bins').select('version,built_at').gte('built_at', monthStart).lt('built_at', dayAfter).not('config->>methodologyVersion', 'is', null);
+  if (before.error || day1.error) failures.push(`monthly review read: ${(before.error ?? day1.error).message}`);
+  else take(checkMonthlyReview({ now, latestIsV2, v2BeforeMonth: before.data.length > 0, reviewBuilds: day1.data }));
+}
 
 const sampleRows = await page('calibration_samples', '*', ['market_id', 'horizon']);
 const samples = sampleRows.map(sampleFromRow);
 const { count: exact, error: cErr } = await c.from('calibration_samples').select('*', { count: 'exact', head: true });
 if (cErr) failures.push(`count samples: ${cErr.message}`);
 take(checkAggregates(aggs, samples));
+if (aggsV2 !== null) take(checkAggregatesV2(aggsV2, samples));
+else if (argv.includes('--crosscheck')) failures.push(`crosscheck v2 (JS vs SQL): NOT RUN — the v2 RPC is missing (${v2Missing}); apply migration 0032`);
 take(checkCounts({ exact, paged: samples.length, stored: latest.sampleCount }));
 const ledger = await page('calibration_markets', 'market_id,tags,category', ['market_id']);
 take(checkCategories(ledger, samples));
