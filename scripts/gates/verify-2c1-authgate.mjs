@@ -6,7 +6,8 @@
 //   2. a dynamic route whose param looks like a static file (/edge/x.png) gets the plain middleware redirect;
 //   3. /api/market answers 401 with no session and no bearer, and does NOT redirect;
 //   4. /api/market with the CRON_SECRET bearer is accepted (not 401, not a redirect);
-//   5. paths that merely share a prefix with an exempt route (/api/marketx, /api/snapshots) are session-gated;
+//   5. paths that merely share a prefix with an exempt route (/api/marketx, /api/snapshots) and the session-only API
+//      routes (/api/search, /api/export/*.csv) are session-gated: 401 JSON from the middleware (PR 6.3);
 //   6. every response carries the response headers set in next.config.mjs.
 //
 // The POSITIVE half (login → dashboard) and LOGOUT → re-protect are a real-cookie
@@ -68,10 +69,14 @@ console.log(`\nPhase 2c.1 auth-gate NEGATIVE proof → ${BASE}\n`);
   ok(res.status !== 401 && !isRedirect(res.status), `bearer /api/market is accepted (got ${describe(res)})`);
 }
 
-// 5. near-miss paths are not exempt from the session gate.
-for (const p of ['/api/marketx', '/api/snapshots', '/api/backfills', '/api/scanner']) {
+// 5. near-miss paths are not exempt from the session gate, and session-only API routes (search, the CSV exports) are
+//    gated too: an unauthenticated /api/ request gets 401 JSON from the middleware (PR 6.3), never a page or a redirect.
+for (const p of ['/api/marketx', '/api/snapshots', '/api/backfills', '/api/scanner', '/api/search?q=trump',
+  '/api/export/opportunities.csv', '/api/export/track-record.csv']) {
   const res = await get(p);
-  ok(loginRedirect(res), `unauth GET ${p} → redirect to /login (got ${describe(res)})`);
+  const body = await res.json().catch(() => null);
+  ok(res.status === 401 && body?.error === 'unauthorized' && res.headers.get('cache-control') === 'no-store',
+    `unauth GET ${p} → 401 {error:'unauthorized'} no-store (got ${describe(res)})`);
 }
 
 // 6. response headers.

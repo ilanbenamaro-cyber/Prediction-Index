@@ -3,7 +3,9 @@
 // blocks unauthenticated access to the app.
 //
 // NEGATIVE guarantee (the security-critical half — see scripts/gates/verify-2c1-authgate.mjs):
-//   no session + a protected route  → 307 redirect to /login?next=<path+query> (renders no dashboard; FE P1-10).
+//   no session + a protected route  → 307 redirect to /login?next=<path+query> (renders no dashboard; FE P1-10);
+//   no session + a session-gated /api/ path → 401 JSON {error:'unauthorized'}, no-store (PR 6.3: e.g. /api/search,
+//                                      /api/export/*.csv; a client gets a status, not a login page).
 //   session + /login                → redirect to a same-origin `next` (lib/safe-next.mjs), else /  (already in).
 // Non-session API exceptions (the middleware must NOT redirect these to /login —
 // each governs its own auth, exact paths only): /api/market (session or CRON_SECRET
@@ -22,7 +24,7 @@
 // process.env, so the env resolves deterministically. Stable since Next 15.5.0.
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient, type SetAllCookies } from '@supabase/ssr';
-import { isNonSessionApiPath } from '@/lib/cron-route-status.mjs';
+import { isApiPath, isNonSessionApiPath } from '@/lib/cron-route-status.mjs';
 import { loginNextParam, safeNext } from '@/lib/safe-next.mjs';
 import { galleryBypassesGate } from '@/lib/ui-gallery.mjs';
 import { CSP_REPORT_ONLY_HEADER, NONCE_HEADER, buildCsp, cspApplies, makeNonce } from '@/lib/csp.mjs';
@@ -97,6 +99,12 @@ export async function middleware(request: NextRequest) {
   const isNonSessionApi = isNonSessionApiPath(pathname);
 
   if (!user && !isAuthRoute && !isNonSessionApi) {
+    if (isApiPath(pathname)) {
+      return new NextResponse(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401,
+        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+      });
+    }
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     loginUrl.search = ''; // stray params never leak onto /login; the deep link travels only as `next`

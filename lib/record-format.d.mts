@@ -14,7 +14,7 @@ export declare const NOT_COUNTED_NOTE: string;
 export declare const TABLE_MISSING_NOTE: string;
 export declare const RECORD_LEAD: string;
 export declare const RECORD_SINCE: string;
-/** null until PR 6.3 ships the CSV export */
+/** the track-record CSV export (PR 6.3) */
 export declare const RECORD_CSV_HREF: string | null;
 export declare function binInterval(predicted: { lo: number | null; hi: number | null } | null | undefined): { lo: number; hi: number } | null;
 
@@ -87,6 +87,8 @@ export interface TableRow {
   shaShort: string | null;
   /** booksSha256 of the scored (qualifying / anchor) event, null when not logged */
   booksSha256: string | null;
+  /** statistical rows: the bins version the signal was rated in (PR 6.3); null for edges and when not logged */
+  binsVersion: string | null;
   /** title of the verify cell: the resolution hash and the qualifying quote's books hash */
   verifyTitle: string | null;
   /** UMA flag logged with the scored event (PR 6.4; display v2), absent when not flagged */

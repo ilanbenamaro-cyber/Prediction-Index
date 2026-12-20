@@ -2,8 +2,8 @@
 // PR 5.0 so the UI gallery renders it from fixtures). The page does the read (lib/record-read.mjs, cached) and its error
 // state; this renders the page model: the header ("Every signal we logged, scored once it settled · since … · as of
 // HH:MM UTC"), the guaranteed and statistical panels side by side (never mixed, never a dollar total, O4), then every
-// row with kind and status filters (URL state: ?kind=&status=&p=) and how scoring works. The CSV link appears only
-// once PR 6.3 sets RECORD_CSV_HREF.
+// row with kind and status filters (URL state: ?kind=&status=&p=) and how scoring works. "Download CSV" is the PR 6.3
+// export (RECORD_CSV_HREF: every live row, not just this page or filter).
 import { RECORD_LEAD, RECORD_SINCE, RECORD_CSV_HREF, TABLE_MISSING_NOTE, asOfUtc } from '@/lib/record-format.mjs';
 import type { TrackRecordPage as Model } from '@/lib/record-format.mjs';
 import { PageHeader } from '@/components/ui/PageHeader';

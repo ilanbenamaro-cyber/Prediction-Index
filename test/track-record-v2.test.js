@@ -225,10 +225,10 @@ test('RecordBars plots the stored counts: monthly bars = signal_scores.scored_at
   );
 });
 
-test('CSV: no link (and no dead placeholder) until PR 6.3 sets RECORD_CSV_HREF', () => {
-  assert.equal(RECORD_CSV_HREF, null);
+test('CSV: the header links the PR 6.3 export (a neutral button, never a kind colour)', () => {
+  assert.equal(RECORD_CSV_HREF, '/api/export/track-record.csv');
   const html = render(pageOf(world().v));
-  assert.doesNotMatch(html, /record-csv|\.csv|Download CSV/);
+  assert.match(html, /<a class="btn btn-neutral" href="\/api\/export\/track-record\.csv" data-field="record-csv">Download CSV<\/a>/);
 });
 
 test('how scoring works: a disclosure under the rows', () => {
