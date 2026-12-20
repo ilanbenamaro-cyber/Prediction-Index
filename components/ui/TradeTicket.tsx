@@ -1,9 +1,11 @@
 // components/ui/TradeTicket.tsx — what to type into Polymarket for one opportunity (plan 10.4): numbered orders with
-// limit prices ("Buy 2,061 NO of B at ≤ 0.954"), then capital, lock-up, worst case and the fee line. Server component.
+// limit prices ("Buy 2,061 NO of B at ≤ 0.954"), then capital, lock-up, min order, worst case and the fee line; a
+// 'below_min_order' edge or signal says so on a neutral chip (R3). Server component.
 // `item` is the stored edge or calibration signal; every string comes from lib/detail-view.mjs ticketModel (the 4.2
 // buyLines / feeModelLine format functions), so the ticket never computes a new number.
 // API kept as <TradeTicket item={…} /> so the Opportunities redesign (PR 5.3) and the detail pages share it.
 import { ticketModel } from '@/lib/detail-view.mjs';
+import { StateChip } from './StateChip';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function TradeTicket({ item, title = 'Orders' }: { item: any; title?: string }) {
@@ -30,11 +32,26 @@ export function TradeTicket({ item, title = 'Orders' }: { item: any; title?: str
           <dt>Locked up</dt>
           <dd data-field="ticket-lockup">{t.lockup}</dd>
         </div>
+        {t.minOrder && (
+          <div>
+            <dt>Min order</dt>
+            <dd className="num" data-field="ticket-min-order">
+              {t.minOrder}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Worst case</dt>
           <dd data-field="ticket-worst">{t.worst}</dd>
         </div>
       </dl>
+      {t.untradable && (
+        <p className="ticket-reason">
+          <StateChip icon="untradable" field="ticket-untradable">
+            {t.untradable}
+          </StateChip>
+        </p>
+      )}
       {t.fee && (
         <p className="ticket-fee" data-field="fee-line">
           {t.fee}

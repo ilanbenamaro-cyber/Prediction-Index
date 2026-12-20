@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { reliabilityModel, ticketModel, timelineModel, calHero, calFocus, edgeHero, legRows } from '../lib/detail-view.mjs';
-import { fmtRate } from '../lib/fmt.mjs';
+import { fmtRate, fmtShares } from '../lib/fmt.mjs';
 import { canonicalJson } from '../core/edges/detect.js';
 
 register('../scripts/dev/tsx-hooks.mjs', import.meta.url);
@@ -284,4 +284,26 @@ test('edgeHero and legRows: stored values only', () => {
   assert.equal(rows.length, edge.legs.length);
   assert.ok(rows.every((r) => r.href?.startsWith('https://polymarket.com/event/')));
   assert.equal(legRows({ ...edge, legs: edge.legs.map((l) => ({ ...l, slug: undefined })) })[0].href, null);
+});
+
+test('Min order stays on the ticket: shown when stored, and it explains a below_min_order edge or signal', () => {
+  const { edge } = F.edgePageFixture(NOW);
+  assert.equal(ticketModel(edge).minOrder, null, 'unknown: no row, never "0 shares"');
+  assert.equal(ticketModel(edge).untradable, null);
+  const small = { ...edge, minOrderShares: 2500, tradable: false, reason: 'below_min_order' };
+  const t = ticketModel(small);
+  assert.equal(t.minOrder, '2,500 shares (the largest leg minimum)');
+  assert.equal(t.untradable, `Untradable: ${fmtShares(edge.shares)} shares is below the 2,500-share minimum order`);
+  assert.equal(ticketModel({ ...edge, minOrderShares: 5 }).untradable, null, 'a minimum alone is not a reason');
+  assert.match(ticketModel({ ...edge, minOrderShares: null, reason: 'below_min_order' }).untradable, /below the order book’s minimum order$/);
+  const sig = F.calibrationFixture(NOW).current[0];
+  assert.equal(ticketModel(sig).minOrder, '5 shares');
+
+  const h = html(createElement(EdgeDetail, edgeProps({ edge: small })));
+  assert.match(h, /<dt>Min order<\/dt><dd class="num" data-field="ticket-min-order">2,500 shares \(the largest leg minimum\)<\/dd>/);
+  const chip = h.match(/<span class="state-chip"[^>]*data-field="ticket-untradable"[^>]*>/);
+  assert.ok(chip, 'the reason sits on a neutral StateChip');
+  assert.doesNotMatch(chip[0], /tone-|btn-/);
+  assert.match(h, /is below the 2,500-share minimum order/);
+  assert.match(html(createElement(V.CalibrationView)), /data-field="ticket-min-order">5 shares</);
 });

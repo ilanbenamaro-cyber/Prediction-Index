@@ -103,7 +103,7 @@ function signalOf(s, computedAt) {
     side: s.side, ask: s.ask, bin: s.bin, binKey: s.binKey, binsVersion: 'g7', shares: s.shares, perShareCost: s.perShareCost,
     perShareFee: s.fee, evPerShare: Math.min(evUsdcFee, evShareFee), evUsdcFee, evShareFee, edgeAtBound: r6(bound - s.perShareCost - s.fee),
     feeModel: 'worst_of_two_topup', buyShares, booksUsed: [[{ price: s.ask, size: r6(buyShares * 0.6) }, { price: r6(s.ask + 0.004), size: r6(buyShares * 0.4) }]],
-    booksSha256: s.c.repeat(64), daysToEnd: s.daysToEnd, tradable: true, reason: null, computedAt,
+    booksSha256: s.c.repeat(64), daysToEnd: s.daysToEnd, minOrderShares: 5, tradable: true, reason: null, computedAt,
   };
 }
 
