@@ -66,3 +66,10 @@ test('every gallery market fixture carries a gamma title, validates, and never r
     assert.notEqual(t, titleFromSlug(rec.asset.id), `${shape}: fell back to the slug`);
   }
 });
+
+test('the tab title says what the heading says: asset.title with its blank filled (lib/page-titles.mjs)', async () => {
+  const { marketTitle: tabTitle } = await import('../lib/page-titles.mjs');
+  const rec = RECORDS['deadline-cdf'];
+  assert.equal(tabTitle(rec, rec.asset.id, marketTitle(rec, rec.asset.id)), 'Will Noble launch a token by Dec 31, 2026 – Jun 30, 2027?');
+  assert.equal(tabTitle({ asset: { id: 'x', name: 'x', title: 'Gamma title?' } }, 'x'), 'Gamma title?', 'asset.title beats a slug-shaped name');
+});
