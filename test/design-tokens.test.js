@@ -110,9 +110,34 @@ test('10.2 removals: no --border-focus, no teal --tier1 value, no 9.5/10.5px', (
 });
 
 // PR 5.1: the PR 5.0 aliases are deleted, and nothing in app/ components/ lib/ still uses an old name.
-const OLD_NAMES = ['--bg-base', '--bg-card', '--bg-card-2', '--bg-elev', '--text-muted', '--text-faint', '--c-high', '--c-med', '--c-low',
-  '--c-flat', '--up', '--down', '--flat', '--accent-blue', '--accent-amber', '--accent-violet', '--tier1', '--accent-green-ink',
-  '--accent-amber-ink', '--fs-micro', '--fs-tiny', '--fs-emph', '--fs-sec', '--fs-lg', '--fs-hero', '--t-fast'];
+const OLD_NAMES = [
+  '--bg-base',
+  '--bg-card',
+  '--bg-card-2',
+  '--bg-elev',
+  '--text-muted',
+  '--text-faint',
+  '--c-high',
+  '--c-med',
+  '--c-low',
+  '--c-flat',
+  '--up',
+  '--down',
+  '--flat',
+  '--accent-blue',
+  '--accent-amber',
+  '--accent-violet',
+  '--tier1',
+  '--accent-green-ink',
+  '--accent-amber-ink',
+  '--fs-micro',
+  '--fs-tiny',
+  '--fs-emph',
+  '--fs-sec',
+  '--fs-lg',
+  '--fs-hero',
+  '--t-fast',
+];
 test('PR 5.1: the deprecated aliases are gone from the token block and from every source file', () => {
   const tokens = parseTokens(CSS).map((t) => t.name);
   for (const n of OLD_NAMES) assert.ok(!tokens.includes(n), `${n} is not a token`);
@@ -125,7 +150,13 @@ test('PR 5.1: the deprecated aliases are gone from the token block and from ever
     });
   ['app', 'components', 'lib'].forEach(walk);
   const re = new RegExp(`(${OLD_NAMES.join('|')})(?![\\w-])`);
-  const hits = files.flatMap((f) => readFileSync(join(ROOT, f), 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => re.test(l)).map(([f, i, l]) => `${f}:${i}: ${l.trim()}`));
+  const hits = files.flatMap((f) =>
+    readFileSync(join(ROOT, f), 'utf8')
+      .split('\n')
+      .map((l, i) => [f, i + 1, l])
+      .filter(([, , l]) => re.test(l))
+      .map(([f, i, l]) => `${f}:${i}: ${l.trim()}`),
+  );
   assert.deepEqual(hits, []);
 });
 

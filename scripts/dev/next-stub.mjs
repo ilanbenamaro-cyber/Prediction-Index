@@ -4,8 +4,12 @@ import { createElement } from 'react';
 const noop = () => {};
 export const revalidatePath = noop;
 export const revalidateTag = noop;
-export const redirect = (u) => { throw new Error(`redirect(${u}) called during a static render`); };
-export const notFound = () => { throw new Error('notFound() called during a static render'); };
+export const redirect = (u) => {
+  throw new Error(`redirect(${u}) called during a static render`);
+};
+export const notFound = () => {
+  throw new Error('notFound() called during a static render');
+};
 export const useRouter = () => ({ push: noop, replace: noop, refresh: noop, back: noop, prefetch: noop });
 export const usePathname = () => '/';
 export const useSearchParams = () => new URLSearchParams();

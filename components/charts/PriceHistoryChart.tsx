@@ -363,7 +363,10 @@ export function PriceHistoryChart({
   emptyText?: string | null;
   today?: string | null;
 }) {
-  const allDates = new Set([...(points ?? []).map((p) => p.date), ...(series ? [...series.probLines, ...series.valueLines].flatMap((l) => l.points.map((p) => p.date)) : [])]);
+  const allDates = new Set([
+    ...(points ?? []).map((p) => p.date),
+    ...(series ? [...series.probLines, ...series.valueLines].flatMap((l) => l.points.map((p) => p.date)) : []),
+  ]);
   const empty = allDates.size < 2 ? emptyText : null;
   const groups = new Map<string, string[]>();
   for (const r of RANGES) {

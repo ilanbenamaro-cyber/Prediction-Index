@@ -35,19 +35,29 @@ async function compute(slug) {
     else throw new Error(`unexpected fetch ${u}`);
     return { ok: true, status: 200, statusText: 'OK', json: async () => body };
   };
-  try { return (await computeMarketRecord({ id: slug, prior: null })).record; } finally { globalThis.fetch = orig; console.warn = warn; }
+  try {
+    return (await computeMarketRecord({ id: slug, prior: null })).record;
+  } finally {
+    globalThis.fetch = orig;
+    console.warn = warn;
+  }
 }
 
 // ── pure guard ────────────────────────────────────────────────────────────────────────────────
 
-test('the band is D13\'s, one definition (core/bands.js); floor 5%, min tick 0.1¢', () => {
+test("the band is D13's, one definition (core/bands.js); floor 5%, min tick 0.1¢", () => {
   assert.deepEqual([EXCLUSIVE_SUM_MIN, EXCLUSIVE_SUM_MAX, CONDITION_FLOOR, MIN_TICK], [0.8, 1.25, 0.05, 0.001]);
 });
 
 test('assessBucketMass: ordinary board → null; out of band → raw only', () => {
   const b = (ps) => ps.map((prob) => ({ prob, source: 'clob_midpoint' }));
   assert.equal(assessBucketMass(b([0.3, 0.4, 0.31])), null);
-  assert.deepEqual(assessBucketMass(b([0.003, 0.002, 0.002])), { verdict: 'mass_out_of_band', raw_only: true, reason: 'bucket_mass_out_of_band', bucket_mass: 0.007 });
+  assert.deepEqual(assessBucketMass(b([0.003, 0.002, 0.002])), {
+    verdict: 'mass_out_of_band',
+    raw_only: true,
+    reason: 'bucket_mass_out_of_band',
+    bucket_mass: 0.007,
+  });
   assert.equal(assessBucketMass(b([0.9, 0.9])).verdict, 'mass_out_of_band'); // overround far above 1.25
 });
 
@@ -136,7 +146,10 @@ test('Nvidia market cap (live, ordinary with min-tick tails): tails listed as we
   validateRecord(rec);
   const d = rec.snapshot.derived;
   assert.equal(d.bucket_guard, undefined);
-  assert.deepEqual(d.weightless_buckets.map((w) => w.reason), ['min_tick', 'min_tick', 'min_tick']);
+  assert.deepEqual(
+    d.weightless_buckets.map((w) => w.reason),
+    ['min_tick', 'min_tick', 'min_tick'],
+  );
   assert.ok(Array.isArray(d.markets) && d.markets.length > 0);
 });
 

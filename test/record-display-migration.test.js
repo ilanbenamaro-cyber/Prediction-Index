@@ -12,7 +12,10 @@ const DOWN = 'supabase/migrations/0024_signal_score_display_down.sql';
 
 test('0024 table: score_id is the PK and a FK to signal_scores(id), display jsonb not null, built_at default now()', () => {
   const up = sql(UP);
-  assert.match(up, /create table public\.signal_score_display \( score_id bigint primary key references public\.signal_scores \(id\), display jsonb not null, built_at timestamptz not null default now\(\) \);/);
+  assert.match(
+    up,
+    /create table public\.signal_score_display \( score_id bigint primary key references public\.signal_scores \(id\), display jsonb not null, built_at timestamptz not null default now\(\) \);/,
+  );
   assert.doesNotMatch(up, /alter table public\.signal_scores\b/); // the write-once trust table is not altered (R10)
   assert.doesNotMatch(up, /bigserial|create sequence/); // the PK is a FK: no sequence to grant
 });
@@ -32,7 +35,10 @@ test('0024 insert-once: deny-all RLS, no policy, update/delete/truncate revoked 
 
 test('0024 record_counts(): sql stable, security invoker, empty search_path, service_role execute only', () => {
   const up = sql(UP);
-  assert.match(up, /create or replace function public\.record_counts\(\) returns table \(edge_open bigint, calibration_open bigint, not_counted_logged bigint, missing_display bigint, counted_anchor_keys text\[\]\) language sql stable security invoker set search_path = ''/);
+  assert.match(
+    up,
+    /create or replace function public\.record_counts\(\) returns table \(edge_open bigint, calibration_open bigint, not_counted_logged bigint, missing_display bigint, counted_anchor_keys text\[\]\) language sql stable security invoker set search_path = ''/,
+  );
   assert.doesNotMatch(up, /security definer/);
   assert.match(up, /revoke execute on function public\.record_counts\(\) from public, anon, authenticated;/);
   assert.match(up, /grant execute on function public\.record_counts\(\) to service_role;/);

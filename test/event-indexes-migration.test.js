@@ -34,7 +34,10 @@ test('0023 list views: security_invoker, no booksUsed, never the logged_* baseli
 
 test('0023 calibration_counts(): one row, sql stable, security invoker, empty search_path, service_role only', () => {
   const up = sql(UP);
-  assert.match(up, /create or replace function public\.calibration_counts\(\) returns table \(samples bigint, markets_with_samples bigint\) language sql stable security invoker set search_path = ''/);
+  assert.match(
+    up,
+    /create or replace function public\.calibration_counts\(\) returns table \(samples bigint, markets_with_samples bigint\) language sql stable security invoker set search_path = ''/,
+  );
   assert.match(up, /count\(\*\) from public\.calibration_samples\)/);
   assert.match(up, /count\(\*\) from public\.calibration_markets m where m\.n_samples > 0\)/);
   assert.match(up, /revoke execute on function public\.calibration_counts\(\) from public, anon, authenticated;/);

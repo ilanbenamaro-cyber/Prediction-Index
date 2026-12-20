@@ -14,8 +14,7 @@ export const unsupported = Object.freeze({
   kind: 'unsupported',
   route: 'text',
   // survival is checked first, so an all-$ board reaching here is already not a survivalLadder
-  matches: ({ questions }) => questions.some((qn) => SURVIVAL_PARSE_RE.test(qn))
-    && !(allDollar(questions) && dateOnlyLadder(questions)),
+  matches: ({ questions }) => questions.some((qn) => SURVIVAL_PARSE_RE.test(qn)) && !(allDollar(questions) && dateOnlyLadder(questions)),
   stampsDerivedKind: false,
   headline: null, // never stored
   // No lifecycle-status fetcher and no meta: probeLifecycle falls back to the survival fetcher (unchanged).

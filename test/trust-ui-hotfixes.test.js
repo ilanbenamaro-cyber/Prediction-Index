@@ -59,14 +59,49 @@ test('quoteButton: kind colour only for fresh + tradable; aged → quiet "View �
 
 test('rendered markup: a stale item (fixture through edgeItem/calItem) renders a neutral link, never a kind colour', () => {
   const staleAt = ago(10 * 60_000);
-  const e = edgeItem({ first_seen_at: staleAt, edge: {
-    id: 'a'.repeat(16), family: 'threshold', eventSlug: 'btc', legs: [
-      { marketId: 'm1', token: 't1', side: 'YES', question: 'BTC above $110k on Dec 31?', slug: 'a' },
-      { marketId: 'm2', token: 't2', side: 'NO', question: 'BTC above $115k on Dec 31?', slug: 'b' }],
-    booksUsed: [], shares: 100, perShareCost: 0.98, net: 2, netPerShare: 0.02, tradable: true, computedAt: staleAt } }, { nowMs: NOW });
-  const c = calItem({ first_seen_at: staleAt, signal: {
-    id: 'b'.repeat(16), marketId: 'mc', question: 'Q?', eventSlug: 'ev', slug: 's', side: 'NO', ask: 0.95, bin: { n: 10, rate: 0.9, lo: 0.8, hi: 0.95 },
-    evPerShare: 0.02, shares: 100, perShareCost: 0.95, tradable: true, computedAt: staleAt } }, { nowMs: NOW });
+  const e = edgeItem(
+    {
+      first_seen_at: staleAt,
+      edge: {
+        id: 'a'.repeat(16),
+        family: 'threshold',
+        eventSlug: 'btc',
+        legs: [
+          { marketId: 'm1', token: 't1', side: 'YES', question: 'BTC above $110k on Dec 31?', slug: 'a' },
+          { marketId: 'm2', token: 't2', side: 'NO', question: 'BTC above $115k on Dec 31?', slug: 'b' },
+        ],
+        booksUsed: [],
+        shares: 100,
+        perShareCost: 0.98,
+        net: 2,
+        netPerShare: 0.02,
+        tradable: true,
+        computedAt: staleAt,
+      },
+    },
+    { nowMs: NOW },
+  );
+  const c = calItem(
+    {
+      first_seen_at: staleAt,
+      signal: {
+        id: 'b'.repeat(16),
+        marketId: 'mc',
+        question: 'Q?',
+        eventSlug: 'ev',
+        slug: 's',
+        side: 'NO',
+        ask: 0.95,
+        bin: { n: 10, rate: 0.9, lo: 0.8, hi: 0.95 },
+        evPerShare: 0.02,
+        shares: 100,
+        perShareCost: 0.95,
+        tradable: true,
+        computedAt: staleAt,
+      },
+    },
+    { nowMs: NOW },
+  );
   for (const it of [e, c]) {
     assert.equal(it.stale, true);
     assert.equal(it.computedAt, staleAt);
@@ -81,7 +116,9 @@ test('rendered markup: a stale item (fixture through edgeItem/calItem) renders a
   assert.match(fresh, /class="btn btn-g"/);
   assert.match(fresh, />Trade on Polymarket<span aria-hidden="true"> ↗<\/span><span class="sr-only"> \(opens in new tab\)<\/span></);
   // FE P2-2: the icon-only table link is named, and says it opens a new tab
-  const ext = renderToStaticMarkup(createElement(QuoteLink, { href: 'https://polymarket.com/event/x', kind: 'guaranteed', tradable: true, stale: false, variant: 'ext' }));
+  const ext = renderToStaticMarkup(
+    createElement(QuoteLink, { href: 'https://polymarket.com/event/x', kind: 'guaranteed', tradable: true, stale: false, variant: 'ext' }),
+  );
   assert.match(ext, /aria-label="Trade on Polymarket \(opens in new tab\)"/);
 });
 
@@ -136,7 +173,11 @@ test('keyInScope: targets, pages, toggle', () => {
 
 // --- market-page sidebar labels ----------------------------------------------------------------------------------
 const stat = (c, q, side, ask, ev, extra = {}) => ({
-  kind: 'statistical', key: `c:${c}`, title: q, trade: `${side} @ ${ask.toFixed(3)}`, valueUsd: ev,
+  kind: 'statistical',
+  key: `c:${c}`,
+  title: q,
+  trade: `${side} @ ${ask.toFixed(3)}`,
+  valueUsd: ev,
   legs: [{ side, question: q, ask, groupItemTitle: null, ...extra }],
 });
 test('sidebar: "NO · reach $1,900 · ask 0.952 · +$551.70 exp." from sibling questions', () => {
@@ -154,10 +195,17 @@ test('sidebar: "NO · reach $1,900 · ask 0.952 · +$551.70 exp." from sibling q
 });
 
 test('sidebar: groupItemTitle wins when present; a lone signal keeps its full question; guaranteed keeps its trade', () => {
-  assert.deepEqual(statLabels([stat('1', 'Will ETH reach $1,900 in December?', 'NO', 0.9, 1, { groupItemTitle: '↑ $1,900' }), stat('2', 'Will ETH reach $800 in December?', 'NO', 0.9, 1)]),
-    ['↑ $1,900', 'reach $800']);
-  assert.deepEqual(statLabels([stat('1', 'BTC above $110k on Dec 31?', 'NO', 0.9, 1), stat('2', 'BTC above $115k on Dec 31?', 'NO', 0.9, 1)]),
-    ['above $110k', 'above $115k']);
+  assert.deepEqual(
+    statLabels([
+      stat('1', 'Will ETH reach $1,900 in December?', 'NO', 0.9, 1, { groupItemTitle: '↑ $1,900' }),
+      stat('2', 'Will ETH reach $800 in December?', 'NO', 0.9, 1),
+    ]),
+    ['↑ $1,900', 'reach $800'],
+  );
+  assert.deepEqual(statLabels([stat('1', 'BTC above $110k on Dec 31?', 'NO', 0.9, 1), stat('2', 'BTC above $115k on Dec 31?', 'NO', 0.9, 1)]), [
+    'above $110k',
+    'above $115k',
+  ]);
   assert.deepEqual(statLabels([stat('1', 'Will ETH reach $1,900 in December?', 'YES', 0.1, 1)]), ['Will ETH reach $1,900 in December?']);
   const g = { kind: 'guaranteed', key: 'e:1', trade: 'YES $110k on Dec 31? + NO $115k on Dec 31?', valueUsd: 1400.5, legs: [] };
   assert.deepEqual(sidebarLines([g]), ['YES $110k on Dec 31? + NO $115k on Dec 31? · +$1,400.50']);
@@ -167,10 +215,13 @@ test('sidebar: groupItemTitle wins when present; a lone signal keeps its full qu
 test('detail data: a failed history/backfill read is logged, skips the backfill kick, and renders unavailable', async () => {
   // PR 3.6: the assembly moved to lib/detail-data.mjs; behavioural now (was a source grep of MarketDetailView.tsx).
   const { loadDetailData } = await import('../lib/detail-data.mjs');
-  const logged = []; const kicked = [];
+  const logged = [];
+  const kicked = [];
   const d = await loadDetailData('m1', {
     serve: async () => ({ status: 200, body: { record: { snapshot: { derived: { kind: 'binary' } } } } }),
-    readHistoryLean: async () => { throw new Error('db down'); },
+    readHistoryLean: async () => {
+      throw new Error('db down');
+    },
     readBackfillStatus: async () => null,
     needsBackfill: () => true,
     scheduleBackfill: (id) => kicked.push(id),

@@ -7,8 +7,14 @@ import assert from 'node:assert/strict';
 import { fakeDb, wholeColumns, pathKeys } from './helpers/fake-postgrest.mjs';
 import * as legacy from './fixtures/legacy/record-store.legacy.mjs';
 import {
-  readUnscoredSignalLogs, readLiveScores, EDGE_LIGHT_FIELDS, CAL_LIGHT_FIELDS, EDGE_PAYLOAD_FIELDS, CAL_PAYLOAD_FIELDS,
-  LIVE_SCORES_SELECT, liveSummary,
+  readUnscoredSignalLogs,
+  readLiveScores,
+  EDGE_LIGHT_FIELDS,
+  CAL_LIGHT_FIELDS,
+  EDGE_PAYLOAD_FIELDS,
+  CAL_PAYLOAD_FIELDS,
+  LIVE_SCORES_SELECT,
+  liveSummary,
 } from '../lib/record-store.mjs';
 import { runScore, selectCandidates, isDue } from '../lib/score-run.mjs';
 import { readLatestBinsHead, readLatestBins, BINS_HEAD_COLS } from '../lib/calibration-store.mjs';
@@ -22,7 +28,9 @@ async function scoreWith(store, client, markets, now = NOW) {
     store: {
       readLiveScores: () => store.readLiveScores(client),
       readUnscoredSignalLogs: (live) => store.readUnscoredSignalLogs(live, client),
-      insertScores: async (rows) => { inserted.push(...rows); },
+      insertScores: async (rows) => {
+        inserted.push(...rows);
+      },
     },
     ingest: { getClosedMarkets: async (ids) => new Map(ids.filter((id) => markets.has(id)).map((id) => [id, markets.get(id)])) },
     log: (...a) => logs.push(a.join(' ')),
@@ -35,17 +43,24 @@ async function scoreWith(store, client, markets, now = NOW) {
 for (const seed of [1, 2, 3, 4]) {
   test(`seed ${seed}: two-phase read picks the same events, runScore writes byte-identical rows`, async () => {
     const { T, markets } = fixture(seed);
-    const A = fakeDb(T), B = fakeDb(T);
+    const A = fakeDb(T),
+      B = fakeDb(T);
     const liveOld = await legacy.readLiveScores(A);
     const liveNew = await readLiveScores(B);
     // legCount is 0/1 now; the old count only ever mattered as 0 vs > 0
-    assert.deepEqual([...liveNew], [...liveOld].map(([k, v]) => [k, { ...v, legCount: v.legCount > 0 ? 1 : 0 }]));
+    assert.deepEqual(
+      [...liveNew],
+      [...liveOld].map(([k, v]) => [k, { ...v, legCount: v.legCount > 0 ? 1 : 0 }]),
+    );
     const selOld = selectCandidates(await legacy.readUnscoredSignalLogs(liveOld, A), liveOld);
     const selNew = selectCandidates(await readUnscoredSignalLogs(liveNew, B), liveNew);
     assert.ok(selOld.candidates.length > 20, `fixture too thin: ${selOld.candidates.length}`);
     assert.deepEqual(selNew, selOld); // same events, same FULL payloads, same errors / bad / fixtures
     for (const now of [NOW, NOW + 30 * 86_400_000]) {
-      assert.deepEqual(selNew.candidates.map((c) => isDue(c.kind, c.payload, now)), selOld.candidates.map((c) => isDue(c.kind, c.payload, now)));
+      assert.deepEqual(
+        selNew.candidates.map((c) => isDue(c.kind, c.payload, now)),
+        selOld.candidates.map((c) => isDue(c.kind, c.payload, now)),
+      );
     }
     const oldRun = await scoreWith(legacy, fakeDb(T), markets);
     const newRun = await scoreWith({ readLiveScores, readUnscoredSignalLogs }, fakeDb(T), markets);
@@ -71,7 +86,10 @@ test('projection pin: the score run never selects a whole payload column or legs
     assert.doesNotMatch(l.cols, /booksUsed/);
   }
   const ev = (t) => reads.filter((l) => l.t === t);
-  for (const [t, col, light, full] of [['edge_events', 'edge', EDGE_LIGHT_FIELDS, EDGE_PAYLOAD_FIELDS], ['calibration_events', 'signal', CAL_LIGHT_FIELDS, CAL_PAYLOAD_FIELDS]]) {
+  for (const [t, col, light, full] of [
+    ['edge_events', 'edge', EDGE_LIGHT_FIELDS, EDGE_PAYLOAD_FIELDS],
+    ['calibration_events', 'signal', CAL_LIGHT_FIELDS, CAL_PAYLOAD_FIELDS],
+  ]) {
     const lightReads = ev(t).filter((l) => !l.desc.some((d) => d[0] === 'in' && d[1] === 'seq'));
     const fullReads = ev(t).filter((l) => l.desc.some((d) => d[0] === 'in' && d[1] === 'seq'));
     assert.ok(lightReads.length > 0 && fullReads.length > 0, t);
@@ -100,7 +118,10 @@ test('phase 3 fetches the full payload ONLY for chosen events (one per candidate
   const logs = await readUnscoredSignalLogs(live, c);
   const { candidates } = selectCandidates(logs, live);
   const fetched = c.log.filter((l) => l.desc.some((d) => d[0] === 'in' && d[1] === 'seq')).flatMap((l) => l.desc.find((d) => d[1] === 'seq')[2]);
-  assert.deepEqual([...fetched].sort((a, b) => a - b), candidates.map((x) => x.eventSeq).sort((a, b) => a - b));
+  assert.deepEqual(
+    [...fetched].sort((a, b) => a - b),
+    candidates.map((x) => x.eventSeq).sort((a, b) => a - b),
+  );
   const events = T.edge_events.length + T.calibration_events.length;
   assert.ok(fetched.length < events / 3, `${fetched.length} of ${events}`);
 });
@@ -111,13 +132,22 @@ test('keyset paging: > 1,000 events for one id are all read, in seq order', asyn
   const c = fakeDb({ edge_events: evs, edge_anchors: [{ edge_id: 'x', opened_seq: 1 }], calibration_events: [], calibration_anchors: [], signal_scores: [] });
   const logs = await readUnscoredSignalLogs(new Map(), c);
   assert.equal(logs[0].events.length, 2345);
-  assert.deepEqual(logs[0].events.map((e) => e.seq), evs.map((e) => e.seq));
+  assert.deepEqual(
+    logs[0].events.map((e) => e.seq),
+    evs.map((e) => e.seq),
+  );
   assert.deepEqual(logs[0].events[0].payload, Object.fromEntries(EDGE_PAYLOAD_FIELDS.filter((f) => p[f] !== undefined).map((f) => [f, p[f]]))); // the anchor event is chosen: full payload
 });
 
 test('a chosen event that vanished between the phases throws (fail loud, nothing scored)', async () => {
   const { T } = fixture(6);
-  const c = fakeDb(T, { hooks: { 'edge_events:select': (tables, q) => { if (q.desc.some((d) => d[1] === 'seq' && d[0] === 'in')) tables.edge_events = []; } } });
+  const c = fakeDb(T, {
+    hooks: {
+      'edge_events:select': (tables, q) => {
+        if (q.desc.some((d) => d[1] === 'seq' && d[0] === 'in')) tables.edge_events = [];
+      },
+    },
+  });
   await assert.rejects(readUnscoredSignalLogs(await readLiveScores(c), c), /seq\(s\) not found/);
 });
 
@@ -130,7 +160,15 @@ test('liveSummary: legCount is 0/1 from l0 (light) or legs (full row, verify-sco
 });
 
 test('readLatestBinsHead selects version + watermark only; readLatestBins names its columns (no *)', async () => {
-  const row = { version: 'v9', built_at: '2026-12-01T00:00:00Z', sample_count: 5, market_count: 2, watermark: '2026-11-30T00:00:00Z', config: {}, bins: [{ key: 'k' }] };
+  const row = {
+    version: 'v9',
+    built_at: '2026-12-01T00:00:00Z',
+    sample_count: 5,
+    market_count: 2,
+    watermark: '2026-11-30T00:00:00Z',
+    config: {},
+    bins: [{ key: 'k' }],
+  };
   const c = fakeDb({ calibration_bins: [row] });
   assert.deepEqual(await readLatestBinsHead(c), { version: 'v9', watermark: '2026-11-30T00:00:00Z' });
   assert.equal(c.log[0].cols, BINS_HEAD_COLS);
@@ -145,15 +183,26 @@ test('readLatestBinsHead selects version + watermark only; readLatestBins names 
 test('a light page cancelled by a statement timeout (57014) is retried; a persistent timeout throws', async () => {
   const { T } = fixture(8);
   let left = 2;
-  const flaky = fakeDb(T, { hooks: { 'edge_events:select': (_t, q) => (q.desc.some((d) => d[0] === 'gt') && left-- > 0 ? { code: '57014', message: 'canceling statement due to statement timeout' } : null) } });
+  const flaky = fakeDb(T, {
+    hooks: {
+      'edge_events:select': (_t, q) =>
+        q.desc.some((d) => d[0] === 'gt') && left-- > 0 ? { code: '57014', message: 'canceling statement due to statement timeout' } : null,
+    },
+  });
   const live = await readLiveScores(flaky);
   const ok = await readUnscoredSignalLogs(live, flaky);
   assert.deepEqual(selectCandidates(ok, live), selectCandidates(await readUnscoredSignalLogs(live, fakeDb(T)), live));
-  const dead = fakeDb(T, { hooks: { 'edge_events:select': (_t, q) => (q.desc.some((d) => d[0] === 'gt') ? { code: '57014', message: 'canceling statement due to statement timeout' } : null) } });
+  const dead = fakeDb(T, {
+    hooks: {
+      'edge_events:select': (_t, q) => (q.desc.some((d) => d[0] === 'gt') ? { code: '57014', message: 'canceling statement due to statement timeout' } : null),
+    },
+  });
   await assert.rejects(readUnscoredSignalLogs(live, dead), /statement timeout/);
   // other errors are never retried
   let calls = 0;
-  const other = fakeDb(T, { hooks: { 'edge_events:select': (_t, q) => (q.desc.some((d) => d[0] === 'gt') ? (calls++, { code: '42703', message: 'column does not exist' }) : null) } });
+  const other = fakeDb(T, {
+    hooks: { 'edge_events:select': (_t, q) => (q.desc.some((d) => d[0] === 'gt') ? (calls++, { code: '42703', message: 'column does not exist' }) : null) },
+  });
   await assert.rejects(readUnscoredSignalLogs(live, other), /column does not exist/);
   assert.equal(calls, 1);
 });

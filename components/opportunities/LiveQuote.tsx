@@ -13,8 +13,14 @@ import { QuoteLink } from './quote-link.mjs';
 let lastRefreshMs = typeof window === 'undefined' ? 0 : Date.now();
 
 export function LiveQuote(p: {
-  href: string; kind: 'guaranteed' | 'statistical'; tradable: boolean; computedAt: string | null;
-  stale: boolean; variant?: QuoteVariant; legs?: number; field?: string;
+  href: string;
+  kind: 'guaranteed' | 'statistical';
+  tradable: boolean;
+  computedAt: string | null;
+  stale: boolean;
+  variant?: QuoteVariant;
+  legs?: number;
+  field?: string;
 }) {
   const router = useRouter();
   const [stale, setStale] = useState(p.stale);

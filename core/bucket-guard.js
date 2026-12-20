@@ -65,16 +65,22 @@ export function conditionText(condition) {
 export function guardNarrative(guard, confidence) {
   const tail = `Reliability is ${confidence?.reliability?.tier ?? 'low'}; liquidity is ${confidence?.liquidity?.tier ?? 'low'}.`;
   if (guard.verdict === 'condition_below_floor') {
-    return `The market prices everything except ${notText(guard.condition)} at ${pctText(guard.condition.probability)}; no distribution to show. `
-      + `Each bucket is listed at its raw market price. ${tail}`;
+    return (
+      `The market prices everything except ${notText(guard.condition)} at ${pctText(guard.condition.probability)}; no distribution to show. ` +
+      `Each bucket is listed at its raw market price. ${tail}`
+    );
   }
   if (guard.verdict === 'shape_uninformative') {
-    return 'Every bucket is priced at the minimum tick or from one side of the book only, so the prices carry no shape; no distribution to show. '
-      + `Each bucket is listed at its raw market price. ${tail}`;
+    return (
+      'Every bucket is priced at the minimum tick or from one side of the book only, so the prices carry no shape; no distribution to show. ' +
+      `Each bucket is listed at its raw market price. ${tail}`
+    );
   }
   const m = guard.total_mass ?? guard.bucket_mass;
-  return `The bucket prices sum to ${pctText(m)}, outside the 80–125% a single-outcome board needs, so no distribution to show. `
-    + `Each bucket is listed at its raw market price. ${tail}`;
+  return (
+    `The bucket prices sum to ${pctText(m)}, outside the 80–125% a single-outcome board needs, so no distribution to show. ` +
+    `Each bucket is listed at its raw market price. ${tail}`
+  );
 }
 
 /**

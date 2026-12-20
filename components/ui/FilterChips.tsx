@@ -34,7 +34,13 @@ export function FilterChips({
       {sets.map((set, gi) => [
         gi > 0 ? <span key={`sep${gi}`} className="chip-sep" aria-hidden="true" /> : null,
         ...set.map((c, i) => (
-          <Link key={c.key ?? `${gi}-${i}`} href={c.href} className={c.on ? 'chip is-on' : 'chip'} {...(c.on ? { 'aria-current': 'true' as const } : {})} scroll={false}>
+          <Link
+            key={c.key ?? `${gi}-${i}`}
+            href={c.href}
+            className={c.on ? 'chip is-on' : 'chip'}
+            {...(c.on ? { 'aria-current': 'true' as const } : {})}
+            scroll={false}
+          >
             {c.label}
           </Link>
         )),

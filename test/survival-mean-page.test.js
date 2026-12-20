@@ -32,18 +32,37 @@ async function compute(slug) {
     else throw new Error(`unexpected fetch ${u}`);
     return { ok: true, status: 200, statusText: 'OK', json: async () => body };
   };
-  try { return (await computeMarketRecord({ id: slug, prior: null })).record; } finally { globalThis.fetch = orig; console.warn = warn; }
+  try {
+    return (await computeMarketRecord({ id: slug, prior: null })).record;
+  } finally {
+    globalThis.fetch = orig;
+    console.warn = warn;
+  }
 }
 
-const render = (record, hist) => renderToStaticMarkup(createElement(MarketDetailView, {
-  record, envelope: { lifecycle_state: 'OPEN' }, hist, deltas: [], movers: { up: [], down: [] }, narrativeBits: {},
-}));
+const render = (record, hist) =>
+  renderToStaticMarkup(
+    createElement(MarketDetailView, {
+      record,
+      envelope: { lifecycle_state: 'OPEN' },
+      hist,
+      deltas: [],
+      movers: { up: [], down: [] },
+      narrativeBits: {},
+    }),
+  );
 
 test('mean-less Ink page: the mean cell says why, nothing reads NaN / $0 / a tail range', async () => {
   const rec = await compute(INK);
   assert.equal(rec.snapshot.derived.implied_mean, null);
-  const hist = { velocity: { status: 'collecting', days_have: 0, days_needed: 7, kind: 'threshold_ladder' },
-    dispersion: { status: 'collecting', days_have: 0, days_needed: 7 }, points: [], kind: 'threshold_ladder', series: null, backfillStatus: 'done' };
+  const hist = {
+    velocity: { status: 'collecting', days_have: 0, days_needed: 7, kind: 'threshold_ladder' },
+    dispersion: { status: 'collecting', days_have: 0, days_needed: 7 },
+    points: [],
+    kind: 'threshold_ladder',
+    series: null,
+    backfillStatus: 'done',
+  };
   const html = render(rec, hist);
   const meanCell = html.match(/data-field="mean">([^<]*)</)[1];
   assert.equal(meanCell, 'n/a');
@@ -51,7 +70,10 @@ test('mean-less Ink page: the mean cell says why, nothing reads NaN / $0 / a tai
   assert.equal(band, 'can&#x27;t estimate a mean: 99% of the market&#x27;s probability is below $0.1B');
   assert.match(html, /data-field="median">&lt; \$0\.1B</);
   assert.doesNotMatch(html, /range \$[^<]*· tail/); // no mean range
-  for (const bad of ['NaN', '$0.00', 'undefined', 'Infinity']) { const i = html.indexOf(bad); assert.ok(i < 0, `page contains ${bad}: …${html.slice(Math.max(0, i - 200), i + 60)}`); }
+  for (const bad of ['NaN', '$0.00', 'undefined', 'Infinity']) {
+    const i = html.indexOf(bad);
+    assert.ok(i < 0, `page contains ${bad}: …${html.slice(Math.max(0, i - 200), i + 60)}`);
+  }
 });
 
 test('history chart: rows whose mean is null draw no mean line (median / probability lines only)', async () => {

@@ -20,8 +20,19 @@
 import { operatorClients } from '../operator-env.mjs';
 import { decodeUniverse, isSharded } from '../../lib/universe-codec.mjs';
 import {
-  checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine, isWorstOfTwo, isResolutionRule,
-  checkAbsent, checkDuplicateOpened,
+  checkUniverse,
+  checkEdgesFresh,
+  checkEdge,
+  checkAnchors,
+  buildTokenFeeFn,
+  buildStructureIndex,
+  classifyProbe,
+  checkCount,
+  summaryLine,
+  isWorstOfTwo,
+  isResolutionRule,
+  checkAbsent,
+  checkDuplicateOpened,
 } from '../../lib/verify-edges-checks.mjs';
 
 const TABLES = ['edges_current', 'edge_events', 'scan_universe', 'edge_anchors', 'scan_universe_chunks'];
@@ -31,7 +42,8 @@ console.log(`[verify-edges] ${banner}`);
 
 // exit 2 ONLY for a genuinely missing table (PGRST205 / 42P01 / "does not exist"); a bare 404 (wrong URL,
 // project paused) is a real failure (exit 1) and prints the URL + error.
-const absent = [], probeErrors = [];
+const absent = [],
+  probeErrors = [];
 for (const t of TABLES) {
   const { error, status } = await sr.from(t).select('*').limit(0);
   const kind = classifyProbe({ error, status });
@@ -39,10 +51,15 @@ for (const t of TABLES) {
   else if (kind === 'error') probeErrors.push(`${t}: HTTP ${status ?? '?'} ${error.code ?? ''} ${error.message} (url ${url})`);
 }
 if (absent.length) {
-  console.error(`[verify-edges] NOT RUN: missing table(s): ${absent.map((t) => `public.${t}`).join(', ')}\n  recipe: apply 0017 + 0018 + 0019 (supabase/migrations/0017_edges.sql, 0018_universe_chunks.sql, 0019_edges_append_only.sql), then \`notify pgrst, 'reload schema';\`, then re-run.`);
+  console.error(
+    `[verify-edges] NOT RUN: missing table(s): ${absent.map((t) => `public.${t}`).join(', ')}\n  recipe: apply 0017 + 0018 + 0019 (supabase/migrations/0017_edges.sql, 0018_universe_chunks.sql, 0019_edges_append_only.sql), then \`notify pgrst, 'reload schema';\`, then re-run.`,
+  );
   process.exit(2);
 }
-if (probeErrors.length) { console.error(`[verify-edges] FAIL: probe errors:\n  ${probeErrors.join('\n  ')}`); process.exit(1); }
+if (probeErrors.length) {
+  console.error(`[verify-edges] FAIL: probe errors:\n  ${probeErrors.join('\n  ')}`);
+  process.exit(1);
+}
 
 async function pageAll(build) {
   const out = [];
@@ -56,7 +73,10 @@ async function pageAll(build) {
 
 const failures = [];
 const notes = [];
-const absorb = (r) => { failures.push(...r.failures); notes.push(...(r.notes ?? [])); };
+const absorb = (r) => {
+  failures.push(...r.failures);
+  notes.push(...(r.notes ?? []));
+};
 const nowMs = Date.now();
 const totals = { edges: 0, anchors: 0, version: null };
 
@@ -74,7 +94,13 @@ try {
     for (let i = 0; i < versions.length; i += 20) {
       const part = versions.slice(i, i + 20);
       for (let from = 0; ; from += 20) {
-        const { data, error } = await sr.from('scan_universe_chunks').select('version,idx,data').in('version', part).order('version').order('idx').range(from, from + 19);
+        const { data, error } = await sr
+          .from('scan_universe_chunks')
+          .select('version,idx,data')
+          .in('version', part)
+          .order('version')
+          .order('idx')
+          .range(from, from + 19);
         if (error) throw new Error(`scan_universe_chunks: ${error.message}`);
         chunkRows.push(...data);
         if (data.length < 20) break;
@@ -82,7 +108,12 @@ try {
     }
   } else if (pointer?.version) {
     for (let from = 0; ; from += 5) {
-      const { data, error } = await sr.from('scan_universe_chunks').select('idx,data').eq('version', pointer.version).order('idx').range(from, from + 4);
+      const { data, error } = await sr
+        .from('scan_universe_chunks')
+        .select('idx,data')
+        .eq('version', pointer.version)
+        .order('idx')
+        .range(from, from + 4);
       if (error) throw new Error(`scan_universe_chunks: ${error.message}`);
       chunkRows.push(...data);
       if (data.length < 5) break;
@@ -111,14 +142,18 @@ try {
   const tokenFeeFn = u.decoded ? buildTokenFeeFn(u.decoded) : new Map();
   const structureOf = u.decoded ? buildStructureIndex(u.decoded) : null;
   if (!u.decoded && rows.length) notes.push('universe unreadable: fee replay skipped for all edges');
-  let skipped = 0, newRuleRows = 0, oldRuleRows = 0, resRuleRows = 0;
+  let skipped = 0,
+    newRuleRows = 0,
+    oldRuleRows = 0,
+    resRuleRows = 0;
   const resFlags = { proposed: 0, disputed: 0 };
   const flips = [];
   for (const r of rows) {
     const c = checkEdge(r.edge, { tokenFeeFn, logged: r.logged_edge, rowId: r.id, structureOf, absent: r.absent_scans > 0 });
     failures.push(...c.failures);
     if (c.replaySkipped) skipped++;
-    if (isWorstOfTwo(r.edge)) newRuleRows++; else oldRuleRows++;
+    if (isWorstOfTwo(r.edge)) newRuleRows++;
+    else oldRuleRows++;
     if (isResolutionRule(r.edge)) resRuleRows++;
     if (r.edge?.resolution === 'proposed' || r.edge?.resolution === 'disputed') resFlags[r.edge.resolution]++;
     if (c.newRule?.flips) flips.push({ id: r.edge.id, ...c.newRule });
@@ -133,7 +168,9 @@ try {
   }
 
   // PR 6.4: each row is replayed under the reason order it was computed under (resolutionRule present = 6.4 order)
-  notes.push(`reason order: ${resRuleRows} row(s) uma_status_v1, ${rows.length - resRuleRows} row(s) pre-6.4 (replayed under their own order); resolution flags: ${resFlags.proposed} proposed, ${resFlags.disputed} disputed`);
+  notes.push(
+    `reason order: ${resRuleRows} row(s) uma_status_v1, ${rows.length - resRuleRows} row(s) pre-6.4 (replayed under their own order); resolution flags: ${resFlags.proposed} proposed, ${resFlags.disputed} disputed`,
+  );
 
   // anchors
   const events = await pageAll(() => sr.from('edge_events').select('edge_id,kind,seq,at').eq('kind', 'opened').order('seq'));

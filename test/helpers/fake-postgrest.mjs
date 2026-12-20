@@ -10,14 +10,22 @@
 
 const SERIALS = { edge_events: 'seq', calibration_events: 'seq', signal_scores: 'id' };
 const PK = {
-  edges_current: ['id'], calibration_current: ['id'], edge_anchors: ['edge_id'], calibration_anchors: ['signal_id'],
-  calibration_bins: ['version'], calibration_samples: ['market_id', 'horizon'], calibration_markets: ['market_id'],
+  edges_current: ['id'],
+  calibration_current: ['id'],
+  edge_anchors: ['edge_id'],
+  calibration_anchors: ['signal_id'],
+  calibration_bins: ['version'],
+  calibration_samples: ['market_id', 'horizon'],
+  calibration_markets: ['market_id'],
 };
 
 /** Parse a PostgREST select list. `path.key` is the FIRST key; `path.keys` every key (nested paths).
  *  @returns {{name:string, col:string, path:null|{op:'->'|'->>', key:string, keys:string[]}}[] | null} null = `*` */
 export function parseSelect(cols = '*') {
-  const items = String(cols).split(',').map((x) => x.trim()).filter(Boolean);
+  const items = String(cols)
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
   if (items.length === 1 && items[0] === '*') return null;
   return items.map((raw) => {
     const m = /^(?:(\w+):)?(\w+)((?:->>?\w+)*)$/.exec(raw);
@@ -37,7 +45,10 @@ const step = (v, key) => {
 };
 const jsonPath = (v, { op, key, keys }) => {
   let out = v;
-  for (const k of keys ?? [key]) { out = step(out, k); if (out === null) break; }
+  for (const k of keys ?? [key]) {
+    out = step(out, k);
+    if (out === null) break;
+  }
   if (op === '->>' && out !== null) out = typeof out === 'string' ? out : JSON.stringify(out);
   return out;
 };
@@ -69,13 +80,37 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], missingColumns
   const tbl = (t) => (T[t] ??= []);
   const from = (t) => {
     const q = { op: 'select', cols: '*', rows: null, opts: {}, filters: [], desc: [], ord: [], rng: null, lim: null, returning: null };
-    const f = (kind, c, v, fn) => { q.filters.push(fn); q.desc.push([kind, c, v]); return b; };
+    const f = (kind, c, v, fn) => {
+      q.filters.push(fn);
+      q.desc.push([kind, c, v]);
+      return b;
+    };
     const b = {
-      select(cols = '*') { if (q.op === 'select') q.cols = cols; else q.returning = cols; return b; },
-      insert(rows) { q.op = 'insert'; q.rows = Array.isArray(rows) ? rows : [rows]; return b; },
-      upsert(rows, opts) { q.op = 'upsert'; q.rows = Array.isArray(rows) ? rows : [rows]; q.opts = opts ?? {}; return b; },
-      update(patch) { q.op = 'update'; q.patch = patch; return b; },
-      delete() { q.op = 'delete'; return b; },
+      select(cols = '*') {
+        if (q.op === 'select') q.cols = cols;
+        else q.returning = cols;
+        return b;
+      },
+      insert(rows) {
+        q.op = 'insert';
+        q.rows = Array.isArray(rows) ? rows : [rows];
+        return b;
+      },
+      upsert(rows, opts) {
+        q.op = 'upsert';
+        q.rows = Array.isArray(rows) ? rows : [rows];
+        q.opts = opts ?? {};
+        return b;
+      },
+      update(patch) {
+        q.op = 'update';
+        q.patch = patch;
+        return b;
+      },
+      delete() {
+        q.op = 'delete';
+        return b;
+      },
       eq: (c, v) => f('eq', c, v, (r) => r[c] === v),
       in: (c, v) => f('in', c, v, (r) => v.includes(r[c])),
       gt: (c, v) => f('gt', c, v, (r) => r[c] > v),
@@ -87,11 +122,25 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], missingColumns
         const it = parseSelect(c)[0];
         return f('not', c, [op, v], (r) => (it.path ? jsonPath(r[it.col], it.path) : (r[it.col] ?? null)) !== null);
       },
-      order(c, o) { q.ord.push([c, o?.ascending !== false]); return b; },
-      range(a, z) { q.rng = [a, z]; return b; },
-      limit(n) { q.lim = n; return b; },
-      maybeSingle() { q.single = true; return b; },
-      then(res, rej) { return Promise.resolve().then(run).then(single).then(res, rej); },
+      order(c, o) {
+        q.ord.push([c, o?.ascending !== false]);
+        return b;
+      },
+      range(a, z) {
+        q.rng = [a, z];
+        return b;
+      },
+      limit(n) {
+        q.lim = n;
+        return b;
+      },
+      maybeSingle() {
+        q.single = true;
+        return b;
+      },
+      then(res, rej) {
+        return Promise.resolve().then(run).then(single).then(res, rej);
+      },
     };
     // .maybeSingle(): one row -> the object, none -> null, more -> PGRST116 (as PostgREST)
     function single(r) {
@@ -178,9 +227,12 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], missingColumns
       log.push(entry);
       const hookErr = hooks[`rpc:${name}`]?.(T, args);
       if (hookErr) return { data: null, error: hookErr };
-      if (!rpcs[name]) return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} without parameters in the schema cache` } };
+      if (!rpcs[name])
+        return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} without parameters in the schema cache` } };
       let d;
-      try { d = rpcs[name](T, args); } catch (e) {
+      try {
+        d = rpcs[name](T, args);
+      } catch (e) {
         // a handler raises like Postgres: { code, message } becomes the PostgREST error (the handler owns atomicity)
         if (e && typeof e.code === 'string') return { data: null, error: { code: e.code, message: e.message } };
         throw e;
@@ -201,9 +253,17 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], missingColumns
       return { data: JSON.parse(body), error: null };
     };
     const b = {
-      order(c) { ord.push(c); return b; },
-      range(a, z) { rng = [a, z]; return b; },
-      then(res, rej) { return Promise.resolve().then(run).then(res, rej); },
+      order(c) {
+        ord.push(c);
+        return b;
+      },
+      range(a, z) {
+        rng = [a, z];
+        return b;
+      },
+      then(res, rej) {
+        return Promise.resolve().then(run).then(res, rej);
+      },
     };
     return b;
   };

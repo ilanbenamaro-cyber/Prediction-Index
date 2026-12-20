@@ -16,7 +16,18 @@ const T0 = Date.parse('2026-12-18T00:00:00Z');
 const MIN = 60_000;
 const iso = (m) => new Date(T0 + m * MIN).toISOString();
 // counted = tradable and net >= $1
-const e = (m, o = {}) => ({ id: 'a', shares: 100, perShareCost: 0.9, netPerShare: 0.02, net: 2, tradable: true, booksSha256: 'h', booksUsed: [[{ price: 0.4, size: 1 }]], computedAt: iso(m), ...o });
+const e = (m, o = {}) => ({
+  id: 'a',
+  shares: 100,
+  perShareCost: 0.9,
+  netPerShare: 0.02,
+  net: 2,
+  tradable: true,
+  booksSha256: 'h',
+  booksUsed: [[{ price: 0.4, size: 1 }]],
+  computedAt: iso(m),
+  ...o,
+});
 const prevOf = (logged) => new Map([['a', { logged }]]);
 const CD = { cooldownMs: 60 * MIN };
 
@@ -40,13 +51,35 @@ test('a non-flip resize is held until the window has passed (59 min held, 60 min
 
 test('counted-status flips are logged at once, both ways, inside the window', () => {
   const into = diffEdges(prevOf(e(0, { tradable: false })), new Map([['a', e(1)]]), CD);
-  assert.deepEqual(into.resized.map((x) => x.id), ['a']);
+  assert.deepEqual(
+    into.resized.map((x) => x.id),
+    ['a'],
+  );
   const out = diffEdges(prevOf(e(0)), new Map([['a', e(1, { tradable: false, shares: 50 })]]), CD);
-  assert.deepEqual(out.resized.map((x) => x.id), ['a']);
+  assert.deepEqual(
+    out.resized.map((x) => x.id),
+    ['a'],
+  );
   // calibration too (counted via evPerShare * shares)
-  const s = (m, o = {}) => ({ id: 'c', kind: 'calibration', binKey: 'k', binsVersion: 'v', shares: 100, netPerShare: 0.005, evPerShare: 0.005, tradable: true, computedAt: iso(m), ...o });
+  const s = (m, o = {}) => ({
+    id: 'c',
+    kind: 'calibration',
+    binKey: 'k',
+    binsVersion: 'v',
+    shares: 100,
+    netPerShare: 0.005,
+    evPerShare: 0.005,
+    tradable: true,
+    computedAt: iso(m),
+    ...o,
+  });
   const calPrev = new Map([['c', { logged: s(0, { evPerShare: 0.005 }) }]]); // $0.50: not counted
-  assert.deepEqual(diffCalibration(calPrev, new Map([['c', s(2, { evPerShare: 0.02 })]]), { k: {} }, (p, n, o) => diffEdges(p, n, { ...o, cooldownMs: 60 * MIN })).diff.resized.map((x) => x.id), ['c']);
+  assert.deepEqual(
+    diffCalibration(calPrev, new Map([['c', s(2, { evPerShare: 0.02 })]]), { k: {} }, (p, n, o) =>
+      diffEdges(p, n, { ...o, cooldownMs: 60 * MIN }),
+    ).diff.resized.map((x) => x.id),
+    ['c'],
+  );
 });
 
 test('the baseline does not advance while a resize is held: drift is judged against the last LOGGED state', () => {
@@ -57,26 +90,48 @@ test('the baseline does not advance while a resize is held: drift is judged agai
   const back = step(20, 95); // −5 % vs the logged 100: nothing to log at all
   assert.deepEqual([back.resized.length, back.cooled.length], [0, 0]);
   const late = step(61, 70); // window passed, still −30 % vs 100
-  assert.deepEqual(late.resized.map((x) => x.shares), [70]);
+  assert.deepEqual(
+    late.resized.map((x) => x.shares),
+    [70],
+  );
   prev = prevOf(late.resized[0]);
   assert.deepEqual(step(70, 40).cooled, ['a']); // a new window from minute 61
 });
 
 test('a payload without a parseable computedAt is never held (older stored shape)', () => {
-  const { computedAt, ...old } = e(0); void computedAt;
+  const { computedAt, ...old } = e(0);
+  void computedAt;
   assert.equal(diffEdges(prevOf(old), new Map([['a', e(1, { shares: 50 })]]), CD).resized.length, 1);
 });
 
 test('computedAt is read by the light readCurrent (LOGGED_DIFF_FIELDS) so the store-side diff can time the window', async () => {
   assert.ok(LOGGED_DIFF_FIELDS.includes('computedAt'));
   const db = fakeDb({ edges_current: [{ id: 'a', edge: e(0), logged_edge: e(0), first_seen_at: iso(0), updated_at: iso(0), absent_scans: 0, gaps: 0 }] });
-  const s = makeSignalLogStore({ client: db, current: 'edges_current', events: 'edge_events', anchors: 'edge_anchors', idCol: 'edge_id', payloadCol: 'edge', loggedCol: 'logged_edge', label: 'x', anchorRow: () => ({}), log: () => {} });
+  const s = makeSignalLogStore({
+    client: db,
+    current: 'edges_current',
+    events: 'edge_events',
+    anchors: 'edge_anchors',
+    idCol: 'edge_id',
+    payloadCol: 'edge',
+    loggedCol: 'logged_edge',
+    label: 'x',
+    anchorRow: () => ({}),
+    log: () => {},
+  });
   assert.equal((await s.readCurrent()).get('a').logged.computedAt, iso(0));
 });
 
 const CFG = {
-  current: 'edges_current', events: 'edge_events', anchors: 'edge_anchors', idCol: 'edge_id', payloadCol: 'edge',
-  loggedCol: 'logged_edge', label: 'edges-store', rpcKind: 'edge', anchorRow: (x) => ({ per_share_cost: x.perShareCost, shares: x.shares }),
+  current: 'edges_current',
+  events: 'edge_events',
+  anchors: 'edge_anchors',
+  idCol: 'edge_id',
+  payloadCol: 'edge',
+  loggedCol: 'logged_edge',
+  label: 'edges-store',
+  rpcKind: 'edge',
+  anchorRow: (x) => ({ per_share_cost: x.perShareCost, shares: x.shares }),
 };
 
 /** One scenario through a store: scans [minute, payload | null]. */
@@ -93,7 +148,9 @@ async function play(scanRpc, scans) {
       assert.equal((await s.writeScan({ next, diff, prev })).via, scanRpc ? 'rpc' : 'js');
     }
     return db.T;
-  } finally { mock.timers.reset(); }
+  } finally {
+    mock.timers.reset();
+  }
 }
 
 test('a close after held resizes carries the last LOGGED state; JS writer and log_scan twin leave the same tables', async () => {
@@ -104,14 +161,40 @@ test('a close after held resizes carries the last LOGGED state; JS writer and lo
     [20, e(20, { tradable: false, shares: 40 })], // counted -> not counted: logged at once
     [30, e(30, { shares: 40 })], // back to counted: logged at once (first counted moment was minute 0)
     [40, e(40, { shares: 10 })], // held
-    [41, null], [42, null], [43, null], // the 3rd miss closes
+    [41, null],
+    [42, null],
+    [43, null], // the 3rd miss closes
   ];
   const A = await play(false, scans);
   const B = await play(true, scans);
-  const canon = (T) => JSON.stringify(Object.fromEntries(Object.entries(T).sort().map(([k, rows]) => [k, rows.map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v != null).sort()))])));
+  const canon = (T) =>
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(T)
+          .sort()
+          .map(([k, rows]) => [
+            k,
+            rows.map((r) =>
+              Object.fromEntries(
+                Object.entries(r)
+                  .filter(([, v]) => v != null)
+                  .sort(),
+              ),
+            ),
+          ]),
+      ),
+    );
   assert.equal(canon(B), canon(A));
   const ev = A.edge_events;
-  assert.deepEqual(ev.map((x) => [x.kind, x.at]), [['opened', iso(0)], ['resized', iso(20)], ['resized', iso(30)], ['closed', iso(43)]]);
+  assert.deepEqual(
+    ev.map((x) => [x.kind, x.at]),
+    [
+      ['opened', iso(0)],
+      ['resized', iso(20)],
+      ['resized', iso(30)],
+      ['closed', iso(43)],
+    ],
+  );
   // the close carries the logged state of minute 30 (shares 40, counted), not the held minute-40 state
   assert.deepEqual([ev[3].edge.shares, ev[3].edge.computedAt], [40, iso(30)]);
   assert.equal(A.edges_current.length, 0);
@@ -129,13 +212,38 @@ test('runScan applies the cooldown to edges and reports cooled', async () => {
   const writes = [];
   const deps = (books, prev) => ({
     ingest: { getBooks: async () => books },
-    store: { readUniverse: async () => universe, readCurrent: async () => prev, writeScan: async (x) => { writes.push(x); return { via: 'js' }; } },
+    store: {
+      readUniverse: async () => universe,
+      readCurrent: async () => prev,
+      writeScan: async (x) => {
+        writes.push(x);
+        return { via: 'js' };
+      },
+    },
     log: () => {},
   });
-  await runScan(deps(new Map([['y1', book(0.42, 100)], ['n2', book(0.45, 100)]]), new Map()), { budgetMs: 50_000, now: NOW });
+  await runScan(
+    deps(
+      new Map([
+        ['y1', book(0.42, 100)],
+        ['n2', book(0.45, 100)],
+      ]),
+      new Map(),
+    ),
+    { budgetMs: 50_000, now: NOW },
+  );
   const first = [...writes[0].next.values()][0];
   const prev = new Map([[first.id, { logged: first }]]);
-  const r = await runScan(deps(new Map([['y1', book(0.42, 40)], ['n2', book(0.45, 40)]]), prev), { budgetMs: 50_000, now: NOW + 5 * MIN });
+  const r = await runScan(
+    deps(
+      new Map([
+        ['y1', book(0.42, 40)],
+        ['n2', book(0.45, 40)],
+      ]),
+      prev,
+    ),
+    { budgetMs: 50_000, now: NOW + 5 * MIN },
+  );
   assert.equal(r.status, 'complete');
   assert.deepEqual([r.resized, r.cooled], [0, 1]); // 100 -> 40 shares, same counted status, 5 min later: held
 });

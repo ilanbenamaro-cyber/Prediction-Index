@@ -2,7 +2,9 @@
 // read-only guard and the per-day projection are unit-tested hermetically (test/measure-egress.test.js).
 import { assertReadOnlyRequest } from '../../lib/read-only-client.mjs';
 
-const KIB = 1024, MIB = KIB * 1024, GIB = MIB * 1024;
+const KIB = 1024,
+  MIB = KIB * 1024,
+  GIB = MIB * 1024;
 
 /** The transport guard, now lib/read-only-client.mjs assertReadOnlyRequest (one helper for every gate). */
 export const assertReadOnly = (method, url, allowedRpc = []) => assertReadOnlyRequest(method, url, allowedRpc, 'measure-egress');
@@ -26,14 +28,16 @@ export function project(results) {
   }));
   const cron = { plain: 0, gzip: 0, lowerBound: false };
   for (const r of rows) {
-    cron.plain += r.plainDay; cron.gzip += r.gzipDay;
+    cron.plain += r.plainDay;
+    cron.gzip += r.gzipDay;
     if (r.kind === 'cron' && r.error) cron.lowerBound = true;
   }
   const pages = new Map(); // page group ("page.home") -> per-view bytes
   for (const r of rows.filter((x) => x.kind === 'page')) {
     const g = r.name.split('.').slice(0, 2).join('.');
     const p = pages.get(g) ?? { plain: 0, gzip: 0, lowerBound: false };
-    p.plain += r.plain ?? 0; p.gzip += r.gzip ?? 0;
+    p.plain += r.plain ?? 0;
+    p.gzip += r.gzip ?? 0;
     if (r.error) p.lowerBound = true;
     pages.set(g, p);
   }

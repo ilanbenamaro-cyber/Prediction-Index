@@ -28,8 +28,15 @@ test('the sign-out control is a server-rendered <form action={signOut}> with no 
 });
 
 test('the (app) layout chrome does not import the browser Supabase client', () => {
-  for (const p of ['app/(app)/layout.tsx', 'components/ui/TopBar.tsx', 'components/ui/UserMenu.tsx', 'components/ui/NavLinks.tsx',
-    'components/ui/BottomBar.tsx', 'components/zones/MarketSearch.tsx', 'components/zones/KeyboardShortcuts.tsx']) {
+  for (const p of [
+    'app/(app)/layout.tsx',
+    'components/ui/TopBar.tsx',
+    'components/ui/UserMenu.tsx',
+    'components/ui/NavLinks.tsx',
+    'components/ui/BottomBar.tsx',
+    'components/zones/MarketSearch.tsx',
+    'components/zones/KeyboardShortcuts.tsx',
+  ]) {
     assert.doesNotMatch(code(p), /lib\/supabase\/client|@supabase\/supabase-js/, p);
   }
 });

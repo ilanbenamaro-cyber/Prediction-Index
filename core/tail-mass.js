@@ -12,7 +12,8 @@ export function tailMass(markets) {
   if (!Array.isArray(markets) || markets.length === 0) return null;
   const s = [...markets].sort((a, b) => a.threshold - b.threshold);
   const p = (m) => m.adjusted_prob ?? m.prob;
-  const lo = s[0], hi = s[s.length - 1];
+  const lo = s[0],
+    hi = s[s.length - 1];
   return { below: 1 - p(lo), above: p(hi), lowest: lo, highest: hi };
 }
 

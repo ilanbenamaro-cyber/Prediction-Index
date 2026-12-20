@@ -222,7 +222,9 @@ test('stored market records: one per shape, each validates and routes to its vie
 });
 
 test('PR 5.1: every components/ui file has a checked gallery entry (a marker, never "unchecked") on the primitives or shell pages', () => {
-  const ui = readdirSync(join(ROOT, 'components/ui')).filter((n) => n.endsWith('.tsx')).map((n) => `components/ui/${n}`);
+  const ui = readdirSync(join(ROOT, 'components/ui'))
+    .filter((n) => n.endsWith('.tsx'))
+    .map((n) => `components/ui/${n}`);
   assert.ok(ui.length >= 22, `found ${ui.length} components/ui files`);
   for (const f of ui) {
     const c = COMPONENTS.find((x) => x.file === f);
@@ -233,7 +235,18 @@ test('PR 5.1: every components/ui file has a checked gallery entry (a marker, ne
 });
 
 test('VX P1-14: no gamma "___" title blank renders on the home, drawer, edge, calibration or watchlist pages', () => {
-  const pages = ['opportunities', 'opportunities/all', 'opportunities/drawer', 'opportunities/signal', 'opportunities/volume', 'edge', 'calibration', 'watchlist', 'watchlist/org', 'markets'];
+  const pages = [
+    'opportunities',
+    'opportunities/all',
+    'opportunities/drawer',
+    'opportunities/signal',
+    'opportunities/volume',
+    'edge',
+    'calibration',
+    'watchlist',
+    'watchlist/org',
+    'markets',
+  ];
   for (const p of pages) {
     assert.ok(HTML[p], `${p} rendered`);
     const text = HTML[p].replace(/<[^>]+>/g, ' '); // visible text only (row ids escape spaces to "_")

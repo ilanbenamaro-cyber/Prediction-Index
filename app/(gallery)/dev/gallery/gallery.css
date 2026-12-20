@@ -172,8 +172,19 @@
 }
 
 /* loading-states page: one route's skeleton per section, its file named above it */
-.gal-loading { border-top: 1px solid var(--border); margin-top: var(--sp-4); padding-top: var(--sp-2); }
-.gal-loading .page-inner { padding-left: 0; padding-right: 0; }
+.gal-loading {
+  border-top: 1px solid var(--border);
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-2);
+}
+.gal-loading .page-inner {
+  padding-left: 0;
+  padding-right: 0;
+}
 
 /* route links sit in a line of text: underlined, like links in paragraphs (PR 5.9) */
-.gal-routes li a { text-decoration: underline; text-underline-offset: 0.15em; text-decoration-thickness: 1px; }
+.gal-routes li a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+}

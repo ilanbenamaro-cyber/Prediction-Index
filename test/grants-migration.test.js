@@ -36,8 +36,10 @@ test('0025 revokes all client-role privileges on every relation, then grants aut
   const revokedFrom = { anon: new Set(), authenticated: new Set() };
   // Revokes may live in 0025 or in a later migration that creates a new relation (e.g. the 0023 views).
   const allUp = readdirSync(new URL('../supabase/migrations/', import.meta.url))
-    .filter((f) => f.endsWith('.sql') && !f.endsWith('_down.sql') && f >= '0023').sort()
-    .map((f) => sql(`supabase/migrations/${f}`)).join('\n');
+    .filter((f) => f.endsWith('.sql') && !f.endsWith('_down.sql') && f >= '0023')
+    .sort()
+    .map((f) => sql(`supabase/migrations/${f}`))
+    .join('\n');
   for (const m of allUp.matchAll(/revoke all on ((?:public\.[a-z0-9_]+(?:, )?)+) from ([a-z, ]+);/g)) {
     const roles = m[2].split(',').map((r) => r.trim());
     for (const t of list(m[1])) for (const r of roles) if (revokedFrom[r]) revokedFrom[r].add(t);
@@ -48,9 +50,13 @@ test('0025 revokes all client-role privileges on every relation, then grants aut
   }
   // grants live in 0025, or in the later migration that creates the relation (0033 alerts); column lists expand
   // (`update (a, b)` = UPDATE(a), UPDATE(b))
-  const grantSrc = [up, ...readdirSync(new URL('../supabase/migrations/', import.meta.url))
-    .filter((f) => f.endsWith('.sql') && !f.endsWith('_down.sql') && f > '0025').sort()
-    .map((f) => sql(`supabase/migrations/${f}`))].join('\n');
+  const grantSrc = [
+    up,
+    ...readdirSync(new URL('../supabase/migrations/', import.meta.url))
+      .filter((f) => f.endsWith('.sql') && !f.endsWith('_down.sql') && f > '0025')
+      .sort()
+      .map((f) => sql(`supabase/migrations/${f}`)),
+  ].join('\n');
   const granted = {};
   for (const m of grantSrc.matchAll(/grant ([a-z, ()_]+?) on public\.([a-z0-9_]+) to authenticated;/g)) {
     const privs = [];
@@ -58,7 +64,7 @@ test('0025 revokes all client-role privileges on every relation, then grants aut
       if (g[2]) for (const c of g[2].split(',')) privs.push(`${g[1].toUpperCase()}(${c.trim()})`);
       else privs.push(g[1].toUpperCase());
     }
-    (granted[m[2]] ??= new Set());
+    granted[m[2]] ??= new Set();
     for (const p of privs) granted[m[2]].add(p);
   }
   for (const [t, byRole] of Object.entries(EXPECTED)) {

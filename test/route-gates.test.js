@@ -13,10 +13,21 @@ const REF_RE = /^[0-9a-f]{8}$/;
 const quiet = () => {};
 
 test('non-session API paths: all seven use exact matching (no prefix exemptions)', () => {
-  for (const p of ['/api/market', '/api/snapshot', '/api/backfill', '/api/scan', '/api/scan/', '/api/universe',
-    '/api/calibration-refresh', '/api/score']) assert.equal(isNonSessionApiPath(p), true, p);
-  for (const p of ['/api/marketx', '/api/markets', '/api/market-admin', '/api/snapshots', '/api/snapshot-dump',
-    '/api/backfills', '/api/backfill-all', '/api/scan?x', '/api/scanx', '/api/calibration-refresher', '/api/search']) {
+  for (const p of ['/api/market', '/api/snapshot', '/api/backfill', '/api/scan', '/api/scan/', '/api/universe', '/api/calibration-refresh', '/api/score'])
+    assert.equal(isNonSessionApiPath(p), true, p);
+  for (const p of [
+    '/api/marketx',
+    '/api/markets',
+    '/api/market-admin',
+    '/api/snapshots',
+    '/api/snapshot-dump',
+    '/api/backfills',
+    '/api/backfill-all',
+    '/api/scan?x',
+    '/api/scanx',
+    '/api/calibration-refresher',
+    '/api/search',
+  ]) {
     assert.equal(isNonSessionApiPath(p), false, p);
   }
 });
@@ -34,9 +45,28 @@ test('middleware matcher: only Next static output and the listed static files sk
   for (const p of ['/_next/static/chunks/main.js', '/_next/static/css/app.css', '/_next/image', '/favicon.ico', '/icon.svg', '/manifest.webmanifest']) {
     assert.equal(re.test(p), false, `skips ${p}`);
   }
-  for (const p of ['/', '/login', '/edge/x.png', '/calibration/x.svg', '/markets/a.jpg', '/x.webp', '/edge/a.gif',
-    '/api/market', '/api/marketx', '/favicon.ico/x', '/favicon.icox', '/_next/staticx', '/_next/imagex', '/watchlist',
-    '/icon.svgx', '/icon.svg/x', '/x/icon.svg', '/manifest.webmanifestx', '/manifest.webmanifest/x', '/edge/manifest.webmanifest']) {
+  for (const p of [
+    '/',
+    '/login',
+    '/edge/x.png',
+    '/calibration/x.svg',
+    '/markets/a.jpg',
+    '/x.webp',
+    '/edge/a.gif',
+    '/api/market',
+    '/api/marketx',
+    '/favicon.ico/x',
+    '/favicon.icox',
+    '/_next/staticx',
+    '/_next/imagex',
+    '/watchlist',
+    '/icon.svgx',
+    '/icon.svg/x',
+    '/x/icon.svg',
+    '/manifest.webmanifestx',
+    '/manifest.webmanifest/x',
+    '/edge/manifest.webmanifest',
+  ]) {
     assert.equal(re.test(p), true, `runs on ${p}`);
   }
 });
@@ -74,8 +104,18 @@ test('internalErrorBody: exactly { error: "internal", ref }', () => {
 });
 
 test('redactRunSummary: keeps machine fields and stage labels, drops raw error text', () => {
-  const out = redactRunSummary({ status: 'aborted', events: 3, ms: 10, reason: 'readUniverse failed: permission denied for table x',
-    calibration: 'aborted', calReason: 'connect ECONNREFUSED 10.0.0.1:5432' }, 'scan', quiet);
+  const out = redactRunSummary(
+    {
+      status: 'aborted',
+      events: 3,
+      ms: 10,
+      reason: 'readUniverse failed: permission denied for table x',
+      calibration: 'aborted',
+      calReason: 'connect ECONNREFUSED 10.0.0.1:5432',
+    },
+    'scan',
+    quiet,
+  );
   assert.equal(out.status, 'aborted');
   assert.equal(out.events, 3);
   assert.equal(out.calibration, 'aborted');
@@ -85,8 +125,10 @@ test('redactRunSummary: keeps machine fields and stage labels, drops raw error t
   assert.ok(!JSON.stringify(out).includes('permission denied') && !JSON.stringify(out).includes('ECONNREFUSED'));
   // known machine codes pass through untouched
   assert.equal(redactRunSummary({ status: 'aborted', reason: 'budget_no_progress' }, 's', quiet).reason, 'budget_no_progress');
-  assert.equal(redactRunSummary({ status: 'aborted', reason: 'no_watermark (run scripts/ops/calibration-backfill.mjs --apply first)' }, 's', quiet).reason,
-    'no_watermark (run scripts/ops/calibration-backfill.mjs --apply first)');
+  assert.equal(
+    redactRunSummary({ status: 'aborted', reason: 'no_watermark (run scripts/ops/calibration-backfill.mjs --apply first)' }, 's', quiet).reason,
+    'no_watermark (run scripts/ops/calibration-backfill.mjs --apply first)',
+  );
   assert.equal(redactRunSummary({ status: 'aborted', reason: 'universe_stale' }, 's', quiet).reason, 'universe_stale');
 });
 

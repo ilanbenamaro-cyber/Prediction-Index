@@ -29,29 +29,48 @@ test('grep: no "spacex" literal (case-insensitive) in any core/ JS module (core/
   const files = walk(coreDir)
     .filter((p) => /\.(?:js|mjs|cjs)$/.test(p))
     .filter((p) => !relative(coreDir, p).startsWith('markets/'));
-  assert.ok(files.some((p) => p.endsWith('core/fetch.js')), 'the scan must include core/fetch.js');
+  assert.ok(
+    files.some((p) => p.endsWith('core/fetch.js')),
+    'the scan must include core/fetch.js',
+  );
   const hits = [];
   for (const p of files) {
-    readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
-      if (/spacex/i.test(line)) hits.push(`${relative(ROOT, p)}:${i + 1}: ${line.trim()}`);
-    });
+    readFileSync(p, 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        if (/spacex/i.test(line)) hits.push(`${relative(ROOT, p)}:${i + 1}: ${line.trim()}`);
+      });
   }
   assert.deepEqual(hits, [], `market literal in core/ JS:\n${hits.join('\n')}`);
 });
 
 // Any network call during these checks is a failure: the throw must come first.
 const prev = fetchMod.setHttpTransport({
-  getJson: async (url) => { throw new Error(`unexpected network GET ${url}`); },
-  postJson: async (url) => { throw new Error(`unexpected network POST ${url}`); },
+  getJson: async (url) => {
+    throw new Error(`unexpected network GET ${url}`);
+  },
+  postJson: async (url) => {
+    throw new Error(`unexpected network POST ${url}`);
+  },
 });
 after(() => fetchMod.setHttpTransport(prev));
 
 const ENTRY_POINTS = [
-  'fetchMarketMeta', 'fetchLiveSnapshot', 'fetchEventStatus',
-  'fetchBinaryMeta', 'fetchBinaryStatus', 'fetchBinarySnapshot',
-  'fetchBucketMeta', 'fetchBucketStatus', 'fetchBucketPmfSnapshot',
-  'fetchTouchMeta', 'fetchTouchStatus', 'fetchTouchSnapshot',
-  'fetchCategoricalMeta', 'fetchCategoricalStatus', 'fetchCategoricalSnapshot',
+  'fetchMarketMeta',
+  'fetchLiveSnapshot',
+  'fetchEventStatus',
+  'fetchBinaryMeta',
+  'fetchBinaryStatus',
+  'fetchBinarySnapshot',
+  'fetchBucketMeta',
+  'fetchBucketStatus',
+  'fetchBucketPmfSnapshot',
+  'fetchTouchMeta',
+  'fetchTouchStatus',
+  'fetchTouchSnapshot',
+  'fetchCategoricalMeta',
+  'fetchCategoricalStatus',
+  'fetchCategoricalSnapshot',
 ];
 
 for (const name of ENTRY_POINTS) {
@@ -74,7 +93,7 @@ test('requireConfig returns the config when it has an event_slug', () => {
   assert.equal(requireConfig(c, 'f'), c);
 });
 
-test('one SURVIVAL_PARSE_PATTERN, equal to the pinned config\'s frozen parse_pattern (D2)', () => {
+test("one SURVIVAL_PARSE_PATTERN, equal to the pinned config's frozen parse_pattern (D2)", () => {
   assert.equal(SURVIVAL_PARSE_PATTERN, '\\$(\\d+\\.?\\d*)');
   assert.equal(SURVIVAL_PARSE_PATTERN, loadMarketConfig('spacex').threshold.parse_pattern);
   assert.equal(SURVIVAL_PARSE_RE.source, new RegExp(SURVIVAL_PARSE_PATTERN).source);

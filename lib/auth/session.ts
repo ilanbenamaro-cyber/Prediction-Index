@@ -13,7 +13,10 @@ import 'server-only';
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 
-export interface SessionUser { id: string; email: string }
+export interface SessionUser {
+  id: string;
+  email: string;
+}
 
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const supabase = await createClient();

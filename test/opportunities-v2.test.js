@@ -13,7 +13,19 @@ import { register } from 'node:module';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
-import { parseSort, sortParam, nextSort, ariaSort, sortRows, pageRows, listModeAttrs, listModeStaticCss, LIST_MAX_COLS, DEFAULT_PAGE_ROWS, ALL_ROWS } from '../lib/data-table.mjs';
+import {
+  parseSort,
+  sortParam,
+  nextSort,
+  ariaSort,
+  sortRows,
+  pageRows,
+  listModeAttrs,
+  listModeStaticCss,
+  LIST_MAX_COLS,
+  DEFAULT_PAGE_ROWS,
+  ALL_ROWS,
+} from '../lib/data-table.mjs';
 import { isModalWidth, trapNext, openerSelector, inertSiblings, DRAWER_SIDE_MIN_PX, MODAL_QUERY } from '../lib/drawer-focus.mjs';
 import { statRiskLines, bestTail, countsLine, oppHref } from '../lib/opportunities-format.mjs';
 import { countNew, recentAges, explainerState, shouldPoll, newPillText, EXPLAINER_DONE, POLL_MS } from '../lib/live-status.mjs';
@@ -87,7 +99,12 @@ test('DataTable paging: the first 25, then "Show all" (rows=all) shows every row
 
 test('DataTable phone layout: a data-l<n> attribute per column, read by the static DT-LIST rules in globals.css', () => {
   assert.deepEqual(listModeAttrs(['lead', 'title', 'value', 'hide', 'hide', 'action']), {
-    'data-l1': 'lead', 'data-l2': 'title', 'data-l3': 'value', 'data-l4': 'hide', 'data-l5': 'hide', 'data-l6': 'action',
+    'data-l1': 'lead',
+    'data-l2': 'title',
+    'data-l3': 'value',
+    'data-l4': 'hide',
+    'data-l5': 'hide',
+    'data-l6': 'action',
   });
   assert.throws(() => listModeAttrs(['nope']), /unknown slot/);
   assert.throws(() => listModeAttrs(Array(LIST_MAX_COLS + 1).fill('hide')), /more than/);

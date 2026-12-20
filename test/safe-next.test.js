@@ -14,23 +14,61 @@ test('safeNext accepts same-origin paths and keeps path + query + hash', () => {
     ['/markets?q=100%', '/markets?q=100%'],
     ['/a/./b/../c', '/a/c'],
     ['/javascript:alert(1)', '/javascript:alert(1)'], // a same-origin PATH named like a scheme is harmless
-  ]) assert.equal(safeNext(input), want, input);
+  ])
+    assert.equal(safeNext(input), want, input);
 });
 
 test('safeNext rejects open-redirect shapes (absolute, scheme, protocol-relative, backslash, encoded, dot tricks)', () => {
   const evil = [
-    'https://evil.example', 'http://evil.example/x', 'HTTPS://evil.example', 'ftp://evil.example',
-    'javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:x',
-    '//evil.example', '//evil.example/markets', '///evil.example', '////evil.example',
-    '/\\evil.example', '\\\\evil.example', '\\/evil.example', '/\\/evil.example', '/x\\..\\..\\/evil',
-    '%2F%2Fevil.example', '/%2F/evil.example', '/%2F%2Fevil.example', '/%2f%2fevil.example', '%2f%2fevil.example',
-    '/%5Cevil.example', '/%5cevil.example', '%5C%5Cevil.example',
-    '/%252F%252Fevil.example', '/%25252F%25252Fevil.example', '%252F%252Fevil.example',
-    '/.//evil.example', '/..//evil.example', '/a/../..//evil.example', '/%2e/%2fevil.example', '/%2E%2E//evil.example',
-    '/\t/evil.example', '/\n/evil.example', '/\r/evil.example', '/%09/evil.example', '/%0A/evil.example',
-    ' //evil.example', '\t//evil.example', '/x\u0000', '/%00',
-    'evil.example', 'markets?m=x', '', '?next=/x', '#/x',
-    'https:evil.example', 'http:/evil.example',
+    'https://evil.example',
+    'http://evil.example/x',
+    'HTTPS://evil.example',
+    'ftp://evil.example',
+    'javascript:alert(1)',
+    'JaVaScRiPt:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:x',
+    '//evil.example',
+    '//evil.example/markets',
+    '///evil.example',
+    '////evil.example',
+    '/\\evil.example',
+    '\\\\evil.example',
+    '\\/evil.example',
+    '/\\/evil.example',
+    '/x\\..\\..\\/evil',
+    '%2F%2Fevil.example',
+    '/%2F/evil.example',
+    '/%2F%2Fevil.example',
+    '/%2f%2fevil.example',
+    '%2f%2fevil.example',
+    '/%5Cevil.example',
+    '/%5cevil.example',
+    '%5C%5Cevil.example',
+    '/%252F%252Fevil.example',
+    '/%25252F%25252Fevil.example',
+    '%252F%252Fevil.example',
+    '/.//evil.example',
+    '/..//evil.example',
+    '/a/../..//evil.example',
+    '/%2e/%2fevil.example',
+    '/%2E%2E//evil.example',
+    '/\t/evil.example',
+    '/\n/evil.example',
+    '/\r/evil.example',
+    '/%09/evil.example',
+    '/%0A/evil.example',
+    ' //evil.example',
+    '\t//evil.example',
+    '/x\u0000',
+    '/%00',
+    'evil.example',
+    'markets?m=x',
+    '',
+    '?next=/x',
+    '#/x',
+    'https:evil.example',
+    'http:/evil.example',
   ];
   for (const v of evil) assert.equal(safeNext(v), '/', JSON.stringify(v));
 });
@@ -47,14 +85,16 @@ test('safeNext rejects non-strings, oversize input, and sign-in loops; honours a
 test('safeNext output is always a single-slash same-origin path (property check over generated inputs)', () => {
   const parts = ['/', '//', '\\', '%2F', '%5C', '%252F', '.', '..', 'evil.example', '?', '#', '%2e', ':', 'http:', '\t'];
   let n = 0;
-  for (const a of parts) for (const b of parts) for (const c of parts) {
-    const out = safeNext(a + b + c);
-    n++;
-    assert.equal(out[0], '/', JSON.stringify(a + b + c));
-    assert.notEqual(out[1], '/', JSON.stringify(a + b + c));
-    assert.notEqual(out[1], '\\', JSON.stringify(a + b + c));
-    assert.equal(new URL(out, 'https://app.example').origin, 'https://app.example', JSON.stringify(a + b + c));
-  }
+  for (const a of parts)
+    for (const b of parts)
+      for (const c of parts) {
+        const out = safeNext(a + b + c);
+        n++;
+        assert.equal(out[0], '/', JSON.stringify(a + b + c));
+        assert.notEqual(out[1], '/', JSON.stringify(a + b + c));
+        assert.notEqual(out[1], '\\', JSON.stringify(a + b + c));
+        assert.equal(new URL(out, 'https://app.example').origin, 'https://app.example', JSON.stringify(a + b + c));
+      }
   assert.ok(n > 3000);
 });
 

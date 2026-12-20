@@ -41,24 +41,40 @@ async function getClosedMarkets(ids) {
   return new Map(ids.filter((id) => seen.get(id)).map((id) => [id, seen.get(id)]));
 }
 
-const metered1 = (fn) => async (...a) => { const b = meter.bytes, r = meter.reqs; try { return await fn(...a); } finally { metered1.log.push([fn.name, meter.bytes - b, meter.reqs - r]); } };
+const metered1 =
+  (fn) =>
+  async (...a) => {
+    const b = meter.bytes,
+      r = meter.reqs;
+    try {
+      return await fn(...a);
+    } finally {
+      metered1.log.push([fn.name, meter.bytes - b, meter.reqs - r]);
+    }
+  };
 metered1.log = [];
 
 async function run(label, store) {
   metered1.log = [];
-  const rows = [], displays = [], logs = [];
+  const rows = [],
+    displays = [],
+    logs = [];
   let id = 0;
   const keyOfId = new Map();
   const deps = {
     store: {
       ...store,
-      insertScores: async (items) => items.map((it) => {
-        const r = toRow(it);
-        rows.push(r);
-        keyOfId.set(++id, `${r.kind}|${r.signal_id}|${r.basis}|${r.event_seq}|${r.supersedes}`);
-        return { id, kind: r.kind, signal_id: r.signal_id, basis: r.basis, event_seq: r.event_seq, supersedes: r.supersedes };
-      }),
-      insertDisplays: async (ds) => { displays.push(...ds); return ds.length; },
+      insertScores: async (items) =>
+        items.map((it) => {
+          const r = toRow(it);
+          rows.push(r);
+          keyOfId.set(++id, `${r.kind}|${r.signal_id}|${r.basis}|${r.event_seq}|${r.supersedes}`);
+          return { id, kind: r.kind, signal_id: r.signal_id, basis: r.basis, event_seq: r.event_seq, supersedes: r.supersedes };
+        }),
+      insertDisplays: async (ds) => {
+        displays.push(...ds);
+        return ds.length;
+      },
     },
     ingest: { getClosedMarkets },
     log: (...a) => logs.push(a.join(' ')),
@@ -69,21 +85,31 @@ async function run(label, store) {
   console.log(`\n[${label}] ${Date.now() - t0} ms · ${JSON.stringify({ ...summary, ms: undefined })}`);
   for (const r of reads) console.log(`  ${r.fn.padEnd(24)} ${(r.bytes / 1024).toFixed(1).padStart(9)} KiB  ${r.reqs} req`);
   return {
-    summary, reads, logs: logs.filter((l) => !l.startsWith('[score] {') && !l.startsWith('[score] aborted')).sort(),
+    summary,
+    reads,
+    logs: logs.filter((l) => !l.startsWith('[score] {') && !l.startsWith('[score] aborted')).sort(),
     rows: rows.map((r) => JSON.stringify(r)).sort(),
     displays: displays.map((d) => `${keyOfId.get(d.score_id)} ${JSON.stringify(d.display)}`).sort(),
   };
 }
 
-const live = metered1(function readLive() { return readLiveScores(client); });
+const live = metered1(function readLive() {
+  return readLiveScores(client);
+});
 const oldRun = await run('old: whole-log read', {
   readLiveScores: live,
-  readUnscoredSignalLogs: metered1(function readUnscoredSignalLogsOld(l) { return readUnscoredSignalLogs(l, client); }),
+  readUnscoredSignalLogs: metered1(function readUnscoredSignalLogsOld(l) {
+    return readUnscoredSignalLogs(l, client);
+  }),
 });
 const newRun = await run('new: settled-first', {
   readLiveScores: live,
-  readUnscoredLegs: metered1(function readUnscoredLegsNew(l) { return readUnscoredLegs(l, client); }),
-  readSignalLogsFor: metered1(function readSignalLogsForNew(l, only) { return readSignalLogsFor(l, only, client); }),
+  readUnscoredLegs: metered1(function readUnscoredLegsNew(l) {
+    return readUnscoredLegs(l, client);
+  }),
+  readSignalLogsFor: metered1(function readSignalLogsForNew(l, only) {
+    return readSignalLogsFor(l, only, client);
+  }),
 });
 
 const TALLY = ['status', 'candidates', 'scored', 'voided', 'open', 'awaiting', 'remaining', 'errors', 'exclusionsResolved', 'exclusionsCarried'];
@@ -91,7 +117,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const checks = [
   ['would-be signal_scores rows', same(oldRun.rows, newRun.rows), `${oldRun.rows.length} vs ${newRun.rows.length}`],
   ['would-be display rows', same(oldRun.displays, newRun.displays), `${oldRun.displays.length} vs ${newRun.displays.length}`],
-  ['tallies', same(TALLY.map((k) => oldRun.summary[k]), TALLY.map((k) => newRun.summary[k])), TALLY.map((k) => `${k} ${oldRun.summary[k]}/${newRun.summary[k]}`).join(', ')],
+  [
+    'tallies',
+    same(
+      TALLY.map((k) => oldRun.summary[k]),
+      TALLY.map((k) => newRun.summary[k]),
+    ),
+    TALLY.map((k) => `${k} ${oldRun.summary[k]}/${newRun.summary[k]}`).join(', '),
+  ],
   ['error / skip log lines', same(oldRun.logs, newRun.logs), `${oldRun.logs.length} vs ${newRun.logs.length}`],
 ];
 const evBytes = (r) => r.reads.filter((x) => x.fn !== 'readLive').reduce((n, x) => n + x.bytes, 0);
@@ -100,7 +133,8 @@ console.log(`event-log read bytes (plain): old ${(evBytes(oldRun) / 1048576).toF
 for (const [name, ok, detail] of checks) console.log(`${ok ? 'SAME' : 'DIFF'}  ${name} (${detail})`);
 const bad = checks.some(([, ok]) => !ok) || oldRun.summary.status !== 'complete' || newRun.summary.status !== 'complete';
 if (bad) {
-  const a = new Set(oldRun.rows), b = new Set(newRun.rows);
+  const a = new Set(oldRun.rows),
+    b = new Set(newRun.rows);
   for (const r of oldRun.rows.filter((x) => !b.has(x)).slice(0, 5)) console.log('  only old:', r.slice(0, 200));
   for (const r of newRun.rows.filter((x) => !a.has(x)).slice(0, 5)) console.log('  only new:', r.slice(0, 200));
 }

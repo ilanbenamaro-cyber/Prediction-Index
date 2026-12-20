@@ -17,16 +17,18 @@ const EXT = /\.(c|m)?(j|t)sx?$|\.json$/;
 // The v1 pipeline that wrote docs/api/v1 was deleted (audit CQ P1-7). The one remaining reader is the one-time
 // seed of SpaceX's frozen RESOLVED record (it copies the archived latest.json into the cache, by design).
 // Do not add to this list: a new reader of docs/api/v1 is the bug this test exists to catch.
-const LEGACY_V1_SCRIPTS = new Set([
-  'scripts/ops/seed-spacex.mjs',
-]);
+const LEGACY_V1_SCRIPTS = new Set(['scripts/ops/seed-spacex.mjs']);
 
 // Literal path, or a path.join with separate segments ('docs', 'api', 'v1').
 const PATTERNS = [/docs\/api\/v1/, /['"]docs['"]\s*,\s*['"]api['"]/, /['"]api['"]\s*,\s*['"]v1['"]/];
 
 function walk(dir, out = []) {
   let entries;
-  try { entries = readdirSync(dir); } catch { return out; }
+  try {
+    entries = readdirSync(dir);
+  } catch {
+    return out;
+  }
   for (const name of entries) {
     if (name === 'node_modules' || name.startsWith('.')) continue;
     const p = join(dir, name);
@@ -54,7 +56,10 @@ test('no file under core/ lib/ app/ components/ scripts/ imports or reads docs/a
 test('the legacy allowlist has no dead entries', () => {
   for (const rel of LEGACY_V1_SCRIPTS) {
     const src = readFileSync(join(ROOT, rel), 'utf8');
-    assert.ok(PATTERNS.some((re) => re.test(src)), `${rel} no longer references docs/api/v1: drop it from the allowlist`);
+    assert.ok(
+      PATTERNS.some((re) => re.test(src)),
+      `${rel} no longer references docs/api/v1: drop it from the allowlist`,
+    );
   }
 });
 

@@ -27,34 +27,80 @@ export const ROUTES: GalleryRoute[] = [
   { path: '', title: 'Index', about: 'This list and the component inventory.', shell: false },
   { path: 'tokens', title: 'Tokens', about: 'Colour, type, space, radius and motion tokens with computed contrast.', shell: false },
   { path: 'components', title: 'Components', about: 'Page-level controls and states on their own.', shell: true },
-  { path: 'primitives', title: 'Shell and primitives', about: 'components/ui (PR 5.1): shell, badges, state chips, meters, buttons, links, chips, tabs, states.', shell: true },
+  {
+    path: 'primitives',
+    title: 'Shell and primitives',
+    about: 'components/ui (PR 5.1): shell, badges, state chips, meters, buttons, links, chips, tabs, states.',
+    shell: true,
+  },
   { path: 'charts', title: 'Charts', about: 'The chart kit: every chart on fixtures, with its collecting state.', shell: true },
   { path: 'opportunities', title: 'Opportunities', about: 'The home page: headline, guaranteed and statistical sections, table.', shell: true },
   { path: 'opportunities/all', title: 'Opportunities · all', about: 'The home page with dust, small and untradable rows shown.', shell: true },
   { path: 'opportunities/drawer', title: 'Opportunities · drawer', about: 'The home page with a guaranteed edge open in the Details drawer.', shell: true },
   { path: 'opportunities/signal', title: 'Opportunities · signal', about: 'The home page with a statistical signal open in the Details drawer.', shell: true },
-  { path: 'opportunities/volume', title: 'Opportunities · prod volume', about: 'The home page at prod volume: 20 edges and 130 signals (HTML weight and phone height).', shell: true },
+  {
+    path: 'opportunities/volume',
+    title: 'Opportunities · prod volume',
+    about: 'The home page at prod volume: 20 edges and 130 signals (HTML weight and phone height).',
+    shell: true,
+  },
   { path: 'markets', title: 'Markets landing', about: 'Markets with opportunities right now.', shell: true },
   ...SHAPES.map((s) => ({ path: `market/${s}`, title: `Market · ${s}`, about: `Market page: ${SHAPE_ABOUT[s]}.`, shell: true })),
   { path: 'watchlist', title: 'Watchlist', about: 'The rail (one row per kind and lifecycle) beside a market.', shell: true },
-  { path: 'watchlist/org', title: 'Watchlist · org', about: 'The rail in an org view: the scope select, the pending-approval banner and the admin panel (join code, pending members).', shell: true },
+  {
+    path: 'watchlist/org',
+    title: 'Watchlist · org',
+    about: 'The rail in an org view: the scope select, the pending-approval banner and the admin panel (join code, pending members).',
+    shell: true,
+  },
   { path: 'edge', title: 'Edge page', about: 'One guaranteed edge: hero, legs, maths, depth per leg, spell timeline, and the action card.', shell: true },
-  { path: 'calibration', title: 'Calibration page', about: 'One market against its bins: the reliability diagram, both sides, and the action card.', shell: true },
+  {
+    path: 'calibration',
+    title: 'Calibration page',
+    about: 'One market against its bins: the reliability diagram, both sides, and the action card.',
+    shell: true,
+  },
   { path: 'track-record', title: 'Track record', about: 'Scored signals from the seeded record world.', shell: true },
   { path: 'alerts', title: 'Alerts', about: 'The inbox (unread and read alerts of every rule type) beside the rule editor.', shell: true },
-  { path: 'alerts/delivery', title: 'Alerts · delivery', about: 'The rule editor with email and Telegram keys present, and a refused-change notice.', shell: true },
+  {
+    path: 'alerts/delivery',
+    title: 'Alerts · delivery',
+    about: 'The rule editor with email and Telegram keys present, and a refused-change notice.',
+    shell: true,
+  },
   { path: 'alerts/empty', title: 'Alerts · first visit', about: 'No rules and no alerts yet: the empty inbox and the add-a-rule forms.', shell: true },
-  { path: 'how-it-works', title: 'How it works', about: 'The method page: five steps, one diagram each (public and static, in the public shell).', shell: false },
-  { path: 'welcome', title: 'Welcome (public)', about: 'The public landing page: the promise, a real scored edge as a receipt with its hash, its open spells, a timing curve snapshot, the record headline (flag on), access.', shell: false },
+  {
+    path: 'how-it-works',
+    title: 'How it works',
+    about: 'The method page: five steps, one diagram each (public and static, in the public shell).',
+    shell: false,
+  },
+  {
+    path: 'welcome',
+    title: 'Welcome (public)',
+    about:
+      'The public landing page: the promise, a real scored edge as a receipt with its hash, its open spells, a timing curve snapshot, the record headline (flag on), access.',
+    shell: false,
+  },
   { path: 'terms', title: 'Terms (public)', about: 'Plain-language terms and disclaimers, marked as a draft pending legal review.', shell: false },
-  { path: 'track-record/public', title: 'Track record · public', about: 'The signed-out record (flag on): settled rows and aggregates, no open signals, no hypothetical rows, no links into gated pages.', shell: false },
+  {
+    path: 'track-record/public',
+    title: 'Track record · public',
+    about: 'The signed-out record (flag on): settled rows and aggregates, no open signals, no hypothetical rows, no links into gated pages.',
+    shell: false,
+  },
   { path: 'not-found', title: 'Not found', about: 'The 404 inside the shell, as /nope renders it signed in.', shell: true },
   { path: 'loading', title: 'Loading states', about: 'Every route’s loading skeleton (app/(app)/**/loading.tsx).', shell: true },
   { path: 'error', title: 'Error boundary', about: 'The route error boundary: a server error with its reference, and a client-side error.', shell: true },
   { path: 'login', title: 'Login', about: 'The sign-in form (never submitted from here).', shell: false },
   { path: 'signup', title: 'Sign-up', about: 'The invite-acceptance form (never submitted from here).', shell: false },
   { path: 'reset-password', title: 'Reset password', about: 'Step 1 of the password reset: the email form (never submitted from here).', shell: false },
-  { path: 'reset-password/update', title: 'Reset password · new password', about: 'Steps 2–3: the new-password form as a recovery session sees it (never submitted from here).', shell: false },
+  {
+    path: 'reset-password/update',
+    title: 'Reset password · new password',
+    about: 'Steps 2–3: the new-password form as a recovery session sees it (never submitted from here).',
+    shell: false,
+  },
 ];
 
 const ALERTS = ['alerts', 'alerts/delivery', 'alerts/empty'];
@@ -86,7 +132,8 @@ export const COMPONENTS: ComponentEntry[] = [
   {
     file: 'components/public/RecordHeadline.tsx',
     routes: [],
-    unchecked: 'The async, flag-gated half of the record headline: it reads the cached track record, so the fixture-only gallery renders RecordHeadlineCard (Welcome.tsx) from the fixture record world on the welcome page instead.',
+    unchecked:
+      'The async, flag-gated half of the record headline: it reads the cached track record, so the fixture-only gallery renders RecordHeadlineCard (Welcome.tsx) from the fixture record world on the welcome page instead.',
   },
   // PR 5.1 shell (every shell page) and primitives (the primitives page, plus where the app already uses them)
   { file: 'components/ui/SkipLink.tsx', routes: SHELL, marker: 'data-field="skip-link"' },
@@ -102,7 +149,8 @@ export const COMPONENTS: ComponentEntry[] = [
   {
     file: 'components/alerts/AlertBellLive.tsx',
     routes: [],
-    unchecked: 'The async server half of the bell: it reads the signed-in user\'s unread count from Supabase, so the fixture-only gallery renders AlertBell with a fixture count instead.',
+    unchecked:
+      "The async server half of the bell: it reads the signed-in user's unread count from Supabase, so the fixture-only gallery renders AlertBell with a fixture count instead.",
   },
   { file: 'components/ui/PageHeader.tsx', routes: ['primitives'], marker: 'data-field="page-header"' },
   { file: 'components/ui/Card.tsx', routes: ['primitives'], marker: 'class="card card-g"' },
@@ -142,12 +190,20 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/opportunities/LiveStatus.tsx', routes: HOME, marker: 'data-field="scan-status"' },
   { file: 'components/opportunities/ExposureGroup.tsx', routes: ['components', ...HOME], marker: 'class="opp-group"' },
   { file: 'components/opportunities/MarketOpportunities.tsx', routes: MARKETS, marker: 'data-field="market-opportunities"' },
-  { file: 'components/screener/EdgeBooksVerify.tsx', routes: ['opportunities/drawer', 'opportunities/signal', 'edge', 'calibration'], marker: 'data-field="books-proof"' },
+  {
+    file: 'components/screener/EdgeBooksVerify.tsx',
+    routes: ['opportunities/drawer', 'opportunities/signal', 'edge', 'calibration'],
+    marker: 'data-field="books-proof"',
+  },
   // PR 5.6: one EdgeDetail, full on the edge page and compact in the drawer (CQ P2-5)
   { file: 'components/screener/EdgeDetail.tsx', routes: ['edge', 'opportunities/drawer'], marker: 'data-field="edge-detail"' },
   { file: 'components/screener/CalibrationPanel.tsx', routes: ['calibration'], marker: 'data-zone="calibration-market"' },
   { file: 'components/screener/TamperDemo.tsx', routes: ['how-it-works'], marker: 'data-field="tamper-demo"' },
-  { file: 'components/ui/TradeTicket.tsx', routes: ['components', 'opportunities/drawer', 'opportunities/signal', 'edge', 'calibration'], marker: 'data-field="trade-ticket"' },
+  {
+    file: 'components/ui/TradeTicket.tsx',
+    routes: ['components', 'opportunities/drawer', 'opportunities/signal', 'edge', 'calibration'],
+    marker: 'data-field="trade-ticket"',
+  },
   { file: 'components/ui/LegList.tsx', routes: ['components', 'opportunities/drawer', 'edge'], marker: 'data-field="leg-list"' },
   { file: 'components/ui/MathLine.tsx', routes: ['components', 'opportunities/drawer', 'edge'], marker: 'data-field="maths"' },
   { file: 'components/record/TrackRecord.tsx', routes: ['track-record', 'track-record/public'], marker: 'rec-panel' },
@@ -155,7 +211,11 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/zones/MarketDetailView.tsx', routes: DETAIL, marker: 'data-zone="detail-view"' },
   // PR 5.4: the ONE market view (both routes), its row chips and its async data boundary
   { file: 'components/market/MarketView.tsx', routes: DETAIL, marker: 'data-zone="market-view"' },
-  { file: 'components/market/RowOppChips.tsx', routes: ['market/survival', 'market/touch', 'market/categorical', 'market/deadline-cdf', 'watchlist'], marker: 'data-field="row-opps"' },
+  {
+    file: 'components/market/RowOppChips.tsx',
+    routes: ['market/survival', 'market/touch', 'market/categorical', 'market/deadline-cdf', 'watchlist'],
+    marker: 'data-field="row-opps"',
+  },
   {
     file: 'components/market/MarketPage.tsx',
     routes: [],
@@ -188,7 +248,11 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/zones/TrendHistory.tsx', routes: DETAIL, marker: 'data-field="trend-history"' },
   { file: 'components/zones/ConfidenceBasis.tsx', routes: DETAIL, marker: 'data-field="confidence"' },
   { file: 'components/zones/VolumeCard.tsx', routes: [...MARKETS_NO_GUARD, 'watchlist'], marker: 'data-field="volume-card"' },
-  { file: 'components/zones/HashVerify.tsx', routes: [...DETAIL, 'opportunities/drawer', 'opportunities/signal', 'edge', 'calibration', 'how-it-works'], marker: 'class="hashverify"' },
+  {
+    file: 'components/zones/HashVerify.tsx',
+    routes: [...DETAIL, 'opportunities/drawer', 'opportunities/signal', 'edge', 'calibration', 'how-it-works'],
+    marker: 'class="hashverify"',
+  },
   { file: 'components/zones/DetailFreshness.tsx', routes: DETAIL, marker: 'data-field="freshness"' },
   { file: 'components/zones/RefreshButton.tsx', routes: DETAIL, marker: 'data-field="refresh-btn"' },
   { file: 'components/zones/AddToWatchlist.tsx', routes: ['components', ...MARKETS], marker: 'data-field="add-to-watchlist"' },
@@ -229,7 +293,12 @@ export const FEATURES: FeatureEntry[] = [
   { name: 'Record alpha with confidence interval', pr: '4.5', routes: ['track-record'], marker: 'data-field="alpha-' },
   { name: 'Record small-n verdict', pr: '4.5', routes: ['track-record'], marker: 'data-field="verdict-' },
   // PR 6.4: the neutral UMA resolution chip (StateChip ResolutionChip) wherever a leg, edge, signal or score shows
-  { name: 'Resolution proposed chip (card, leg, edge)', pr: '6.4', routes: ['opportunities', 'opportunities/drawer', 'edge'], marker: 'data-field="resolution-proposed"' },
+  {
+    name: 'Resolution proposed chip (card, leg, edge)',
+    pr: '6.4',
+    routes: ['opportunities', 'opportunities/drawer', 'edge'],
+    marker: 'data-field="resolution-proposed"',
+  },
   { name: 'Resolution proposed chip (signal)', pr: '6.4', routes: ['opportunities/signal', 'calibration'], marker: 'data-field="resolution-proposed"' },
   { name: 'Resolution disputed: untradable edge', pr: '6.4', routes: ['opportunities/all'], marker: 'data-field="resolution-disputed"' },
   { name: 'Resolution chip on market tables', pr: '6.4', routes: ['market/binary', 'market/deadline-cdf'], marker: 'data-field="resolution-proposed"' },

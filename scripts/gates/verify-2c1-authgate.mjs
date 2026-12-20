@@ -26,9 +26,15 @@ import { PASSWORD_RESET_PATHS } from '../../lib/public-paths.mjs';
 import { readFlags } from '../../lib/flags.mjs';
 
 const BASE = process.env.BASE_URL;
-if (!BASE) { console.error('Set BASE_URL=https://your-dev-deploy'); process.exit(2); }
+if (!BASE) {
+  console.error('Set BASE_URL=https://your-dev-deploy');
+  process.exit(2);
+}
 const CRON_BEARER = process.env.CRON_SECRET;
-if (!CRON_BEARER) { console.error('Set CRON_SECRET (must match the server env).'); process.exit(2); }
+if (!CRON_BEARER) {
+  console.error('Set CRON_SECRET (must match the server env).');
+  process.exit(2);
+}
 const PROTECTED = process.env.PROTECTED_PATH || '/markets';
 const FLAGS = readFlags(process.env);
 // Optional Vercel deployment-protection bypass for automation: gets past the
@@ -38,7 +44,10 @@ const BYPASS = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 const BYPASS_HEADER = BYPASS ? { 'x-vercel-protection-bypass': BYPASS } : {};
 
 let failures = 0;
-const ok = (c, m) => { console.log(`${c ? '  ✓' : '  ✗ FAIL:'} ${m}`); if (!c) failures++; };
+const ok = (c, m) => {
+  console.log(`${c ? '  ✓' : '  ✗ FAIL:'} ${m}`);
+  if (!c) failures++;
+};
 const isRedirect = (s) => [301, 302, 303, 307, 308].includes(s);
 const get = (path, headers = {}) => fetch(`${BASE}${path}`, { redirect: 'manual', headers: { cookie: '', ...BYPASS_HEADER, ...headers } });
 const loginRedirect = (res) => isRedirect(res.status) && /\/login(\b|$)/.test(res.headers.get('location') || '');
@@ -59,7 +68,8 @@ for (const p of PUBLIC_STATIC_PATHS) {
     const want = FLAGS.publicTrackRecord ? [...PUBLIC_PAGES, PUBLIC_RECORD_PATH] : [...PUBLIC_PAGES];
     ok(JSON.stringify(locs) === JSON.stringify(want), `sitemap.xml lists exactly the public pages (got ${locs.join(', ')})`);
   }
-  if (p === '/opengraph-image') ok(/^image\/png/.test(res.headers.get('content-type') ?? ''), `/opengraph-image is a PNG (got ${res.headers.get('content-type')})`);
+  if (p === '/opengraph-image')
+    ok(/^image\/png/.test(res.headers.get('content-type') ?? ''), `/opengraph-image is a PNG (got ${res.headers.get('content-type')})`);
 }
 for (const p of ['/welcomex', '/welcome/x', '/termsx', '/terms/x', '/how-it-works/x', '/robots.txt/x', '/opengraph-imagex']) {
   const res = await get(p);
@@ -122,12 +132,21 @@ for (const p of [...new Set([PROTECTED, '/markets', '/markets?m=x', '/watchlist'
 
 // 5. near-miss paths are not exempt from the session gate, and session-only API routes (search, the CSV exports) are
 //    gated too: an unauthenticated /api/ request gets 401 JSON from the middleware (PR 6.3), never a page or a redirect.
-for (const p of ['/api/marketx', '/api/snapshots', '/api/backfills', '/api/scanner', '/api/search?q=trump',
-  '/api/export/opportunities.csv', '/api/export/track-record.csv']) {
+for (const p of [
+  '/api/marketx',
+  '/api/snapshots',
+  '/api/backfills',
+  '/api/scanner',
+  '/api/search?q=trump',
+  '/api/export/opportunities.csv',
+  '/api/export/track-record.csv',
+]) {
   const res = await get(p);
   const body = await res.json().catch(() => null);
-  ok(res.status === 401 && body?.error === 'unauthorized' && res.headers.get('cache-control') === 'no-store',
-    `unauth GET ${p} → 401 {error:'unauthorized'} no-store (got ${describe(res)})`);
+  ok(
+    res.status === 401 && body?.error === 'unauthorized' && res.headers.get('cache-control') === 'no-store',
+    `unauth GET ${p} → 401 {error:'unauthorized'} no-store (got ${describe(res)})`,
+  );
 }
 
 // 6. response headers.
@@ -143,5 +162,7 @@ for (const p of ['/api/marketx', '/api/snapshots', '/api/backfills', '/api/scann
   for (const [k, v] of Object.entries(want)) ok(res.headers.get(k) === v, `/login ${k}: ${v} (got "${res.headers.get(k)}")`);
 }
 
-console.log(`\n${failures === 0 ? '✓ AUTH-GATE NEGATIVE PROOF PASSED — unauth is blocked on every probed route' : `✗ ${failures} check(s) FAILED — the gate leaks`}\n`);
+console.log(
+  `\n${failures === 0 ? '✓ AUTH-GATE NEGATIVE PROOF PASSED — unauth is blocked on every probed route' : `✗ ${failures} check(s) FAILED — the gate leaks`}\n`,
+);
 process.exit(failures === 0 ? 0 : 1);

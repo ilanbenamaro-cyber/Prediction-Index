@@ -9,7 +9,10 @@ export function makeFakeCronStore({ clock = () => Date.now(), missing = false } 
   const missingErr = (what) => Object.assign(new Error(`cron-store ${what}: not found`), { code: 'PGRST202', missing: true });
 
   return {
-    leases, heartbeats, writes, calls,
+    leases,
+    heartbeats,
+    writes,
+    calls,
     /** insert … on conflict (job) do update … where cron_lease.expires_at < now() returning */
     async acquireLease(job, holder, ttlS) {
       calls.push(['acquire', job, holder, ttlS]);

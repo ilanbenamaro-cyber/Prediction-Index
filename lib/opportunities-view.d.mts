@@ -10,7 +10,8 @@ export declare function loadOpportunities(
   o: { filters?: any; nowMs?: number; context: string; onError?: typeof safeError },
 ): Promise<LoadResult>;
 export type LandingMarket = { slug: string; title: string; n: number };
-export declare function landingState(res: LoadResult, limit?: number):
-  { state: 'error'; ref: string } | { state: 'empty' } | { state: 'list'; markets: LandingMarket[] };
-export declare function sidebarState(res: LoadResult, slug: string):
-  { state: 'error'; ref: string } | { state: 'empty' } | { state: 'list'; items: any[] };
+export declare function landingState(
+  res: LoadResult,
+  limit?: number,
+): { state: 'error'; ref: string } | { state: 'empty' } | { state: 'list'; markets: LandingMarket[] };
+export declare function sidebarState(res: LoadResult, slug: string): { state: 'error'; ref: string } | { state: 'empty' } | { state: 'list'; items: any[] };

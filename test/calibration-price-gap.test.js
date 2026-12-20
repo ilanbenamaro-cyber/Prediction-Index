@@ -15,14 +15,34 @@ import CONFIG_V1 from '../core/calibration/config-v1.json' with { type: 'json' }
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const END = new Date(NOW + 7 * 86_400_000).toISOString(); // H2
 // prod calibration_bins 2667562c3b0b6606, crypto|0|H2 (stored stats; NO side only: direction 'under')
-const CRYPTO = { n: 1785, k: 5, rate: 0.0028011204481792717, lo: 0.0011970288087848066, hi: 0.006540716109490796, meanPrice: 0.010983473389355743, direction: 'under' };
+const CRYPTO = {
+  n: 1785,
+  k: 5,
+  rate: 0.0028011204481792717,
+  lo: 0.0011970288087848066,
+  hi: 0.006540716109490796,
+  meanPrice: 0.010983473389355743,
+  direction: 'under',
+};
 const KEY = 'crypto|0|H2';
 const LIVE = { [KEY]: CRYPTO };
 const info = { feesEnabled: false };
 const feeFn = feeFnFromSchedule(info);
-const cand = { marketId: 'eth900', eventId: 'e', question: 'Will Ethereum dip to $900 in December?', endDate: END, category: 'crypto', volume: 50_000, outcomes: '["Yes", "No"]', yesToken: 'y', noToken: 'n', fee: 0 };
+const cand = {
+  marketId: 'eth900',
+  eventId: 'e',
+  question: 'Will Ethereum dip to $900 in December?',
+  endDate: END,
+  category: 'crypto',
+  volume: 50_000,
+  outcomes: '["Yes", "No"]',
+  yesToken: 'y',
+  noToken: 'n',
+  fee: 0,
+};
 const book = (levels) => ({ asks: levels.map(([p, s]) => ({ price: String(p), size: String(s) })).reverse() });
-const detect = (noLevels) => detectCalibration(cand, new Map([['n', book(noLevels)]]), { liveBins: LIVE, binsVersion: 'bv', now: NOW, feeFnOf: () => feeFn, feeInfoOf: () => info }, V1);
+const detect = (noLevels) =>
+  detectCalibration(cand, new Map([['n', book(noLevels)]]), { liveBins: LIVE, binsVersion: 'bv', now: NOW, feeFnOf: () => feeFn, feeInfoOf: () => info }, V1);
 // the rating config of a v1 bins row (v1 bands + the 1¢ guard)
 const V1 = ratingConfigOf(null);
 const binsOf = () => ({ bins: new Map([[KEY, { key: KEY, status: 'live', ...CRYPTO }]]) });
@@ -53,33 +73,72 @@ test('crypto|0|H2: a NO ask implying YES 4.7¢ yields no signal (DQ P0-3 "Ethere
   assert.equal(walkSide({ ladder: [{ price: 0.953, size: 15_331 }], side: 'NO', band: 0, bin: CRYPTO, feeFn, cfg: V1 }), null);
   // the same ask under a wide gap would have signalled: the guard is what removes it
   const wide = { ...V1, maxGapFromBinMean: 1 };
-  assert.equal(detectCalibration(cand, new Map([['n', book([[0.953, 100]])]]), { liveBins: LIVE, binsVersion: 'bv', now: NOW, feeFnOf: () => feeFn, feeInfoOf: () => info }, wide).length, 1);
+  assert.equal(
+    detectCalibration(
+      cand,
+      new Map([['n', book([[0.953, 100]])]]),
+      { liveBins: LIVE, binsVersion: 'bv', now: NOW, feeFnOf: () => feeFn, feeInfoOf: () => info },
+      wide,
+    ).length,
+    1,
+  );
 });
 
 test('crypto|0|H2: a NO ask within 1¢ of the mean still signals; a best ask past the gap blocks the whole side', () => {
   // NO asks ascending: .98 (implied YES 2.0¢, gap .9¢), .985 (1.5¢), .99 (1.0¢) — all inside the bound 1 − hi
-  const [s, ...rest] = detect([[0.98, 50], [0.985, 100], [0.99, 70]]);
+  const [s, ...rest] = detect([
+    [0.98, 50],
+    [0.985, 100],
+    [0.99, 70],
+  ]);
   assert.equal(rest.length, 0);
-  assert.equal(s.side, 'NO'); assert.equal(s.band, 0); assert.equal(s.binKey, KEY);
+  assert.equal(s.side, 'NO');
+  assert.equal(s.band, 0);
+  assert.equal(s.binKey, KEY);
   assert.equal(s.shares, 220);
   assert.deepEqual(checkSignal(s, { binsOfVersion: binsOf(), rowId: s.id }).failures, []);
   // the walk stops at the FIRST level past the gap: a 4.7¢ best ask blocks even though deeper levels are near the mean
-  assert.deepEqual(detect([[0.953, 10], [0.985, 100]]), []);
+  assert.deepEqual(
+    detect([
+      [0.953, 10],
+      [0.985, 100],
+    ]),
+    [],
+  );
 });
 
 test('walkSide stops at the first level more than the gap from the mean even while the bound still holds', () => {
   // a YES 'over' bin whose bound sits 5¢ above its mean: the gap, not the bound, ends the walk
   const bin = { n: 500, k: 150, rate: 0.3, lo: 0.3, hi: 0.34, meanPrice: 0.25, direction: 'over' };
-  const ladder = [{ price: 0.25, size: 10 }, { price: 0.258, size: 10 }, { price: 0.265, size: 10 }, { price: 0.27, size: 10 }];
+  const ladder = [
+    { price: 0.25, size: 10 },
+    { price: 0.258, size: 10 },
+    { price: 0.265, size: 10 },
+    { price: 0.27, size: 10 },
+  ];
   const w = walkSide({ ladder, side: 'YES', band: 3, bin, feeFn: () => 0, cfg: V1 });
-  assert.deepEqual(w.levels.map((l) => l.price), [0.25, 0.258]);
+  assert.deepEqual(
+    w.levels.map((l) => l.price),
+    [0.25, 0.258],
+  );
   assert.ok(bin.lo - 0.265 > 0, 'the third level passes the bound: only the gap stops it');
 });
 
 test('the three call sites agree: walkSide, findCandidates prefilter and checkSignal use one predicate', () => {
   const opts = { now: NOW, feeFnOfMarket: () => feeFn, feeIndexOf: () => 0 };
-  const mkt = (bid) => ({ id: `m${bid}`, question: 'Q', endDate: END, outcomes: '["Yes", "No"]', volumeNum: 50_000, clobTokenIds: ['y', 'n'], bestAsk: 0.99, bestBid: bid, feesEnabled: false });
-  for (const impliedYes of [0.008, 0.015, 0.0209, 0.022, 0.03, 0.047]) { // all inside the NO bound 1 − hi
+  const mkt = (bid) => ({
+    id: `m${bid}`,
+    question: 'Q',
+    endDate: END,
+    outcomes: '["Yes", "No"]',
+    volumeNum: 50_000,
+    clobTokenIds: ['y', 'n'],
+    bestAsk: 0.99,
+    bestBid: bid,
+    feesEnabled: false,
+  });
+  for (const impliedYes of [0.008, 0.015, 0.0209, 0.022, 0.03, 0.047]) {
+    // all inside the NO bound 1 − hi
     const expected = nearBinMean(impliedYes, CRYPTO, V1);
     const noAsk = Math.round((1 - impliedYes) * 1e6) / 1e6;
     // 1. detection / walkSide
@@ -88,7 +147,12 @@ test('the three call sites agree: walkSide, findCandidates prefilter and checkSi
     const r = findCandidates([{ id: 'e', tags: ['Crypto'], markets: [mkt(impliedYes)] }], LIVE, opts, V1);
     assert.equal(r.candidates.length === 1, expected, `prefilter at implied ${impliedYes}`);
     // 3. the gate: a stored signal at this level (forged past the guard) is flagged exactly when the guard rejects it
-    const forged = detectCalibration(cand, new Map([['n', book([[noAsk, 100]])]]), { liveBins: LIVE, binsVersion: 'bv', now: NOW, feeFnOf: () => feeFn, feeInfoOf: () => info }, { ...V1, maxGapFromBinMean: 1 })[0];
+    const forged = detectCalibration(
+      cand,
+      new Map([['n', book([[noAsk, 100]])]]),
+      { liveBins: LIVE, binsVersion: 'bv', now: NOW, feeFnOf: () => feeFn, feeInfoOf: () => info },
+      { ...V1, maxGapFromBinMean: 1 },
+    )[0];
     const flagged = checkSignal(forged, { binsOfVersion: binsOf(), rowId: forged.id }).failures.some((f) => /price-gap guard/.test(f));
     assert.equal(flagged, !expected, `gate at implied ${impliedYes}`);
   }
@@ -103,7 +167,10 @@ test('checkBinsVersion: stored bins built before a signal-only knob changed pass
   const latest = { version: oldVersion, config: oldKnobs, bins: new Map(bins.map((b) => [b.key, b])) };
   const r = checkBinsVersion({ latest, aggs });
   assert.deepEqual(r.failures, []);
-  assert.ok(r.notes.some((n) => /KNOB DRIFT/.test(n) && /maxGapFromBinMean/.test(n) && n.includes(buildBins(aggs).version)), r.notes.join('\n'));
+  assert.ok(
+    r.notes.some((n) => /KNOB DRIFT/.test(n) && /maxGapFromBinMean/.test(n) && n.includes(buildBins(aggs).version)),
+    r.notes.join('\n'),
+  );
   // a bin-building knob drift still fails
   const minNDrift = { ...oldKnobs, minN: 100 };
   assert.equal(checkBinsVersion({ latest: { ...latest, version: binsVersionOf(aggs, minNDrift), config: minNDrift }, aggs }).failures.length, 1);

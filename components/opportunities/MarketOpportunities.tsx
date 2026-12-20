@@ -16,11 +16,23 @@ import { oppHref, rowAnchor } from '@/lib/market-opps-format.mjs';
 /** Rows each opportunity trades, by item key (lib/market-opps-format.mjs rowOppLinks byItem). */
 export type RowLinks = Record<string, string[]>;
 
-export function MarketOpportunitiesCard({ slug, st, rowLinks = {}, retryHref }: { slug: string; st: ReturnType<typeof sidebarState>; rowLinks?: RowLinks; retryHref?: string }) {
+export function MarketOpportunitiesCard({
+  slug,
+  st,
+  rowLinks = {},
+  retryHref,
+}: {
+  slug: string;
+  st: ReturnType<typeof sidebarState>;
+  rowLinks?: RowLinks;
+  retryHref?: string;
+}) {
   return (
     <aside className="mkt-side" data-field="market-opportunities" aria-labelledby="mkt-side-title">
       <div className="mkt-side-card">
-        <h2 className="mkt-side-title" id="mkt-side-title">Opportunities in this market</h2>
+        <h2 className="mkt-side-title" id="mkt-side-title">
+          Opportunities in this market
+        </h2>
         {st.state === 'error' ? (
           <ErrorState title={OPPS_ERROR_TITLE} errorRef={st.ref} retryHref={retryHref ?? `/markets?m=${encodeURIComponent(slug)}`} />
         ) : st.state === 'empty' ? (

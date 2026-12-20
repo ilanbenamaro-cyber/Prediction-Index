@@ -3,13 +3,7 @@
   "$id": "https://ilanbenamaro-cyber.github.io/polymarket-tracker/api/v1/schema.json",
   "title": "Polymarket SpaceX-IPO canonical snapshot record",
   "type": "object",
-  "required": [
-    "schema_version",
-    "methodology_version",
-    "assumptions_version",
-    "asset",
-    "snapshot"
-  ],
+  "required": ["schema_version", "methodology_version", "assumptions_version", "asset", "snapshot"],
   "properties": {
     "schema_version": {
       "type": "string"
@@ -18,18 +12,11 @@
       "type": "string"
     },
     "assumptions_version": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "asset": {
       "type": "object",
-      "required": [
-        "id",
-        "platform",
-        "resolves"
-      ],
+      "required": ["id", "platform", "resolves"],
       "properties": {
         "id": {
           "type": "string"
@@ -41,16 +28,10 @@
           "type": "string"
         },
         "market_url": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": ["string", "null"]
         },
         "resolves": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": ["string", "null"]
         },
         "title": {
           "description": "The exchange's own event title (gamma), omit-when-absent; never the slug. Schema 2.7.0.",
@@ -61,13 +42,7 @@
     },
     "snapshot": {
       "type": "object",
-      "required": [
-        "snapshot_id",
-        "fetched_at",
-        "source",
-        "raw_inputs",
-        "derived"
-      ],
+      "required": ["snapshot_id", "fetched_at", "source", "raw_inputs", "derived"],
       "properties": {
         "snapshot_id": {
           "type": "string"
@@ -78,38 +53,23 @@
         "lifecycle": {
           "type": "object",
           "description": "Market-resolution state (ARCHITECTURE §5). Additive; absent on pre-1.3.0 records. RESOLVED carries the final outcome and is frozen.",
-          "required": [
-            "state"
-          ],
+          "required": ["state"],
           "properties": {
             "state": {
               "type": "string",
-              "enum": [
-                "OPEN",
-                "CLOSED_PENDING",
-                "RESOLVED"
-              ]
+              "enum": ["OPEN", "CLOSED_PENDING", "RESOLVED"]
             },
             "resolved_outcome": {
-              "type": [
-                "array",
-                "null"
-              ]
+              "type": ["array", "null"]
             },
             "as_of": {
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": ["string", "null"]
             }
           }
         },
         "source": {
           "type": "object",
-          "required": [
-            "provider",
-            "raw_sha256"
-          ],
+          "required": ["provider", "raw_sha256"],
           "properties": {
             "provider": {
               "type": "string"
@@ -131,11 +91,7 @@
           "minItems": 1,
           "items": {
             "type": "object",
-            "required": [
-              "token_id",
-              "threshold",
-              "midpoint"
-            ],
+            "required": ["token_id", "threshold", "midpoint"],
             "properties": {
               "token_id": {
                 "type": "string"
@@ -147,22 +103,13 @@
                 "type": "string"
               },
               "best_bid": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "best_ask": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "volume": {
-                "type": [
-                  "number",
-                  "null"
-                ]
+                "type": ["number", "null"]
               }
             }
           }
@@ -172,19 +119,11 @@
           "properties": {
             "market": {
               "type": "object",
-              "required": [
-                "analytics"
-              ],
+              "required": ["analytics"],
               "properties": {
                 "analytics": {
                   "type": "object",
-                  "required": [
-                    "shape",
-                    "dispersion",
-                    "velocity",
-                    "calibration",
-                    "descriptor"
-                  ],
+                  "required": ["shape", "dispersion", "velocity", "calibration", "descriptor"],
                   "properties": {
                     "shape": {
                       "type": "object"
@@ -197,9 +136,7 @@
                     },
                     "calibration": {
                       "type": "object",
-                      "required": [
-                        "status"
-                      ],
+                      "required": ["status"],
                       "properties": {
                         "status": {
                           "type": "string"
@@ -215,17 +152,10 @@
             },
             "scenarios": {
               "type": "object",
-              "required": [
-                "assumptions_version",
-                "share_price",
-                "round_over_round"
-              ],
+              "required": ["assumptions_version", "share_price", "round_over_round"],
               "properties": {
                 "assumptions_version": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "share_price": {
                   "type": "object"
@@ -236,68 +166,37 @@
               }
             },
             "implied_median": {
-              "type": [
-                "number",
-                "null"
-              ]
+              "type": ["number", "null"]
             },
             "implied_mean": {
-              "type": [
-                "number",
-                "null"
-              ]
+              "type": ["number", "null"]
             },
             "median": {
-              "type": [
-                "object",
-                "null"
-              ],
+              "type": ["object", "null"],
               "properties": {
                 "central": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": ["number", "null"]
                 },
                 "low": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": ["number", "null"]
                 },
                 "high": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": ["number", "null"]
                 }
               }
             },
             "mean": {
               "type": "object",
-              "required": [
-                "central",
-                "low",
-                "high"
-              ],
+              "required": ["central", "low", "high"],
               "properties": {
                 "central": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": ["number", "null"]
                 },
                 "low": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": ["number", "null"]
                 },
                 "high": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": ["number", "null"]
                 }
               }
             },
@@ -305,16 +204,10 @@
               "type": "object",
               "properties": {
                 "p25": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": ["number", "null"]
                 },
                 "p75": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": ["number", "null"]
                 }
               }
             },
@@ -323,10 +216,7 @@
             },
             "adjustment": {
               "type": "object",
-              "required": [
-                "monotonicity_violations",
-                "max_adjustment"
-              ],
+              "required": ["monotonicity_violations", "max_adjustment"],
               "properties": {
                 "monotonicity_violations": {
                   "type": "integer",
@@ -341,10 +231,7 @@
             "confidence": {
               "type": "object",
               "description": "Two INDEPENDENT trust dimensions. reliability = is the displayed number itself trustworthy; liquidity = can you actually transact at this price. Each is a {tier,score,reasons}. (Breaking shape change from the legacy single {tier,score,reasons}.)",
-              "required": [
-                "reliability",
-                "liquidity"
-              ],
+              "required": ["reliability", "liquidity"],
               "properties": {
                 "reliability": {
                   "type": "object",
@@ -371,14 +258,7 @@
               "minItems": 1,
               "items": {
                 "type": "object",
-                "required": [
-                  "label",
-                  "threshold",
-                  "raw_prob",
-                  "adjusted_prob",
-                  "prob",
-                  "bucket_prob"
-                ],
+                "required": ["label", "threshold", "raw_prob", "adjusted_prob", "prob", "bucket_prob"],
                 "properties": {
                   "label": {
                     "type": "string"
@@ -407,22 +287,11 @@
                     "maximum": 1
                   },
                   "volume": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
+                    "type": ["number", "null"]
                   },
                   "volume_tier": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "enum": [
-                      "high",
-                      "med",
-                      "low",
-                      null
-                    ]
+                    "type": ["string", "null"],
+                    "enum": ["high", "med", "low", null]
                   }
                 }
               }
@@ -436,11 +305,7 @@
             "freshness": {
               "type": "object",
               "description": "Tier-1 data-freshness policy. Carries the as-of anchor and an absolute stale_after instant so any consumer evaluates staleness via now > stale_after. Policy only — no frozen age/flag in the published record.",
-              "required": [
-                "as_of",
-                "staleness_threshold_hours",
-                "stale_after"
-              ],
+              "required": ["as_of", "staleness_threshold_hours", "stale_after"],
               "properties": {
                 "as_of": {
                   "type": "string"
@@ -461,25 +326,13 @@
             },
             "kind": {
               "type": "string",
-              "enum": [
-                "binary",
-                "threshold_ladder",
-                "directional_touch",
-                "categorical",
-                "deadline_cdf"
-              ]
+              "enum": ["binary", "threshold_ladder", "directional_touch", "categorical", "deadline_cdf"]
             },
             "probability": {
-              "type": [
-                "number",
-                "null"
-              ]
+              "type": ["number", "null"]
             },
             "probability_no": {
-              "type": [
-                "number",
-                "null"
-              ]
+              "type": ["number", "null"]
             },
             "bucket_guard": {
               "type": "object",
@@ -588,10 +441,7 @@
               "if": { "properties": { "kind": { "const": "categorical" } }, "required": ["kind"] },
               "then": {
                 "required": ["kind", "outcomes", "confidence", "total_volume", "freshness"],
-                "anyOf": [
-                  { "required": ["exclusivity"] },
-                  { "required": ["dominant_outcome", "dominant_prob", "entropy", "consensus_strength"] }
-                ]
+                "anyOf": [{ "required": ["exclusivity"] }, { "required": ["dominant_outcome", "dominant_prob", "entropy", "consensus_strength"] }]
               }
             },
             {
@@ -722,24 +572,20 @@
             {
               "if": {
                 "properties": { "kind": { "not": { "enum": ["binary", "directional_touch", "categorical", "deadline_cdf"] } } },
-                "not": { "required": ["bucket_guard"], "properties": { "bucket_guard": { "required": ["raw_only"], "properties": { "raw_only": { "const": true } } } } }
+                "not": {
+                  "required": ["bucket_guard"],
+                  "properties": { "bucket_guard": { "required": ["raw_only"], "properties": { "raw_only": { "const": true } } } }
+                }
               },
               "then": {
-                "required": [
-                  "implied_median",
-                  "implied_mean",
-                  "mean",
-                  "iqr",
-                  "total_volume",
-                  "adjustment",
-                  "confidence",
-                  "markets",
-                  "market"
-                ]
+                "required": ["implied_median", "implied_mean", "mean", "iqr", "total_volume", "adjustment", "confidence", "markets", "market"]
               }
             },
             {
-              "if": { "properties": { "bucket_guard": { "properties": { "raw_only": { "const": true } }, "required": ["raw_only"] } }, "required": ["bucket_guard"] },
+              "if": {
+                "properties": { "bucket_guard": { "properties": { "raw_only": { "const": true } }, "required": ["raw_only"] } },
+                "required": ["bucket_guard"]
+              },
               "then": {
                 "required": ["bucket_guard", "buckets_raw", "implied_median", "implied_mean", "mean", "iqr", "total_volume", "confidence"],
                 "properties": { "bucket_guard": { "required": ["reason"] }, "implied_median": { "type": "null" }, "implied_mean": { "type": "null" } },

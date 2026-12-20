@@ -38,12 +38,15 @@ test('0026 acquire_lease: ONE insert … on conflict do update … where expired
   assert.doesNotMatch(head, /security definer/);
   assert.equal((body.match(/\binsert into\b/g) ?? []).length, 1);
   assert.doesNotMatch(body, /\b(update public|delete from|select .* for update)\b/);
-  assert.match(body, /insert into public\.cron_lease \(job, holder, expires_at\) values \(p_job, p_holder, now\(\) \+ make_interval\(secs => p_ttl_s\)\) on conflict \(job\) do update set holder = excluded\.holder, expires_at = excluded\.expires_at where cron_lease\.expires_at < now\(\) returning cron_lease\.job into got;/);
+  assert.match(
+    body,
+    /insert into public\.cron_lease \(job, holder, expires_at\) values \(p_job, p_holder, now\(\) \+ make_interval\(secs => p_ttl_s\)\) on conflict \(job\) do update set holder = excluded\.holder, expires_at = excluded\.expires_at where cron_lease\.expires_at < now\(\) returning cron_lease\.job into got;/,
+  );
   assert.match(body, /return got is not null;/);
   assert.doesNotMatch(up, /pg_try_advisory_lock|pg_advisory_lock/, 'lease row, not advisory locks (PostgREST pools connections)');
 });
 
-test('0026 release_lease: deletes only the holder\'s row; invoker, empty search_path', () => {
+test("0026 release_lease: deletes only the holder's row; invoker, empty search_path", () => {
   const up = sql(UP);
   const m = up.match(/create or replace function public\.release_lease\(p_job text, p_holder uuid\) returns boolean (.*?) as \$\$(.*?)\$\$;/);
   assert.ok(m, 'release_lease defined');

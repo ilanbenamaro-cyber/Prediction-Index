@@ -219,7 +219,9 @@ export function PrimitivesView({ sort: rawSort = '-size' }: { sort?: string }) {
             Drawer (shown in place)
           </h3>
         </div>
-        <p className="muted drawer-lede">From 860px a side panel; below, a modal sheet over a backdrop with the page inert, Escape to close and focus returned to its opener.</p>
+        <p className="muted drawer-lede">
+          From 860px a side panel; below, a modal sheet over a backdrop with the page inert, Escape to close and focus returned to its opener.
+        </p>
       </Drawer>
 
       <h2 className="gal-h2">Numbers and time</h2>

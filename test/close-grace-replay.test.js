@@ -16,7 +16,10 @@ function recorded() {
   const add = (m, id, kind, payload) => ev.push({ seq: ++seq, id, kind, at: at(m), payload });
   // A: counted from the start, flickers: absent 1 scan every 3 minutes (old: closed + opened each time)
   add(0, 'A', 'opened', p('A'));
-  for (let m = 3; m < 30; m += 3) { add(m, 'A', 'closed', p('A')); add(m + 1, 'A', 'opened', p('A')); }
+  for (let m = 3; m < 30; m += 3) {
+    add(m, 'A', 'closed', p('A'));
+    add(m + 1, 'A', 'opened', p('A'));
+  }
   // B: opens uncounted, gone 2 scans, back counted (old: opened(counted) = first counted moment at minute 8)
   add(5, 'B', 'opened', p('B', { tradable: false }));
   add(6, 'B', 'closed', p('B', { tradable: false }));
@@ -37,7 +40,10 @@ function recorded() {
 
 test('scanTimes fills one synthetic scan per missing minute', () => {
   const t = scanTimes([{ at: at(0) }, { at: at(3) }, { at: at(3) }, { at: at(4) }]);
-  assert.deepEqual(t.map((x) => (x - T0) / 60_000), [0, 1, 2, 3, 4]);
+  assert.deepEqual(
+    t.map((x) => (x - T0) / 60_000),
+    [0, 1, 2, 3, 4],
+  );
 });
 
 test('old replay reproduces the recorded log; the new replay logs fewer events; first counted moments identical', () => {
@@ -50,9 +56,21 @@ test('old replay reproduces the recorded log; the new replay logs fewer events; 
   assert.ok(r.firstCounted.counted >= 4);
   // A logs once (no flicker closes inside the grace); B's first counted moment is minute 8 in both (opened vs resized)
   const newEv = replay(presenceByScan(ev, scanTimes(ev)), { kind: 'edge', grace: 2, resizeFrac: 0.25 });
-  assert.deepEqual(newEv.filter((e) => e.id === 'A').map((e) => e.kind), ['opened']);
-  assert.deepEqual(newEv.filter((e) => e.id === 'B').map((e) => [e.kind, e.at]), [['opened', at(5)], ['resized', at(8)]]);
-  assert.deepEqual(newEv.filter((e) => e.id === 'C').map((e) => e.kind), ['opened', 'closed', 'opened', 'resized']);
+  assert.deepEqual(
+    newEv.filter((e) => e.id === 'A').map((e) => e.kind),
+    ['opened'],
+  );
+  assert.deepEqual(
+    newEv.filter((e) => e.id === 'B').map((e) => [e.kind, e.at]),
+    [
+      ['opened', at(5)],
+      ['resized', at(8)],
+    ],
+  );
+  assert.deepEqual(
+    newEv.filter((e) => e.id === 'C').map((e) => e.kind),
+    ['opened', 'closed', 'opened', 'resized'],
+  );
 });
 
 test('calibration replay: 50% resize threshold drops the 30% move, first counted unchanged', () => {
@@ -64,7 +82,10 @@ test('calibration replay: 50% resize threshold drops the 30% move, first counted
   // D (100 -> 70 -> 50 shares): 25 % logs both moves, 50 % only the cumulative −50 %
   const { presenceByScan: pbs, scanTimes: st } = { presenceByScan, scanTimes };
   const scans = pbs(ev, st(ev));
-  const dOf = (frac) => replay(scans, { kind: 'calibration', grace: 2, resizeFrac: frac }).filter((e) => e.id === 'D' && e.kind === 'resized').map((e) => e.at);
+  const dOf = (frac) =>
+    replay(scans, { kind: 'calibration', grace: 2, resizeFrac: frac })
+      .filter((e) => e.id === 'D' && e.kind === 'resized')
+      .map((e) => e.at);
   assert.deepEqual(dOf(0.25), [at(7), at(14)]);
   assert.deepEqual(dOf(0.5), [at(14)]);
 });

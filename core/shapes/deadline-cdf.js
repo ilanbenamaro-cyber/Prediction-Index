@@ -9,10 +9,15 @@ function logEndDateMismatches(event, proof) {
   for (const nc of proof.not_comparable ?? []) {
     if (nc.reason !== 'end_date_mismatch') continue;
     const m = event.markets.find((x) => String(x.id) === String(nc.id));
-    console.warn('[timing-leg] end_date_mismatch', JSON.stringify({
-      ...(event.slug != null ? { slug: event.slug } : { eventId: event.id ?? null }),
-      marketId: String(nc.id), question: m?.question ?? null, endDate: m?.endDate ?? null,
-    }));
+    console.warn(
+      '[timing-leg] end_date_mismatch',
+      JSON.stringify({
+        ...(event.slug != null ? { slug: event.slug } : { eventId: event.id ?? null }),
+        marketId: String(nc.id),
+        question: m?.question ?? null,
+        endDate: m?.endDate ?? null,
+      }),
+    );
   }
 }
 

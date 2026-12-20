@@ -32,35 +32,56 @@
 import { gzipSync } from 'node:zlib';
 import { operatorClients } from '../operator-env.mjs';
 import { classifyProbe } from '../../lib/verify-edges-checks.mjs';
-import {
-  readSignalLogsLight, readSignalLogsAfter, readFullPayloads, chainTails, liveSummary, scoreKey,
-} from '../../lib/record-store.mjs';
+import { readSignalLogsLight, readSignalLogsAfter, readFullPayloads, chainTails, liveSummary, scoreKey } from '../../lib/record-store.mjs';
 import { keysetAll, readDisplays, readDisplayIds, readRecordCounts, DISPLAY_TABLE } from '../../lib/record-display-store.mjs';
 import { recordCounts } from '../../lib/record-display.mjs';
 import { selectCandidates } from '../../lib/score-run.mjs';
 import { createPoller } from '../../lib/ingest/poller.mjs';
 import {
-  checkScoreRow, checkQualifying, checkUnscored, awaitingList, checkDuplicates, liveCounts, legMarketIds, summaryLine,
-  evaluateCandidates, checkLogCounts, checkExclusionCarried, checkDisplays, diffCounts,
+  checkScoreRow,
+  checkQualifying,
+  checkUnscored,
+  awaitingList,
+  checkDuplicates,
+  liveCounts,
+  legMarketIds,
+  summaryLine,
+  evaluateCandidates,
+  checkLogCounts,
+  checkExclusionCarried,
+  checkDisplays,
+  diffCounts,
 } from '../../lib/verify-scores-checks.mjs';
 
 const T0 = Date.now();
 const TABLES = ['signal_scores', 'edge_events', 'edge_anchors'];
-const COLS = 'id, kind, signal_id, basis, event_seq, status, reason, legs, resolution_sha256, shares, cost, fees, paid, pnl, ret, promised_met, won, scored_at, supersedes';
-const RECIPE_0024 = 'recipe: apply supabase/migrations/0024_signal_score_display.sql in the Supabase SQL editor for this project '
-  + "(it ends with `notify pgrst, 'reload schema';`), then re-run.";
+const COLS =
+  'id, kind, signal_id, basis, event_seq, status, reason, legs, resolution_sha256, shares, cost, fees, paid, pnl, ret, promised_met, won, scored_at, supersedes';
+const RECIPE_0024 =
+  'recipe: apply supabase/migrations/0024_signal_score_display.sql in the Supabase SQL editor for this project ' +
+  "(it ends with `notify pgrst, 'reload schema';`), then re-run.";
 
 // Supabase response bytes (decoded body = an upper bound of the wire; plus its gzip size ≈ the wire, since fetch asks
 // for gzip), for the < 15 MiB budget. Gamma goes through its own fetch (not counted).
 const meter = { bytes: 0, gzip: 0, reqs: 0 };
 const phases = [];
 let phaseAt = { t: Date.now(), b: 0 };
-const phase = (name) => { const now = { t: Date.now(), b: meter.bytes }; phases.push(`${name} ${((now.b - phaseAt.b) / 1048576).toFixed(2)} MiB ${((now.t - phaseAt.t) / 1000).toFixed(1)} s`); phaseAt = now; };
+const phase = (name) => {
+  const now = { t: Date.now(), b: meter.bytes };
+  phases.push(`${name} ${((now.b - phaseAt.b) / 1048576).toFixed(2)} MiB ${((now.t - phaseAt.t) / 1000).toFixed(1)} s`);
+  phaseAt = now;
+};
 const metered = async (input, init) => {
   const res = await fetch(input, init);
   const buf = await res.arrayBuffer();
-  meter.bytes += buf.byteLength; meter.gzip += buf.byteLength ? gzipSync(Buffer.from(buf)).length : 0; meter.reqs++;
-  return new Response(res.status === 204 || res.status === 205 || res.status === 304 ? null : buf, { status: res.status, statusText: res.statusText, headers: res.headers });
+  meter.bytes += buf.byteLength;
+  meter.gzip += buf.byteLength ? gzipSync(Buffer.from(buf)).length : 0;
+  meter.reqs++;
+  return new Response(res.status === 204 || res.status === 205 || res.status === 304 ? null : buf, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
 };
 
 const { url, banner, sr } = operatorClients(process.argv.slice(2), { label: 'verify-scores', allowRpc: ['record_counts'], fetch: metered });
@@ -68,7 +89,8 @@ console.log(`[verify-scores] ${banner}`);
 console.log('[verify-scores] read-only: selects only (lib/read-only-client.mjs guard; rpc: record_counts only), gamma GET only');
 
 // exit 2 ONLY for a genuinely missing table; any other probe error is a real failure (exit 1) with the URL.
-const absent = [], probeErrors = [];
+const absent = [],
+  probeErrors = [];
 for (const t of [...TABLES, DISPLAY_TABLE]) {
   const { error, status } = await sr.from(t).select('*').limit(0);
   const kind = classifyProbe({ error, status });
@@ -79,22 +101,33 @@ const displayAbsent = absent.includes(DISPLAY_TABLE);
 const coreAbsent = absent.filter((t) => t !== DISPLAY_TABLE);
 if (coreAbsent.length) {
   const edgeTables = coreAbsent.some((t) => t !== 'signal_scores');
-  console.error(`[verify-scores] NOT RUN: missing table(s): ${coreAbsent.map((t) => `public.${t}`).join(', ')}\n  recipe: apply `
-    + `${edgeTables ? 'supabase/migrations/0017_edges.sql (edge log) and ' : ''}supabase/migrations/0021_signal_scores.sql in the `
-    + "Supabase SQL editor for this project, then `notify pgrst, 'reload schema';`, then re-run.");
+  console.error(
+    `[verify-scores] NOT RUN: missing table(s): ${coreAbsent.map((t) => `public.${t}`).join(', ')}\n  recipe: apply ` +
+      `${edgeTables ? 'supabase/migrations/0017_edges.sql (edge log) and ' : ''}supabase/migrations/0021_signal_scores.sql in the ` +
+      "Supabase SQL editor for this project, then `notify pgrst, 'reload schema';`, then re-run.",
+  );
   process.exit(2);
 }
-if (probeErrors.length) { console.error(`[verify-scores] FAIL: probe errors:\n  ${probeErrors.join('\n  ')}`); process.exit(1); }
+if (probeErrors.length) {
+  console.error(`[verify-scores] FAIL: probe errors:\n  ${probeErrors.join('\n  ')}`);
+  process.exit(1);
+}
 
 const failures = [];
 const notes = [];
 const amber = [];
 const notRun = [];
 if (displayAbsent) notRun.push(`display checks: public.${DISPLAY_TABLE} missing`);
-const absorb = (r) => { failures.push(...r.failures); notes.push(...(r.notes ?? [])); amber.push(...(r.amber ?? [])); };
+const absorb = (r) => {
+  failures.push(...r.failures);
+  notes.push(...(r.notes ?? []));
+  amber.push(...(r.amber ?? []));
+};
 const nowMs = Date.now();
 const totals = {
-  qualified: { scored: 0, void: 0, excluded: 0, open: 0 }, anchor: { scored: 0, void: 0, excluded: 0, open: 0 }, awaiting: 0,
+  qualified: { scored: 0, void: 0, excluded: 0, open: 0 },
+  anchor: { scored: 0, void: 0, excluded: 0, open: 0 },
+  awaiting: 0,
 };
 
 try {
@@ -105,7 +138,10 @@ try {
   ];
   const counted = (table, res, optional) => {
     const missing = optional && !!res.error && classifyProbe({ error: res.error }) === 'missing';
-    if (res.error && !missing) { failures.push(`${table} exact count: ${res.error.message}`); return null; }
+    if (res.error && !missing) {
+      failures.push(`${table} exact count: ${res.error.message}`);
+      return null;
+    }
     return { exact: res.count, missing };
   };
   const scoresCount = counted('signal_scores', await sr.from('signal_scores').select('id', { count: 'exact', head: true }), false);
@@ -126,8 +162,13 @@ try {
   const countRows = [];
   if (scoresCount) countRows.push({ table: 'signal_scores', exact: scoresCount.exact, paged: rows.length });
   for (const { L, ev, an } of logCounts) {
-    if (ev) countRows.push({ table: `${L.events} (opened/resized)`, exact: ev.exact, missing: ev.missing,
-      paged: logs.filter((lg) => lg.kind === L.kind).reduce((n, lg) => n + lg.events.length, 0) });
+    if (ev)
+      countRows.push({
+        table: `${L.events} (opened/resized)`,
+        exact: ev.exact,
+        missing: ev.missing,
+        paged: logs.filter((lg) => lg.kind === L.kind).reduce((n, lg) => n + lg.events.length, 0),
+      });
     if (an) {
       const anRows = an.missing ? [] : await keysetAllText(sr, L.anchors, L.idCol);
       countRows.push({ table: L.anchors, exact: an.exact, missing: an.missing, paged: anRows.length });
@@ -143,12 +184,23 @@ try {
     let diff = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       let rpc;
-      try { rpc = await readRecordCounts(sr); } catch (e) {
-        if (e?.displayMissing) { notRun.push('record_counts() missing'); diff = null; break; }
+      try {
+        rpc = await readRecordCounts(sr);
+      } catch (e) {
+        if (e?.displayMissing) {
+          notRun.push('record_counts() missing');
+          diff = null;
+          break;
+        }
         throw e;
       }
       diff = diffCounts(rpc, recordCounts(logs, scoreKeys, displayIds));
-      if (!diff.length) { notes.push(`record_counts() = JS reference (open ${rpc.edgeOpen} edge / ${rpc.calibrationOpen} calibration, not counted ${rpc.notCountedLogged}, missing display ${rpc.missingDisplay}, counted with anchor ${rpc.countedAnchorKeys.length})${attempt ? ` after ${attempt} continuation read(s)` : ''}`); break; }
+      if (!diff.length) {
+        notes.push(
+          `record_counts() = JS reference (open ${rpc.edgeOpen} edge / ${rpc.calibrationOpen} calibration, not counted ${rpc.notCountedLogged}, missing display ${rpc.missingDisplay}, counted with anchor ${rpc.countedAnchorKeys.length})${attempt ? ` after ${attempt} continuation read(s)` : ''}`,
+        );
+        break;
+      }
       // the scan / scorer wrote meanwhile: read what was appended since, then ask again
       ({ logs, lastSeq } = await readSignalLogsAfter(logs, lastSeq, sr));
       const lastId = scoreKeys.reduce((m, r) => Math.max(m, Number(r.id)), 0);
@@ -176,16 +228,21 @@ try {
   for (const r of rows) want[r.kind]?.add(Number(r.event_seq));
   for (const c of candidates) want[c.kind]?.add(Number(c.eventSeq));
   const have = new Set(logs.flatMap((lg) => lg.events.map((e) => `${lg.kind}|${e.seq}`)));
-  const full = await readFullPayloads({
-    edge: [...want.edge].filter((q) => have.has(`edge|${q}`)),
-    calibration: [...want.calibration].filter((q) => have.has(`calibration|${q}`)),
-  }, sr);
+  const full = await readFullPayloads(
+    {
+      edge: [...want.edge].filter((q) => have.has(`edge|${q}`)),
+      calibration: [...want.calibration].filter((q) => have.has(`calibration|${q}`)),
+    },
+    sr,
+  );
   phase('full payloads');
   for (const lg of logs) {
     const m = full[lg.kind];
     for (const e of lg.events) if (m?.has(e.seq)) e.payload = m.get(e.seq);
   }
-  notes.push(`light log: ${logs.reduce((n, lg) => n + lg.events.length, 0)} event(s) of ${logs.length} signal(s); full payloads for ${full.edge.size + full.calibration.size} event(s) (${rows.length} score row(s), ${candidates.length} candidate(s))`);
+  notes.push(
+    `light log: ${logs.reduce((n, lg) => n + lg.events.length, 0)} event(s) of ${logs.length} signal(s); full payloads for ${full.edge.size + full.calibration.size} event(s) (${rows.length} score row(s), ${candidates.length} candidate(s))`,
+  );
 
   const payloadOf = (row) => {
     const e = logOf.get(`${row.kind}|${row.signal_id}`)?.events.find((x) => x.seq === Number(row.event_seq));
@@ -204,7 +261,10 @@ try {
   for (const r of rows) {
     if (r.scored_at && (!scoredAtMax || Date.parse(r.scored_at) > Date.parse(scoredAtMax))) scoredAtMax = r.scored_at;
     const lg = logOf.get(`${r.kind}|${r.signal_id}`);
-    if (!lg) { failures.push(`${scoreKey(r.kind, r.signal_id, r.basis)} #${r.id}: no event log for this signal`); continue; }
+    if (!lg) {
+      failures.push(`${scoreKey(r.kind, r.signal_id, r.basis)} #${r.id}: no event log for this signal`);
+      continue;
+    }
     absorb(checkQualifying(r, lg.events, lg.anchorSeq));
     absorb(checkScoreRow(r, payloadOf(r), markets, { superseded: !liveIds.has(Number(r.id)) }));
   }
@@ -249,8 +309,13 @@ for (const n of notRun) console.log(`  NOT RUN ${n}`);
 phase('checks');
 console.log(`  phases: ${phases.join(' · ')}`);
 const secs = (Date.now() - T0) / 1000;
-console.log(`  read: supabase ${(meter.bytes / 1048576).toFixed(2)} MiB decoded (gzip ${(meter.gzip / 1048576).toFixed(2)} MiB) in ${meter.reqs} request(s) · ${secs.toFixed(1)} s · rss ${(process.memoryUsage().rss / 1048576).toFixed(0)} MiB`);
+console.log(
+  `  read: supabase ${(meter.bytes / 1048576).toFixed(2)} MiB decoded (gzip ${(meter.gzip / 1048576).toFixed(2)} MiB) in ${meter.reqs} request(s) · ${secs.toFixed(1)} s · rss ${(process.memoryUsage().rss / 1048576).toFixed(0)} MiB`,
+);
 console.log(`\n${summaryLine({ failures, ...totals })}`);
 if (failures.length) process.exit(1);
-if (notRun.length) { console.error(`[verify-scores] NOT RUN (partly): ${notRun.join('; ')}\n  ${RECIPE_0024}`); process.exit(2); }
+if (notRun.length) {
+  console.error(`[verify-scores] NOT RUN (partly): ${notRun.join('; ')}\n  ${RECIPE_0024}`);
+  process.exit(2);
+}
 process.exit(0);

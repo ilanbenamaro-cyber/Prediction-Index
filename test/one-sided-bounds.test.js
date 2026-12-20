@@ -44,7 +44,12 @@ async function compute(slug) {
     else throw new Error(`unexpected fetch ${u}`);
     return { ok: true, status: 200, statusText: 'OK', json: async () => body };
   };
-  try { return (await computeMarketRecord({ id: slug, prior: null })).record; } finally { globalThis.fetch = orig; console.warn = warn; }
+  try {
+    return (await computeMarketRecord({ id: slug, prior: null })).record;
+  } finally {
+    globalThis.fetch = orig;
+    console.warn = warn;
+  }
 }
 
 test('helpers: bound sources, sides, the reliability cap and the display text', () => {
@@ -94,16 +99,34 @@ test('raw_inputs are byte-identical for the same book (hash pinned from the pre-
     const rec = await compute(slug);
     assert.equal(rec.snapshot.source.raw_sha256, PRE_R8_SHA[slug], slug);
     assert.equal(hashRawInputs(rec.snapshot.raw_inputs), PRE_R8_SHA[slug], slug);
-    assert.ok(rec.snapshot.raw_inputs.every((r) => !('bound_only' in r)), 'no new key in raw_inputs');
+    assert.ok(
+      rec.snapshot.raw_inputs.every((r) => !('bound_only' in r)),
+      'no new key in raw_inputs',
+    );
   }
 });
 
 test('survival (DERIVED book): a lone-ask rung stays out of the PAVA curve, is listed in bound_only, caps reliability', () => {
-  const ri = (threshold, midpoint, src, bid, ask) => ({ token_id: `t${threshold}`, threshold, midpoint, best_bid: bid, best_ask: ask, volume: 100, midpoint_source: src });
-  const raw_inputs = [ri(1, '0.9', 'clob_midpoint', '0.89', '0.91'), ri(2, '0.6', 'clob_midpoint', '0.59', '0.61'),
-    ri(3, '0.7', 'best_ask', null, '0.7'), ri(4, '0.2', 'clob_midpoint', '0.19', '0.21')];
+  const ri = (threshold, midpoint, src, bid, ask) => ({
+    token_id: `t${threshold}`,
+    threshold,
+    midpoint,
+    best_bid: bid,
+    best_ask: ask,
+    volume: 100,
+    midpoint_source: src,
+  });
+  const raw_inputs = [
+    ri(1, '0.9', 'clob_midpoint', '0.89', '0.91'),
+    ri(2, '0.6', 'clob_midpoint', '0.59', '0.61'),
+    ri(3, '0.7', 'best_ask', null, '0.7'),
+    ri(4, '0.2', 'clob_midpoint', '0.19', '0.21'),
+  ];
   const live = {
-    fetched_at: '2026-12-18T00:00:00.000Z', endpoints: [], raw_inputs, raw_sha256: hashRawInputs(raw_inputs),
+    fetched_at: '2026-12-18T00:00:00.000Z',
+    endpoints: [],
+    raw_inputs,
+    raw_sha256: hashRawInputs(raw_inputs),
     markets: raw_inputs.map((r) => ({ label: `>$${r.threshold}`, threshold: r.threshold, prob: Number(r.midpoint), volume: 100 })),
     bound_only: [{ threshold: 3, label: '>$3', bound: 'upper', value: 0.7 }],
   };
@@ -114,12 +137,21 @@ test('survival (DERIVED book): a lone-ask rung stays out of the PAVA curve, is l
   attachNarrative(rec, { config: cfg });
   validateRecord(rec);
   const d = rec.snapshot.derived;
-  assert.deepEqual(d.markets.map((m) => m.threshold), [1, 2, 4]);
+  assert.deepEqual(
+    d.markets.map((m) => m.threshold),
+    [1, 2, 4],
+  );
   assert.equal(d.adjustment.monotonicity_violations, 0); // the 0.7 lone ask above 0.6 would have forced a pool
   assert.deepEqual(d.bound_only, live.bound_only);
   assert.equal(d.confidence.reliability.tier, 'medium');
   // without bound_only (e.g. the frozen SpaceX replay, which has no midpoint_source) nothing changes
-  const plain = buildSnapshotRecord({ ...live, bound_only: undefined, raw_inputs: raw_inputs.map(({ midpoint_source, ...r }) => r) }, '1.19.0', null, cfg, null);
+  const plain = buildSnapshotRecord(
+    { ...live, bound_only: undefined, raw_inputs: raw_inputs.map(({ midpoint_source, ...r }) => r) },
+    '1.19.0',
+    null,
+    cfg,
+    null,
+  );
   assert.equal(plain.snapshot.derived.bound_only, undefined);
   assert.equal(plain.snapshot.derived.markets.length, 4);
 });
@@ -128,7 +160,17 @@ test('deadline curve (DERIVED legs): a one-sided live leg is marked and left out
   const DAY = 86_400_000;
   const leg = (i, raw, src) => {
     const ms = Date.parse('2027-01-01T00:00:00Z') + i * 90 * DAY;
-    return { id: `L${i}`, label: `leg ${i}`, deadline: { iso: new Date(ms).toISOString().slice(0, 10), ms }, raw, bid: null, ask: null, volume: null, midpoint_source: src, settled: null };
+    return {
+      id: `L${i}`,
+      label: `leg ${i}`,
+      deadline: { iso: new Date(ms).toISOString().slice(0, 10), ms },
+      raw,
+      bid: null,
+      ask: null,
+      volume: null,
+      midpoint_source: src,
+      settled: null,
+    };
   };
   const t = buildTiming([leg(0, 0.1, 'clob_midpoint'), leg(1, 0.05, 'best_ask'), leg(2, 0.3, 'clob_midpoint')], 0);
   const l1 = t.legs.find((l) => l.id === 'L1');
@@ -149,7 +191,14 @@ test('categorical page (live Fed cuts): bound legs read "≤ 0.1¢", never a de-
 
 test('ladder page list: one-sided rungs render as bounds (react-dom/server)', async () => {
   const { BoundOnlyList } = await import('../components/zones/BoundOnlyList.tsx');
-  const html = renderToStaticMarkup(createElement(BoundOnlyList, { rungs: [{ threshold: 3, label: '>$3', bound: 'upper', value: 0.7 }, { threshold: 5, label: '>$5', bound: 'lower', value: 0.4 }] }));
+  const html = renderToStaticMarkup(
+    createElement(BoundOnlyList, {
+      rungs: [
+        { threshold: 3, label: '>$3', bound: 'upper', value: 0.7 },
+        { threshold: 5, label: '>$5', bound: 'lower', value: 0.4 },
+      ],
+    }),
+  );
   assert.ok(html.includes('&gt;$3</span> <span>≤ 70¢</span>'), html);
   assert.ok(html.includes('&gt;$5</span> <span>≥ 40¢</span>'), html);
   assert.equal(renderToStaticMarkup(createElement(BoundOnlyList, { rungs: [] })), '');

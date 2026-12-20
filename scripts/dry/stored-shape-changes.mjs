@@ -18,24 +18,42 @@ const UA = 'prediction-index/1.0 (stored shape scan, read-only)';
 const argv = process.argv.slice(2);
 const jsonAt = argv.indexOf('--json');
 const out = jsonAt >= 0 ? argv[jsonAt + 1] : null;
-if (jsonAt >= 0 && (!out || out.startsWith('--'))) { console.error('--json needs a path'); process.exit(2); }
-const { banner, sr } = operatorClients(argv.filter((a, i) => a !== '--json' && i !== jsonAt + 1), { label: 'stored-shape-changes' });
+if (jsonAt >= 0 && (!out || out.startsWith('--'))) {
+  console.error('--json needs a path');
+  process.exit(2);
+}
+const { banner, sr } = operatorClients(
+  argv.filter((a, i) => a !== '--json' && i !== jsonAt + 1),
+  { label: 'stored-shape-changes' },
+);
 console.log(`[stored-shape-changes] ${banner}`);
 console.log('[stored-shape-changes] read-only: select on public.markets only (read-only client), gamma GET only');
 
 const rows = [];
 for (let from = 0; ; from += 1000) {
-  const { data, error } = await sr.from('markets').select('id, kind, resolution_status').order('id').range(from, from + 999);
-  if (error) { console.error(`[stored-shape-changes] FAIL: markets select: ${error.message}`); process.exit(1); }
+  const { data, error } = await sr
+    .from('markets')
+    .select('id, kind, resolution_status')
+    .order('id')
+    .range(from, from + 999);
+  if (error) {
+    console.error(`[stored-shape-changes] FAIL: markets select: ${error.message}`);
+    process.exit(1);
+  }
   rows.push(...data);
   if (data.length < 1000) break;
 }
 const pinned = new Set(PINNED_CONFIGS.map((c) => c.event_slug));
 const DOLLAR = SURVIVAL_PARSE_RE;
 const TOUCH = /\((?:LOW|HIGH)\)/;
-const legacyMantissa = (q) => { const m = String(q).match(DOLLAR); return m ? parseFloat(m[1]) : null; };
+const legacyMantissa = (q) => {
+  const m = String(q).match(DOLLAR);
+  return m ? parseFloat(m[1]) : null;
+};
 
-const routeChanges = [], thresholdChanges = [], failures = [];
+const routeChanges = [],
+  thresholdChanges = [],
+  failures = [];
 let next = 0;
 const candidates = rows.filter((r) => r.kind === 'threshold_ladder' || r.kind === 'categorical' || r.kind == null);
 async function worker() {
@@ -43,19 +61,30 @@ async function worker() {
     const r = candidates[next++];
     let ev;
     try {
-      const arr = await requestJson(fetch, 'gamma /events', `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(r.id)}`, { headers: { 'User-Agent': UA } });
+      const arr = await requestJson(fetch, 'gamma /events', `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(r.id)}`, {
+        headers: { 'User-Agent': UA },
+      });
       ev = Array.isArray(arr) ? arr[0] : null;
       if (!ev) throw new Error('no event');
-    } catch (e) { failures.push({ id: r.id, error: e.message }); continue; }
+    } catch (e) {
+      failures.push({ id: r.id, error: e.message });
+      continue;
+    }
     const qs = (ev.markets ?? []).map((m) => m.question ?? '');
     if (qs.length < 2) continue;
     let shape;
-    const warn = console.warn, err = console.error;
-    console.warn = () => {}; console.error = () => {};
-    try { shape = marketShapeFromEvent(ev, null, Date.now()).shape; } finally { console.warn = warn; console.error = err; }
+    const warn = console.warn,
+      err = console.error;
+    console.warn = () => {};
+    console.error = () => {};
+    try {
+      shape = marketShapeFromEvent(ev, null, Date.now()).shape;
+    } finally {
+      console.warn = warn;
+      console.error = err;
+    }
     const allDollar = qs.every((q) => DOLLAR.test(q));
-    const legacySurvival = shape !== 'deadline_cdf' && shape !== 'directional_touch' && shape !== 'bucket_pmf'
-      && allDollar && !qs.some((q) => TOUCH.test(q));
+    const legacySurvival = shape !== 'deadline_cdf' && shape !== 'directional_touch' && shape !== 'bucket_pmf' && allDollar && !qs.some((q) => TOUCH.test(q));
     const row = { id: r.id, stored_kind: r.kind, resolution_status: r.resolution_status, legs: qs.length };
     if (legacySurvival && shape !== 'survival') routeChanges.push({ ...row, from: 'survival', to: shape });
     if (shape === 'survival' && !pinned.has(r.id)) {
@@ -63,14 +92,18 @@ async function worker() {
       const legs = ev.markets.filter((m) => parseClobTokenIds(m));
       const oldT = legs.map((m) => legacyMantissa(m.question));
       const newT = legs.map((m) => Number((parseMoney(m.question).value / unit.divisor).toPrecision(12)));
-      if (oldT.some((t, i) => t !== newT[i])) thresholdChanges.push({ ...row, unit: unit.unit, old: [...oldT].sort((a, b) => a - b), new: [...newT].sort((a, b) => a - b) });
+      if (oldT.some((t, i) => t !== newT[i]))
+        thresholdChanges.push({ ...row, unit: unit.unit, old: [...oldT].sort((a, b) => a - b), new: [...newT].sort((a, b) => a - b) });
     }
   }
 }
 await Promise.all(Array.from({ length: 4 }, worker));
 const byStatus = (list) => list.reduce((a, x) => ((a[x.resolution_status] = (a[x.resolution_status] ?? 0) + 1), a), {});
 const report = {
-  at: new Date().toISOString(), target: banner, storedMarkets: rows.length, checked: candidates.length,
+  at: new Date().toISOString(),
+  target: banner,
+  storedMarkets: rows.length,
+  checked: candidates.length,
   routeChanges: { count: routeChanges.length, byStatus: byStatus(routeChanges), rows: routeChanges },
   thresholdChanges: { count: thresholdChanges.length, byStatus: byStatus(thresholdChanges), rows: thresholdChanges },
   gammaFailures: failures,

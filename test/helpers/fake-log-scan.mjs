@@ -6,19 +6,40 @@
 // statement fail the way Postgres would.
 
 const KIND = {
-  edge: { current: 'edges_current', events: 'edge_events', anchors: 'edge_anchors', idCol: 'edge_id', payloadCol: 'edge', loggedCol: 'logged_edge', reason: false },
-  calibration: { current: 'calibration_current', events: 'calibration_events', anchors: 'calibration_anchors', idCol: 'signal_id', payloadCol: 'signal', loggedCol: 'logged_signal', reason: true },
+  edge: {
+    current: 'edges_current',
+    events: 'edge_events',
+    anchors: 'edge_anchors',
+    idCol: 'edge_id',
+    payloadCol: 'edge',
+    loggedCol: 'logged_edge',
+    reason: false,
+  },
+  calibration: {
+    current: 'calibration_current',
+    events: 'calibration_events',
+    anchors: 'calibration_anchors',
+    idCol: 'signal_id',
+    payloadCol: 'signal',
+    loggedCol: 'logged_signal',
+    reason: true,
+  },
 };
-const raise = (code, message) => { throw Object.assign(new Error(message), { code }); };
+const raise = (code, message) => {
+  throw Object.assign(new Error(message), { code });
+};
 const hasBooks = (b) => (Array.isArray(b) ? b.length > 0 : !!b && typeof b === 'object' && Object.keys(b).length > 0);
 
 export function fakeLogScan(T, { p_kind: kind, p_next: next, p_diff: diff }) {
   const k = KIND[kind];
   if (!k) raise('22023', `log_scan: unknown kind ${kind}`);
-  if (!Array.isArray(next) || !diff || typeof diff !== 'object' || Array.isArray(diff)) raise('22023', 'log_scan: p_next must be an array and p_diff an object');
+  if (!Array.isArray(next) || !diff || typeof diff !== 'object' || Array.isArray(diff))
+    raise('22023', 'log_scan: p_next must be an array and p_diff an object');
   const at = diff.at;
   if (!at || !Number.isFinite(Date.parse(at))) raise('22023', 'log_scan: p_diff.at is required');
-  const opened = diff.opened ?? [], resized = diff.resized ?? [], returned = diff.returned ?? [];
+  const opened = diff.opened ?? [],
+    resized = diff.resized ?? [],
+    returned = diff.returned ?? [];
   const closed = (diff.closed ?? []).map((c) => c.id);
   const relog = [...opened, ...resized];
   const nextOf = (id) => next.find((n) => n.id === id);
@@ -40,14 +61,29 @@ export function fakeLogScan(T, { p_kind: kind, p_next: next, p_diff: diff }) {
   const add = (id, kindEv, payload, reason) => {
     if (payload == null) raise('23502', `null value in column "${k.payloadCol}" of relation "${k.events}" violates not-null constraint`);
     evs.push({
-      [k.idCol]: id, kind: kindEv, at, [k.payloadCol]: payload, books: payload.booksUsed ?? null, books_sha256: payload.booksSha256 ?? null,
-      ...(k.reason ? { reason } : {}), seq: ++seq,
+      [k.idCol]: id,
+      kind: kindEv,
+      at,
+      [k.payloadCol]: payload,
+      books: payload.booksUsed ?? null,
+      books_sha256: payload.booksSha256 ?? null,
+      ...(k.reason ? { reason } : {}),
+      seq: ++seq,
     });
   };
   let nEv = 0;
-  for (const id of opened) { add(id, 'opened', nextOf(id).payload, null); nEv++; }
-  for (const id of resized) { add(id, 'resized', nextOf(id).payload, null); nEv++; }
-  for (const id of closed) { add(id, 'closed', row(id)[k.loggedCol], reasonOf.get(id) ?? null); nEv++; }
+  for (const id of opened) {
+    add(id, 'opened', nextOf(id).payload, null);
+    nEv++;
+  }
+  for (const id of resized) {
+    add(id, 'resized', nextOf(id).payload, null);
+    nEv++;
+  }
+  for (const id of closed) {
+    add(id, 'closed', row(id)[k.loggedCol], reasonOf.get(id) ?? null);
+    nEv++;
+  }
 
   // 2. anchors: insert-once at the earliest opened event, then confirm
   const need = [...new Set(opened)].filter((id) => !anc.some((a) => a[k.idCol] === id));
@@ -57,7 +93,13 @@ export function fakeLogScan(T, { p_kind: kind, p_next: next, p_diff: diff }) {
     const f = firstOpened(id);
     if (!f || anc.some((a) => a[k.idCol] === id)) continue;
     const p = f[k.payloadCol];
-    anc.push({ [k.idCol]: id, opened_seq: f.seq, per_share_cost: p.perShareCost, shares: p.shares, ...(kind === 'calibration' ? { bins_version: p.binsVersion } : {}) });
+    anc.push({
+      [k.idCol]: id,
+      opened_seq: f.seq,
+      per_share_cost: p.perShareCost,
+      shares: p.shares,
+      ...(kind === 'calibration' ? { bins_version: p.binsVersion } : {}),
+    });
     nAnc++;
   }
   for (const id of need) {

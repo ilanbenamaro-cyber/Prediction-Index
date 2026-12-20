@@ -110,7 +110,12 @@ export function SpellTimeline({ from, to, spells, gaps = [] }: { from: string; t
   const gapMarks = gapped.map((s) => {
     const { a, w } = span(s);
     const f = (a + w / 2) / VB_W;
-    return { f, y: Math.max(TOP + 6, ys(s.netPerShare) - 4), text: gapWord(s.gaps!), anchor: (f > 0.8 ? 'end' : f < 0.2 ? 'start' : 'middle') as 'end' | 'start' | 'middle' };
+    return {
+      f,
+      y: Math.max(TOP + 6, ys(s.netPerShare) - 4),
+      text: gapWord(s.gaps!),
+      anchor: (f > 0.8 ? 'end' : f < 0.2 ? 'start' : 'middle') as 'end' | 'start' | 'middle',
+    };
   });
   return (
     <ChartShell

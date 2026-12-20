@@ -7,7 +7,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PRICES_HISTORY_URL, SNAPSHOT_BUCKET_SECONDS, priceHistoryUrl, parsePricesHistoryPage, dailySeries, fetchDailyPriceHistory,
+  PRICES_HISTORY_URL,
+  SNAPSHOT_BUCKET_SECONDS,
+  priceHistoryUrl,
+  parsePricesHistoryPage,
+  dailySeries,
+  fetchDailyPriceHistory,
 } from '../lib/ingest/price-history-v2.mjs';
 
 const D = 86400;
@@ -21,7 +26,10 @@ function res(body, status = 200) {
 }
 function fakeFetch(handler) {
   const calls = [];
-  const fn = async (url, init = {}) => { calls.push({ url: String(url), init }); return handler(String(url), init, calls.length); };
+  const fn = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    return handler(String(url), init, calls.length);
+  };
   fn.calls = calls;
   return fn;
 }
@@ -30,12 +38,21 @@ test('URL: the data-api v2 endpoint, token_id + interval=max + 12 h snapshots; c
   assert.equal(PRICES_HISTORY_URL, 'https://data-api.polymarket.com/v2/prices-history');
   assert.equal(SNAPSHOT_BUCKET_SECONDS, 43200);
   assert.equal(priceHistoryUrl('123'), 'https://data-api.polymarket.com/v2/prices-history?token_id=123&interval=max&bucket_seconds=43200');
-  assert.equal(priceHistoryUrl('123', 'a+b/c='), 'https://data-api.polymarket.com/v2/prices-history?token_id=123&interval=max&bucket_seconds=43200&cursor=a%2Bb%2Fc%3D');
+  assert.equal(
+    priceHistoryUrl('123', 'a+b/c='),
+    'https://data-api.polymarket.com/v2/prices-history?token_id=123&interval=max&bucket_seconds=43200&cursor=a%2Bb%2Fc%3D',
+  );
   assert.ok(!priceHistoryUrl('1').includes('clob.polymarket.com'));
 });
 
 test('parse: data rows → {t,p,res}; pagination → nextCursor (null on the last page)', () => {
-  assert.deepEqual(parsePricesHistoryPage(page([pt(T0, 0.5, H), pt(T0 + H, 0.405, H)])), { points: [{ t: T0, p: 0.5, res: H }, { t: T0 + H, p: 0.405, res: H }], nextCursor: null });
+  assert.deepEqual(parsePricesHistoryPage(page([pt(T0, 0.5, H), pt(T0 + H, 0.405, H)])), {
+    points: [
+      { t: T0, p: 0.5, res: H },
+      { t: T0 + H, p: 0.405, res: H },
+    ],
+    nextCursor: null,
+  });
   assert.deepEqual(parsePricesHistoryPage(page([], { limit: 1, offset: 0, has_more: true, next_cursor: 'C1' })), { points: [], nextCursor: 'C1' });
   assert.deepEqual(parsePricesHistoryPage(page([])), { points: [], nextCursor: null }); // unknown token: 200 + empty
 });
@@ -57,7 +74,11 @@ const s = (t, p, res = H) => ({ t, p, res });
 
 test('daily: the UTC-midnight snapshot of each date, ascending; unsorted input sorted', () => {
   const out = dailySeries([s(T0 + 2 * D, 0.3), s(T0, 0.1), s(T0 + H, 0.15), s(T0 + D, 0.2), s(T0 + D + H, 0.25)]);
-  assert.deepEqual(out, [{ t: T0, p: 0.1 }, { t: T0 + D, p: 0.2 }, { t: T0 + 2 * D, p: 0.3 }]);
+  assert.deepEqual(out, [
+    { t: T0, p: 0.1 },
+    { t: T0 + D, p: 0.2 },
+    { t: T0 + 2 * D, p: 0.3 },
+  ]);
   assert.deepEqual(dailySeries([]), []);
 });
 
@@ -79,7 +100,10 @@ test('daily: identical duplicate timestamps collapse; conflicting duplicates fai
 test('fetch: sends User-Agent + gzip + timeout signal, returns the daily series', async () => {
   const f = fakeFetch(() => res(page([pt(T0 + D, 0.2), pt(T0, 0.1), pt(T0 + H, 0.15), pt(T0 + D + 50_000, 0.3, 0)])));
   const out = await fetchDailyPriceHistory('42', { fetchImpl: f, userAgent: 'ua/1' });
-  assert.deepEqual(out, [{ t: T0, p: 0.1 }, { t: T0 + D, p: 0.2 }]);
+  assert.deepEqual(out, [
+    { t: T0, p: 0.1 },
+    { t: T0 + D, p: 0.2 },
+  ]);
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0].url, priceHistoryUrl('42'));
   assert.equal(f.calls[0].init.headers['User-Agent'], 'ua/1');
@@ -93,7 +117,10 @@ test('fetch: follows next_cursor across pages; repeated cursor and runaway pagin
     if (url.includes('cursor=C1')) return res(page([pt(T0 + D, 0.2)], { limit: 1, offset: 1, has_more: true, next_cursor: 'C2' }));
     return res(page([pt(T0 + 2 * D, 0.3)], { limit: 1, offset: 2, has_more: false, next_cursor: null }));
   });
-  assert.deepEqual((await fetchDailyPriceHistory('1', { fetchImpl: f })).map((x) => x.p), [0.1, 0.2, 0.3]);
+  assert.deepEqual(
+    (await fetchDailyPriceHistory('1', { fetchImpl: f })).map((x) => x.p),
+    [0.1, 0.2, 0.3],
+  );
   assert.equal(f.calls.length, 3);
   assert.match(f.calls[2].url, /token_id=1&interval=max&bucket_seconds=43200&cursor=C2$/);
 
@@ -117,10 +144,18 @@ test('fetch: retry policy — 5xx/429/network retried (bounded), 4xx incl. 410 i
   const f410 = fakeFetch(() => res({ error: 'retired' }, 410));
   await assert.rejects(fetchDailyPriceHistory('1', { fetchImpl: f410, retryDelayMs: 0 }), /HTTP 410/);
   assert.equal(f410.calls.length, 1);
-  const net = fakeFetch(() => { throw new Error('ECONNRESET'); });
+  const net = fakeFetch(() => {
+    throw new Error('ECONNRESET');
+  });
   await assert.rejects(fetchDailyPriceHistory('1', { fetchImpl: net, retryDelayMs: 0 }), /network error: ECONNRESET/);
   assert.equal(net.calls.length, 3);
-  const bad = fakeFetch(() => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token'); } }));
+  const bad = fakeFetch(() => ({
+    ok: true,
+    status: 200,
+    json: async () => {
+      throw new SyntaxError('Unexpected token');
+    },
+  }));
   await assert.rejects(fetchDailyPriceHistory('1', { fetchImpl: bad, retryDelayMs: 0 }), /malformed JSON/);
   assert.equal(bad.calls.length, 1);
   await assert.rejects(fetchDailyPriceHistory('1', { fetchImpl: fakeFetch(() => res({ history: [] })) }), /no data array/);

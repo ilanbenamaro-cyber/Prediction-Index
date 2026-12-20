@@ -23,8 +23,7 @@ export const directionalTouch = Object.freeze({
   route: 'text',
   // any (LOW)/(HIGH) leg, or the verb-worded quorum (≥2 legs, the pipeline's own usable-leg minimum) —
   // some() would let one stray verb leg reclassify a whole categorical/survival event
-  matches: ({ questions }) => questions.some((qn) => TOUCH_RE.test(qn))
-    || questions.filter((qn) => TOUCH_VERB_RE.test(qn)).length >= 2,
+  matches: ({ questions }) => questions.some((qn) => TOUCH_RE.test(qn)) || questions.filter((qn) => TOUCH_VERB_RE.test(qn)).length >= 2,
   stampsDerivedKind: true,
   /** History / rail headline: the implied touch range. */
   headline: 'touch_range',

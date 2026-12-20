@@ -24,4 +24,9 @@ export declare const CRON_LEASE_TTL_S: Readonly<Record<CronJob, number>>;
 export declare const MISSING_SCHEMA_LOG: string;
 export declare function compactSummary(summary: unknown): Record<string, unknown>;
 export declare function outcomeForStatus(status: number): 'ok' | 'aborted' | 'error';
-export declare function withCronJob(job: CronJob, ttlS: number, fn: () => Promise<CronResult>, opts?: CronJobOptions): Promise<{ status: number; body: object }>;
+export declare function withCronJob(
+  job: CronJob,
+  ttlS: number,
+  fn: () => Promise<CronResult>,
+  opts?: CronJobOptions,
+): Promise<{ status: number; body: object }>;

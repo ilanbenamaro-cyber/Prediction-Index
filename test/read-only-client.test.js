@@ -5,9 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
-import {
-  assertReadOnlyRequest, readOnlyFetch, readOnlyClient, createReadOnlyClient, isReadOnlyClient, MUTATING_METHODS,
-} from '../lib/read-only-client.mjs';
+import { assertReadOnlyRequest, readOnlyFetch, readOnlyClient, createReadOnlyClient, isReadOnlyClient, MUTATING_METHODS } from '../lib/read-only-client.mjs';
 import { clientPolicy } from '../scripts/operator-env.mjs';
 
 const URL_ = 'https://example.supabase.co';
@@ -101,7 +99,11 @@ test('operator-env clientPolicy: read gates always read-only and refuse --apply;
   assert.equal(clientPolicy({ mode: 'apply', apply: true, prodTarget: true }).readOnly, false);
   assert.equal(clientPolicy({ mode: 'dev-write', apply: false, prodTarget: false }).readOnly, false);
   assert.match(clientPolicy({ mode: 'dev-write', apply: false, prodTarget: true }).refuse, /dev-only/);
-  assert.deepEqual(clientPolicy({ mode: 'dev-write', apply: false, prodTarget: true, prodReadOnly: true }), { readOnly: true, refuse: null, reason: 'prod target: read-only' });
+  assert.deepEqual(clientPolicy({ mode: 'dev-write', apply: false, prodTarget: true, prodReadOnly: true }), {
+    readOnly: true,
+    refuse: null,
+    reason: 'prod target: read-only',
+  });
   assert.match(clientPolicy({ mode: 'dev-write', apply: true, prodTarget: false }).refuse, /no --apply/);
   assert.throws(() => clientPolicy({ mode: 'yolo' }), /unknown mode/);
 });
@@ -109,19 +111,34 @@ test('operator-env clientPolicy: read gates always read-only and refuse --apply;
 // ── inventory: every script that builds a Supabase client is classified; a new one must pick a class ──────────
 // scripts/operator-env.mjs (the factory itself, not a consumer) is the only module left at the top of scripts/.
 const SCRIPT_DIRS = ['gates', 'ops', 'dry', 'dev'];
-const SCRIPTS = SCRIPT_DIRS.flatMap((d) => readdirSync(new URL(`../scripts/${d}/`, import.meta.url))
-  .filter((f) => f.endsWith('.mjs')).map((f) => `scripts/${d}/${f}`));
+const SCRIPTS = SCRIPT_DIRS.flatMap((d) =>
+  readdirSync(new URL(`../scripts/${d}/`, import.meta.url))
+    .filter((f) => f.endsWith('.mjs'))
+    .map((f) => `scripts/${d}/${f}`),
+);
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 // the read-only gates and dry runs: operatorClients in (default) 'read' mode, or createReadOnlyClient for every client
-const READ_GATES = ['scripts/gates/verify-edges.mjs', 'scripts/gates/verify-migrations.mjs', 'scripts/gates/verify-calibration.mjs', 'scripts/gates/verify-scores.mjs',
-  'scripts/gates/verify-plausibility.mjs', 'scripts/gates/verify-grants.mjs', 'scripts/dry/calibration-candidates-dry.mjs',
-  'scripts/dry/survey-plausibility.mjs', 'scripts/dry/depth-survey.mjs',
-  'scripts/dry/measure-egress.mjs', 'scripts/dry/measure-track-record.mjs', 'scripts/dry/stored-shape-changes.mjs',
-  'scripts/dry/close-grace-replay.mjs', 'scripts/dry/score-settled-compare.mjs', 'scripts/dry/fee-worst-case-dry.mjs',
-  'scripts/dry/resolution-risk-dry.mjs', 'scripts/dry/welcome-snapshot.mjs'];
+const READ_GATES = [
+  'scripts/gates/verify-edges.mjs',
+  'scripts/gates/verify-migrations.mjs',
+  'scripts/gates/verify-calibration.mjs',
+  'scripts/gates/verify-scores.mjs',
+  'scripts/gates/verify-plausibility.mjs',
+  'scripts/gates/verify-grants.mjs',
+  'scripts/dry/calibration-candidates-dry.mjs',
+  'scripts/dry/survey-plausibility.mjs',
+  'scripts/dry/depth-survey.mjs',
+  'scripts/dry/measure-egress.mjs',
+  'scripts/dry/measure-track-record.mjs',
+  'scripts/dry/stored-shape-changes.mjs',
+  'scripts/dry/close-grace-replay.mjs',
+  'scripts/dry/score-settled-compare.mjs',
+  'scripts/dry/fee-worst-case-dry.mjs',
+  'scripts/dry/resolution-risk-dry.mjs',
+  'scripts/dry/welcome-snapshot.mjs',
+];
 // operator mutations with a dry run: operatorClients mode 'apply' (read-only unless --apply)
-const APPLY_TOOLS = ['scripts/ops/gc-browse-markets.mjs', 'scripts/ops/record-supersede.mjs',
-  'scripts/ops/calibration-backfill.mjs'];
+const APPLY_TOOLS = ['scripts/ops/gc-browse-markets.mjs', 'scripts/ops/record-supersede.mjs', 'scripts/ops/calibration-backfill.mjs'];
 // the mint IS the write (owner-run, prints its target first): resolveTarget + a raw client, by design
 const MINT_TOOLS = ['scripts/ops/create-invite-code.mjs', 'scripts/ops/create-org-code.mjs'];
 const touchesSupabase = (src) => /@supabase\/supabase-js|operatorClients\(/.test(src);
@@ -172,13 +189,23 @@ test('dev-only fixture gates call assertDevTarget BEFORE their first createClien
 
 test('scripts/ holds only operator-env.mjs at the top; everything else sits in gates/ ops/ dry/ dev/', () => {
   const top = readdirSync(new URL('../scripts/', import.meta.url), { withFileTypes: true });
-  assert.deepEqual(top.filter((e) => e.isFile()).map((e) => e.name), ['operator-env.mjs']);
-  assert.deepEqual(top.filter((e) => e.isDirectory()).map((e) => e.name).sort(), [...SCRIPT_DIRS].sort());
+  assert.deepEqual(
+    top.filter((e) => e.isFile()).map((e) => e.name),
+    ['operator-env.mjs'],
+  );
+  assert.deepEqual(
+    top
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort(),
+    [...SCRIPT_DIRS].sort(),
+  );
   for (const p of READ_GATES.concat(APPLY_TOOLS, MINT_TOOLS)) assert.ok(SCRIPTS.includes(p), `${p} is listed but missing`);
   // every gate has exactly one `npm run gate:<name>` entry (name = file minus verify-), and nothing else is a gate:
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  const want = Object.fromEntries(SCRIPTS.filter((p) => p.startsWith('scripts/gates/'))
-    .map((p) => [`gate:${p.slice('scripts/gates/verify-'.length, -'.mjs'.length)}`, `node ${p}`]));
+  const want = Object.fromEntries(
+    SCRIPTS.filter((p) => p.startsWith('scripts/gates/')).map((p) => [`gate:${p.slice('scripts/gates/verify-'.length, -'.mjs'.length)}`, `node ${p}`]),
+  );
   const have = Object.fromEntries(Object.entries(pkg.scripts).filter(([k]) => k.startsWith('gate:')));
   assert.deepEqual(have, want);
 });

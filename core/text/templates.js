@@ -9,16 +9,20 @@ const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|jul
 
 /** Token masks, applied to lowercased text. Order matters: [0] money, [1] percent, [2..] date-like tokens. */
 export const MASKS = [
-  /\$\s?\d[\d,]*(?:\.\d+)?\s?[kmbt]?\b/g,                                   // money
-  /-?\d+(?:\.\d+)?\s*%/g,                                                    // percent
+  /\$\s?\d[\d,]*(?:\.\d+)?\s?[kmbt]?\b/g, // money
+  /-?\d+(?:\.\d+)?\s*%/g, // percent
   new RegExp(`\\b${MONTH}\\.?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d))?(?:,?\\s*\\d{4})?\\b`, 'g'), // month [day] [year]
-  /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,                                     // numeric dates
-  /\bq[1-4](?:\s*,?\s*\d{4})?\b/g,                                           // quarters
-  /\b\d{4}\b/g,                                                              // bare years
+  /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, // numeric dates
+  /\bq[1-4](?:\s*,?\s*\d{4})?\b/g, // quarters
+  /\b\d{4}\b/g, // bare years
 ];
 
 /** Collapse adjacent masks and whitespace. */
-export const norm = (t) => t.replace(/§(?:\s*§)+/g, '§').replace(/\s+/g, ' ').trim();
+export const norm = (t) =>
+  t
+    .replace(/§(?:\s*§)+/g, '§')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** Every token class masked (descriptions in the same-rules guard). */
 export function maskText(s) {

@@ -62,13 +62,13 @@ export default function HowItWorksPage() {
       <Step n={1} id="proof" title="Some prices have to agree" figure={<ProofDiagram />}>
         <p>
           Some markets in the same event must agree with each other: &ldquo;by June&rdquo; can&apos;t be less likely than &ldquo;by March&rdquo;; &ldquo;above
-          $115k&rdquo; can&apos;t be more likely than &ldquo;above $110k&rdquo;; and at most one candidate can win an election. When their prices break that logic,
-          buying the right combination of legs pays at least $1 per share whatever happens.
+          $115k&rdquo; can&apos;t be more likely than &ldquo;above $110k&rdquo;; and at most one candidate can win an election. When their prices break that
+          logic, buying the right combination of legs pays at least $1 per share whatever happens.
         </p>
         <h3 id="timing">Timing: &ldquo;when will it happen?&rdquo;</h3>
         <p>
-          Some events are asked as a ladder of dates: &ldquo;by March 31?&rdquo;, &ldquo;by June 30?&rdquo;, &ldquo;by December 31?&rdquo;. When we can prove the
-          dates share the same rules, the market page shows them as one timing curve.
+          Some events are asked as a ladder of dates: &ldquo;by March 31?&rdquo;, &ldquo;by June 30?&rdquo;, &ldquo;by December 31?&rdquo;. When we can prove
+          the dates share the same rules, the market page shows them as one timing curve.
         </p>
         <ul>
           <li>
@@ -84,8 +84,8 @@ export default function HowItWorksPage() {
           </li>
           <li>The median is the first window where the chance reaches 50%.</li>
           <li>
-            An <b>order break</b> is a later date priced below an earlier one, which can&apos;t be right. When the screener finds a trade in it, the break links to
-            that edge.
+            An <b>order break</b> is a later date priced below an earlier one, which can&apos;t be right. When the screener finds a trade in it, the break links
+            to that edge.
           </li>
         </ul>
       </Step>
@@ -94,9 +94,9 @@ export default function HowItWorksPage() {
         <ul>
           <li>
             Priced at the <b>best asks</b> in the real order books (never midpoints), after Polymarket&apos;s taker fee. Until a real fill confirms whether that
-            fee is charged in USDC or taken out of the shares bought, each leg is bought with a small top-up (shown on the ticket) so it still holds the full basket
-            if the fee is taken in shares, the edge is priced both ways at that size, and it counts as tradable only if it still pays under the worse one; taker
-            rebates are not counted (conservative).
+            fee is charged in USDC or taken out of the shares bought, each leg is bought with a small top-up (shown on the ticket) so it still holds the full
+            basket if the fee is taken in shares, the edge is priced both ways at that size, and it counts as tradable only if it still pays under the worse
+            one; taker rebates are not counted (conservative).
           </li>
           <li>
             <b>Size</b> walks the books only while the trade still makes money. Edges share legs, so sizes don&apos;t add up across rows.
@@ -113,17 +113,15 @@ export default function HowItWorksPage() {
         </h3>
         <p>When the legs cost less than $1 in total and together always pay at least $1, the difference is locked in when you buy.</p>
         <ul>
-          <li>
-            Resolution risk: the payout is only guaranteed if every leg resolves as its wording implies. Read each market&apos;s rules.
-          </li>
+          <li>Resolution risk: the payout is only guaranteed if every leg resolves as its wording implies. Read each market&apos;s rules.</li>
         </ul>
         <h3>
           <KindBadge kind="statistical" /> Calibration: how similar markets resolved
         </h3>
         <p>
           {LABEL[0].toUpperCase() + LABEL.slice(1)}. We sample every resolved Polymarket Yes/No market since {start} that traded at least{' '}
-          {fmtUsd(CONFIG.historyMinVolume, { digits: 0 })} and resolved cleanly, at the price {CONFIG.horizons.map((h) => h.anchorDays).join(', ')} days before its
-          end date (only if it was still open then, so no hindsight).
+          {fmtUsd(CONFIG.historyMinVolume, { digits: 0 })} and resolved cleanly, at the price {CONFIG.horizons.map((h) => h.anchorDays).join(', ')} days before
+          its end date (only if it was still open then, so no hindsight).
         </p>
         <ul>
           <li>Markets are grouped into bins by category (from event tags) × price band × time to end.</li>
@@ -140,23 +138,21 @@ export default function HowItWorksPage() {
           </li>
         </ul>
         <p data-field="calibration-v2">
-          Three safeguards keep the bins honest. Markets priced at {CONFIG.tailExclusion.atOrBelow * 100}¢ or less, or {CONFIG.tailExclusion.atOrAbove * 100}¢ or
-          more, were usually already decided, so they are left out of the history, and we never rate an ask at those prices. Markets sampled on the same day tend to
-          move together, so each bin&apos;s interval is widened to count them as fewer independent observations. And a bin can only switch between live and not live
-          once a month, on the 1st; every switch is logged.
+          Three safeguards keep the bins honest. Markets priced at {CONFIG.tailExclusion.atOrBelow * 100}¢ or less, or {CONFIG.tailExclusion.atOrAbove * 100}¢
+          or more, were usually already decided, so they are left out of the history, and we never rate an ask at those prices. Markets sampled on the same day
+          tend to move together, so each bin&apos;s interval is widened to count them as fewer independent observations. And a bin can only switch between live
+          and not live once a month, on the 1st; every switch is logged.
         </p>
       </Step>
 
       <Step n={4} id="record" title="Logged once, scored when it settles" figure={<RecordDiagram />}>
         <p>
-          Each opportunity is recorded the first time it appears, so the track record can&apos;t be cherry-picked. {RECORD_SUB_LEAD} A signal is scored only once
-          every leg has a final outcome.
+          Each opportunity is recorded the first time it appears, so the track record can&apos;t be cherry-picked. {RECORD_SUB_LEAD} A signal is scored only
+          once every leg has a final outcome.
         </p>
         <ul>
           <li>Guaranteed and statistical results are kept apart and never added up into one dollar total.</li>
-          <li>
-            Below {MIN_N_TO_CALL} scored signals, or while the interval still includes zero, the statistical record says &ldquo;Too early to call&rdquo;.
-          </li>
+          <li>Below {MIN_N_TO_CALL} scored signals, or while the interval still includes zero, the statistical record says &ldquo;Too early to call&rdquo;.</li>
         </ul>
       </Step>
 

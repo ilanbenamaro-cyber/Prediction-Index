@@ -11,9 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import { shapes, shapeKinds, shapeByKind, routeMarkets, routeEvent, coverRegistry } from '../core/shapes/index.js';
-import {
-  marketShapeFromEvent, marketShapeFromMarkets, ladderShapeFromMarkets, survivalLadder, dateOnlyLadder, parseClobTokenIds,
-} from '../core/fetch.js';
+import { marketShapeFromEvent, marketShapeFromMarkets, ladderShapeFromMarkets, survivalLadder, dateOnlyLadder, parseClobTokenIds } from '../core/fetch.js';
 import { parseBucketLeg } from '../core/bucket.js';
 import { proveLadder } from '../core/timing/proof.js';
 import { probeLifecycle } from '../lib/compute.mjs';
@@ -56,7 +54,9 @@ function oracleEvent(event, now) {
     try {
       const proof = proveLadder(event, now);
       if (proof) return { shape: 'deadline_cdf', proof };
-    } catch { /* logged + treated as not proven */ }
+    } catch {
+      /* logged + treated as not proven */
+    }
   }
   return { shape: oracleText(markets) };
 }
@@ -75,17 +75,34 @@ function fixtureEvents() {
 }
 
 const quiet = (fn) => {
-  const w = console.warn, e = console.error;
-  console.warn = () => {}; console.error = () => {};
-  try { return fn(); } finally { console.warn = w; console.error = e; }
+  const w = console.warn,
+    e = console.error;
+  console.warn = () => {};
+  console.error = () => {};
+  try {
+    return fn();
+  } finally {
+    console.warn = w;
+    console.error = e;
+  }
 };
-const verdict = (fn) => { try { return fn(); } catch (e) { return `throw:${e.message}`; } };
+const verdict = (fn) => {
+  try {
+    return fn();
+  } catch (e) {
+    return `throw:${e.message}`;
+  }
+};
 
 // ── 1. precedence ────────────────────────────────────────────────────────────────────────────────────────────────
 test('registry order = routing precedence: deadline_cdf, binary, touch, bucket, survival, unsupported, categorical', () => {
   assert.deepEqual([...shapeKinds()], ['deadline_cdf', 'binary', 'directional_touch', 'bucket_pmf', 'survival', 'unsupported', 'categorical']);
   assert.equal(shapes()[0].route, 'proof');
-  assert.ok(shapes().slice(1).every((s) => s.route === 'text'));
+  assert.ok(
+    shapes()
+      .slice(1)
+      .every((s) => s.route === 'text'),
+  );
   assert.equal(shapes().at(-1).kind, 'categorical'); // the catch-all is last
   for (const k of shapeKinds()) assert.equal(shapeByKind(k).kind, k);
   assert.equal(shapeByKind('threshold_ladder'), null);
@@ -100,8 +117,16 @@ test('every live fixture event: marketShapeFromEvent / marketShapeFromMarkets / 
     const got = quiet(() => verdict(() => marketShapeFromEvent(ev, null, NOW)));
     const want = quiet(() => verdict(() => oracleEvent(ev, NOW)));
     assert.deepEqual(got, want, ev.slug ?? ev.id);
-    assert.equal(verdict(() => marketShapeFromMarkets(ev.markets)), verdict(() => oracleText(ev.markets)), ev.slug);
-    assert.equal(verdict(() => ladderShapeFromMarkets(ev.markets)), verdict(() => oracleLadder(ev.markets)), ev.slug);
+    assert.equal(
+      verdict(() => marketShapeFromMarkets(ev.markets)),
+      verdict(() => oracleText(ev.markets)),
+      ev.slug,
+    );
+    assert.equal(
+      verdict(() => ladderShapeFromMarkets(ev.markets)),
+      verdict(() => oracleLadder(ev.markets)),
+      ev.slug,
+    );
     seen.add(typeof got === 'string' ? got : got.shape);
   }
   for (const k of ['deadline_cdf', 'survival', 'categorical']) assert.ok(seen.has(k), `fixtures exercise ${k}`);
@@ -109,15 +134,31 @@ test('every live fixture event: marketShapeFromEvent / marketShapeFromMarkets / 
 
 test('combinatorial sweep of live leg wordings: text router == pre-registry router (incl. 1-leg ladder calls)', () => {
   const pool = [
-    'Will SpaceX IPO close above $1.8T?', 'Will SpaceX IPO close above $2T?', 'Will SpaceX IPO close above $2.4T?',
-    'Will Bitcoin reach $150,000 in December?', 'Will Bitcoin dip to $80,000 in December?', 'Will Bitcoin reach $200,000 in December?',
-    'Will WTI Crude Oil (WTI) hit (HIGH) $80 in December?', 'Will WTI Crude Oil (WTI) hit (LOW) $60 in December?',
-    'Will Bitcoin be between $90,000 and $95,000 on December 31?', 'Will Bitcoin be between $95,000 and $100,000 on December 31?',
-    'Will Bitcoin be above $100,000 on December 31?', 'Will the Fed cut rates by March 2027?', 'Will the Fed cut rates by June 2027?',
-    'Will Bitcoin hit $150k by March 31, 2027?', 'Will Bitcoin hit $150k by June 30, 2027?', 'Will Rachel Reeves be the next Chancellor?',
-    'Will Ed Miliband be the next Chancellor?', 'Will Elon Musk hit $1m before GTA VI?', 'Will X resign and the cap be above $4T?',
-    'Will MSTR close at $104 or above on August 7?', 'Will MSTR close at $120 or above on August 7?', 'Will it be above $900 B?',
-    'Will UK GDP growth be between 1% and 2% in 2026?', 'Will UK GDP growth be between 2% and 3% in 2026?', 'Not IPO',
+    'Will SpaceX IPO close above $1.8T?',
+    'Will SpaceX IPO close above $2T?',
+    'Will SpaceX IPO close above $2.4T?',
+    'Will Bitcoin reach $150,000 in December?',
+    'Will Bitcoin dip to $80,000 in December?',
+    'Will Bitcoin reach $200,000 in December?',
+    'Will WTI Crude Oil (WTI) hit (HIGH) $80 in December?',
+    'Will WTI Crude Oil (WTI) hit (LOW) $60 in December?',
+    'Will Bitcoin be between $90,000 and $95,000 on December 31?',
+    'Will Bitcoin be between $95,000 and $100,000 on December 31?',
+    'Will Bitcoin be above $100,000 on December 31?',
+    'Will the Fed cut rates by March 2027?',
+    'Will the Fed cut rates by June 2027?',
+    'Will Bitcoin hit $150k by March 31, 2027?',
+    'Will Bitcoin hit $150k by June 30, 2027?',
+    'Will Rachel Reeves be the next Chancellor?',
+    'Will Ed Miliband be the next Chancellor?',
+    'Will Elon Musk hit $1m before GTA VI?',
+    'Will X resign and the cap be above $4T?',
+    'Will MSTR close at $104 or above on August 7?',
+    'Will MSTR close at $120 or above on August 7?',
+    'Will it be above $900 B?',
+    'Will UK GDP growth be between 1% and 2% in 2026?',
+    'Will UK GDP growth be between 2% and 3% in 2026?',
+    'Not IPO',
   ];
   const mk = (qs) => qs.map((question) => ({ question }));
   let n = 0;
@@ -126,14 +167,26 @@ test('combinatorial sweep of live leg wordings: text router == pre-registry rout
       for (const k of [null, (i + j) % pool.length, (i * 7 + j * 3) % pool.length]) {
         const qs = [pool[i], pool[j], ...(k == null ? [] : [pool[k]])];
         const m = mk(qs);
-        assert.equal(verdict(() => marketShapeFromMarkets(m)), verdict(() => oracleText(m)), qs.join(' | '));
-        assert.equal(verdict(() => ladderShapeFromMarkets(m)), verdict(() => oracleLadder(m)), qs.join(' | '));
+        assert.equal(
+          verdict(() => marketShapeFromMarkets(m)),
+          verdict(() => oracleText(m)),
+          qs.join(' | '),
+        );
+        assert.equal(
+          verdict(() => ladderShapeFromMarkets(m)),
+          verdict(() => oracleLadder(m)),
+          qs.join(' | '),
+        );
         n++;
       }
     }
     const one = mk([pool[i]]);
     assert.equal(marketShapeFromMarkets(one), 'binary');
-    assert.equal(verdict(() => ladderShapeFromMarkets(one)), verdict(() => oracleLadder(one)), pool[i]); // binary skipped
+    assert.equal(
+      verdict(() => ladderShapeFromMarkets(one)),
+      verdict(() => oracleLadder(one)),
+      pool[i],
+    ); // binary skipped
   }
   assert.ok(n > 1500);
   for (const bad of [[], undefined, null]) {
@@ -169,7 +222,12 @@ async function withGamma(event, fn) {
     if (!u.startsWith('https://gamma-api.polymarket.com/events')) throw new Error(`unexpected fetch ${u}`);
     return { ok: true, status: 200, statusText: 'OK', json: async () => [clone(event)] };
   };
-  try { return { out: await fn(), urls }; } finally { globalThis.fetch = orig; Date.now = realNow; }
+  try {
+    return { out: await fn(), urls };
+  } finally {
+    globalThis.fetch = orig;
+    Date.now = realNow;
+  }
 }
 
 test('a proven deadline ladder: the old text router said categorical; probe/backfill now see deadline_cdf', () => {
@@ -179,7 +237,7 @@ test('a proven deadline ladder: the old text router said categorical; probe/back
   assert.equal(shapeByKind('deadline_cdf').backfillAs, 'categorical');
 });
 
-test('probeLifecycle (default deps) on a proven ladder: deadline_cdf → the categorical status rows (= compute\'s all_legs)', async () => {
+test("probeLifecycle (default deps) on a proven ladder: deadline_cdf → the categorical status rows (= compute's all_legs)", async () => {
   const ev = FX.by_ladder;
   const { out } = await withGamma(ev, () => quiet(() => probeLifecycle(ev.slug ?? 'catena')));
   const withBook = ev.markets.filter((m) => parseClobTokenIds(m));
@@ -201,7 +259,17 @@ test('fetchBackfillMeta on a proven ladder: categorical legs (unchanged output v
 // ── 5. history + rail read per-kind facts from the registry ─────────────────────────────────────────────────────
 test('history headlineValue by registry headline mode (legacy kinds read implied_median)', () => {
   const row = { probability: 0.1, dominant_prob: 0.2, touch_range_lo: 1, touch_range_hi: 3, implied_median: 9 };
-  const want = { binary: 0.1, categorical: 0.2, deadline_cdf: 0.2, directional_touch: 2, survival: 9, bucket_pmf: 9, threshold_ladder: 9, unsupported: 9, mystery: 9 };
+  const want = {
+    binary: 0.1,
+    categorical: 0.2,
+    deadline_cdf: 0.2,
+    directional_touch: 2,
+    survival: 9,
+    bucket_pmf: 9,
+    threshold_ladder: 9,
+    unsupported: 9,
+    mystery: 9,
+  };
   for (const [kind, v] of Object.entries(want)) assert.equal(headlineValue({ ...row, kind }), v, kind);
   assert.equal(headlineValue({ kind: 'directional_touch', touch_range_lo: null, touch_range_hi: 4 }), 4);
   assert.equal(headlineValue(null), null);

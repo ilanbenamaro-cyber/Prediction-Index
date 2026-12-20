@@ -25,8 +25,10 @@ async function main() {
   const { data, error, status } = await sr.rpc('grants_report');
   const kind = classifyReportCall({ error, status });
   if (kind === 'missing') {
-    console.error('[grants] NOT RUN: public.grants_report() is not deployed on this project.\n'
-      + '  recipe: apply supabase/migrations/0025_harden_grants.sql in the Supabase SQL editor for this project, then re-run.');
+    console.error(
+      '[grants] NOT RUN: public.grants_report() is not deployed on this project.\n' +
+        '  recipe: apply supabase/migrations/0025_harden_grants.sql in the Supabase SQL editor for this project, then re-run.',
+    );
     process.exit(2);
   }
   if (kind === 'error') {
@@ -51,5 +53,8 @@ async function main() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((e) => { console.error(`[grants] FAIL: ${e?.stack ?? e}`); process.exit(1); });
+  main().catch((e) => {
+    console.error(`[grants] FAIL: ${e?.stack ?? e}`);
+    process.exit(1);
+  });
 }

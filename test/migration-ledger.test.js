@@ -4,9 +4,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import {
-  PROBES, BACKFILLED, probeErrors, probeSql, parseMigrationFile, migrationChecksum, normalizeForChecksum,
-  stripSqlComments, splitStatements, backfillSql, ledgerInsertSql, ledgerDeleteSql, lintLedgerConvention,
-  evaluateLedger, LEDGER_MIGRATION,
+  PROBES,
+  BACKFILLED,
+  probeErrors,
+  probeSql,
+  parseMigrationFile,
+  migrationChecksum,
+  normalizeForChecksum,
+  stripSqlComments,
+  splitStatements,
+  backfillSql,
+  ledgerInsertSql,
+  ledgerDeleteSql,
+  lintLedgerConvention,
+  evaluateLedger,
+  LEDGER_MIGRATION,
 } from '../lib/migration-ledger.mjs';
 import { EXPECTED } from '../lib/verify-grants-checks.mjs';
 import { classifyRestProbe } from '../scripts/gates/verify-migrations.mjs';
@@ -15,7 +27,11 @@ const DIR = new URL('../supabase/migrations/', import.meta.url);
 const read = (f) => readFileSync(new URL(f, DIR), 'utf8');
 const FILES = readdirSync(DIR).sort().map(parseMigrationFile).filter(Boolean);
 const UP = 'supabase/migrations/0031_schema_migrations.sql';
-const sql = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/--.*$/gm, '').replace(/\s+/g, ' ').toLowerCase();
+const sql = (p) =>
+  readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
+    .replace(/--.*$/gm, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
 
 test('every migration file has a valid probe, and every probe has a file', () => {
   assert.ok(FILES.length >= 28);
@@ -24,7 +40,11 @@ test('every migration file has a valid probe, and every probe has a file', () =>
     assert.deepEqual(probeErrors(PROBES[f.version]), [], f.file);
     assert.ok(existsSync(new URL(`${f.name}_down.sql`, DIR)), `${f.file}: missing ${f.name}_down.sql`);
   }
-  for (const v of Object.keys(PROBES)) assert.ok(FILES.some((f) => f.version === v), `probe ${v} has no migration file`);
+  for (const v of Object.keys(PROBES))
+    assert.ok(
+      FILES.some((f) => f.version === v),
+      `probe ${v} has no migration file`,
+    );
   assert.equal(new Set(FILES.map((f) => f.version)).size, FILES.length, 'duplicate migration number');
 });
 
@@ -33,9 +53,15 @@ test('each probe names an object its own migration file mentions (the guard poin
     const p = PROBES[f.version];
     const body = stripSqlComments(read(f.file)).toLowerCase();
     const needle = p.fn ?? p.policy ?? p.constraint ?? p.column ?? p.table;
-    if (f.version === '0011') { assert.match(body, /create or replace view public\.market_latest/); continue; } // select * refresh
+    if (f.version === '0011') {
+      assert.match(body, /create or replace view public\.market_latest/);
+      continue;
+    } // select * refresh
     if (p.kind === 'check') assert.match(body, new RegExp(`'${p.contains}'`), `${f.file} allows '${p.contains}'`);
-    if (p.kind === 'revoked') { assert.match(body, /revoke update, delete, truncate on public\.edge_events/); continue; }
+    if (p.kind === 'revoked') {
+      assert.match(body, /revoke update, delete, truncate on public\.edge_events/);
+      continue;
+    }
     assert.ok(body.includes(needle), `${f.file} does not mention its probe object ${needle}`);
   }
 });
@@ -47,7 +73,10 @@ test('BACKFILLED = every file up to 0027, plus 0031 itself', () => {
 
 test('0031: ledger table, RLS on, no policies, client privileges revoked, service_role select only', () => {
   const up = sql(UP);
-  assert.match(up, /create table if not exists public\.schema_migrations \( version text primary key, name text not null, applied_at timestamptz not null default now\(\), checksum text \);/);
+  assert.match(
+    up,
+    /create table if not exists public\.schema_migrations \( version text primary key, name text not null, applied_at timestamptz not null default now\(\), checksum text \);/,
+  );
   assert.match(up, /alter table public\.schema_migrations enable row level security;/);
   assert.match(up, /revoke all on public\.schema_migrations from public, anon, authenticated;/);
   assert.match(up, /revoke all on public\.schema_migrations from service_role;/);
@@ -64,7 +93,9 @@ test('0031: ledger table, RLS on, no policies, client privileges revoked, servic
 test('0031 back-fill is exactly the generated statement: every row gated by its probe, current checksums', () => {
   const src = readFileSync(new URL(`../${UP}`, import.meta.url), 'utf8');
   const rows = FILES.filter((f) => BACKFILLED.includes(f.version)).map((f) => ({
-    version: f.version, name: f.name, checksum: migrationChecksum(read(f.file)),
+    version: f.version,
+    name: f.name,
+    checksum: migrationChecksum(read(f.file)),
   }));
   assert.equal(rows.at(-1).version, '0031');
   assert.ok(src.includes(backfillSql(rows)), 'regenerate the back-fill (a back-filled file changed, or PROBES moved)');
@@ -77,10 +108,16 @@ test('0031 back-fill is exactly the generated statement: every row gated by its 
 
 test('probeSql: to_regclass / pg_proc / pg_constraint / pg_policies / has_table_privilege; rejects non-identifiers', () => {
   assert.equal(probeSql({ kind: 'table', table: 'markets' }), "to_regclass('public.markets') is not null");
-  assert.match(probeSql({ kind: 'function', fn: 'opened_counts' }), /pg_proc f where f\.pronamespace = 'public'::regnamespace and f\.proname = 'opened_counts'/);
+  assert.match(
+    probeSql({ kind: 'function', fn: 'opened_counts' }),
+    /pg_proc f where f\.pronamespace = 'public'::regnamespace and f\.proname = 'opened_counts'/,
+  );
   assert.match(probeSql(PROBES['0022']), /pg_get_constraintdef\(c\.oid\) like '%''deadline_cdf''%'/);
   assert.match(probeSql(PROBES['0019']), /not pg_catalog\.has_table_privilege\('service_role', to_regclass\('public\.edge_events'\), 'DELETE'\)/);
-  assert.match(probeSql(PROBES['0014']), /pg_policies p where p\.schemaname = 'public' and p\.tablename = 'org_membership' and p\.policyname = 'orgmem_select_self'/);
+  assert.match(
+    probeSql(PROBES['0014']),
+    /pg_policies p where p\.schemaname = 'public' and p\.tablename = 'org_membership' and p\.policyname = 'orgmem_select_self'/,
+  );
   assert.match(probeSql(PROBES['0011']), /attrelid = to_regclass\('public\.market_latest'\) and a\.attname = 'reliability_score'/);
   assert.throws(() => probeSql({ kind: 'table', table: "x'; drop table y; --" }), /not a plain identifier/);
   assert.throws(() => probeSql({ kind: 'nope' }), /unknown probe kind/);
@@ -110,14 +147,21 @@ test('ledger convention holds for every migration 0031 does not back-fill (0028�
   for (const f of todo) {
     const downUrl = new URL(`${f.name}_down.sql`, DIR);
     const errs = lintLedgerConvention({
-      version: f.version, name: f.name, upSql: read(f.file), downSql: existsSync(downUrl) ? readFileSync(downUrl, 'utf8') : null,
+      version: f.version,
+      name: f.name,
+      upSql: read(f.file),
+      downSql: existsSync(downUrl) ? readFileSync(downUrl, 'utf8') : null,
     });
-    assert.deepEqual(errs, [], `${f.file}:\n${errs.join('\n')}\n(print the lines: node scripts/gates/verify-migrations.mjs --ledger-line supabase/migrations/${f.file})`);
+    assert.deepEqual(
+      errs,
+      [],
+      `${f.file}:\n${errs.join('\n')}\n(print the lines: node scripts/gates/verify-migrations.mjs --ledger-line supabase/migrations/${f.file})`,
+    );
   }
 });
 
 test('lintLedgerConvention: passes the exact line; fails a missing, stale, misplaced or down-less ledger line', () => {
-  const body = 'create table if not exists public.t (id int primary key);\nnotify pgrst, \'reload schema\';\n';
+  const body = "create table if not exists public.t (id int primary key);\nnotify pgrst, 'reload schema';\n";
   const line = ledgerInsertSql('0032', '0032_t', migrationChecksum(body));
   const down = `drop table if exists public.t;\n${ledgerDeleteSql('0032')}\n`;
   assert.deepEqual(lintLedgerConvention({ version: '0032', name: '0032_t', upSql: `${body}${line}\n-- trailing comment\n`, downSql: down }), []);
@@ -128,7 +172,10 @@ test('lintLedgerConvention: passes the exact line; fails a missing, stale, mispl
   assert.match(lintLedgerConvention({ version: '0032', name: '0032_t', upSql: `${body}${line}`, downSql: 'drop table t;' }).join(), /_down\.sql must END with/);
   assert.match(lintLedgerConvention({ version: '0032', name: '0032_t', upSql: `${body}${line}`, downSql: null }).join(), /missing/);
   // an edit to the body after the line was printed moves the checksum: the lint catches it
-  assert.match(lintLedgerConvention({ version: '0032', name: '0032_t', upSql: `${body.replace('int', 'bigint')}${line}`, downSql: down }).join(), /must END with/);
+  assert.match(
+    lintLedgerConvention({ version: '0032', name: '0032_t', upSql: `${body.replace('int', 'bigint')}${line}`, downSql: down }).join(),
+    /must END with/,
+  );
 });
 
 // ── the gate's pure core ───────────────────────────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import { buildDisplay, recordCounts } from '../../lib/record-display.mjs';
 export function rng(seed) {
   let a = seed >>> 0;
   return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
+    a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -26,10 +26,26 @@ export function recordWorld(seed, { nEdges = 50, nCal = 40 } = {}) {
   const closed = (d) => `2026-12-${String(d).padStart(2, '0')} 10:00:00+00`;
   const score = (kind, signalId, basis, eventSeq, extra = {}) => {
     const row = {
-      id: ++sid, kind, signal_id: signalId, basis, event_seq: eventSeq, status: 'scored', reason: null,
-      legs: [], resolution_sha256: 'ab'.repeat(32), shares: String(r6(10 + R() * 90)), cost: '9.5', fees: '0.1', paid: '10',
-      pnl: String(r6(R() * 4 - 1)), ret: String(r6(R() * 0.4 - 0.1)), promised_met: null, won: null,
-      scored_at: new Date(Date.parse('2026-12-01T00:00:00Z') + sid * 3_600_000).toISOString(), supersedes: null, ...extra,
+      id: ++sid,
+      kind,
+      signal_id: signalId,
+      basis,
+      event_seq: eventSeq,
+      status: 'scored',
+      reason: null,
+      legs: [],
+      resolution_sha256: 'ab'.repeat(32),
+      shares: String(r6(10 + R() * 90)),
+      cost: '9.5',
+      fees: '0.1',
+      paid: '10',
+      pnl: String(r6(R() * 4 - 1)),
+      ret: String(r6(R() * 0.4 - 0.1)),
+      promised_met: null,
+      won: null,
+      scored_at: new Date(Date.parse('2026-12-01T00:00:00Z') + sid * 3_600_000).toISOString(),
+      supersedes: null,
+      ...extra,
     };
     T.signal_scores.push(row);
     return row;
@@ -37,11 +53,34 @@ export function recordWorld(seed, { nEdges = 50, nCal = 40 } = {}) {
   const scoreFor = (kind, id, basis, ev, legsOf) => {
     const roll = R();
     const legs = legsOf();
-    if (roll < 0.12) return score(kind, id, basis, ev, { status: 'void', reason: 'not_clean_outcome', legs, pnl: null, ret: null, paid: null, cost: null, fees: null, shares: null });
-    if (roll < 0.2) return score(kind, id, basis, ev, { status: 'excluded', reason: pick(R, ['owner', 'classifier bug']), legs: [], pnl: null, ret: null, paid: null, cost: null, fees: null, shares: null });
+    if (roll < 0.12)
+      return score(kind, id, basis, ev, {
+        status: 'void',
+        reason: 'not_clean_outcome',
+        legs,
+        pnl: null,
+        ret: null,
+        paid: null,
+        cost: null,
+        fees: null,
+        shares: null,
+      });
+    if (roll < 0.2)
+      return score(kind, id, basis, ev, {
+        status: 'excluded',
+        reason: pick(R, ['owner', 'classifier bug']),
+        legs: [],
+        pnl: null,
+        ret: null,
+        paid: null,
+        cost: null,
+        fees: null,
+        shares: null,
+      });
     const won = R() < 0.6;
     const row = score(kind, id, basis, ev, { legs, won: kind === 'calibration' ? won : null, promised_met: kind === 'edge' ? won : null });
-    if (R() < 0.1) { // a correction chain: the original stays as history
+    if (R() < 0.1) {
+      // a correction chain: the original stays as history
       score(kind, id, basis, ev, { status: 'excluded', reason: 'owner', legs, supersedes: row.id, pnl: row.pnl, ret: row.ret });
     }
     return row;
@@ -55,10 +94,20 @@ export function recordWorld(seed, { nEdges = 50, nCal = 40 } = {}) {
     for (let k = 0; k < n; k++) {
       const net = countedMode < 0.6 && R() < 0.5 ? r6(1 + R() * 4) : r6(R() * 0.9);
       const edge = {
-        id, family: R() < 0.1 ? null : pick(R, ['partition', 'threshold', 'exclusive']), eventTitle: R() < 0.15 ? '' : `Event ${i}`,
-        legs, payout: 1, shares: r6(5 + R() * 100), perShareCost: 0.95, gross: r6(net + 0.1), net, tradable: R() < 0.75,
-        booksSha256: R() < 0.1 ? null : `b${i}${k}`, booksUsed: legs.map(() => [{ price: 0.45, size: 200 }]),
-        computedAt: new Date(Date.parse('2026-11-20T00:00:00Z') + k * 3_600_000).toISOString(), daysToResolution: 3,
+        id,
+        family: R() < 0.1 ? null : pick(R, ['partition', 'threshold', 'exclusive']),
+        eventTitle: R() < 0.15 ? '' : `Event ${i}`,
+        legs,
+        payout: 1,
+        shares: r6(5 + R() * 100),
+        perShareCost: 0.95,
+        gross: r6(net + 0.1),
+        net,
+        tradable: R() < 0.75,
+        booksSha256: R() < 0.1 ? null : `b${i}${k}`,
+        booksUsed: legs.map(() => [{ price: 0.45, size: 200 }]),
+        computedAt: new Date(Date.parse('2026-11-20T00:00:00Z') + k * 3_600_000).toISOString(),
+        daysToResolution: 3,
       };
       const kind = k === 0 || R() < 0.4 ? 'opened' : R() < 0.8 ? 'resized' : 'closed';
       T.edge_events.push({ seq: ++seq, edge_id: id, kind, at: edge.computedAt, edge });
@@ -80,11 +129,23 @@ export function recordWorld(seed, { nEdges = 50, nCal = 40 } = {}) {
     for (let k = 0; k < n; k++) {
       const ev = R() < 0.5 ? r6(0.02 + R() * 0.2) : r6(R() * 0.005);
       const signal = {
-        kind: 'calibration', id, marketId: `cm${i}`, question: R() < 0.1 ? '  ' : `C${i}?`, side: R() < 0.5 ? 'YES' : 'NO', token: `ct${i}`,
-        binKey: R() < 0.1 ? null : pick(R, ['sports|2|H1', 'politics|1|H2']), binsVersion: k < 3 ? 'v1' : 'v2',
+        kind: 'calibration',
+        id,
+        marketId: `cm${i}`,
+        question: R() < 0.1 ? '  ' : `C${i}?`,
+        side: R() < 0.5 ? 'YES' : 'NO',
+        token: `ct${i}`,
+        binKey: R() < 0.1 ? null : pick(R, ['sports|2|H1', 'politics|1|H2']),
+        binsVersion: k < 3 ? 'v1' : 'v2',
         bin: R() < 0.1 ? null : { n: 10, k: 3, rate: 0.3, lo: R() < 0.2 ? null : 0.1, hi: 0.5, meanPrice: 0.2 },
-        shares: r6(5 + R() * 100), perShareCost: 0.2, perShareFee: 0.01, evPerShare: ev, tradable: R() < 0.75,
-        booksSha256: `c${i}${k}`, booksUsed: [[{ price: 0.2, size: 50 }]], endDate: '2026-12-10T00:00:00Z',
+        shares: r6(5 + R() * 100),
+        perShareCost: 0.2,
+        perShareFee: 0.01,
+        evPerShare: ev,
+        tradable: R() < 0.75,
+        booksSha256: `c${i}${k}`,
+        booksUsed: [[{ price: 0.2, size: 50 }]],
+        endDate: '2026-12-10T00:00:00Z',
       };
       const kind = k === 0 || R() < 0.4 ? 'opened' : R() < 0.8 ? 'resized' : 'closed';
       T.calibration_events.push({ seq: ++seq, signal_id: id, kind, at: '2026-11-20T00:00:00Z', signal });
@@ -94,7 +155,15 @@ export function recordWorld(seed, { nEdges = 50, nCal = 40 } = {}) {
     T.calibration_anchors.push({ signal_id: id, opened_seq: opened.seq });
     const q = evs.find((e) => e.kind !== 'closed' && e.signal.tradable === true && e.signal.evPerShare * e.signal.shares >= 1);
     const roll = R();
-    const legsOf = () => [{ marketId: `cm${i}`, token: `ct${i}`, side: R() < 0.9 ? q?.signal.side ?? 'YES' : undefined, won: R() < 0.5, closedTime: R() < 0.1 ? 'garbage' : closed(3 + (i % 20)) }];
+    const legsOf = () => [
+      {
+        marketId: `cm${i}`,
+        token: `ct${i}`,
+        side: R() < 0.9 ? (q?.signal.side ?? 'YES') : undefined,
+        won: R() < 0.5,
+        closedTime: R() < 0.1 ? 'garbage' : closed(3 + (i % 20)),
+      },
+    ];
     if (q && roll < 0.6) scoreFor('calibration', id, 'qualified', q.seq, legsOf);
     else if (!q && roll < 0.5) scoreFor('calibration', id, 'anchor', opened.seq, legsOf);
   }
@@ -104,7 +173,10 @@ export function recordWorld(seed, { nEdges = 50, nCal = 40 } = {}) {
 /** The opened/resized logs of raw tables, as readSignalLogs groups them (payload = the whole stored jsonb). */
 export function logsOf(T) {
   const by = new Map();
-  for (const [kind, table, idCol, col] of [['edge', 'edge_events', 'edge_id', 'edge'], ['calibration', 'calibration_events', 'signal_id', 'signal']]) {
+  for (const [kind, table, idCol, col] of [
+    ['edge', 'edge_events', 'edge_id', 'edge'],
+    ['calibration', 'calibration_events', 'signal_id', 'signal'],
+  ]) {
     for (const e of T[table]) {
       if (e.kind === 'closed') continue;
       const key = `${kind}|${e[idCol]}`;
@@ -126,7 +198,14 @@ export function displayRowsOf(T) {
 export const recordRpcs = {
   record_counts: (T) => {
     const c = recordCounts(logsOf(T), T.signal_scores, new Set((T.signal_score_display ?? []).map((d) => Number(d.score_id))));
-    return [{ edge_open: c.edgeOpen, calibration_open: c.calibrationOpen, not_counted_logged: c.notCountedLogged,
-      missing_display: c.missingDisplay, counted_anchor_keys: c.countedAnchorKeys }];
+    return [
+      {
+        edge_open: c.edgeOpen,
+        calibration_open: c.calibrationOpen,
+        not_counted_logged: c.notCountedLogged,
+        missing_display: c.missingDisplay,
+        counted_anchor_keys: c.countedAnchorKeys,
+      },
+    ];
   },
 };

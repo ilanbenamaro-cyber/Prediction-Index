@@ -95,7 +95,10 @@ test('FE P2-5: the scope toggle and select reach the target floor (28 px, 44 px 
   assert.match(css, /--target-gap: 4px;/);
   assert.match(css, /@media \(pointer: coarse\) \{\s*:root \{ --target-min: var\(--target-coarse\); \}/);
   // the org view renders the select (two orgs) and the admin panel from server-read data
-  const orgs = [{ id: 'o1', name: 'Desk' }, { id: 'o2', name: 'Research' }];
+  const orgs = [
+    { id: 'o1', name: 'Desk' },
+    { id: 'o2', name: 'Research' },
+  ];
   const membership = { pending: true, fallback: { kind: 'not-admin' }, panels: { o1: { kind: 'ready', joinCode: null, pending: [] } } };
   const org = renderToStaticMarkup(createElement(WatchlistRows, { rows: watchlistFixture(NOW), orgs, membership, initialOrgId: 'o1' }));
   assert.match(org, /class="wl-toggle-select is-active"/);

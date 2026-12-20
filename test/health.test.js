@@ -11,9 +11,16 @@ const ago = (s) => new Date(NOW - s * 1000).toISOString();
 const allFresh = () => HEALTH_JOBS.map((job) => ({ job, last_ok: ago(10) }));
 
 test('limits: scan 5 min, universe 45 min, score 2 h, refresh 26 h, snapshot = hosted schedule threshold (17 h); no backfill', () => {
-  assert.deepEqual({ ...HEALTH_LIMITS_SEC }, {
-    scan: 300, universe: 2700, score: 7200, 'calibration-refresh': 93600, snapshot: 17 * 3600,
-  });
+  assert.deepEqual(
+    { ...HEALTH_LIMITS_SEC },
+    {
+      scan: 300,
+      universe: 2700,
+      score: 7200,
+      'calibration-refresh': 93600,
+      snapshot: 17 * 3600,
+    },
+  );
   assert.equal(HEALTH_LIMITS_SEC.snapshot, HOSTED_VERCEL.threshold_hours * 3600);
   assert.equal(HEALTH_JOBS.includes('backfill'), false);
 });
@@ -79,7 +86,10 @@ test('health.yml: every 15 min, issues: write only, no checkout or third-party a
   assert.doesNotMatch(y, /^\s*-?\s*uses:/m);
   assert.doesNotMatch(y, /secrets\./);
   assert.match(y, /^ {2}HEALTH_URL: https:\/\/polymarket-tracker-nu\.vercel\.app\/api\/health$/m);
-  const jobs = y.match(/^ {2}HEALTH_JOBS: (.+)$/m)[1].trim().split(/\s+/);
+  const jobs = y
+    .match(/^ {2}HEALTH_JOBS: (.+)$/m)[1]
+    .trim()
+    .split(/\s+/);
   assert.deepEqual(jobs, [...HEALTH_JOBS]);
   assert.match(y, /"health: \$job red"/);
   assert.match(y, /gh issue close/);

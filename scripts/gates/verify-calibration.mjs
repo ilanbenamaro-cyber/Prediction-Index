@@ -27,24 +27,37 @@ import { requestJson, HttpError } from '../../lib/ingest/http.mjs';
 import { decodeUniverse, decodeCal } from '../../lib/universe-codec.mjs';
 import { isMissingTable } from '../../lib/edges-store.mjs';
 import { readAllPages } from '../../lib/db/postgrest.mjs';
-import {
-  readAggregates, readAggregatesV2, readLatestBins, readPreviousBins, readBins, readBinFlips, sampleFromRow,
-} from '../../lib/calibration-store.mjs';
+import { readAggregates, readAggregatesV2, readLatestBins, readPreviousBins, readBins, readBinFlips, sampleFromRow } from '../../lib/calibration-store.mjs';
 import { CONFIG, isV2Knobs } from '../../core/calibration/category.js';
 import { classifyProbe } from '../../lib/verify-edges-checks.mjs';
 import { checkCalibrationAge } from '../../lib/calibration-age.mjs';
 import { outcomeOf, isYesNoExact } from '../../core/calibration/sample.js';
 import {
-  checkBinsVersion, checkAggregates, checkAggregatesV2, checkStatusPlan, checkFlips, checkMonthlyReview, checkCounts, checkCategories,
-  checkUniverseCal, checkSignal, checkCalAnchors, crosscheckEvent, summaryLine,
+  checkBinsVersion,
+  checkAggregates,
+  checkAggregatesV2,
+  checkStatusPlan,
+  checkFlips,
+  checkMonthlyReview,
+  checkCounts,
+  checkCategories,
+  checkUniverseCal,
+  checkSignal,
+  checkCalAnchors,
+  crosscheckEvent,
+  summaryLine,
 } from '../../lib/verify-calibration-checks.mjs';
 
 const TABLES = ['calibration_markets', 'calibration_samples', 'calibration_bins', 'calibration_current', 'calibration_events', 'calibration_anchors'];
 const argv = process.argv.slice(2);
-const { banner, sr: c } = operatorClients(argv.includes('--prod') ? ['--prod'] : [], { label: 'verify-calibration', allowRpc: ['calibration_aggregates', 'calibration_aggregates_v2'] });
+const { banner, sr: c } = operatorClients(argv.includes('--prod') ? ['--prod'] : [], {
+  label: 'verify-calibration',
+  allowRpc: ['calibration_aggregates', 'calibration_aggregates_v2'],
+});
 console.log(`[verify-calibration] ${banner} (read-only)`);
 
-const absent = [], probeErrors = [];
+const absent = [],
+  probeErrors = [];
 for (const t of TABLES) {
   const { error, status } = await c.from(t).select('*').limit(0);
   const kind = classifyProbe({ error, status });
@@ -52,22 +65,34 @@ for (const t of TABLES) {
   else if (kind === 'error') probeErrors.push(`${t}: HTTP ${status ?? '?'} ${error.code ?? ''} ${error.message}`);
 }
 if (absent.length) {
-  console.error(`[verify-calibration] NOT RUN: missing table(s): ${absent.join(', ')}\n  recipe: apply supabase/migrations/0020_calibration.sql in the SQL editor, then re-run.`);
+  console.error(
+    `[verify-calibration] NOT RUN: missing table(s): ${absent.join(', ')}\n  recipe: apply supabase/migrations/0020_calibration.sql in the SQL editor, then re-run.`,
+  );
   process.exit(2);
 }
-if (probeErrors.length) { console.error('[verify-calibration] FAIL (table probe)\n  ' + probeErrors.join('\n  ')); process.exit(1); }
+if (probeErrors.length) {
+  console.error('[verify-calibration] FAIL (table probe)\n  ' + probeErrors.join('\n  '));
+  process.exit(1);
+}
 
-const failures = [], notes = [];
-const take = (r) => { failures.push(...r.failures); notes.push(...(r.notes ?? [])); };
-const page = (table, cols, order) => readAllPages((from, to) => {
-  let q = c.from(table).select(cols);
-  for (const o of order) q = q.order(o, { ascending: true });
-  return q.range(from, to);
-});
+const failures = [],
+  notes = [];
+const take = (r) => {
+  failures.push(...r.failures);
+  notes.push(...(r.notes ?? []));
+};
+const page = (table, cols, order) =>
+  readAllPages((from, to) => {
+    let q = c.from(table).select(cols);
+    for (const o of order) q = q.order(o, { ascending: true });
+    return q.range(from, to);
+  });
 
 const latest = await readLatestBins(c);
 if (!latest) {
-  console.error('[verify-calibration] NOT RUN: no calibration_bins yet\n  recipe: node scripts/ops/calibration-backfill.mjs (dry) → review → --apply --from-file …, then re-run.');
+  console.error(
+    '[verify-calibration] NOT RUN: no calibration_bins yet\n  recipe: node scripts/ops/calibration-backfill.mjs (dry) → review → --apply --from-file …, then re-run.',
+  );
   process.exit(2);
 }
 // age first: a stalled refresh is the failure this gate missed for 7 days (DQ P0-4)
@@ -77,7 +102,9 @@ else take(checkCalibrationAge({ binsBuiltAt: latest.builtAt, newestProcessedAt: 
 
 const aggs = await readAggregates(c);
 let v2Missing = null;
-const aggsV2 = await readAggregatesV2(CONFIG.bands, c, (m) => { v2Missing = m; });
+const aggsV2 = await readAggregatesV2(CONFIG.bands, c, (m) => {
+  v2Missing = m;
+});
 const latestIsV2 = isV2Knobs(latest.config);
 if (aggsV2 === null) {
   if (latestIsV2) failures.push(`calibration v2: latest bins ${latest.version} are v2 but the v2 RPC is missing (${v2Missing})`);
@@ -98,7 +125,12 @@ if (latestIsV2) {
   const monthStart = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
   const dayAfter = new Date(Date.parse(monthStart) + 86_400_000).toISOString();
   const before = await c.from('calibration_bins').select('version').lt('built_at', monthStart).not('config->>methodologyVersion', 'is', null).limit(1);
-  const day1 = await c.from('calibration_bins').select('version,built_at').gte('built_at', monthStart).lt('built_at', dayAfter).not('config->>methodologyVersion', 'is', null);
+  const day1 = await c
+    .from('calibration_bins')
+    .select('version,built_at')
+    .gte('built_at', monthStart)
+    .lt('built_at', dayAfter)
+    .not('config->>methodologyVersion', 'is', null);
   if (before.error || day1.error) failures.push(`monthly review read: ${(before.error ?? day1.error).message}`);
   else take(checkMonthlyReview({ now, latestIsV2, v2BeforeMonth: before.data.length > 0, reviewBuilds: day1.data }));
 }
@@ -127,14 +159,19 @@ else if (ptr?.version) {
       dec = decodeCal(calRow.data);
       notes.push(`universe cal from scan_universe_cal (cal ${calRow.data.version})`);
     } else {
-      notes.push(calRow.error ? 'scan_universe_cal missing (0030 not applied): cal read from the chunks'
-        : 'no scan_universe_cal row for the live version: cal read from the chunks (combined layout)');
+      notes.push(
+        calRow.error
+          ? 'scan_universe_cal missing (0030 not applied): cal read from the chunks'
+          : 'no scan_universe_cal row for the live version: cal read from the chunks (combined layout)',
+      );
       const rows = await readAllPages((from, to) => c.from('scan_universe_chunks').select('idx,data').eq('version', ptr.version).order('idx').range(from, to));
       if (rows.length !== ptr.chunk_count) throw new Error(`${rows.length} chunks, pointer says ${ptr.chunk_count} (a sharded universe needs its cal row)`);
       dec = decodeUniverse({ chunks: rows.map((r) => r.data), sha256: ptr.sha256 });
     }
     take(checkUniverseCal(dec.cal ?? null, dec.cal ? await readBins(dec.cal.binsVersion, c) : null, dec.calSuppressed ?? null));
-  } catch (e) { failures.push(`universe decode: ${e.message}`); }
+  } catch (e) {
+    failures.push(`universe decode: ${e.message}`);
+  }
 } else notes.push('no universe stored');
 
 // signals
@@ -152,14 +189,19 @@ take(checkCalAnchors(events, anchors));
 
 // cross-check our own resolved markets
 if (argv.includes('--crosscheck')) {
-  const withOutcome = await readAllPages((from, to) => c.from('markets').select('id,resolved_outcome')
-    .eq('resolution_status', 'resolved').order('id').range(from, to));
+  const withOutcome = await readAllPages((from, to) =>
+    c.from('markets').select('id,resolved_outcome').eq('resolution_status', 'resolved').order('id').range(from, to),
+  );
   const tally = { agree: 0, disagree: 0, not_comparable: 0 };
   for (const m of withOutcome) {
     let body = null; // a non-2xx answer reads as "no event" (as before); a network/JSON failure still throws
     try {
-      body = await requestJson(fetch, 'gamma /events', `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(m.id)}`, { headers: { 'User-Agent': 'prediction-index/1.0 (verify-calibration)' } });
-    } catch (e) { if (!(e instanceof HttpError)) throw e; }
+      body = await requestJson(fetch, 'gamma /events', `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(m.id)}`, {
+        headers: { 'User-Agent': 'prediction-index/1.0 (verify-calibration)' },
+      });
+    } catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+    }
     const r = crosscheckEvent(m.resolved_outcome, body?.[0]?.markets ?? [], outcomeOf, isYesNoExact);
     tally[r.status]++;
     if (r.status === 'disagree') failures.push(`crosscheck: ${m.id} ours ${JSON.stringify(r.ours)} vs parsed ${JSON.stringify(r.parsed)}`);

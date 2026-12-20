@@ -18,13 +18,23 @@ import { readCurrent as edgesReadCurrent } from '../lib/edges-store.mjs';
 import { readCalCurrent } from '../lib/calibration-store.mjs';
 
 const EDGE_CFG = {
-  current: 'edges_current', events: 'edge_events', anchors: 'edge_anchors',
-  idCol: 'edge_id', payloadCol: 'edge', loggedCol: 'logged_edge', label: 'edges-store',
+  current: 'edges_current',
+  events: 'edge_events',
+  anchors: 'edge_anchors',
+  idCol: 'edge_id',
+  payloadCol: 'edge',
+  loggedCol: 'logged_edge',
+  label: 'edges-store',
   anchorRow: (edge) => ({ per_share_cost: edge.perShareCost, shares: edge.shares }),
 };
 const CAL_CFG = {
-  current: 'calibration_current', events: 'calibration_events', anchors: 'calibration_anchors',
-  idCol: 'signal_id', payloadCol: 'signal', loggedCol: 'logged_signal', label: 'calibration-store',
+  current: 'calibration_current',
+  events: 'calibration_events',
+  anchors: 'calibration_anchors',
+  idCol: 'signal_id',
+  payloadCol: 'signal',
+  loggedCol: 'logged_signal',
+  label: 'calibration-store',
   anchorRow: (s) => ({ per_share_cost: s.perShareCost, shares: s.shares, bins_version: s.binsVersion }),
   eventExtra: (kind, s, ctx) => (kind === 'closed' ? { reason: ctx.closeReasons?.get(s.id) ?? null } : {}),
 };
@@ -33,7 +43,7 @@ const CAL_CFG = {
 function rng(seed) {
   let a = seed >>> 0;
   return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
+    a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -49,10 +59,26 @@ function edgePayload(id, R, iso) {
   const legs = [0, 1].map((i) => ({ marketId: `m${id}${i}`, side: i ? 'NO' : 'YES', token: `t${id}${i}`, question: `Q ${id} ${i}` }));
   const booksUsed = legs.map(() => [{ price: r6(0.3 + R() * 0.4), size: r6(10 + R() * 90) }]);
   return {
-    id, family: 'threshold', eventId: `ev${id}`, eventSlug: `slug-${id}`, legs, payout: 1, maxLevels: 3, shares,
-    perShareCost: r6(0.9 + R() * 0.09), gross: r6(shares * 0.06), net: r6(shares * nps), netPerShare: nps,
-    annualized: null, daysToResolution: r6(R() * 90), minOrderShares: 5, tradable: R() > 0.3, reason: null,
-    booksSha256: `sha-${id}-${R().toString(36).slice(2, 8)}`, booksUsed, computedAt: iso,
+    id,
+    family: 'threshold',
+    eventId: `ev${id}`,
+    eventSlug: `slug-${id}`,
+    legs,
+    payout: 1,
+    maxLevels: 3,
+    shares,
+    perShareCost: r6(0.9 + R() * 0.09),
+    gross: r6(shares * 0.06),
+    net: r6(shares * nps),
+    netPerShare: nps,
+    annualized: null,
+    daysToResolution: r6(R() * 90),
+    minOrderShares: 5,
+    tradable: R() > 0.3,
+    reason: null,
+    booksSha256: `sha-${id}-${R().toString(36).slice(2, 8)}`,
+    booksUsed,
+    computedAt: iso,
   };
 }
 function calPayload(id, R, iso, binsVersion) {
@@ -60,13 +86,36 @@ function calPayload(id, R, iso, binsVersion) {
   const ev = r6(R() * 0.04);
   const binKey = `politics|${Math.floor(R() * 4)}|H1`;
   return {
-    id, kind: 'calibration', marketId: `cm${id}`, eventId: null, question: `Will ${id}?`, side: R() > 0.5 ? 'YES' : 'NO',
-    token: `ct${id}`, category: 'politics', band: 3, horizon: 'H1', binKey, binsVersion,
-    bin: { n: 40, k: 10, rate: 0.25, lo: 0.1, hi: 0.4, meanPrice: 0.3, direction: 'over' }, ask: r6(0.2 + R() * 0.5),
-    impliedYes: 0.3, shares, perShareCost: r6(0.2 + R() * 0.5), perShareFee: 0, evPerShare: ev, netPerShare: ev,
-    edgeAtBound: 0.01, daysToEnd: 20, endDate: '2027-02-01T00:00:00.000Z', minOrderShares: 5, tradable: R() > 0.3,
-    reason: null, feeInfo: null, booksSha256: `csha-${id}-${R().toString(36).slice(2, 8)}`,
-    booksUsed: [[{ price: 0.3, size: shares }]], computedAt: iso,
+    id,
+    kind: 'calibration',
+    marketId: `cm${id}`,
+    eventId: null,
+    question: `Will ${id}?`,
+    side: R() > 0.5 ? 'YES' : 'NO',
+    token: `ct${id}`,
+    category: 'politics',
+    band: 3,
+    horizon: 'H1',
+    binKey,
+    binsVersion,
+    bin: { n: 40, k: 10, rate: 0.25, lo: 0.1, hi: 0.4, meanPrice: 0.3, direction: 'over' },
+    ask: r6(0.2 + R() * 0.5),
+    impliedYes: 0.3,
+    shares,
+    perShareCost: r6(0.2 + R() * 0.5),
+    perShareFee: 0,
+    evPerShare: ev,
+    netPerShare: ev,
+    edgeAtBound: 0.01,
+    daysToEnd: 20,
+    endDate: '2027-02-01T00:00:00.000Z',
+    minOrderShares: 5,
+    tradable: R() > 0.3,
+    reason: null,
+    feeInfo: null,
+    booksSha256: `csha-${id}-${R().toString(36).slice(2, 8)}`,
+    booksUsed: [[{ price: 0.3, size: shares }]],
+    computedAt: iso,
   };
 }
 
@@ -78,7 +127,10 @@ function nextSet(prevNext, pool, R, mk) {
     const roll = R();
     if (had && roll < 0.12) continue; // closes
     if (!had && roll < 0.55) continue; // stays absent
-    if (had && roll < 0.55) { next.set(id, { ...had, computedAt: mk(id).computedAt }); continue; } // unchanged numbers
+    if (had && roll < 0.55) {
+      next.set(id, { ...had, computedAt: mk(id).computedAt });
+      continue;
+    } // unchanged numbers
     if (had && roll < 0.75) {
       const s = r6(had.shares * (1 + (R() - 0.5) * 0.3));
       next.set(id, { ...mk(id), shares: s, netPerShare: had.netPerShare, net: had.net, tradable: had.tradable, evPerShare: had.evPerShare });
@@ -108,7 +160,8 @@ async function runRounds({ cfg, kind, rounds, seed, seedRows = [] }) {
       const mkP = (id) => (kind === 'edge' ? edgePayload(id, R, iso) : calPayload(id, R, iso, binsVersion));
       next = nextSet(next, pool, R, mkP);
       const liveBins = { 'politics|0|H1': {}, 'politics|2|H1': {} };
-      const nA0 = A.log.length, nB0 = B.log.length;
+      const nA0 = A.log.length,
+        nB0 = B.log.length;
 
       const prevA = await oldS.readCurrent();
       prevA.graceColumns = false; // the legacy store predates 0028
@@ -118,7 +171,11 @@ async function runRounds({ cfg, kind, rounds, seed, seedRows = [] }) {
       const dB = kind === 'edge' ? { diff: diffEdges(prevB, next) } : diffCalibration(prevB, next, liveBins);
       // the diff decisions are identical: same ids opened / resized / closed, same close reasons
       for (const k of ['opened', 'resized', 'closed']) {
-        assert.deepEqual(dB.diff[k].map((e) => e.id), dA.diff[k].map((e) => e.id), `round ${round} ${k}`);
+        assert.deepEqual(
+          dB.diff[k].map((e) => e.id),
+          dA.diff[k].map((e) => e.id),
+          `round ${round} ${k}`,
+        );
         totals[k] += dA.diff[k].length;
       }
       assert.deepEqual(dB.diff.opened, dA.diff.opened);
@@ -156,7 +213,9 @@ test('a stored baseline missing diff fields (older payload shape) diffs the same
   const iso = '2026-12-17T00:00:00.000Z';
   const p = edgePayload(hex(0xabc001), rng(3), iso);
   const { netPerShare, tradable, net, ...oldShape } = p;
-  void netPerShare; void tradable; void net;
+  void netPerShare;
+  void tradable;
+  void net;
   const seed = { edges_current: [{ id: p.id, edge: p, logged_edge: oldShape, first_seen_at: iso, updated_at: iso }] };
   const next = new Map([[p.id, { ...p, netPerShare: 0.03, tradable: false }]]);
   const dOld = diffEdges(await legacyStore({ client: fakeDb(seed), ...EDGE_CFG }).readCurrent(), next);
@@ -175,7 +234,11 @@ test('projection pin: readCurrent reads id, first_seen_at + logged diff fields o
   assert.ok(light.length >= 12 && targeted.length > 0);
   for (const l of light) {
     // the first attempt also names 0028's grace columns (refused here: missingColumns), the retry does not
-    assert.deepEqual(wholeColumns(l.cols).filter((c) => c !== 'absent_scans' && c !== 'gaps'), ['id', 'first_seen_at'], l.cols);
+    assert.deepEqual(
+      wholeColumns(l.cols).filter((c) => c !== 'absent_scans' && c !== 'gaps'),
+      ['id', 'first_seen_at'],
+      l.cols,
+    );
     assert.deepEqual(pathKeys(l.cols, 'logged_signal').sort(), [...LOGGED_DIFF_FIELDS].sort());
     assert.deepEqual(pathKeys(l.cols, 'signal'), []);
     assert.doesNotMatch(l.cols, /booksUsed|books\b/);
@@ -192,22 +255,54 @@ test('projection pin: readCurrent reads id, first_seen_at + logged diff fields o
 test('LOGGED_DIFF_FIELDS covers every logged field the diff reads (isResized, isCounted, diffCalibration)', () => {
   // a Proxy records every property the diff code reads off prev.logged
   const read = new Set();
-  const spy = (o) => new Proxy(o, { get: (t, k) => { if (typeof k === 'string') read.add(k); return t[k]; } });
+  const spy = (o) =>
+    new Proxy(o, {
+      get: (t, k) => {
+        if (typeof k === 'string') read.add(k);
+        return t[k];
+      },
+    });
   const base = { id: 'x', shares: 10, netPerShare: 0.01, tradable: true, net: 5, kind: 'calibration', evPerShare: 0.2, binsVersion: 'a', binKey: 'k' };
-  const prev = new Map([['x', { logged: spy({ ...base }) }], ['y', { logged: spy({ ...base, id: 'y', tradable: false }) }], ['z', { logged: spy({ ...base, id: 'z' }) }]]);
-  const next = new Map([['x', { ...base, shares: 10.1, binsVersion: 'b' }], ['y', { ...base, id: 'y', shares: 10 }]]);
+  const prev = new Map([
+    ['x', { logged: spy({ ...base }) }],
+    ['y', { logged: spy({ ...base, id: 'y', tradable: false }) }],
+    ['z', { logged: spy({ ...base, id: 'z' }) }],
+  ]);
+  const next = new Map([
+    ['x', { ...base, shares: 10.1, binsVersion: 'b' }],
+    ['y', { ...base, id: 'y', shares: 10 }],
+  ]);
   diffCalibration(prev, next, { k: {} });
-  diffEdges(new Map([['e', { logged: spy({ id: 'e', shares: 1, netPerShare: 0, tradable: false, net: 0 }) }]]), new Map([['e', { id: 'e', shares: 1, netPerShare: 0, tradable: true, net: 5 }]]));
+  diffEdges(
+    new Map([['e', { logged: spy({ id: 'e', shares: 1, netPerShare: 0, tradable: false, net: 0 }) }]]),
+    new Map([['e', { id: 'e', shares: 1, netPerShare: 0, tradable: true, net: 5 }]]),
+  );
   for (const k of read) assert.ok(LOGGED_DIFF_FIELDS.includes(k), `diff reads logged.${k}, not in LOGGED_DIFF_FIELDS`);
 });
 
 test('store wrappers: edges readCurrent / readCalCurrent return { logged, firstSeenAt } from the light select', async () => {
   const c = fakeDb({
-    edges_current: [{ id: 'a', edge: { id: 'a', shares: 9, booksUsed: [[1]] }, logged_edge: { id: 'a', shares: 8, netPerShare: 0.01, booksUsed: [[1]] }, first_seen_at: 't0', updated_at: 't1' }],
-    calibration_current: [{ id: 's', signal: { id: 's' }, logged_signal: { id: 's', binsVersion: 'bv1', binKey: 'k', shares: 3 }, first_seen_at: 't2', updated_at: 't3' }],
+    edges_current: [
+      {
+        id: 'a',
+        edge: { id: 'a', shares: 9, booksUsed: [[1]] },
+        logged_edge: { id: 'a', shares: 8, netPerShare: 0.01, booksUsed: [[1]] },
+        first_seen_at: 't0',
+        updated_at: 't1',
+      },
+    ],
+    calibration_current: [
+      { id: 's', signal: { id: 's' }, logged_signal: { id: 's', binsVersion: 'bv1', binKey: 'k', shares: 3 }, first_seen_at: 't2', updated_at: 't3' },
+    ],
   });
-  assert.deepEqual([...(await edgesReadCurrent(c))], [['a', { logged: { id: 'a', shares: 8, netPerShare: 0.01 }, firstSeenAt: 't0', absentScans: 0, gaps: 0 }]]);
-  assert.deepEqual([...(await readCalCurrent(c))], [['s', { logged: { id: 's', binsVersion: 'bv1', binKey: 'k', shares: 3 }, firstSeenAt: 't2', absentScans: 0, gaps: 0 }]]);
+  assert.deepEqual(
+    [...(await edgesReadCurrent(c))],
+    [['a', { logged: { id: 'a', shares: 8, netPerShare: 0.01 }, firstSeenAt: 't0', absentScans: 0, gaps: 0 }]],
+  );
+  assert.deepEqual(
+    [...(await readCalCurrent(c))],
+    [['s', { logged: { id: 's', binsVersion: 'bv1', binKey: 'k', shares: 3 }, firstSeenAt: 't2', absentScans: 0, gaps: 0 }]],
+  );
 });
 
 test('a closed id that vanished from the current table mid-scan throws BEFORE any write', async () => {

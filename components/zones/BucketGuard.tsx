@@ -26,11 +26,16 @@ export function BucketGuardNotice({ guard }: { guard: BucketGuard }) {
   } else if (guard.verdict === 'condition_below_floor' && guard.condition) {
     body = `The market prices everything except ${notText(guard)} at ${condPct(guard.condition.probability)}; no distribution to show. Each bucket is listed at its raw price.`;
   } else if (guard.verdict === 'shape_uninformative') {
-    body = 'Every bucket is priced at the minimum tick or from one side of the book only, so the prices carry no shape; no distribution to show. Each bucket is listed at its raw price.';
+    body =
+      'Every bucket is priced at the minimum tick or from one side of the book only, so the prices carry no shape; no distribution to show. Each bucket is listed at its raw price.';
   } else {
     body = `The bucket prices sum to ${fmtPct(guard.total_mass ?? guard.bucket_mass, { digits: 1 })}, outside the 80–125% a single-outcome board needs, so no distribution is shown. Each bucket is listed at its raw price.`;
   }
-  return <ShapeNotice label={label} field="bucket-guard-notice">{body}</ShapeNotice>;
+  return (
+    <ShapeNotice label={label} field="bucket-guard-notice">
+      {body}
+    </ShapeNotice>
+  );
 }
 
 /** Each bucket at its raw market price (raw-only records), in bucket order. */
@@ -39,13 +44,29 @@ export function RawBucketTable({ buckets }: { buckets: RawBucket[] }) {
     <div className="detail-table-wrap" tabIndex={0} role="region" aria-label="Raw bucket prices">
       <table className="detail-table num" data-field="raw-buckets-table">
         <caption className="sr-only">Each bucket at its raw market price</caption>
-        <thead><tr><th scope="col" className="tl">Bucket</th><th scope="col">Raw price</th><th scope="col">Quote</th></tr></thead>
+        <thead>
+          <tr>
+            <th scope="col" className="tl">
+              Bucket
+            </th>
+            <th scope="col">Raw price</th>
+            <th scope="col">Quote</th>
+          </tr>
+        </thead>
         <tbody>
           {buckets.map((b, i) => (
             <tr key={i}>
               <td className="tl">{b.label}</td>
               <td>{fmtPct(b.raw_probability, { digits: 2 })}</td>
-              <td className="faint">{b.midpoint_source === 'best_bid' ? 'bid only' : b.midpoint_source === 'best_ask' ? 'ask only' : b.midpoint_source === 'last_trade' ? 'last trade' : 'mid'}</td>
+              <td className="faint">
+                {b.midpoint_source === 'best_bid'
+                  ? 'bid only'
+                  : b.midpoint_source === 'best_ask'
+                    ? 'ask only'
+                    : b.midpoint_source === 'last_trade'
+                      ? 'last trade'
+                      : 'mid'}
+              </td>
             </tr>
           ))}
         </tbody>

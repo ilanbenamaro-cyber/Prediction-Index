@@ -43,8 +43,7 @@ test('an extra table-level privilege fails, naming relation, role and privilege'
 });
 
 test('table-level UPDATE on profiles for authenticated fails even though column update is expected', () => {
-  const rows = set(reportFor(EXPECTED), 'profiles', 'authenticated', 'UPDATE', true)
-    .filter((r) => r.privilege !== 'UPDATE(display_name)'); // a table grant hides the column row
+  const rows = set(reportFor(EXPECTED), 'profiles', 'authenticated', 'UPDATE', true).filter((r) => r.privilege !== 'UPDATE(display_name)'); // a table grant hides the column row
   const { failures } = evaluateGrants(rows);
   assert.deepEqual(failures, ['public.profiles authenticated: unexpected UPDATE', 'public.profiles authenticated: missing UPDATE(display_name)']);
 });
@@ -82,10 +81,12 @@ test('a report lacking table-level rows for a role fails (no silent pass on an i
 test('malformed rows, unknown roles and unknown privileges fail', () => {
   const base = reportFor(EXPECTED);
   assert.match(evaluateGrants([...base, { table_name: 'markets', role: 'anon', privilege: 'SELECT', granted: 'yes' }]).failures[0], /^malformed row/);
-  assert.deepEqual(evaluateGrants([...base, { table_name: 'markets', role: 'service_role', privilege: 'SELECT', granted: true }]).failures,
-    ['unexpected role "service_role" on markets']);
-  assert.deepEqual(evaluateGrants([...base, { table_name: 'markets', role: 'anon', privilege: 'TRUNCATE', granted: true }]).failures,
-    ['unexpected privilege "TRUNCATE" on markets']);
+  assert.deepEqual(evaluateGrants([...base, { table_name: 'markets', role: 'service_role', privilege: 'SELECT', granted: true }]).failures, [
+    'unexpected role "service_role" on markets',
+  ]);
+  assert.deepEqual(evaluateGrants([...base, { table_name: 'markets', role: 'anon', privilege: 'TRUNCATE', granted: true }]).failures, [
+    'unexpected privilege "TRUNCATE" on markets',
+  ]);
 });
 
 test('empty or non-array reports fail', () => {

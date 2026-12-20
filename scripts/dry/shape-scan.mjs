@@ -18,11 +18,31 @@ const UA = 'prediction-index/1.0 (shape scan, read-only)';
 const GAMMA = 'https://gamma-api.polymarket.com';
 const MAX_PAGES = 1000;
 const EVENT_KEYS = ['id', 'slug', 'title', 'negRisk', 'endDate'];
-const MARKET_KEYS = ['id', 'slug', 'question', 'groupItemTitle', 'description', 'resolutionSource', 'active', 'closed',
-  'acceptingOrders', 'endDate', 'outcomes', 'outcomePrices', 'clobTokenIds', 'volumeNum', 'volume', 'createdAt', 'startDate',
-  'umaResolutionStatus'];
+const MARKET_KEYS = [
+  'id',
+  'slug',
+  'question',
+  'groupItemTitle',
+  'description',
+  'resolutionSource',
+  'active',
+  'closed',
+  'acceptingOrders',
+  'endDate',
+  'outcomes',
+  'outcomePrices',
+  'clobTokenIds',
+  'volumeNum',
+  'volume',
+  'createdAt',
+  'startDate',
+  'umaResolutionStatus',
+];
 
-const die = (msg) => { console.error(`shape-scan: ${msg}`); process.exit(1); };
+const die = (msg) => {
+  console.error(`shape-scan: ${msg}`);
+  process.exit(1);
+};
 const KNOWN = ['--json', '--save-events', '--from-events', '--now', '--diff'];
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
@@ -32,9 +52,16 @@ for (let i = 0; i < argv.length; i++) {
   for (let k = 1; k <= n; k++) if (argv[i + k] == null || argv[i + k].startsWith('--')) die(`${a} needs ${n} value(s)`);
   i += n;
 }
-const arg = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const arg = (k) => {
+  const i = argv.indexOf(k);
+  return i >= 0 ? argv[i + 1] : null;
+};
 
-function pick(o, keys) { const out = {}; for (const k of keys) if (o?.[k] !== undefined) out[k] = o[k]; return out; }
+function pick(o, keys) {
+  const out = {};
+  for (const k of keys) if (o?.[k] !== undefined) out[k] = o[k];
+  return out;
+}
 const slim = (ev) => ({ ...pick(ev, EVENT_KEYS), markets: (ev.markets ?? []).map((m) => pick(m, MARKET_KEYS)) });
 
 if (argv.includes('--diff')) {
@@ -64,7 +91,9 @@ async function* walkLive() {
     try {
       // the shared client: 3 tries on 429/5xx/network, linear 1.5 s backoff
       body = await withRetry(() => requestJson(fetch, 'gamma /events/keyset', url, { headers: { 'User-Agent': UA } }), { tries: 3, delayMs: 1500 });
-    } catch (e) { die(`gamma keyset page ${page}: ${e.message}`); }
+    } catch (e) {
+      die(`gamma keyset page ${page}: ${e.message}`);
+    }
     if (!body || !Array.isArray(body.events)) die('gamma /events/keyset returned no events array');
     for (const ev of body.events) yield slim(ev);
     cursor = body.next_cursor || null;
@@ -81,7 +110,13 @@ async function* walkFile(path) {
   for await (const line of rl) {
     if (!line.trim()) continue;
     const o = JSON.parse(line);
-    if (first) { first = false; if (o.__header) { /** @type {any} */ (walkFile).header = o; continue; } } // header kept on the function
+    if (first) {
+      first = false;
+      if (o.__header) {
+        /** @type {any} */ (walkFile).header = o;
+        continue;
+      }
+    } // header kept on the function
     yield o;
   }
 }
@@ -100,14 +135,19 @@ if (savePath) {
 const t0 = Date.now();
 const shapes = {};
 const counts = {};
-let events = 0, noSlug = 0, errors = 0;
+let events = 0,
+  noSlug = 0,
+  errors = 0;
 let NOW = arg('--now') ? Date.parse(arg('--now')) : null;
 if (arg('--now') && !Number.isFinite(NOW)) die('--now must be an ISO time');
 
 // the proof's logs (end_date_mismatch / cleared) are expected noise for a scan: count, don't print
-const realWarn = console.warn, realErr = console.error;
+const realWarn = console.warn,
+  realErr = console.error;
 let warns = 0;
-console.warn = () => { warns++; };
+console.warn = () => {
+  warns++;
+};
 
 const source = fromPath ? walkFile(fromPath) : walkLive();
 for await (const ev of source) {
@@ -115,11 +155,16 @@ for await (const ev of source) {
   events++;
   if (saver) saver.write(`${JSON.stringify(ev)}\n`);
   const slug = ev.slug ?? null;
-  if (!slug) { noSlug++; continue; }
+  if (!slug) {
+    noSlug++;
+    continue;
+  }
   if (!Array.isArray(ev.markets) || ev.markets.length === 0) continue;
   let shape;
   try {
-    console.error = () => { errors++; };
+    console.error = () => {
+      errors++;
+    };
     shape = marketShapeFromEvent(ev, null, NOW).shape;
   } catch (e) {
     shape = `error:${String(e?.message ?? e).slice(0, 80)}`;
@@ -133,8 +178,16 @@ console.warn = realWarn;
 if (saver) await new Promise((r) => saver.end(r));
 
 const report = {
-  at: walkedAt, source: fromPath ?? 'live gamma /events/keyset closed=false&active=true', now: new Date(NOW).toISOString(),
-  walkMs: Date.now() - t0, events, noSlug, proofWarnings: warns, proofErrors: errors, counts, shapes,
+  at: walkedAt,
+  source: fromPath ?? 'live gamma /events/keyset closed=false&active=true',
+  now: new Date(NOW).toISOString(),
+  walkMs: Date.now() - t0,
+  events,
+  noSlug,
+  proofWarnings: warns,
+  proofErrors: errors,
+  counts,
+  shapes,
 };
 const out = arg('--json');
 if (out) writeFileSync(out, JSON.stringify(report, null, 1));

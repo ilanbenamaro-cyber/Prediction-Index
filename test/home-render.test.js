@@ -146,7 +146,10 @@ test('home: statistical signals grouped by driver and event, expandable without 
   assert.match(html, /data-field="exposure-summary"> · 13 signals listed ≈ 2 exposures/);
   assert.match(html, /data-field="exposure">1 of 12 signals ≈ 1 exposure \(crypto, ≤ 3 days to end\)</);
   // PR 5.3: an opened group names its first three events with their counts, then how many more
-  assert.match(html, /<p class="opp-group-events">Crypto event \d · 3 signals; Crypto event \d · 3 signals; Crypto event \d · 3 signals; and 1 more event<\/p>/);
+  assert.match(
+    html,
+    /<p class="opp-group-events">Crypto event \d · 3 signals; Crypto event \d · 3 signals; Crypto event \d · 3 signals; and 1 more event<\/p>/,
+  );
   // a group's summary line carries no money at all
   for (const m of html.matchAll(/<summary>(.*?)<\/summary>/g)) assert.doesNotMatch(m[1], /\$/);
   // guaranteed edges are not in a group

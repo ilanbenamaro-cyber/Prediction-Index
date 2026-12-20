@@ -12,10 +12,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
-  createHttpTransport, requestJson, requestJsonRetry, parseRetryAfter, HttpError,
-  USER_AGENT, DEFAULT_TIMEOUT_MS,
-} from '../lib/ingest/http.mjs';
+import { createHttpTransport, requestJson, requestJsonRetry, parseRetryAfter, HttpError, USER_AGENT, DEFAULT_TIMEOUT_MS } from '../lib/ingest/http.mjs';
 import { statusFor } from '../lib/serve-market.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,19 +20,26 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 function res(body, status = 200, headers = {}) {
   const h = new Map(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
   return {
-    ok: status >= 200 && status < 300, status, statusText: status === 200 ? 'OK' : `S${status}`,
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: status === 200 ? 'OK' : `S${status}`,
     headers: { get: (k) => h.get(String(k).toLowerCase()) ?? null },
     json: async () => body,
   };
 }
 function fakeFetch(handler) {
   const calls = [];
-  const fn = async (url, init = {}) => { calls.push({ url: String(url), init }); return handler(String(url), init, calls.length); };
+  const fn = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    return handler(String(url), init, calls.length);
+  };
   fn.calls = calls;
   return fn;
 }
 const hung = () => new Promise(() => {}); // never settles and ignores the abort signal
-const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
 
 // ── timeout ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -45,8 +49,16 @@ test('timeout: a hung upstream aborts at 10 s, not before (core transport; signa
   try {
     const f = fakeFetch(() => hung());
     const t = createHttpTransport({ fetchImpl: f });
-    let err = null, settled = false;
-    const p = t.getJson('https://gamma-api.polymarket.com/events?slug=x').catch((e) => { err = e; }).finally(() => { settled = true; });
+    let err = null,
+      settled = false;
+    const p = t
+      .getJson('https://gamma-api.polymarket.com/events?slug=x')
+      .catch((e) => {
+        err = e;
+      })
+      .finally(() => {
+        settled = true;
+      });
     await flush();
     mock.timers.tick(9_999);
     await flush();
@@ -58,7 +70,9 @@ test('timeout: a hung upstream aborts at 10 s, not before (core transport; signa
     assert.match(err.message, /^https:\/\/gamma-api\.polymarket\.com\/events\?slug=x timed out after 10000 ms$/);
     assert.equal(f.calls.length, 1, 'a timeout is not retried');
     assert.equal(f.calls[0].init.signal.aborted, true, 'the request signal is aborted');
-  } finally { mock.timers.reset(); }
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('timeout: a body that never finishes is cut at 10 s too (ingest requestJson; "network error" wording for withRetry)', async () => {
@@ -66,13 +80,17 @@ test('timeout: a body that never finishes is cut at 10 s too (ingest requestJson
   try {
     const f = fakeFetch(() => ({ ...res(null), json: () => hung() }));
     let err = null;
-    const p = requestJson(f, 'clob /books', 'https://clob.polymarket.com/books', {}).catch((e) => { err = e; });
+    const p = requestJson(f, 'clob /books', 'https://clob.polymarket.com/books', {}).catch((e) => {
+      err = e;
+    });
     await flush();
     mock.timers.tick(10_000);
     await flush();
     await p;
     assert.match(err.message, /^clob \/books network error: timed out after 10000 ms$/);
-  } finally { mock.timers.reset(); }
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 // ── retry ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -84,9 +102,11 @@ test('retry: one 5xx is retried once, then succeeds', async () => {
   assert.equal(f.calls.length, 2);
 });
 
-test('retry: two 5xx fail loudly with core\'s message (statusFor → 502), exactly two calls', async () => {
+test("retry: two 5xx fail loudly with core's message (statusFor → 502), exactly two calls", async () => {
   const f = fakeFetch(() => res({}, 503));
-  const err = await createHttpTransport({ fetchImpl: f, retryDelayMs: 0 }).postJson('https://clob.polymarket.com/midpoints', [{ token_id: 't' }]).catch((e) => e);
+  const err = await createHttpTransport({ fetchImpl: f, retryDelayMs: 0 })
+    .postJson('https://clob.polymarket.com/midpoints', [{ token_id: 't' }])
+    .catch((e) => e);
   assert.ok(err instanceof HttpError);
   assert.equal(err.message, 'https://clob.polymarket.com/midpoints → 503 S503');
   assert.equal(err.status, 503);
@@ -106,7 +126,9 @@ test('retry: 429 with Retry-After inside the budget waits that long, then retrie
     const f = fakeFetch((u, i, n) => (n === 1 ? res({}, 429, { 'Retry-After': '3' }) : res({ ok: 2 })));
     const t = createHttpTransport({ fetchImpl: f, now: () => Date.now() });
     let out = null;
-    const p = t.getJson('https://gamma-api.polymarket.com/markets?id=1').then((v) => { out = v; });
+    const p = t.getJson('https://gamma-api.polymarket.com/markets?id=1').then((v) => {
+      out = v;
+    });
     await flush();
     assert.equal(f.calls.length, 1);
     mock.timers.tick(2_999);
@@ -117,12 +139,16 @@ test('retry: 429 with Retry-After inside the budget waits that long, then retrie
     await p;
     assert.equal(f.calls.length, 2);
     assert.deepEqual(out, { ok: 2 });
-  } finally { mock.timers.reset(); }
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('retry: a Retry-After that does not fit the budget is not waited for — the 429 is thrown at once', async () => {
   const f = fakeFetch(() => res({}, 429, { 'Retry-After': '60' }));
-  const err = await createHttpTransport({ fetchImpl: f, budgetMs: 20_000 }).getJson('https://x/y').catch((e) => e);
+  const err = await createHttpTransport({ fetchImpl: f, budgetMs: 20_000 })
+    .getJson('https://x/y')
+    .catch((e) => e);
   assert.equal(err.status, 429);
   assert.equal(err.retryAfterMs, 60_000);
   assert.equal(f.calls.length, 1);
@@ -130,10 +156,18 @@ test('retry: a Retry-After that does not fit the budget is not waited for — th
 
 test('retry: requestJsonRetry keeps the ingest wording; network errors are not retried by it', async () => {
   const f = fakeFetch(() => res({}, 500));
-  await assert.rejects(requestJsonRetry(f, 'clob /books', 'https://clob.polymarket.com/books', {}, { retryDelayMs: 0 }), /^Error: clob \/books failed with HTTP 500$/);
+  await assert.rejects(
+    requestJsonRetry(f, 'clob /books', 'https://clob.polymarket.com/books', {}, { retryDelayMs: 0 }),
+    /^Error: clob \/books failed with HTTP 500$/,
+  );
   assert.equal(f.calls.length, 2);
-  const net = fakeFetch(() => { throw new TypeError('fetch failed'); });
-  await assert.rejects(requestJsonRetry(net, 'clob /books', 'https://clob.polymarket.com/books', {}, { retryDelayMs: 0 }), /clob \/books network error: fetch failed/);
+  const net = fakeFetch(() => {
+    throw new TypeError('fetch failed');
+  });
+  await assert.rejects(
+    requestJsonRetry(net, 'clob /books', 'https://clob.polymarket.com/books', {}, { retryDelayMs: 0 }),
+    /clob \/books network error: fetch failed/,
+  );
   assert.equal(net.calls.length, 1);
 });
 
@@ -161,7 +195,13 @@ test('core transport: one User-Agent, gzip, JSON POST body; network errors propa
   assert.equal(f.calls[1].init.headers['Content-Type'], 'application/json');
   assert.equal(f.calls[1].init.body, '[{"token_id":"1"}]');
   const boom = new TypeError('fetch failed');
-  const e = await createHttpTransport({ fetchImpl: async () => { throw boom; } }).getJson('https://g/a').catch((x) => x);
+  const e = await createHttpTransport({
+    fetchImpl: async () => {
+      throw boom;
+    },
+  })
+    .getJson('https://g/a')
+    .catch((x) => x);
   assert.equal(e, boom);
 });
 
@@ -169,23 +209,44 @@ test('core transport: the default fetchImpl is the global fetch looked up at cal
   const orig = globalThis.fetch;
   const t = createHttpTransport();
   globalThis.fetch = async () => res({ swapped: true });
-  try { assert.deepEqual(await t.getJson('https://g/a'), { swapped: true }); } finally { globalThis.fetch = orig; }
+  try {
+    assert.deepEqual(await t.getJson('https://g/a'), { swapped: true });
+  } finally {
+    globalThis.fetch = orig;
+  }
 });
 
 // ── D3: core/ owns no network I/O ───────────────────────────────────────────────────────────────────────────────
 
 /** Source with comments removed and string/template/regex literal CONTENTS blanked (enough of a JS lexer for this). */
 function codeOnly(src) {
-  let out = '', i = 0, prev = '';
+  let out = '',
+    i = 0,
+    prev = '';
   const regexAllowedAfter = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '<', '>', '~', '^']);
   while (i < src.length) {
-    const c = src[i], d = src[i + 1];
-    if (c === '/' && d === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
-    if (c === '/' && d === '*') { i = src.indexOf('*/', i + 2); i = i < 0 ? src.length : i + 2; out += ' '; continue; }
+    const c = src[i],
+      d = src[i + 1];
+    if (c === '/' && d === '/') {
+      while (i < src.length && src[i] !== '\n') i++;
+      continue;
+    }
+    if (c === '/' && d === '*') {
+      i = src.indexOf('*/', i + 2);
+      i = i < 0 ? src.length : i + 2;
+      out += ' ';
+      continue;
+    }
     if (c === '"' || c === "'" || c === '`') {
       i++;
-      while (i < src.length && src[i] !== c) { if (src[i] === '\\') i++; i++; }
-      i++; out += c + c; prev = c; continue;
+      while (i < src.length && src[i] !== c) {
+        if (src[i] === '\\') i++;
+        i++;
+      }
+      i++;
+      out += c + c;
+      prev = c;
+      continue;
     }
     if (c === '/' && regexAllowedAfter.has(prev)) {
       i++;
@@ -196,7 +257,10 @@ function codeOnly(src) {
         else if (src[i] === ']') inClass = false;
         i++;
       }
-      i++; out += '/r/'; prev = '/'; continue;
+      i++;
+      out += '/r/';
+      prev = '/';
+      continue;
     }
     out += c;
     if (!/\s/.test(c)) prev = /[\w$]/.test(c) ? 'w' : c;
@@ -233,7 +297,8 @@ test('D3: no file under core/ references the global fetch or imports a network m
   for (const f of files) {
     const src = readFileSync(f, 'utf8');
     if (BARE_FETCH.test(codeOnly(src))) offenders.push(`${relative(ROOT, f)}: references fetch`);
-    if (/\b(?:from|import)\s*\(?\s*['"](?:node:)?(?:http|https|http2|net|undici)['"]/.test(src)) offenders.push(`${relative(ROOT, f)}: imports a network module`);
+    if (/\b(?:from|import)\s*\(?\s*['"](?:node:)?(?:http|https|http2|net|undici)['"]/.test(src))
+      offenders.push(`${relative(ROOT, f)}: imports a network module`);
     if (/\bXMLHttpRequest\b|\bWebSocket\b/.test(codeOnly(src))) offenders.push(`${relative(ROOT, f)}: XMLHttpRequest/WebSocket`);
   }
   assert.deepEqual(offenders, []);

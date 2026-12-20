@@ -61,7 +61,14 @@ export function touchRecord() {
     unit: '',
     total_volume: 1_234_567,
   };
-  const config = { id: 'wti', name: 'WTI hit', title: 'What will WTI crude oil hit in January 2027?', platform: 'polymarket', market_url: 'https://polymarket.com/event/wti', resolves: '2027-01-31' };
+  const config = {
+    id: 'wti',
+    name: 'WTI hit',
+    title: 'What will WTI crude oil hit in January 2027?',
+    platform: 'polymarket',
+    market_url: 'https://polymarket.com/event/wti',
+    resolves: '2027-01-31',
+  };
   return buildTouchRecord(live, '1.7.1', config, { state: 'OPEN' });
 }
 
