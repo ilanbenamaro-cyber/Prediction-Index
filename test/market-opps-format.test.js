@@ -17,9 +17,19 @@ test('moneyIn: absolute dollars with K/M/B/T suffixes and separators', () => {
 });
 
 test('ladder rows link by the dollar amount in each leg question, across units', () => {
-  const rows = ladderRows([{ threshold: 0.25, label: '>$0.25B' }, { threshold: 0.5, label: '>$0.5B' }, { threshold: 1, label: '>$1B' }], 'B');
+  const rows = ladderRows(
+    [
+      { threshold: 0.25, label: '>$0.25B' },
+      { threshold: 0.5, label: '>$0.5B' },
+      { threshold: 1, label: '>$1B' },
+    ],
+    'B',
+  );
   const items = [
-    edge('e:1', [{ side: 'YES', question: 'Will Ink FDV be above $500M one day after launch?' }, { side: 'NO', question: 'Will Ink FDV be above $250M one day after launch?' }]),
+    edge('e:1', [
+      { side: 'YES', question: 'Will Ink FDV be above $500M one day after launch?' },
+      { side: 'NO', question: 'Will Ink FDV be above $250M one day after launch?' },
+    ]),
     sig('c:1', { side: 'NO', question: 'Will Ink FDV be above $1B one day after launch?' }),
   ];
   const { byRow, byItem } = rowOppLinks(rows, items);
@@ -32,10 +42,16 @@ test('ladder rows link by the dollar amount in each leg question, across units',
 });
 
 test('date and outcome rows link by groupItemTitle, else by the label as whole words in the question', () => {
-  const rows = [{ key: 'm1', label: 'December 31, 2026' }, { key: 'm2', label: 'June 30, 2027' }];
+  const rows = [
+    { key: 'm1', label: 'December 31, 2026' },
+    { key: 'm2', label: 'June 30, 2027' },
+  ];
   const items = [
     sig('c:2', { side: 'NO', question: 'Will Noble launch a token by June 30, 2027?', groupItemTitle: 'June 30, 2027' }),
-    edge('e:2', [{ side: 'YES', question: 'Will Noble launch a token by December 31, 2026?' }, { side: 'NO', question: 'Will Noble launch a token by June 30, 2027?' }]),
+    edge('e:2', [
+      { side: 'YES', question: 'Will Noble launch a token by December 31, 2026?' },
+      { side: 'NO', question: 'Will Noble launch a token by June 30, 2027?' },
+    ]),
   ];
   const { byRow, byItem } = rowOppLinks(rows, items);
   assert.deepEqual(byRow.m2.map((c) => c.key).sort(), ['c:2', 'e:2']);
@@ -43,7 +59,10 @@ test('date and outcome rows link by groupItemTitle, else by the label as whole w
 });
 
 test('an ambiguous or unmatched leg links nowhere (a wrong link is worse than none)', () => {
-  const rows = [{ key: 'a', label: '1' }, { key: 'b', label: '1 (25 bps)' }];
+  const rows = [
+    { key: 'a', label: '1' },
+    { key: 'b', label: '1 (25 bps)' },
+  ];
   // "1" and "1 (25 bps)" both appear as words in this question → ambiguous → no link
   const { byRow } = rowOppLinks(rows, [sig('c:3', { side: 'YES', question: 'Will there be 1 (25 bps) cut?' })]);
   assert.deepEqual(byRow, {});

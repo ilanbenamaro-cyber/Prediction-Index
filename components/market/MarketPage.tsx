@@ -17,7 +17,11 @@ export async function MarketPage({ id, retryHref }: { id: string; retryHref: str
     return (
       <div className="mkt-layout" data-zone="market-view">
         <div className="mkt-main">
-          {d.errorRef ? <DetailError id={id} status={d.status} errorRef={d.errorRef} retryHref={retryHref} /> : <DetailError id={id} status={d.status} message={d.message} />}
+          {d.errorRef ? (
+            <DetailError id={id} status={d.status} errorRef={d.errorRef} retryHref={retryHref} />
+          ) : (
+            <DetailError id={id} status={d.status} message={d.message} />
+          )}
         </div>
         <MarketOpportunitiesCard slug={id} st={opps} retryHref={retryHref} />
       </div>

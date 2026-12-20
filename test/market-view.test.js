@@ -51,7 +51,10 @@ test('no history yet: the chart says why, by backfill status (never a bare "Back
   const m = marketFixture('binary');
   for (const status of [null, 'pending', 'failed', 'no_history']) {
     const html = render('binary', { hist: buildHistory([], m.record, { backfillStatus: status }) });
-    assert.ok(html.includes(historyEmptyText(status).replace(/’/g, '&#x27;').slice(0, 30)) || html.includes(historyEmptyText(status).slice(0, 30)), String(status));
+    assert.ok(
+      html.includes(historyEmptyText(status).replace(/’/g, '&#x27;').slice(0, 30)) || html.includes(historyEmptyText(status).slice(0, 30)),
+      String(status),
+    );
   }
   assert.match(historyEmptyText(null), /^History starts when this market is first viewed/);
   assert.equal(historyEmptyText('done'), null);

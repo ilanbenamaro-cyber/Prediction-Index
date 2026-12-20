@@ -22,7 +22,10 @@ test('assetOf: title is kept only when it is a real title (omit-when-absent, nev
 
 test('fillTitlePlaceholder: "___" and a trailing "..." become the range; no range → an ellipsis, never underscores', () => {
   assert.equal(fillTitlePlaceholder('Ink FDV above ___ one day after launch?', '$250M–$1B'), 'Ink FDV above $250M–$1B one day after launch?');
-  assert.equal(fillTitlePlaceholder('Will Noble launch a token by ___?', 'Dec 31, 2026 – Jun 30, 2027'), 'Will Noble launch a token by Dec 31, 2026 – Jun 30, 2027?');
+  assert.equal(
+    fillTitlePlaceholder('Will Noble launch a token by ___?', 'Dec 31, 2026 – Jun 30, 2027'),
+    'Will Noble launch a token by Dec 31, 2026 – Jun 30, 2027?',
+  );
   assert.equal(fillTitlePlaceholder('Will Satoshi move any Bitcoin by...?', 'Dec 31, 2026'), 'Will Satoshi move any Bitcoin by Dec 31, 2026?');
   assert.equal(fillTitlePlaceholder('Will Satoshi move any Bitcoin by…?', 'Dec 31, 2026'), 'Will Satoshi move any Bitcoin by Dec 31, 2026?');
   assert.equal(fillTitlePlaceholder('Ink FDV above ___?', null), 'Ink FDV above …?');
