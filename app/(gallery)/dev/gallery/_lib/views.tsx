@@ -42,6 +42,7 @@ import HowItWorksPage from '@/app/(app)/how-it-works/page';
 import LoginPage from '@/app/(auth)/login/page';
 import SignupPage from '@/app/(auth)/signup/page';
 import { ROUTES, COMPONENTS, FEATURES, type Shape } from './registry';
+export { ChartsView } from './charts-view';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const GALLERY_EMAIL = 'gallery@example.test';

@@ -4,10 +4,10 @@
 // identical everywhere. Velocity (≥7d) and dispersion (≥30d) cards show an explicit
 // "Collecting — N/min days" state below the minimum — never dashes (DoD: analytics never
 // blank) — and the historical chart sits below them. Extracted into its own module to
-// keep MarketDetailView ⇄ Binary/Touch view imports acyclic. Server component (the chart
-// itself is the only client island).
+// keep MarketDetailView ⇄ Binary/Touch view imports acyclic. Server component (the chart kit's
+// stepper and width islands are the only client code).
 
-import { HistoryChart, type HistoryPoint, type ChartSeries } from './HistoryChart';
+import { PriceHistoryChart, type HistoryPoint, type ChartSeries } from '@/components/charts/PriceHistoryChart';
 import { velocityCard, dispersionCard } from '@/lib/detail-format.mjs';
 
 // `jump` (Increment 4): a recent single-day jump in the headline series. When present, the card
@@ -80,7 +80,7 @@ export function TrendHistorySection({ hist, unit, label }: { hist: HistoryUI; un
         <VelocityCard v={hist.velocity} unit={unit} />
         <DispersionCard d={hist.dispersion} unit={unit} />
       </div>
-      <HistoryChart points={hist.points} kind={hist.kind} unit={unit} label={label} series={hist.series ?? null} backfilling={backfilling} />
+      <PriceHistoryChart name={`${hist.kind}-${label}`} points={hist.points} kind={hist.kind} unit={unit} label={label} series={hist.series ?? null} backfilling={backfilling} />
       {/* Increment 2: which daily capture the latest datapoint came from. The 18:00 UTC (US-peak)
           run is the higher-liquidity point; preferred over the 02:00 off-peak run when both exist. */}
       {hist.snapshotWindow && (

@@ -1,47 +1,4 @@
 {
   "note": "Justified exceptions to test/design-tokens.test.js (no hex colour or px font size outside the app/globals.css token block). Each entry: file, a substring of the offending line (match), the literal, and a reason. An entry that no longer matches fails the test. Target: empty.",
-  "entries": [
-    {
-      "file": "app/globals.css",
-      "match": ".dist-median-lbl",
-      "literal": "font-size: 7px",
-      "reason": "SVG user units inside a viewBox that scales with the chart width, not CSS px; the chart kit (PR 5.2) measures width and sets real px from the type scale."
-    },
-    {
-      "file": "app/globals.css",
-      "match": ".dist-axis",
-      "literal": "font-size: 7px",
-      "reason": "SVG user units inside a viewBox that scales with the chart width, not CSS px; the chart kit (PR 5.2) measures width and sets real px from the type scale."
-    },
-    {
-      "file": "app/globals.css",
-      "match": ".dist-tick",
-      "literal": "font-size: 6px",
-      "reason": "SVG user units inside a viewBox that scales with the chart width, not CSS px; the chart kit (PR 5.2) measures width and sets real px from the type scale."
-    },
-    {
-      "file": "app/globals.css",
-      "match": ".hist-axis-r",
-      "literal": "font-size: 7px",
-      "reason": "SVG user units inside a viewBox that scales with the chart width, not CSS px; the chart kit (PR 5.2) measures width and sets real px from the type scale."
-    },
-    {
-      "file": "app/globals.css",
-      "match": ".touch-axislabel",
-      "literal": "font-size: 8px",
-      "reason": "SVG user units inside a viewBox that scales with the chart width, not CSS px; the chart kit (PR 5.2) measures width and sets real px from the type scale."
-    },
-    {
-      "file": "app/globals.css",
-      "match": ".cat-bar-label",
-      "literal": "font-size: 7.5px",
-      "reason": "SVG user units inside a viewBox that scales with the chart width, not CSS px; the chart kit (PR 5.2) measures width and sets real px from the type scale."
-    },
-    {
-      "file": "app/globals.css",
-      "match": ".cat-bar-pct",
-      "literal": "font-size: 7px",
-      "reason": "SVG user units inside a viewBox that scales with the chart width, not CSS px; the chart kit (PR 5.2) measures width and sets real px from the type scale."
-    }
-  ]
+  "entries": []
 }
