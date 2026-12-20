@@ -1262,6 +1262,22 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .rec-badge.is-g { background: var(--g-wash); color: var(--g); }
 .rec-badge.is-s { background: var(--s-wash); color: var(--s); }
 .rec-rows { margin-top: var(--sp-8); }
+/* the 7-day card (PR P1-3): one quiet band above the panels; per kind, counts only */
+.rec-week { margin-bottom: var(--sp-4); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-sunk); display: flex; flex-direction: column; gap: var(--sp-3); }
+.rec-week-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-1) var(--sp-3); flex-wrap: wrap; }
+.rec-week-title { margin: 0; font-size: var(--fs-15); font-weight: 600; line-height: var(--lh-tight); }
+.rec-week-head .rec-faint { font-size: var(--fs-12); }
+.rec-week-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-6); }
+@media (max-width: 600px) { .rec-week-grid { grid-template-columns: minmax(0, 1fr); } }
+.rec-week-kind { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.rec-week-k { margin: 0; font-size: var(--fs-12); font-weight: 600; }
+.rec-week-kv { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: var(--sp-1) var(--sp-6); }
+.rec-week-kv div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rec-week-kv dt { font-size: var(--fs-11); color: var(--text-3); }
+.rec-week-kv dd { margin: 0; font-size: var(--fs-15); color: var(--text); }
+.rec-week-kv dd .rec-faint { font-size: var(--fs-12); }
+.rec-week-call { margin: 0; font-size: var(--fs-12); color: var(--text-2); }
 .rec-rows-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
 .rec-rows-title { margin: 0; font-size: var(--fs-15); font-weight: 600; }
 .rec-rows-head .rec-faint { font-size: var(--fs-12); }

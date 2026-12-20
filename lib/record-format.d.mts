@@ -129,8 +129,23 @@ export declare function kindParam(v: unknown): RecordKind;
 export declare function statusParam(v: unknown): RecordStatus;
 export declare function filterRows(v: TrackRecord, filter: { kind?: unknown; status?: unknown } | null | undefined): TableRow[];
 
+/** One kind's 7-day counts (lib/record-format.mjs weekSummary): settled-in-window rows only, never dollars. */
+export interface WeekKind {
+  flagged: number;
+  settled: number;
+  hits: number;
+  void: number;
+  excluded: number;
+  verdict: Verdict | null;
+}
+export interface WeekSummary { from: string; to: string; guaranteed: WeekKind; statistical: WeekKind }
+export declare const WEEK_DAYS: number;
+export declare function weekSummary(rows: TableRow[], asOf: string | null | undefined): WeekSummary | null;
+
 /** One cached /track-record page: the model with ONE page of the filtered rows. */
 export interface TrackRecordPage extends Omit<TrackRecord, 'scored' | 'notCounted'> {
+  /** the 7-day card (PR P1-3); null when asOf is not a time */
+  week: WeekSummary | null;
   scoredTotal: number;
   notCountedTotal: number;
   table: PageOf<TableRow> & { kind: RecordKind; status: RecordStatus; total: number };

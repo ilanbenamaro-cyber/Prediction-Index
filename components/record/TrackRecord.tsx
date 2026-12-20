@@ -8,8 +8,8 @@
 // and its own chart series (guaranteed: series 1; statistical: series 2), so the panels never share a colour. The
 // rows table sits outside both panels, so a gain there is neutral text with a sign; a loss is --neg everywhere.
 import Link from 'next/link';
-import { fmtUsd, fmtPct, fmtPp, fmtShares, fmtDay } from '@/lib/fmt.mjs';
-import type { Card as CardModel, BinRow, TableRow, TrackRecordPage, RecordKind, RecordStatus } from '@/lib/record-format.mjs';
+import { fmtUsd, fmtPct, fmtPp, fmtShares, fmtDay, fmtDayShort } from '@/lib/fmt.mjs';
+import type { Card as CardModel, BinRow, TableRow, TrackRecordPage, RecordKind, RecordStatus, WeekSummary, WeekKind } from '@/lib/record-format.mjs';
 import { NOT_COUNTED_NOTE } from '@/lib/record-format.mjs';
 import { Card } from '@/components/ui/Card';
 import { StatTile } from '@/components/ui/StatTile';
@@ -45,6 +45,61 @@ function Footnote({ c, kind }: { c: CardModel; kind: K }) {
       )}
       <span className="rec-faint"> · {c.open != null ? 'open, void' : 'void'} and excluded rows are not in these counts</span>
     </p>
+  );
+}
+
+/** One kind's week: counts only (flagged, settled, paid ≥ promised / won) and the panels' own verdict wording. */
+function WeekBlock({ kind, w }: { kind: K; w: WeekKind }) {
+  const g = kind === 'guaranteed';
+  return (
+    <div className="rec-week-kind" data-field={`week-${kind}`}>
+      <h3 className="rec-week-k">
+        <span className={g ? 'tone-g' : 'tone-s'}>{g ? 'Guaranteed' : 'Statistical'}</span>
+      </h3>
+      <dl className="rec-week-kv num">
+        <div>
+          <dt>Flagged</dt>
+          <dd data-field={`week-flagged-${kind}`}>{w.flagged}</dd>
+        </div>
+        <div>
+          <dt>Settled</dt>
+          <dd data-field={`week-settled-${kind}`}>
+            {w.settled}
+            {w.void + w.excluded > 0 && <span className="rec-faint"> (+{w.void} void, {w.excluded} excluded)</span>}
+          </dd>
+        </div>
+        <div>
+          <dt>{g ? 'Paid ≥ promised' : 'Won'}</dt>
+          <dd data-field={`week-hits-${kind}`}>{w.settled ? `${w.hits} of ${w.settled}` : DASH}</dd>
+        </div>
+      </dl>
+      <p className="rec-week-call" data-field={`week-verdict-${kind}`} data-call={w.verdict?.call ?? 'none'}>
+        {w.verdict ? w.verdict.text : 'Nothing settled in these 7 days.'}
+      </p>
+    </div>
+  );
+}
+
+/** PR P1-3: the last 7 days at a glance, per kind and never summed: what we flagged, what settled, what paid. */
+export function WeekCard({ w }: { w: WeekSummary | null }) {
+  if (!w) return null;
+  const from = fmtDayShort(w.from.slice(0, 10));
+  const to = fmtDayShort(w.to.slice(0, 10));
+  return (
+    <section className="rec-week" aria-labelledby="rec-week-h" data-field="record-week">
+      <div className="rec-week-head">
+        <h2 id="rec-week-h" className="rec-week-title">
+          Last 7 days: what we flagged, what paid
+        </h2>
+        <span className="rec-faint">
+          Signals whose markets settled {from} – {to} (UTC). Counts only.
+        </span>
+      </div>
+      <div className="rec-week-grid">
+        <WeekBlock kind="guaranteed" w={w.guaranteed} />
+        <WeekBlock kind="statistical" w={w.statistical} />
+      </div>
+    </section>
   );
 }
 
