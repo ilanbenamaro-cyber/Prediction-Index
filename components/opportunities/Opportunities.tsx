@@ -1,14 +1,16 @@
 // components/opportunities/Opportunities.tsx — the D31 Opportunities page pieces (server components; the only client
-// JS is the hash verifier inside the drawer and the LiveQuote islands that age Trade links on the clock). State lives
+// JS is the hash verifier and charts inside the drawer and the LiveQuote islands that age Trade links on the clock). State lives
 // in the URL: chips and "Details" are plain links, so the
 // back button and shared links work. Guaranteed and statistical items are rendered in separate sections and never
 // summed or ranked together (lib/opportunities-format.mjs).
 import Link from 'next/link';
 import { fmtCents, fmtDays, fmtRate, fmtAge, fmtUsd, fmtDec, fmtNum, fmtShares, fmtMinutes } from '@/lib/fmt.mjs';
-import { historySpells, mathsLine, RESOLUTION_RISK_NOTE, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE, feeModelLine, buyLines } from '@/lib/edge-format.mjs';
+import { historySpells, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import { oppHref, MISSING_TEXT, valueTone, stabilityTone, untradableLine, hurdleLinks, HURDLE_LABEL, DUST_TEXT } from '@/lib/opportunities-format.mjs';
 import { LABEL } from '@/lib/calibration-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
+import { EdgeDetail } from '@/components/screener/EdgeDetail';
+import { TradeTicket } from '@/components/ui/TradeTicket';
 import { LiveQuote } from './LiveQuote';
 import { KindBadge } from '@/components/ui/KindBadge';
 import { StateChip, type StateIcon } from '@/components/ui/StateChip';
@@ -186,18 +188,14 @@ export function StatGroups({ groups, sp }: { groups: any[]; sp: SP }) {
   );
 }
 
-/** The Details drawer (server-rendered from ?open=). `d` is readDrawer()'s result; `it` the list item when present. */
+/** The Details drawer (server-rendered from ?open=). `d` is readDrawer()'s result; `it` the list item when present.
+ *  A guaranteed edge renders the edge page's own EdgeDetail in compact mode (PR 5.6, audit CQ P2-5: one rendering);
+ *  a statistical signal shows its rate, ticket, history and proof. The "tamper" demo lives on How it works. */
 export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; sp: SP; canonical: string | null }) {
   const close = oppHref(sp, { open: undefined });
   const g = d.kind === 'guaranteed';
   const rec = g ? d.edge : d.signal;
-  const spells = historySpells(d.events ?? [], { openGaps: d.gaps ?? 0 });
-  const m = g ? mathsLine(rec) : null;
-  const fl = feeModelLine(rec);
-  const tickets = buyLines(rec);
-  const legs = it?.legs ?? (g ? rec.legs.map((l: any) => ({ side: l.side, label: l.question, ask: null, url: null })) : []);
-  const tradeUrl = it?.url ?? null;
-  const tradable = it?.tradable === true; // stale or untradable: a quiet "View", never a green "Trade" (review 2026-12-07)
+  const tradable = it?.tradable === true; // stale or untradable: a quiet "View", never a kind-coloured "Trade" (review 2026-12-07)
   return (
     <aside className="opp-drawer" aria-label="Opportunity details" data-field="drawer">
       <div className="opp-drawer-head">
@@ -209,35 +207,61 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
         <Link href={close} scroll={false} className="opp-close" aria-label="Close details"><span aria-hidden="true">✕</span></Link>
       </div>
 
+      {g ? (
+        <EdgeDetail
+          compact
+          edge={rec}
+          current={d.current !== false}
+          firstSeenAt={d.firstSeenAt}
+          updatedAt={d.updatedAt ?? rec.computedAt}
+          events={d.events ?? []}
+          canonical={canonical}
+          nowMs={Date.now()}
+          olderOmitted={d.olderOmitted === true}
+          absentScans={d.absentScans ?? 0}
+          gaps={d.gaps ?? 0}
+          trade={it ? { href: it.url ?? null, tradable, stale: it.stale === true, computedAt: it.computedAt ?? null } : undefined}
+        />
+      ) : (
+        <SignalDrawerBody d={d} it={it} rec={rec} canonical={canonical} tradable={tradable} />
+      )}
+
+      <div className="opp-drawer-foot muted">
+        <Link href={g ? `/edge/${rec.id}` : `/calibration/${encodeURIComponent(rec.marketId)}`}>Open full page</Link>
+        {it?.stale ? ' · quote is stale' : ''}
+        {d.events?.[0]?.at ? ` · last change ${fmtAge(Math.round((Date.now() - Date.parse(d.events[0].at)) / 1000))} ago` : ''}
+      </div>
+    </aside>
+  );
+}
+
+/** The statistical drawer's body: the leg, the bin's rate, the ticket, the spell history and the books proof. */
+function SignalDrawerBody({ d, it, rec, canonical, tradable }: { d: any; it: Item | null; rec: any; canonical: string | null; tradable: boolean }) {
+  const spells = historySpells(d.events ?? [], { openGaps: d.gaps ?? 0 });
+  const legs = it?.legs ?? [];
+  const tradeUrl = it?.url ?? null;
+  return (
+    <>
       <div className="opp-drawer-sec">
         {legs.map((l: any, i: number) => (
           <div key={i} className="opp-drawer-leg num">
             <span>{i + 1} · {l.side} {l.label}</span>
             <span className="muted"> ask {fmtDec(l.ask, 3)}</span>
-            {l.url && <> <LiveQuote href={l.url} kind={g ? 'guaranteed' : 'statistical'} tradable={tradable} stale={it?.stale ?? true} computedAt={it?.computedAt ?? null} variant="ext" field="leg-trade" /></>}
+            {l.url && <> <LiveQuote href={l.url} kind="statistical" tradable={tradable} stale={it?.stale ?? true} computedAt={it?.computedAt ?? null} variant="ext" field="leg-trade" /></>}
           </div>
         ))}
       </div>
 
       <div className="opp-drawer-sec num">
-        {g ? (
-          <>
-            <div>{m!.text.perShare} <span className="muted">per share</span></div>
-            <div>{m!.text.total} <span className="muted">× {fmtShares(rec.shares)} sh</span></div>
-          </>
-        ) : (
-          <>
-            <div>similar markets resolved {rec.side === 'NO' ? 'NO' : 'YES'} {fmtRate(it?.bin?.rate ?? null)} [{fmtRate(it?.bin?.lo ?? null)}–{fmtRate(it?.bin?.hi ?? null)}] · n = {rec.bin?.n}</div>
-            <div>expected {fmtCents(rec.evPerShare)}/sh × {fmtShares(rec.shares)} sh = <span className={it?.missing ? '' : 'tone-s'} data-kind-value="statistical">{fmtUsd(rec.evPerShare * rec.shares, { floor: true })}</span></div>
-            <div className="muted">pessimistic bound still beats ask + fee by {fmtCents(rec.edgeAtBound)}/sh · bins v{rec.binsVersion}</div>
-          </>
-        )}
-        {tickets && tickets.map((t, i) => <div key={`b${i}`} data-field="buy-line">{t.text}</div>)}
-        {fl && <div className="muted" data-field="fee-line">{fl.line}</div>}
+        <div>similar markets resolved {rec.side === 'NO' ? 'NO' : 'YES'} {fmtRate(it?.bin?.rate ?? null)} [{fmtRate(it?.bin?.lo ?? null)}–{fmtRate(it?.bin?.hi ?? null)}] · n = {rec.bin?.n}</div>
+        <div>expected {fmtCents(rec.evPerShare)}/sh × {fmtShares(rec.shares)} sh = <span className={it?.missing ? '' : 'tone-s'} data-kind-value="statistical">{fmtUsd(rec.evPerShare * rec.shares, { floor: true })}</span></div>
+        <div className="muted">pessimistic bound still beats ask + fee by {fmtCents(rec.edgeAtBound)}/sh · bins v{rec.binsVersion}</div>
       </div>
 
+      <TradeTicket item={rec} />
+
       <div className="opp-drawer-sec">
-        <div className="label">History</div>
+        <div className="dp-h3">History</div>
         {spells.length === 0 ? <div className="muted">No logged events.</div> : spells.slice(0, 4).map((s: any, i: number) => (
           <div key={i} className="num muted opp-spell">
             {s.truncated ? '… ' : ''}{s.from} → {s.open ? (d.absentScans > 0 ? <span className="muted">still open · {MISSING_TEXT}</span> : <span>still open</span>) : `${s.to} (${fmtMinutes(s.minutes)})`}
@@ -250,22 +274,15 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
 
       {canonical && rec.booksSha256 && (
         <div className="opp-drawer-sec">
-          <div className="label">Proof: the order books this was priced on</div>
+          <div className="dp-h3">Proof: the order book this was priced on</div>
           <EdgeBooksVerify canonical={canonical} publishedHash={rec.booksSha256} />
         </div>
       )}
 
-      {g && <div className="opp-drawer-sec opp-risk" data-field="risk-note"><div><StateChip icon="risk">Resolution risk</StateChip></div>{RESOLUTION_RISK_NOTE}</div>}
-
       {tradeUrl && (
-        <LiveQuote href={tradeUrl} kind={g ? 'guaranteed' : 'statistical'} tradable={tradable} stale={it?.stale ?? true} computedAt={it?.computedAt ?? null} variant="drawer" legs={legs.length} field="drawer-trade" />
+        <LiveQuote href={tradeUrl} kind="statistical" tradable={tradable} stale={it?.stale ?? true} computedAt={it?.computedAt ?? null} variant="drawer" legs={legs.length} field="drawer-trade" />
       )}
       {it && !tradable && <div className="opp-stab"><Untradable it={it} sentence /></div>}
-      <div className="opp-drawer-foot muted">
-        <Link href={g ? `/edge/${rec.id}` : `/calibration/${encodeURIComponent(rec.marketId)}`}>Open full page</Link>
-        {it?.stale ? ' · quote is stale' : ''}
-        {d.events?.[0]?.at ? ` · last change ${fmtAge(Math.round((Date.now() - Date.parse(d.events[0].at)) / 1000))} ago` : ''}
-      </div>
-    </aside>
+    </>
   );
 }

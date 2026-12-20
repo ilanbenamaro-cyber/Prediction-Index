@@ -64,6 +64,11 @@
       "match": "const base = live ? `btn ${g ? 'btn-g' : 'btn-s'}`",
       "element": "the live Trade button, only while fresh and tradable"
     },
+    {
+      "file": "components/screener/CalibrationPanel.tsx",
+      "match": "'num tone-s'} data-kind-value=\"statistical\"",
+      "element": "the calibration page hero: the signal's expected value (not when missing at last scan)"
+    },
     { "file": "lib/opportunities-format.mjs", "match": "export const valueTone = (it) =>", "element": "an opportunity's value (not when missing or dust)" },
     {
       "file": "lib/edge-format.mjs",

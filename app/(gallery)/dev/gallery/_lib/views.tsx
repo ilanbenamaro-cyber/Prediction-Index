@@ -28,6 +28,10 @@ import { OppCard, OppChips, HurdleNav, type Item } from '@/components/opportunit
 import { LiveQuote } from '@/components/opportunities/LiveQuote';
 import { MarketOpportunitiesCard, MarketsLanding } from '@/components/opportunities/MarketOpportunities';
 import { EdgeDetail } from '@/components/screener/EdgeDetail';
+import { TradeTicket } from '@/components/ui/TradeTicket';
+import { LegList } from '@/components/ui/LegList';
+import { MathLine } from '@/components/ui/MathLine';
+import { legRows } from '@/lib/detail-view.mjs';
 import { CalibrationPanel, type CalMarketData } from '@/components/screener/CalibrationPanel';
 import { TrackRecordView } from '@/components/record/TrackRecordView';
 import { MarketDetailView, DetailEmpty, DetailSkeleton } from '@/components/zones/MarketDetailView';
@@ -305,6 +309,8 @@ export function ComponentsView() {
   const g: Item = v.guaranteedCards[0];
   const s: Item = v.statisticalCards[0];
   const survival = marketFixture('survival')!.record as any;
+  const edgeRec = (drawerFixture(now).drawer as any).edge;
+  const signalRec = (signalDrawerFixture(now).drawer as any).signal;
   return (
     <div className="page-inner gal-components">
       <h1 className="page-title">Components</h1>
@@ -346,6 +352,14 @@ export function ComponentsView() {
           field="trade"
         />
         <LiveQuote href="https://polymarket.com/event/gallery" kind="guaranteed" tradable={false} stale computedAt={null} field="trade" />
+      </div>
+
+      <h2 className="gal-h2">Trade ticket, legs and maths</h2>
+      <div className="gal-stack gal-data">
+        <TradeTicket item={edgeRec} title="Orders: guaranteed edge" />
+        <TradeTicket item={signalRec} title="Orders: statistical signal" />
+        <LegList legs={legRows(edgeRec)} />
+        <MathLine edge={edgeRec} />
       </div>
 
       <h2 className="gal-h2">Add to watchlist</h2>
@@ -453,7 +467,9 @@ export function EdgeView() {
 }
 
 export function CalibrationView() {
-  return <CalibrationPanel d={calibrationFixture(Date.now()) as CalMarketData} />;
+  const now = Date.now();
+  const d = calibrationFixture(now);
+  return <CalibrationPanel d={d as CalMarketData} nowMs={now} canonical={canonicalJson(d.current[0].booksUsed)} />;
 }
 
 /** The track record from the seeded fixture; the row filters and pager link back to the gallery route. */

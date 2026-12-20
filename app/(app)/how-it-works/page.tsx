@@ -14,6 +14,20 @@ import { MIN_N_TO_CALL, RECORD_SUB_LEAD } from '@/lib/record-format.mjs';
 import { fmtUsd } from '@/lib/fmt.mjs';
 import { NAME } from '@/lib/brand.mjs';
 import { TITLES } from '@/lib/page-titles.mjs';
+import { createHash } from 'node:crypto';
+import { canonicalJson } from '@/core/edges/detect.js';
+import { TamperDemo } from '@/components/screener/TamperDemo';
+
+/** A sample of what an opportunity stores: the ask levels of two legs, hashed with the same recipe the scan uses
+ *  (core/edges/detect.js canonicalJson + SHA-256). Sample numbers, not a live market. Used by the tamper demo (PR 5.6,
+ *  audit VX P2-3: it used to sit beside the real check in the drawer and on the edge page). */
+const SAMPLE_BOOKS = [
+  [
+    { price: 0.42, size: 1200 },
+    { price: 0.43, size: 800 },
+  ],
+  [{ price: 0.55, size: 1500 }],
+];
 
 export const metadata: Metadata = { title: TITLES.howItWorks };
 
@@ -35,6 +49,8 @@ function Step({ n, id, title, figure, children }: { n: number; id: string; title
 export default function HowItWorksPage() {
   const split = String(CONFIG.splitDate).slice(0, 10);
   const start = String(CONFIG.startDate).slice(0, 10);
+  const sample = canonicalJson(SAMPLE_BOOKS);
+  const sampleHash = createHash('sha256').update(sample).digest('hex');
   return (
     <div className="page-inner how">
       <h1 className="page-title">How it works</h1>
@@ -149,6 +165,18 @@ export default function HowItWorksPage() {
           Every opportunity stores the exact order-book levels it was priced on and their SHA-256 hash. Open any opportunity&apos;s Details and press{' '}
           <b>verify</b>: your browser re-hashes the books and compares. Market pages carry the same check for their data.
         </p>
+        <h3 id="verification" data-field="how-verification">
+          How verification works
+        </h3>
+        <p>A hash is a fingerprint of the exact numbers: change one digit and it no longer matches. Try it on a sample.</p>
+        <details className="how-demo">
+          <summary>Try the check on a sample, then tamper with it</summary>
+          <p className="muted">
+            Press <b>verify hash</b>: it matches. Then press <b>Tamper one level</b>, which changes one size in this page, and verify again: it no longer
+            matches. Nothing is sent anywhere.
+          </p>
+          <TamperDemo canonical={sample} publishedHash={sampleHash} />
+        </details>
       </Step>
 
       <p className="muted">

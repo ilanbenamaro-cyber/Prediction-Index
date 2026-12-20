@@ -168,8 +168,8 @@ test('rendered: neutral states never carry a kind or loss colour', () => {
     assert.doesNotMatch(html, /\bconf-(?:high|med|low)\b|--sig-rel|class="[^"]*\bis-stale\b/, `${page}: a retired coloured class`);
   }
   // the risk note is a neutral chip + prose, both kinds
-  assert.match(HTML.drawer, /data-field="risk-note"><div><span class="state-chip"/);
-  assert.match(HTML.edge, /class="ed-risk" data-field="risk-note"><span class="state-chip"/);
+  assert.match(HTML.drawer, /class="dp-risk" data-field="risk-note"><span class="state-chip"/);
+  assert.match(HTML.edge, /class="dp-risk" data-field="risk-note"><span class="state-chip"/);
 });
 
 test('rendered: confidence is a neutral meter with words ("Reliability: medium"), on every market view', () => {

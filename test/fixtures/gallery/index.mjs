@@ -123,11 +123,18 @@ export function homeFixture(nowMs, sp = {}) {
   return { data: { bins: { live: 3, collecting: 40, unconfirmed: 7 } }, v, f, sp };
 }
 
-/** An edge's event log, newest first: opened 2 h ago, resized 40 min ago. */
+/** An edge's event log, newest first: open now (opened 2 h ago, resized 40 min ago) and two earlier spells this
+ *  week, logged at a smaller net per share (fixture states: only the net differs from the current edge). */
 function edgeEvents(edge, nowMs) {
+  const at = (h) => iso(nowMs - h * 3_600_000);
+  const was = (k) => ({ ...edge, netPerShare: Math.round(edge.netPerShare * k * 1e6) / 1e6 });
   return [
-    { seq: 2, kind: 'resized', at: iso(nowMs - 40 * 60_000), edge },
-    { seq: 1, kind: 'opened', at: iso(nowMs - 2 * 3_600_000), edge },
+    { seq: 6, kind: 'resized', at: iso(nowMs - 40 * 60_000), edge },
+    { seq: 5, kind: 'opened', at: at(2), edge },
+    { seq: 4, kind: 'closed', at: at(52), edge: was(0.6) },
+    { seq: 3, kind: 'opened', at: at(61), edge: was(0.6) },
+    { seq: 2, kind: 'closed', at: at(118), edge: was(0.8) },
+    { seq: 1, kind: 'opened', at: at(131), edge: was(0.8) },
   ];
 }
 
@@ -161,25 +168,45 @@ export function signalDrawerFixture(nowMs) {
 /** /edge/[id] (EdgeDetail props, minus `canonical`, which the page derives from booksUsed). */
 export function edgePageFixture(nowMs) {
   const edge = tradableEdge(nowMs);
-  return { edge, current: true, firstSeenAt: iso(nowMs - 2 * 3_600_000), updatedAt: edge.computedAt, events: edgeEvents(edge, nowMs),
-    nowMs, olderOmitted: false, absentScans: 0, gaps: 0 };
+  return { edge, current: true, firstSeenAt: iso(nowMs - 131 * 3_600_000), updatedAt: edge.computedAt, events: edgeEvents(edge, nowMs),
+    nowMs, olderOmitted: false, absentScans: 0, gaps: 1 };
 }
 
-/** /calibration/[marketId] (CalibrationPanel `d`): a live NO-side bin, the YES side still collecting. */
+/** /calibration/[marketId] (CalibrationPanel `d`). Both asks sit in the same YES-price band (bins are by the YES price:
+ *  the NO ask 0.913 is a YES price of 0.087, the YES ask 0.092), whose live bin says YES resolves 3%: the NO signal is on
+ *  the list. `curve` is every stored bin of crypto × 4–14 days (PR 5.6 reliability diagram): live bins carry a rate,
+ *  collecting and unconfirmed ones only n (D16). `bands` are the calibration v2 bands (core/calibration/config.json). */
+export const CAL_BANDS = [0, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.925, 0.95, 0.97, 0.98, 0.99, 1];
+const CAL_CURVE = [
+  { band: 1, status: 'collecting', n: 140, rate: null, lo: null, hi: null, meanPrice: null },
+  { band: 2, status: 'live', n: 1210, rate: 0.009, lo: 0.004, hi: 0.017, meanPrice: 0.0248 },
+  { band: 3, status: 'live', n: 1490, rate: 0.016, lo: 0.01, hi: 0.025, meanPrice: 0.0391 },
+  { band: 4, status: 'unconfirmed', n: 1620, rate: null, lo: null, hi: null, meanPrice: null },
+  { band: 5, status: 'live', n: 1840, rate: 0.03, lo: 0.02, hi: 0.04, meanPrice: 0.0868 },
+  { band: 6, status: 'live', n: 2304, rate: 0.112, lo: 0.094, hi: 0.132, meanPrice: 0.1462 },
+  { band: 7, status: 'collecting', n: 410, rate: null, lo: null, hi: null, meanPrice: null },
+];
 export function calibrationFixture(nowMs) {
   const s = SIGNALS[0];
   const row = calRows(nowMs)[0].signal;
+  const live = CAL_CURVE.find((b) => b.band === 5);
+  const bin = { key: 'crypto|5|H2', category: 'crypto', band: 5, horizon: 'H2', status: 'live', n: live.n, rate: live.rate, lo: live.lo, hi: live.hi, meanPrice: live.meanPrice, direction: 'under' };
   return {
     market: { id: row.marketId, question: s.q, endDate: iso(nowMs + s.daysToEnd * DAY), closed: false, volume: 412_000, slug: row.slug },
     eventSlug: s.ev, eventTitle: s.et, category: 'crypto', yesNo: true, daysToEnd: s.daysToEnd, horizon: 'H2',
     sides: [
-      { side: 'YES', ask: 0.092, band: 1, binKey: 'crypto|1|H2', bin: { status: 'collecting', n: 140 } },
-      { side: 'NO', ask: s.ask, band: 0, binKey: 'crypto|0|H2', bin: { status: 'live', n: s.bin.n, rate: s.bin.rate, lo: s.bin.lo, hi: s.bin.hi, direction: 'over' } },
+      { side: 'YES', ask: 0.092, band: 5, bandLabel: '7.5–10%', binKey: 'crypto|5|H2', bin },
+      { side: 'NO', ask: s.ask, band: 5, bandLabel: '7.5–10%', binKey: 'crypto|5|H2', bin },
     ],
     booksAt: iso(nowMs - 30_000), booksError: null,
     binsMeta: { version: 'g7', marketCount: 48_210, splitDate: '2025-07-01', builtAt: iso(nowMs - 9 * 3_600_000) },
+    curve: CAL_CURVE, bands: CAL_BANDS,
     current: [{ ...row, binsBuiltAt: iso(nowMs - 9 * 3_600_000) }],
-    events: [{ seq: 1, kind: 'opened', reason: null, at: iso(nowMs - 3 * 3_600_000), books_sha256: 'c4'.repeat(32) }],
+    events: [
+      { seq: 3, kind: 'resized', reason: null, at: iso(nowMs - 50 * 60_000), books_sha256: 'c5'.repeat(32) },
+      { seq: 2, kind: 'opened', reason: null, at: iso(nowMs - 3 * 3_600_000), books_sha256: 'c4'.repeat(32) },
+      { seq: 1, kind: 'closed', reason: 'net_not_positive', at: iso(nowMs - 30 * 3_600_000), books_sha256: null },
+    ],
     olderOmitted: false,
   };
 }
