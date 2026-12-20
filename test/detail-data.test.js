@@ -115,10 +115,14 @@ test('chartKindOf: the four stamped kinds, else ladder', () => {
   assert.equal(chartKindOf(null), 'ladder');
 });
 
-test('MarketDetailView.tsx renders only: no serve, history, backfill, Supabase or watchlist reads of its own', () => {
-  const src = readFileSync(new URL('../components/zones/MarketDetailView.tsx', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''); // code only, not the comments that explain where things moved
-  for (const re of [/serveMarket/, /readHistory/, /triggerBackfill/, /createClient/, /listVisible/, /derive[A-Z]\w*\(/, /safeError/, /after\(/]) {
-    assert.doesNotMatch(src, re);
+test('the market view renders only: no serve, history, backfill, Supabase or watchlist reads of its own', () => {
+  // PR 5.4: the data boundary moved to components/market/MarketPage.tsx (one view for /markets and /watchlist)
+  const code = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''); // code only, not the comments that explain where things moved
+  for (const f of ['components/zones/MarketDetailView.tsx', 'components/market/MarketView.tsx', 'components/market/MarketPage.tsx']) {
+    for (const re of [/serveMarket/, /readHistory/, /triggerBackfill/, /createClient/, /listVisible/, /derive[A-Z]\w*\(/, /safeError/, /after\(/]) {
+      assert.doesNotMatch(code(f), re, f);
+    }
   }
-  assert.match(src, /loadDetailData\(id, DETAIL_DEPS\)/);
+  assert.match(code('components/market/MarketPage.tsx'), /loadDetailData\(id, DETAIL_DEPS\)/);
+  assert.doesNotMatch(code('components/zones/MarketDetailView.tsx'), /loadDetailData/);
 });

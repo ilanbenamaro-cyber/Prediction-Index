@@ -68,7 +68,9 @@ export function scoreBinaryConfidence({ probability, bestBid, bestAsk, totalVolu
   // no legitimate lift to make. When the spread instead dominates the tail, the caveat below fires.
   const decisive = probability != null && (probability <= DECISIVE_LOW || probability >= DECISIVE_HIGH);
   if (decisive && relSpread != null && relSpread <= REL_SPREAD_DOMINATES) {
-    relReasons.push(`decisive probability (${Math.round(probability * 100)}%) — price well-determined`);
+    // VX P2-10: a tail never rounds to "0%" / "100%" — under 1% reads "<1%", over 99% reads ">99%"
+    const pct = probability < 0.01 ? '<1%' : probability > 0.99 ? '>99%' : `${Math.round(probability * 100)}%`;
+    relReasons.push(`decisive probability (${pct}) — price well-determined`);
   }
   if (relSpread != null && relSpread > REL_SPREAD_DOMINATES) {
     relReasons.push(`spread is ${Math.round(relSpread * 100)}% of the implied probability`);

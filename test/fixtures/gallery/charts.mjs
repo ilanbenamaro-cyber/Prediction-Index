@@ -5,6 +5,7 @@
 import { marketRecord, edgePageFixture, trackRecordFixture, calibrationFixture } from './index.mjs';
 import { reliabilityModel } from '../../../lib/detail-view.mjs';
 import { unitFromLadder } from '../../../lib/format-detail.mjs';
+import { historyEmptyText } from '../../../lib/format-detail.mjs';
 
 const DAY = 86_400_000;
 const day = (base, i) => new Date(Date.parse(`${base}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10);
@@ -68,7 +69,7 @@ export const ladderHistory = {
 
 /** One stored day only: the collecting state. And a market whose backfill is still running. */
 export const collectingHistory = { name: 'gal-collect', kind: 'binary', label: 'YES chance', points: series(END, 1, () => 0.4) };
-export const backfillingHistory = { name: 'gal-backfill', kind: 'binary', label: 'YES chance', points: [], backfilling: true };
+export const backfillingHistory = { name: 'gal-backfill', kind: 'binary', label: 'YES chance', points: [], emptyText: historyEmptyText(null) };
 
 /** Sparklines: net per share over a guaranteed edge's life; a watchlist row's 7 days; too few points. */
 export const sparkNet = { name: 'Net per share', format: 'cents', points: series(END, 14, (i) => 0.021 + 0.004 * Math.sin(i / 2) + i * 0.0003) };

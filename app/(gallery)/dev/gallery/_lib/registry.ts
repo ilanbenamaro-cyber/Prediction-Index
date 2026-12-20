@@ -113,6 +113,14 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/record/TrackRecord.tsx', routes: ['track-record'], marker: 'rec-panel' },
   { file: 'components/record/TrackRecordView.tsx', routes: ['track-record'], marker: 'data-field="record-sub"' },
   { file: 'components/zones/MarketDetailView.tsx', routes: DETAIL, marker: 'data-zone="detail-view"' },
+  // PR 5.4: the ONE market view (both routes), its row chips and its async data boundary
+  { file: 'components/market/MarketView.tsx', routes: DETAIL, marker: 'data-zone="market-view"' },
+  { file: 'components/market/RowOppChips.tsx', routes: ['market/survival', 'market/touch', 'market/categorical', 'market/deadline-cdf', 'watchlist'], marker: 'data-field="row-opps"' },
+  {
+    file: 'components/market/MarketPage.tsx',
+    routes: [],
+    unchecked: 'The async data boundary (the probed serve and the opportunities read); the gallery renders the MarketView it returns from fixtures instead.',
+  },
   { file: 'components/zones/BinaryDetailView.tsx', routes: ['market/binary'], marker: 'data-field="probability"' },
   { file: 'components/zones/TouchDetailView.tsx', routes: ['market/touch'], marker: 'data-chart="touch-ladder"' },
   { file: 'components/zones/TouchProbabilityTable.tsx', routes: ['market/touch'], marker: 'touch-table' },

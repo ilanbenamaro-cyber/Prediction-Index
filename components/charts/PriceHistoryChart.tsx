@@ -234,8 +234,8 @@ export function TimeLinesChart({
   );
 }
 
-function collectingText(range: string, backfilling: boolean): string {
-  if (backfilling) return 'Backfilling history from the exchange price feed. This chart fills in once that finishes.';
+function collectingText(range: string, emptyText: string | null): string {
+  if (emptyText) return emptyText;
   return `Collecting history: the chart appears once ${range === 'ALL' ? 'two or more' : `two or more in the last ${range.toLowerCase()}`} daily snapshots exist.`;
 }
 
@@ -247,7 +247,7 @@ function Panel({
   unit,
   label,
   series,
-  backfilling,
+  emptyText,
   today,
 }: {
   win: string;
@@ -256,11 +256,11 @@ function Panel({
   unit: string;
   label: string;
   series: ChartSeries | null;
-  backfilling: boolean;
+  emptyText: string | null;
   today: string | null;
 }) {
   const days = RANGES.find((r) => r.key === win)?.days ?? null;
-  const text = collectingText(win, backfilling);
+  const text = collectingText(win, emptyText);
   if (series && (series.dual || series.probLines.length > 0)) {
     const all = [...series.probLines, ...series.valueLines].flatMap((l) => l.points.map((p) => p.date)).sort();
     const last = all.length ? all[all.length - 1] : null;
@@ -348,7 +348,7 @@ export function PriceHistoryChart({
   unit = '',
   label = 'Value',
   series = null,
-  backfilling = false,
+  emptyText = null,
   today = null,
 }: {
   /** Unique per page: names the range radio group. */
@@ -358,9 +358,13 @@ export function PriceHistoryChart({
   unit?: string;
   label?: string;
   series?: ChartSeries | null;
-  backfilling?: boolean;
+  /** Shown in place of the collecting copy while the whole history has fewer than two days (why there is none yet:
+   *  lib/format-detail.mjs historyEmptyText). */
+  emptyText?: string | null;
   today?: string | null;
 }) {
+  const allDates = new Set([...(points ?? []).map((p) => p.date), ...(series ? [...series.probLines, ...series.valueLines].flatMap((l) => l.points.map((p) => p.date)) : [])]);
+  const empty = allDates.size < 2 ? emptyText : null;
   const groups = new Map<string, string[]>();
   for (const r of RANGES) {
     const k = windowKey(points ?? [], series, r.days);
@@ -382,7 +386,7 @@ export function PriceHistoryChart({
       </fieldset>
       {[...groups.values()].map((wins) => (
         <div key={wins.join(' ')} className="ck-panel" data-r={wins.join(' ')}>
-          <Panel win={wins[wins.length - 1]} points={points} kind={kind} unit={unit} label={label} series={series} backfilling={backfilling} today={today} />
+          <Panel win={wins[wins.length - 1]} points={points} kind={kind} unit={unit} label={label} series={series} emptyText={empty} today={today} />
         </div>
       ))}
     </div>

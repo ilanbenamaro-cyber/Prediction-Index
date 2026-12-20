@@ -462,7 +462,8 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 /* Item 2: detail-header "Add to Watchlist" control */
 .detail-add { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
 .detail-add-picker { display: inline-flex; align-items: center; gap: var(--sp-1); }
-.detail-add-select { background: var(--surface-1); border: 1px solid var(--border-strong); color: var(--text);
+.detail-add-label { font-size: var(--fs-12); color: var(--text-2); }
+.detail-add-select { background: var(--surface-1); border: 1px solid var(--border-input); color: var(--text);
   font-size: var(--fs-11); padding: 2px var(--sp-1); border-radius: var(--radius-sm); cursor: pointer; }
 .detail-add-btn { flex: 0 0 auto; background: var(--surface-1); border: 1px solid var(--border-strong);
   color: var(--text); font-family: var(--font-mono); font-size: var(--fs-11); font-weight: 600;
@@ -616,9 +617,10 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .search-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); }
 .search-vol { flex: 0 0 auto; font-size: var(--fs-11); }
 /* Enh 5: market-type tag + category tag in search results — plain coloured mono text (LEDGER) */
-.search-type { flex: 0 0 auto; font-family: var(--font-mono); font-size: var(--fs-11); font-weight: 600;
-  letter-spacing: var(--track-label); color: var(--text-2); padding: 0; }
-.search-type.is-categorical { color: var(--text-2); }
+.search-type { flex: 0 0 auto; font-size: var(--fs-11); font-weight: 600; color: var(--text-2); padding: 0; }
+/* a board we don't price stays listed, with a neutral dashed chip (design system: state = neutral chip) */
+.search-type.is-unpriced { font-weight: 500; border: 1px dashed var(--border-strong); border-radius: var(--radius-pill); padding: 0 var(--sp-2); }
+.search-state, .search-error { white-space: normal; line-height: var(--lh-data); }
 .search-cat { flex: 0 0 auto; font-size: var(--fs-11); }
 
 /* remove-from-rail (×) — hover-revealed, right-aligned over the row */
@@ -895,6 +897,18 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .mkt-opp:hover { text-decoration: none; background: var(--surface-3); }
 .mkt-opp-trade { overflow-wrap: anywhere; font-size: var(--fs-11); }
 .mkt-pm { margin-top: var(--sp-2); color: var(--text-2); font-size: var(--fs-11); }
+/* PR 5.4: opportunities ↔ table rows, both ways */
+.mkt-side-title { margin: 0; }
+.mkt-opp-item { display: flex; flex-direction: column; gap: 2px; }
+.mkt-opp-rows { font-size: var(--fs-11); color: var(--info); padding: 0 var(--sp-2); align-self: flex-start;
+  min-height: var(--target-min); display: inline-flex; align-items: center; }
+.row-opps { display: inline-flex; gap: var(--target-gap); margin-left: var(--sp-2); vertical-align: middle; }
+.row-opp { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-min);
+  min-height: var(--target-min); border-radius: var(--radius-sm); }
+.row-opp:hover { text-decoration: none; background: var(--surface-3); }
+/* phone: the market's opportunities under the hero (the side panel drops to the bottom below 860px) */
+.mkt-strip { display: none; }
+.mkt-strip-list { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .mkt-list { display: flex; flex-direction: column; gap: var(--sp-2); }
 .mkt-list-row { display: flex; justify-content: space-between; gap: var(--sp-3); background: var(--surface-1); border: 1px solid var(--border);
   border-radius: var(--radius-sm); padding: var(--sp-3) var(--sp-4); color: var(--text); }
@@ -939,6 +953,11 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .how-demo > summary { cursor: pointer; color: var(--info); min-height: var(--target-min); display: flex; align-items: center; }
 @media (max-width: 860px) {
   .mkt-layout { grid-template-columns: 1fr; }
+  .mkt-strip { display: block; margin: var(--sp-3) 0; background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-12); }
+  .mkt-strip > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--target-coarse); cursor: pointer;
+    font-weight: 600; }
+  .mkt-strip-kinds { display: inline-flex; gap: var(--sp-1); }
   .mkt-side { padding: 0 var(--sp-3) var(--sp-6); }
   .how-card { padding: var(--sp-3) var(--sp-4); }
   .how-step { grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }

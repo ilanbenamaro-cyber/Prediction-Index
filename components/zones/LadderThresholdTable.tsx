@@ -10,6 +10,8 @@
 import { useState } from 'react';
 import { fmtDeltaPp, deltaSign, classifyLadderZones } from '@/lib/format-detail.mjs';
 import type { LadderRow, ThresholdDelta } from './market-record';
+import { RowOppChips, type RowChip } from '@/components/market/RowOppChips';
+import { rowAnchor } from '@/lib/market-opps-format.mjs';
 import { fmtPct, fmtUsd } from '@/lib/fmt.mjs';
 
 const CONTEXT = 2; // settled rows kept nearest the active zone for context
@@ -24,12 +26,12 @@ function DeltaCell({ delta, muted }: { delta: number | null; muted?: boolean }) 
   );
 }
 
-function DataRow({ m, settled, dl, tracked, v24, hasVol24 }:
-  { m: LadderRow; settled: boolean; dl?: ThresholdDelta; tracked: boolean; v24?: number; hasVol24: boolean }) {
+function DataRow({ m, settled, dl, tracked, v24, hasVol24, chips }:
+  { m: LadderRow; settled: boolean; dl?: ThresholdDelta; tracked: boolean; v24?: number; hasVol24: boolean; chips?: RowChip[] }) {
   const adj = m.raw_prob != null && Math.abs(m.raw_prob - m.adjusted_prob) > 0.005;
   return (
-    <tr className={`${tracked ? 'tracked ' : ''}${settled ? 'settled ' : ''}${m.volume_tier === 'low' ? 'thin' : ''}`.trim()}>
-      <td className="tl">{tracked && <span className="track-dot" aria-hidden="true">● </span>}{m.label}{adj && <span className="adjmark" title={`isotonic-adjusted from raw ${fmtPct(m.raw_prob)}`}> △</span>}</td>
+    <tr id={rowAnchor(`t${m.threshold}`)} className={`${tracked ? 'tracked ' : ''}${settled ? 'settled ' : ''}${m.volume_tier === 'low' ? 'thin' : ''}`.trim()}>
+      <td className="tl">{tracked && <span className="track-dot" aria-hidden="true">● </span>}{m.label}{adj && <span className="adjmark" title={`isotonic-adjusted from raw ${fmtPct(m.raw_prob)}`}> △</span>}<RowOppChips chips={chips} /></td>
       <td>{fmtPct(m.prob)}</td>
       <td>{fmtPct(m.bucket_prob, { digits: 1 })}</td>
       <DeltaCell delta={dl?.d1 ?? null} muted={settled} />
@@ -45,8 +47,10 @@ type Item =
   | { type: 'data'; m: LadderRow; settled: boolean }
   | { type: 'toggle'; dir: 'high' | 'low'; count: number; expanded: boolean };
 
-export function LadderThresholdTable({ markets, deltas, atmThreshold, vol24ByThreshold, near }:
-  { markets: LadderRow[]; deltas: ThresholdDelta[]; atmThreshold: number | null; vol24ByThreshold: Record<string, number> | null; near: boolean }) {
+export function LadderThresholdTable({ markets, deltas, atmThreshold, vol24ByThreshold, near, chips }:
+  { markets: LadderRow[]; deltas: ThresholdDelta[]; atmThreshold: number | null; vol24ByThreshold: Record<string, number> | null; near: boolean;
+    /** G/S chips per row key `t<threshold>` (PR 5.4): a row an opportunity trades is never folded away. */
+    chips?: Record<string, RowChip[]> }) {
   const [expandHigh, setExpandHigh] = useState(false);
   const [expandLow, setExpandLow] = useState(false);
   const { settledHigh, active, settledLow } = classifyLadderZones(markets);
@@ -55,7 +59,8 @@ export function LadderThresholdTable({ markets, deltas, atmThreshold, vol24ByThr
 
   const items: Item[] = [];
   // Don't collapse a table that's already small (near settlement, or a thin active zone).
-  if (near || active.length < 3) {
+  const chipped = (zone: LadderRow[]) => zone.some((m) => (chips?.[`t${m.threshold}`] ?? []).length > 0);
+  if (near || active.length < 3 || chipped(settledHigh) || chipped(settledLow)) {
     for (const m of markets) items.push({ type: 'data', m, settled: false });
   } else {
     if (settledHigh.length > CONTEXT) items.push({ type: 'toggle', dir: 'high', count: settledHigh.length - CONTEXT, expanded: expandHigh });
@@ -101,6 +106,7 @@ export function LadderThresholdTable({ markets, deltas, atmThreshold, vol24ByThr
               tracked={it.m.threshold === atmThreshold}
               v24={vol24ByThreshold?.[String(it.m.threshold)]}
               hasVol24={hasVol24}
+              chips={chips?.[`t${it.m.threshold}`]}
             />
           ))}
         </tbody>

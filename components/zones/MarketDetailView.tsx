@@ -11,13 +11,12 @@
 import { LifecycleChip } from '@/components/ui/StateChip';
 import { LinkOut } from '@/components/ui/LinkOut';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { AddToWatchlist } from './AddToWatchlist';
 import { ShapeNotice } from './ShapeNotice';
 import { BucketGuardNotice, RawBucketTable } from './BucketGuard';
 import { BoundOnlyList } from './BoundOnlyList';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
-import { loadDetailData, type NarrativeBits } from '@/lib/detail-data.mjs';
-import { DETAIL_DEPS } from '@/lib/detail-deps';
+import type { NarrativeBits } from '@/lib/detail-data.mjs';
+import { type MarketOppsUI } from '@/components/market/RowOppChips';
 import { resolvedBand, settledRangeLabel, analyticsCards } from '@/lib/detail-format.mjs';
 import { unitFromLadder, fmtMoney, fmtRange, impliedMedianLabel, tailMeanNote, marketTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { DistributionChart } from '@/components/charts/DistributionChart';
@@ -42,38 +41,30 @@ import { NotFoundState } from '@/components/ui/NotFoundState';
 
 
 
-/* ── async data boundary: the authoritative serve for one market. All assembly lives in lib/detail-data.mjs
- *    (PR 3.6, CQ P2-6); this only renders its result. ── */
-export async function DetailData({ id, retryHref }: { id: string; retryHref?: string }) {
-  const d = await loadDetailData(id, DETAIL_DEPS);
-  if (d.ok === false) {
-    return d.errorRef
-      ? <DetailError id={id} status={d.status} errorRef={d.errorRef} retryHref={retryHref ?? `/markets?m=${encodeURIComponent(id)}`} />
-      : <DetailError id={id} status={d.status} message={d.message} />;
-  }
-  // KEY the control on the server-side membership (useState in AddToWatchlist does not re-read `initial`).
-  const addControl = d.watch ? <AddToWatchlist key={d.watch.key} slug={id} orgs={d.watch.orgs} initial={d.watch.membership} /> : null;
-  return <MarketDetailView record={d.record} envelope={d.envelope} hist={d.hist} deltas={d.deltas} movers={d.movers} narrativeBits={d.narrativeBits} addControl={addControl} legMovement={d.legMovement} timingEdges={d.timingEdges} />;
+/* The async data boundary (the authoritative serve + this market's opportunities) is MarketPage in
+ * components/market/MarketView.tsx (PR 5.4: one market view for /markets and /watchlist); this file only renders. */
+export interface DetailProps {
+  record: MarketRecord; envelope: ServeBody; hist: HistoryUI; deltas: ThresholdDelta[]; movers: BiggestMoves; narrativeBits: NarrativeBits;
+  addControl?: React.ReactNode; legMovement?: LegMovement | null; timingEdges?: { id: string; legIds: string[] }[];
 }
 
-export function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBits, addControl, legMovement = null, timingEdges = [] }:
-  { record: MarketRecord; envelope: ServeBody; hist: HistoryUI; deltas: ThresholdDelta[]; movers: BiggestMoves; narrativeBits: NarrativeBits; addControl?: React.ReactNode;
-    legMovement?: LegMovement | null; timingEdges?: { id: string; legIds: string[] }[] }) {
+export function MarketDetailView({ record, envelope, hist, deltas, movers, narrativeBits, addControl, legMovement = null, timingEdges = [], opps }:
+  DetailProps & { opps?: MarketOppsUI }) {
   // Binary (Yes/No) markets get a distinct, simpler layout — no CDF/ladder/analytics.
   if (record?.snapshot?.derived?.kind === 'binary') {
-    return <BinaryDetailView record={record} envelope={envelope} hist={hist} addControl={addControl} />;
+    return <BinaryDetailView record={record} envelope={envelope} hist={hist} addControl={addControl} opps={opps} />;
   }
   // Directional-touch (WTI/Silver "hit $X") markets: implied range + touch table, no CDF.
   if (record?.snapshot?.derived?.kind === 'directional_touch') {
-    return <TouchDetailView record={record} envelope={envelope} hist={hist} addControl={addControl} />;
+    return <TouchDetailView record={record} envelope={envelope} hist={hist} addControl={addControl} opps={opps} />;
   }
   // Deadline ladder ("X by date1…daten"): the timing curve, per-date movement, order-break edge links.
   if (record?.snapshot?.derived?.kind === 'deadline_cdf') {
-    return <DeadlineCdfDetailView record={record} envelope={envelope} hist={hist} movement={legMovement} edges={timingEdges} addControl={addControl} />;
+    return <DeadlineCdfDetailView record={record} envelope={envelope} hist={hist} movement={legMovement} edges={timingEdges} addControl={addControl} opps={opps} />;
   }
   // Categorical (named outcomes, e.g. Fed rate cuts): outcome distribution, no CDF.
   if (record?.snapshot?.derived?.kind === 'categorical') {
-    return <CategoricalDetailView record={record} envelope={envelope} hist={hist} addControl={addControl} />;
+    return <CategoricalDetailView record={record} envelope={envelope} hist={hist} addControl={addControl} opps={opps} />;
   }
   const s = record?.snapshot ?? {};
   const d = s?.derived ?? {};
@@ -165,6 +156,8 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
         </div>
       </div>
 
+      {opps?.strip}
+
       {/* TRUST BAND — prominent, before the distribution */}
       <div className="detail-trust" data-field="trust">
         {/* v1 ITEM 11: the confidence basis as a tier-marked checklist — one row per dimension. */}
@@ -182,6 +175,10 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
             : <span className="faint">unavailable</span>}
         </div>
       </div>
+
+      {/* PRICE HISTORY (PR 5.4, plan 10.6): every market page leads with its history, before the shape's own chart.
+          Velocity/dispersion show an explicit "Collecting" state until enough days accrue; never dashes. */}
+      <TrendHistorySection hist={hist} unit={unit} label="Implied median" />
 
       {/* KEY METRICS — for an OPEN market the v1 P(>at-the-money)/P(>tail) cards (ITEMS 5+6); for a
           RESOLVED market those make no sense (every P(>X) is now 0/1 with a meaningless "30d Δ"), so
@@ -236,10 +233,6 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
         resolvedLabel: isFinal ? (band ?? 'settled') : null,
       })}${hist?.synthesis ? ` ${hist.synthesis}` : ''}`}</p>
 
-      {/* TREND & HISTORY — the daily series (Phase 1). Velocity/dispersion show an explicit
-          "Collecting" state until enough days accrue; never dashes. */}
-      <TrendHistorySection hist={hist} unit={unit} label="Implied median" />
-
       {/* TIER-1 ANALYTICS — always rendered (real data, "—" per missing field, or an
           explicit insufficient-data state); never silently absent. */}
       <AnalyticsCards analytics={analytics} unit={unit} />
@@ -258,7 +251,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
           <h2 className="detail-h2">All thresholds <span className="faint">· current snapshot + history Δ</span> <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
           {/* Increment 6: settled zones (P≥95% / ≤5%) collapse behind per-side toggles; active rows
               + the at-the-money row stay visible. Tiny/near-settlement tables aren't collapsed. */}
-          <LadderThresholdTable markets={d.markets} deltas={deltas} atmThreshold={atmThreshold} vol24ByThreshold={vol24ByThreshold} near={near} />
+          <LadderThresholdTable markets={d.markets} deltas={deltas} atmThreshold={atmThreshold} vol24ByThreshold={vol24ByThreshold} near={near} chips={opps?.byRow} />
         </section>
       )}
 
@@ -433,7 +426,7 @@ export function DetailSkeleton() {
   );
 }
 
-function DetailError({ id, status, message, errorRef, retryHref = '/markets' }: { id: string; status: number; message?: string; errorRef?: string; retryHref?: string }) {
+export function DetailError({ id, status, message, errorRef, retryHref = '/markets' }: { id: string; status: number; message?: string; errorRef?: string; retryHref?: string }) {
   // 5.5: an UNSUPPORTED-shape board is a deliberate refusal, not a failure — render the
   // honest-structure notice (shared ShapeNotice primitive), not an apologetic error.
   if (message?.startsWith('UNSUPPORTED_SHAPE:')) {

@@ -9,6 +9,7 @@
 
 import { PriceHistoryChart, type HistoryPoint, type ChartSeries } from '@/components/charts/PriceHistoryChart';
 import { velocityCard, dispersionCard } from '@/lib/detail-format.mjs';
+import { historyEmptyText } from '@/lib/format-detail.mjs';
 
 // `jump` (Increment 4): a recent single-day jump in the headline series. When present, the card
 // reports 'converged' (stabilized after the move) or 'volatile' instead of a misleading linreg trend.
@@ -20,12 +21,9 @@ export interface DispersionResult { status: string; direction?: string; change_p
 // `snapshotWindow` (Increment 2) is the capture time of the latest datapoint: 'us-hours' (18:00 UTC
 // US peak) or 'off-peak' (02:00 UTC), surfaced as a data-quality note. null = backfill/legacy.
 // `synthesis` (Increment 5): the closing cross-signal sentence appended to the narrative (or null).
-// `backfillStatus` (backfill-observability pass): the market's history-backfill state
-// ('pending'|'done'|'failed'|null). null/'pending' → the chart shows "Backfilling history…"
-// instead of the bare "Collecting" state; it clears once rows accrue. Since the browse-history
-// change (2026-07-03), ANY viewed market — watchlisted or not — triggers a backfill on first view
-// (DetailData fires the same trigger addMarket uses), so a null status now always means "a backfill
-// is (about to be) in flight" regardless of watch status. The old `watched` gate is therefore gone.
+// `backfillStatus`: the market's history-backfill state ('pending'|'done'|'failed'|'no_history'|null). Opening any market
+// starts its backfill (lib/detail-data.mjs), so with no history yet the chart says why, by this status
+// (lib/format-detail.mjs historyEmptyText, PR 5.4: "History starts when this market is first viewed…").
 export interface HistoryUI { velocity: VelocityResult; dispersion: DispersionResult; points: HistoryPoint[]; kind: string; series?: ChartSeries | null; snapshotWindow?: 'us-hours' | 'off-peak' | null; synthesis?: string | null; backfillStatus?: string | null; readError?: boolean; }
 
 /** Velocity card: rate/direction of the headline value over the last 7 days, or an explicit
@@ -56,13 +54,8 @@ function DispersionCard({ d, unit }: { d: DispersionResult; unit: string }) {
 
 /** Velocity + dispersion cards above the historical trends chart. */
 export function TrendHistorySection({ hist, unit, label }: { hist: HistoryUI; unit: string; label: string }) {
-  // A market whose CLOB reconstruction hasn't completed (status null/'pending') is actively
-  // backfilling, not merely waiting for daily snapshots — surface that distinction. Since the
-  // browse-history change, EVERY viewed market triggers a backfill on first view (DetailData),
-  // so a null status honestly means "backfill (about to be) in flight" for browse + watched alike
-  // — no watch-status gate. ('failed' → neither null nor 'pending' → the plain Collecting state;
-  // it self-heals on the next view, when needsBackfill re-fires the trigger.)
-  const backfilling = hist.backfillStatus === 'pending' || hist.backfillStatus == null;
+  // No history yet: say why, by the backfill status (lib/format-detail.mjs historyEmptyText, PR 5.4).
+  const emptyText = historyEmptyText(hist.backfillStatus ?? null);
   // `readError`: the history (or backfill-status) read FAILED. Say so; never a "Collecting"/"Backfilling" state or
   // derived cards built from an empty series (audit 2026-12 CQ P1-4).
   if (hist.readError) {
@@ -80,7 +73,7 @@ export function TrendHistorySection({ hist, unit, label }: { hist: HistoryUI; un
         <VelocityCard v={hist.velocity} unit={unit} />
         <DispersionCard d={hist.dispersion} unit={unit} />
       </div>
-      <PriceHistoryChart name={`${hist.kind}-${label}`} points={hist.points} kind={hist.kind} unit={unit} label={label} series={hist.series ?? null} backfilling={backfilling} />
+      <PriceHistoryChart name={`${hist.kind}-${label}`} points={hist.points} kind={hist.kind} unit={unit} label={label} series={hist.series ?? null} emptyText={emptyText} />
       {/* Increment 2: which daily capture the latest datapoint came from. The 18:00 UTC (US-peak)
           run is the higher-liquidity point; preferred over the 02:00 off-peak run when both exist. */}
       {hist.snapshotWindow && (

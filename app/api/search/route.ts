@@ -6,13 +6,14 @@
 import { routeEvent } from '@/core/shapes/index.js';
 import { internalErrorBody } from '@/lib/safe-error.mjs';
 import { requestJson } from '@/lib/ingest/http.mjs';
+import { SEARCH_LIMIT } from '@/lib/search-format.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const GAMMA_SEARCH = 'https://gamma-api.polymarket.com/public-search';
 const MIN_Q = 2;
-const LIMIT = 8;
+const LIMIT = SEARCH_LIMIT; // PR 5.4: was 8, and most of those 8 were finished markets
 
 interface GammaTag { label?: string; forceShow?: boolean }
 interface GammaEvent {
@@ -44,7 +45,8 @@ function classify(e: GammaEvent): MarketType | null {
   try {
     return routeEvent(e, null, Date.now()).shape as MarketType;
   } catch {
-    return null; // a leg with no parseable question etc. — don't guess
+    // a leg with no parseable question etc.: not a structure we price. It stays in the list, labelled (VX P1-12).
+    return 'unsupported';
   }
 }
 
@@ -63,8 +65,11 @@ export async function GET(req: Request): Promise<Response> {
   let events: GammaEvent[] = [];
   try {
     // the shared client (one User-Agent, gzip); interactive, so a shorter timeout and no retry
+    // VX P1-12: ask gamma for ACTIVE events unless finished ones are wanted. Unfiltered, the first page for "election"
+    // or "nba" was all closed events, which the filter below then dropped to an empty list.
+    const status = includeClosed ? '' : '&events_status=active';
     const data: unknown = await requestJson((u: string, init: RequestInit) => fetch(u, init), 'gamma /public-search',
-      `${GAMMA_SEARCH}?q=${encodeURIComponent(q)}&limit_per_type=${LIMIT}`, {}, { timeoutMs: 6000 });
+      `${GAMMA_SEARCH}?q=${encodeURIComponent(q)}&limit_per_type=${LIMIT}${status}`, {}, { timeoutMs: 8000 });
     const ev = (data as { events?: unknown })?.events;
     events = Array.isArray(ev) ? (ev as GammaEvent[]) : [];
   } catch (e) {
