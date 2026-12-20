@@ -20,7 +20,7 @@ import { loadDetailData, type NarrativeBits } from '@/lib/detail-data.mjs';
 import { DETAIL_DEPS } from '@/lib/detail-deps';
 import { resolvedBand, settledRangeLabel, analyticsCards } from '@/lib/detail-format.mjs';
 import { unitFromLadder, fmtMoney, fmtRange, impliedMedianLabel, tailMeanNote, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
-import { DistributionSVG } from './DistributionSVG';
+import { DistributionChart } from '@/components/charts/DistributionChart';
 import { SettlementConsensus } from './SettlementConsensus';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import { HashVerify } from './HashVerify';
@@ -210,7 +210,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
         <h2 className="detail-h2">{near ? 'Settlement consensus' : bucketGuard ? 'Distribution (conditional)' : 'Distribution'}</h2>
         {near
           ? <SettlementConsensus markets={d.markets} impliedMedian={d.implied_median ?? null} unit={unit} />
-          : <DistributionSVG markets={d.markets} impliedMedian={d.implied_median ?? null} unit={unit} />}
+          : <DistributionChart markets={d.markets} impliedMedian={d.implied_median ?? null} unit={unit} />}
       </section>
       )}
 

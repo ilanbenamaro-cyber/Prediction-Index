@@ -28,6 +28,7 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'tokens', title: 'Tokens', about: 'Colour, type, space, radius and motion tokens with computed contrast.', shell: false },
   { path: 'components', title: 'Components', about: 'Page-level controls and states on their own.', shell: true },
   { path: 'primitives', title: 'Shell and primitives', about: 'components/ui (PR 5.1): shell, badges, state chips, meters, buttons, links, chips, tabs, states.', shell: true },
+  { path: 'charts', title: 'Charts', about: 'The chart kit: every chart on fixtures, with its collecting state.', shell: true },
   { path: 'opportunities', title: 'Opportunities', about: 'The home page: headline, guaranteed and statistical sections, table.', shell: true },
   { path: 'opportunities/all', title: 'Opportunities · all', about: 'The home page with dust, small and untradable rows shown.', shell: true },
   { path: 'opportunities/drawer', title: 'Opportunities · drawer', about: 'The home page with a guaranteed edge open in the Details drawer.', shell: true },
@@ -55,8 +56,9 @@ export interface ComponentEntry {
 }
 
 const MARKETS_NO_GUARD = MARKETS.filter((r) => r !== 'market/bucket-guarded');
-const CHARTED = ['market/binary', 'market/survival', 'market/bucket', 'market/touch', 'market/categorical', 'watchlist'];
 const DETAIL = [...MARKETS, 'watchlist'];
+/** Pages where a kit chart draws from the market fixtures (every detail page has a price history with points). */
+const CHARTS_LIVE = ['market/survival', 'market/bucket', 'market/touch', 'market/categorical', 'watchlist'];
 
 export const COMPONENTS: ComponentEntry[] = [
   // PR 5.1 shell (every shell page) and primitives (the primitives page, plus where the app already uses them)
@@ -100,19 +102,29 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/record/TrackRecordView.tsx', routes: ['track-record'], marker: 'data-field="record-sub"' },
   { file: 'components/zones/MarketDetailView.tsx', routes: DETAIL, marker: 'data-zone="detail-view"' },
   { file: 'components/zones/BinaryDetailView.tsx', routes: ['market/binary'], marker: 'data-field="probability"' },
-  { file: 'components/zones/TouchDetailView.tsx', routes: ['market/touch'], marker: 'touch-rangebar' },
+  { file: 'components/zones/TouchDetailView.tsx', routes: ['market/touch'], marker: 'data-chart="touch-ladder"' },
   { file: 'components/zones/TouchProbabilityTable.tsx', routes: ['market/touch'], marker: 'touch-table' },
   { file: 'components/zones/CategoricalDetailView.tsx', routes: ['market/categorical', 'watchlist'], marker: 'data-field="categorical-table"' },
-  { file: 'components/zones/CategoricalOutcomeBars.tsx', routes: ['market/categorical', 'watchlist'], marker: 'cat-bar' },
   { file: 'components/zones/DeadlineCdfDetailView.tsx', routes: ['market/deadline-cdf'], marker: 'data-field="timing-bars"' },
   { file: 'components/zones/BucketGuard.tsx', routes: ['market/bucket-guarded'], marker: 'data-field="raw-buckets-table"' },
   { file: 'components/zones/ShapeNotice.tsx', routes: ['components', 'market/bucket-guarded', 'market/deadline-cdf'], marker: 'shape-notice' },
   { file: 'components/zones/BoundOnlyList.tsx', routes: ['components'], marker: 'data-field="bound-only"' },
-  { file: 'components/zones/DistributionSVG.tsx', routes: ['market/survival', 'market/bucket'], marker: 'dist-cdf-area' },
   { file: 'components/zones/SettlementConsensus.tsx', routes: ['components'], marker: 'settle-zone' },
   { file: 'components/zones/LadderThresholdTable.tsx', routes: ['market/survival', 'market/bucket'], marker: 'data-field="ladder"' },
-  { file: 'components/zones/ChartCrosshair.tsx', routes: CHARTED, marker: 'chart-hover' },
-  { file: 'components/zones/HistoryChart.tsx', routes: DETAIL, marker: 'data-field="history-chart"' },
+  // the chart kit (PR 5.2): every chart on the charts page; the ported ones also where the market pages use them
+  { file: 'components/charts/ChartShell.tsx', routes: ['charts', ...CHARTS_LIVE], marker: 'data-field="chart-data"' },
+  { file: 'components/charts/ChartFrame.tsx', routes: ['charts', ...CHARTS_LIVE], marker: 'class="ck-frame" role="img"' },
+  { file: 'components/charts/ChartStepper.tsx', routes: ['charts', ...CHARTS_LIVE], marker: 'data-field="chart-stepper"' },
+  { file: 'components/charts/Sparkline.tsx', routes: ['charts'], marker: 'data-chart="sparkline"' },
+  { file: 'components/charts/PriceHistoryChart.tsx', routes: ['charts', ...DETAIL], marker: 'data-field="history-chart"' },
+  { file: 'components/charts/DistributionChart.tsx', routes: ['charts', 'market/survival', 'market/bucket'], marker: 'data-chart="distribution-cdf"' },
+  { file: 'components/charts/TimingCurveChart.tsx', routes: ['charts'], marker: 'data-chart="timing-curve"' },
+  { file: 'components/charts/TouchLadderChart.tsx', routes: ['charts', 'market/touch'], marker: 'data-chart="touch-ladder"' },
+  { file: 'components/charts/CategoricalBars.tsx', routes: ['charts', 'market/categorical', 'watchlist'], marker: 'data-chart="categorical-bars"' },
+  { file: 'components/charts/DepthLadder.tsx', routes: ['charts'], marker: 'data-chart="depth-ladder"' },
+  { file: 'components/charts/SpellTimeline.tsx', routes: ['charts'], marker: 'data-chart="spell-timeline"' },
+  { file: 'components/charts/ReliabilityDiagram.tsx', routes: ['charts'], marker: 'data-chart="reliability"' },
+  { file: 'components/charts/RecordBars.tsx', routes: ['charts'], marker: 'data-chart="record-bars"' },
   { file: 'components/zones/TrendHistory.tsx', routes: DETAIL, marker: 'data-field="trend-history"' },
   { file: 'components/zones/ConfidenceBasis.tsx', routes: DETAIL, marker: 'data-field="confidence"' },
   { file: 'components/zones/VolumeCard.tsx', routes: [...MARKETS_NO_GUARD, 'watchlist'], marker: 'data-field="volume-card"' },

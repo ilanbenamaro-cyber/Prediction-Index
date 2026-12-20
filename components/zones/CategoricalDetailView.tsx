@@ -16,7 +16,7 @@ import { isUnprovenDateLadder, dateOrdered, dateLadderNarrative, UNPROVEN_DATES_
 import { displayTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
-import { CategoricalOutcomeBars } from './CategoricalOutcomeBars';
+import { CategoricalBars } from '@/components/charts/CategoricalBars';
 import { ShapeNotice } from './ShapeNotice';
 import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
@@ -240,7 +240,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
           : guarded
           ? <>Outcomes <span className="faint">· raw market prices — not mutually exclusive, do not sum to 100%</span></>
           : <>Outcome distribution <span className="faint">· de-vigged, sums to 100%</span></>} <PriceAge asOf={s.fetched_at} isFinal={isFinal} /></h2>
-        <CategoricalOutcomeBars outcomes={guarded ? outcomes.map((o) => ({ ...o, probability: o.raw_probability ?? 0 })) : outcomes} />
+        <CategoricalBars outcomes={guarded ? outcomes.map((o) => ({ ...o, probability: o.raw_probability ?? 0 })) : outcomes} />
       </section>
 
       {/* VOLUME TABLE — where the conviction sits */}

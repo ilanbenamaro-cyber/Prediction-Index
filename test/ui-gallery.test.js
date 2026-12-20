@@ -115,6 +115,7 @@ function viewFor(path) {
     tokens: V.TokensView,
     components: V.ComponentsView,
     primitives: P.PrimitivesView,
+    charts: V.ChartsView,
     opportunities: V.OpportunitiesView,
     markets: V.MarketsLandingView,
     watchlist: V.WatchlistView,

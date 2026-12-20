@@ -544,26 +544,8 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .tier1-tag { display: inline-block; font-family: var(--font-mono); font-size: var(--fs-11);
   font-weight: 400; text-transform: none; letter-spacing: 0; padding: 0; color: var(--text-3); }
 
-/* distribution SVG */
-.dist-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+/* a card around a chart (the distribution pair, record bars) */
 .dist-panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3); }
-.dist-svg { width: 100%; height: auto; margin-top: var(--sp-2); }
-/* LEDGER chart recalibration: the 480 viewBox renders ~2.4x, so viewBox strokes/type must be
- * lighter than they look here — 1.1 strokes render ~2.5px; 7px axis type renders ~17px. */
-.dist-grid { stroke: var(--text); stroke-opacity: 0.10; stroke-width: 0.75; }
-.dist-ref { stroke: var(--text-3); stroke-width: 0.75; stroke-dasharray: 5 4; }
-.dist-cdf-line { stroke: var(--info); stroke-width: 1.1; }
-.dist-cdf-dot { fill: var(--info); }
-/* Enh 1: gradient area under the CDF + a dot on the median crossing */
-.dist-cdf-grad-top { stop-color: var(--info); stop-opacity: 0.28; }
-.dist-cdf-grad-bot { stop-color: var(--info); stop-opacity: 0; }
-.dist-median-dot { fill: var(--text); }
-.dist-median { stroke: var(--text); stroke-width: 1.1; stroke-dasharray: 5 4; }
-.dist-median-lbl { fill: var(--text); font-family: var(--font-mono); font-size: 7px; }
-.dist-axis { fill: var(--text-3); font-family: var(--font-mono); font-size: 7px; }
-.dist-tick { fill: var(--text-3); font-family: var(--font-mono); font-size: 6px; }
-.dist-bar { fill: var(--info); opacity: 0.38; }
-.dist-bar-median { fill: var(--info); opacity: 1; }
 
 /* analytics: ONE bordered field strip per section — cells divided by hairline rules, no
  * per-cell background/border/radius (LEDGER: a Bloomberg field grid, not SaaS metric tiles).
@@ -578,52 +560,9 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .acard-s { font-size: var(--fs-11); margin-top: 2px; }
 .detail-analytics-desc { font-size: var(--fs-12); margin-top: var(--sp-2); max-width: 80ch; }
 
-/* history chart (Phase 1) */
-.hist-chart { margin-top: var(--sp-3); }
-.hist-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
-.hist-range { display: inline-flex; gap: 2px; }
-.hist-range-btn { background: var(--surface-1); border: 1px solid var(--border); color: var(--text-2);
-  font-family: var(--font-mono); font-size: var(--fs-11); font-weight: 600; padding: 2px 7px;
-  border-radius: var(--radius); cursor: pointer; letter-spacing: var(--track-label); }
-.hist-range-btn:hover { color: var(--info); border-color: var(--border-strong); }
-.hist-range-btn.is-active { color: var(--text); border-color: var(--border-input); background: var(--surface-3); }
 /* Increment 1: rail 24h volume chip (primary liquidity signal). */
 .wl-vol24 { font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
-/* v1 ITEM 7: multi-line dual-axis trend chart — per-threshold P(>X) lines (left % axis) +
-   implied median/mean (right value axis). Deliberate hierarchy: median brightest/thickest,
-   threshold probs supporting, mean a faint dashed reference. Low-confidence days are dashed. */
-.hist-line { fill: none; stroke-width: 1.1; } /* LEDGER: viewBox renders ~2.4x — keep strokes light */
-.hist-line-p0 { stroke: var(--ch-2); }
-.hist-line-p1 { stroke: var(--info); }
-.hist-line-p2 { stroke: var(--text-2); }
-.hist-line-median { stroke: var(--text-2); stroke-width: 1.6; }
-.hist-line-mean { stroke: var(--text-2); stroke-width: 0.9; opacity: 0.4; stroke-dasharray: 5 4; }
-.hist-line.is-low { stroke-dasharray: 4 3; opacity: 0.45; }
-.hist-band { fill: var(--text-2); opacity: 0.07; stroke: none; } /* P25–P75 IQR region behind the median */
-.hist-swatch-band { border-top-color: var(--text-2); opacity: 0.35; }
-.hist-axis-r { fill: var(--text-3); font-family: var(--font-mono); font-size: 7px; }
-.hist-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-1) var(--sp-3);
-  margin-bottom: var(--sp-1); font-family: var(--font-mono); font-size: var(--fs-11);
-  color: var(--text-2); } /* compact mono, top-right of the chart area */
-.hist-leg { display: inline-flex; align-items: center; gap: 5px; }
-.hist-swatch { width: 14px; height: 0; border-top-width: 2px; border-top-style: solid; display: inline-block; }
 .hist-note { margin-top: var(--sp-1); font-size: var(--fs-11); color: var(--text-3); }
-
-/* shared chart hover / crosshair overlay (ChartCrosshair.tsx) — one behaviour across every chart */
-.chart-hover { position: relative; }
-.chart-hover-overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.chart-hover-capture { fill: transparent; pointer-events: all; touch-action: pan-y; cursor: crosshair; }
-.chart-cross-line { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.85; }
-.chart-cross-dot { stroke: var(--surface-1); stroke-width: 1; }
-.chart-tip { position: absolute; z-index: 5; pointer-events: none; min-width: 96px; max-width: 220px;
-  background: var(--surface-2, var(--surface-1)); border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm); padding: 5px 7px; font-family: var(--font-mono);
-  font-size: var(--fs-11); line-height: 1.35; box-shadow: var(--shadow-pop); }
-.chart-tip-title { font-weight: 600; color: var(--text); margin-bottom: 3px; white-space: nowrap; }
-.chart-tip-row { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
-.chart-tip-swatch { width: 9px; height: 9px; border-radius: 0; flex: 0 0 auto; }
-.chart-tip-label { color: var(--text-2); }
-.chart-tip-value { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; }
 
 /* ladder table: flush ledger — no card wrap; 2px rule under the header row, hairlines between */
 .detail-table-wrap { background: none; border: none; overflow-x: auto; }
@@ -653,7 +592,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .detail-method summary { cursor: pointer; font-size: var(--fs-body); }
 .detail-method ul { margin: var(--sp-3) 0 var(--sp-1); padding-left: var(--sp-4); color: var(--text-2); font-size: var(--fs-12); line-height: var(--lh-prose); }
 
-@media (max-width: 1280px) { .dist-grid2 { grid-template-columns: 1fr; } } /* analytics strip wraps via flex */
+
 
 /* ── Zone 3: command-bar search + add (2c.4) ─────────────────────────────────
  * STRUCTURAL only — existing tokens, no new color/semantic tokens. */
@@ -751,22 +690,6 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
   letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-2); padding: 0; }
 .touch-explainer { font-size: var(--fs-12); line-height: var(--lh-prose); margin: var(--sp-3) 0 0; max-width: 70ch; }
 .detail-metric-wide { grid-column: span 2; }
-.touch-rangebar { width: 100%; height: auto; margin-top: var(--sp-3); display: block; }
-.touch-track { stroke: var(--border-strong); stroke-width: 1.5; }
-.touch-band { fill: var(--info); fill-opacity: 0.18; stroke: var(--info); stroke-opacity: 0.5; stroke-width: 1; }
-/* Item 4: a band with an OPEN bound uses a gradient fill (faded toward the open edge) + no hard border */
-.touch-band-open { stroke: none; }
-/* RESOLVED bound marker: SOLID blue line (R3: chart highlight, never amber) at the boundary (e.g. the $1.70T upper bound). */
-.touch-mark { stroke: var(--info); stroke-width: 1.1; }
-/* UNRESOLVED bound marker: same blue, same position/weight, but DASHED — distinguishes an
-   anchored "beyond the quoted strikes" edge from a resolved one. Same treatment on both sides. */
-.touch-mark-unresolved { stroke: var(--info); stroke-width: 1.1; stroke-dasharray: 4 3; }
-.touch-range-note { font-size: var(--fs-11); color: var(--text-3); margin-top: var(--sp-2); max-width: 72ch; line-height: var(--lh-prose); }
-/* Item 4: bound labels sized for the padded 480×150 viewBox (were 26px in an 80-tall box → clipped);
-   the axis baseline + ticks reuse the dist-tick/dist-grid tokens for visual parity with the CDF. */
-.touch-axislabel { fill: var(--text); font-family: var(--font-mono); font-size: 8px; font-weight: 600; }
-.touch-axis { stroke: var(--border-strong); stroke-width: 0.75; }
-.touch-axisend { fill: var(--text-3); font-family: var(--font-mono); font-size: var(--fs-12); } /* still used by SettlementConsensus */
 .touch-hot { color: var(--text); font-weight: 600; }
 /* Bug B: settled-leg filtering — footer note + "show all" toggle, and the collapsed 0%-run row. */
 .touch-table-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
@@ -779,7 +702,11 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .settle-zone { font-size: var(--fs-28); font-weight: 600; color: var(--text); line-height: 1; }
 .settle-prob { font-size: var(--fs-12); }
 .settle-bar { width: 100%; height: auto; margin-top: var(--sp-3); display: block; }
-.settle-band { fill: var(--info); fill-opacity: 0.22; stroke: var(--info); stroke-opacity: 0.7; stroke-width: 1; }
+.settle-band { fill: var(--ch-band); stroke: var(--ch-1); stroke-opacity: 0.7; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.settle-track { stroke: var(--border-strong); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.settle-median { stroke: var(--ch-ref); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.settle-axis { display: flex; justify-content: space-between; margin-top: var(--sp-1); font-family: var(--font-mono);
+  font-size: var(--fs-12); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .settle-note { font-size: var(--fs-12); line-height: var(--lh-prose); margin: var(--sp-3) 0 0; max-width: 70ch; }
 
 /* ── shape notice (5.6 exclusivity guard + 5.5 unsupported) — the honest-structure band ── */
@@ -794,12 +721,6 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 /* ── categorical detail view ─────────────────────────────────────────────── */
 .cat-tag { display: inline-block; font-family: var(--font-mono); font-size: var(--fs-11); font-weight: 600;
   letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-2); padding: 0; }
-.cat-bars { width: 100%; height: auto; margin-top: var(--sp-3); display: block; }
-.cat-bar { fill: var(--info); opacity: 0.42; }
-.cat-bar-top { fill: var(--info); opacity: 1; }
-.cat-bar-label { fill: var(--text-2); font-family: var(--font-mono); font-size: 7.5px; }
-.cat-bar-pct { fill: var(--text-3); font-family: var(--font-mono); font-size: 7px; }
-.cat-bar-hoverbg { fill: var(--text); opacity: 0.06; }
 .cat-row-top td { color: var(--text); font-weight: 600; }
 /* Bug A item 2: "N more outcomes" toggle under the distribution bars. */
 .cat-more { margin-top: var(--sp-2); background: var(--surface-1); border: 1px solid var(--border);
@@ -1022,3 +943,110 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .rec-fold summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-12); padding: var(--sp-2) 0; }
 .rec-fold[open] > .rec-note { margin-bottom: var(--sp-2); }
 @media (max-width: 640px) { .rec-kpis { grid-template-columns: repeat(2, 1fr); } }
+
+/* ── chart kit (PR 5.2, components/charts). Marks use --ch-1/2/3, --ch-ref and --ch-band only (never --g/--s/--neg);
+ *    highlights are --info or a --text ring. Every label is HTML at the type scale (11px floor), never SVG text. */
+.ck { margin: var(--sp-3) 0 0; min-width: 0; }
+.ck-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1) var(--sp-3);
+  margin-bottom: var(--sp-2); }
+.ck-title { font-size: var(--fs-12); font-weight: 500; color: var(--text-2); }
+.ck-legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0; padding: 0; list-style: none;
+  font-size: var(--fs-11); color: var(--text-2); }
+.ck-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.ck-key { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--ck-c); }
+.ck-key[data-k="dash"] { border-top-style: dashed; }
+.ck-key[data-k="band"], .ck-key[data-k="bar"] { height: 10px; border: 0; background: var(--ck-c); width: 10px; border-radius: 2px; }
+.ck-key[data-k="band"] { background: var(--ch-band); }
+.ck-key[data-k="soft"] { height: 10px; width: 10px; border: 0; border-radius: 2px; background: var(--ck-c); opacity: 0.45; }
+.ck-key[data-k="dot"], .ck-key[data-k="ring"] { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--ck-c); }
+.ck-key[data-k="ring"] { box-shadow: 0 0 0 2px var(--text); }
+:where(.ck, .ck-spark) [data-s="1"] { --ck-c: var(--ch-1); }
+:where(.ck, .ck-spark) [data-s="2"] { --ck-c: var(--ch-2); }
+:where(.ck, .ck-spark) [data-s="3"] { --ck-c: var(--ch-3); }
+:where(.ck, .ck-spark) [data-s="ref"] { --ck-c: var(--ch-ref); }
+.ck-body { position: relative; }
+.ck-frame { display: grid; }
+.ck-y { grid-column: 1; grid-row: 1; position: relative; }
+.ck-y .ck-tick { position: absolute; right: 6px; transform: translateY(-50%); }
+.ck-plot { grid-column: 2; grid-row: 1; position: relative; min-width: 0; }
+.ck-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.ck-x { grid-column: 2; grid-row: 2; position: relative; height: 20px; }
+.ck-x .ck-tick { position: absolute; top: 5px; left: calc(var(--f) * 100%); transform: translateX(-50%); }
+.ck-x .ck-tick[data-a="start"] { transform: none; }
+.ck-x .ck-tick[data-a="end"] { transform: translateX(-100%); }
+.ck-tick, .ck-lbl { font-family: var(--font-mono); font-size: var(--fs-11); line-height: 1; color: var(--text-3);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ck-lbl { position: absolute; left: calc(var(--f) * 100%); color: var(--text-2); transform: translateY(-50%); padding: 0 4px; pointer-events: none; }
+.ck-lbl[data-a="end"] { transform: translate(-100%, -50%); }
+.ck-lbl[data-a="middle"] { transform: translate(-50%, -50%); }
+:where(.ck, .ck-spark) svg * { vector-effect: non-scaling-stroke; }
+.ck-grid { fill: none; stroke: var(--border); stroke-width: 1; }
+.ck-axis { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+.ck-ref { fill: none; stroke: var(--ch-ref); stroke-width: 1; stroke-dasharray: 4 4; }
+.ck-line { fill: none; stroke: var(--ck-c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ck-line.is-dash { stroke-dasharray: 5 4; stroke-linecap: butt; }
+.ck-line.is-thin { stroke-width: 1.5; }
+.ck-dots { fill: none; stroke: var(--ck-c); stroke-width: 6; stroke-linecap: round; }
+.ck-ring { fill: none; stroke: var(--text); stroke-width: 11; stroke-linecap: round; }
+.ck-whisker { fill: none; stroke: var(--ck-c); stroke-width: 1.5; }
+.ck-band { fill: var(--ch-band); stroke: none; }
+.ck-fill { fill: var(--ck-c); stroke: none; }
+.ck-fill.is-soft { fill-opacity: 0.45; }
+.ck-gap { fill: none; stroke: var(--ch-ref); stroke-width: 1; stroke-dasharray: 2 3; }
+.ck-bound { fill: none; stroke: var(--ch-ref); stroke-width: 1.5; }
+.ck-ring-rect { fill: none; stroke: var(--text); stroke-width: 2; }
+.ck-overlay { position: absolute; top: 0; cursor: crosshair; touch-action: pan-y; border-radius: 4px; }
+.ck-guide { position: absolute; pointer-events: none; }
+.ck-guide-v { top: 0; bottom: 0; left: calc(var(--f) * 100%); width: 0; border-left: 1px dashed var(--ch-ref); }
+.ck-guide-h { left: 0; right: 0; height: 0; border-top: 1px dashed var(--ch-ref); }
+.ck-mark { position: absolute; left: calc(var(--f) * 100%); width: 10px; height: 10px; border-radius: 50%; background: var(--ck-c);
+  box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 3px var(--text); transform: translate(-50%, -50%); pointer-events: none; }
+.ck-readout { min-height: 1.4em; margin: var(--sp-1) 0 0; font-family: var(--font-mono); font-size: var(--fs-11);
+  color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ck-readout:empty::before { content: "Hover or tap the chart, or focus it and use the arrow keys, to read values."; color: var(--text-3);
+  font-family: var(--font-sans); }
+.ck-note { margin: var(--sp-1) 0 0; font-size: var(--fs-11); color: var(--text-3); line-height: var(--lh-data); }
+.ck-collecting { padding: var(--sp-6) var(--sp-4); border: 1px dashed var(--border-strong); border-radius: var(--radius-sm);
+  color: var(--text-3); font-size: var(--fs-12); text-align: center; line-height: var(--lh-data); }
+.ck-data { margin-top: var(--sp-2); }
+.ck-data > summary { cursor: pointer; width: max-content; font-size: var(--fs-11); color: var(--text-2); padding: 2px 0; }
+.ck-data > summary:hover { color: var(--info); }
+.ck-scroll { overflow-x: auto; margin-top: var(--sp-1); max-height: 320px; overflow-y: auto; }
+.ck-data table { border-collapse: collapse; font-size: var(--fs-12); font-variant-numeric: tabular-nums; min-width: 100%; }
+.ck-data caption { text-align: left; color: var(--text-3); font-size: var(--fs-11); padding-bottom: var(--sp-1); }
+.ck-data th, .ck-data td { padding: 3px var(--sp-2); border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.ck-data th[scope="row"], .ck-data thead th:first-child { text-align: left; font-weight: 400; color: var(--text-2); }
+.ck-data thead th { color: var(--text-3); font-weight: 500; position: sticky; top: 0; background: var(--surface-1); }
+.ck-hist { margin-top: var(--sp-3); }
+.ck-ranges legend { padding: 0; }
+.ck-ranges { display: inline-flex; gap: 2px; margin: 0 0 var(--sp-1); padding: 0; border: 0; float: right; position: relative; z-index: 1; }
+.ck-range { position: relative; display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text-2);
+  font-family: var(--font-mono); font-size: var(--fs-11); cursor: pointer; }
+.ck-range input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ck-range:has(input:checked) { color: var(--text); border-color: var(--info); background: var(--surface-3); }
+.ck-range:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ck-panel { display: none; clear: both; }
+.ck-hist:has(input[value="7D"]:checked) .ck-panel[data-r~="7D"],
+.ck-hist:has(input[value="30D"]:checked) .ck-panel[data-r~="30D"],
+.ck-hist:has(input[value="90D"]:checked) .ck-panel[data-r~="90D"],
+.ck-hist:has(input[value="ALL"]:checked) .ck-panel[data-r~="ALL"] { display: block; }
+@supports not selector(:has(*)) { .ck-panel[data-r~="30D"] { display: block; } .ck-ranges { display: none; } }
+.ck-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+@media (max-width: 860px) { .ck-pair { grid-template-columns: minmax(0, 1fr); } }
+.ck-spark { display: inline-block; vertical-align: middle; line-height: 0; }
+.ck-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ck-spark-empty { line-height: 1; font-size: var(--fs-11); color: var(--text-3); }
+.ck-bars { list-style: none; margin: 0; padding: 0; }
+.ck-bar-row { display: grid; grid-template-columns: minmax(72px, 32%) minmax(0, 1fr) minmax(5ch, auto); align-items: center;
+  gap: var(--sp-2); font-size: var(--fs-12); }
+.ck-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.ck-bar-track { position: relative; height: 12px; }
+.ck-bar { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--f) * 100%); min-width: 2px; background: var(--ck-c); opacity: 0.55; border-radius: 0 3px 3px 0; }
+.ck-bar-row.is-lead .ck-bar { opacity: 1; box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 3px var(--text); }
+.ck-bar-row.is-lead .ck-bar-label { color: var(--text); }
+.ck-bar-val { font-family: var(--font-mono); color: var(--text); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ck-more { margin-top: var(--sp-2); }
+.ck-more > summary { cursor: pointer; width: max-content; font-size: var(--fs-11); color: var(--text-2); padding: 2px 0; }
+.ck-more > summary:hover { color: var(--info); }
+.ck-more .ck-bars { margin-top: var(--sp-1); }
