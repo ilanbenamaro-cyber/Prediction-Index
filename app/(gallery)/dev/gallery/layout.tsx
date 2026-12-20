@@ -13,8 +13,8 @@ export default function GalleryLayout({ children }: { children: React.ReactNode 
   requireGallery();
   return (
     <>
-      <GalleryBar />
       {children}
+      <GalleryBar />
     </>
   );
 }

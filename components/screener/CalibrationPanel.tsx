@@ -1,6 +1,7 @@
 // components/screener/CalibrationPanel.tsx — one market's calibration (design §6). Server component, no client JS.
 // Only a live bin shows numbers; collecting / unconfirmed show status and n. The asks are DISPLAY ONLY (fetched at
 // render, labelled with their time, never written); no ask -> "no executable ask", never a number.
+import { LinkOut } from '@/components/ui/LinkOut';
 import Link from 'next/link';
 import { LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import { HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel, calFeeLines } from '@/lib/calibration-format.mjs';
@@ -37,7 +38,7 @@ export function CalibrationPanel({ d }: { d: CalMarketData }) {
       <div className="faint mono"><Link href="/?type=statistical" className="scr-link">← Opportunities</Link></div>
       <h1 className="scr-h">{d.market.question ?? d.market.id}</h1>
       {polymarketUrl(d.eventSlug, d.market.slug) ? (
-        <div className="mono scr-detail"><a className="scr-link" href={polymarketUrl(d.eventSlug, d.market.slug)!} target="_blank" rel="noopener noreferrer" data-field="polymarket">Open on Polymarket ↗</a></div>
+        <div className="mono scr-detail"><LinkOut className="scr-link" href={polymarketUrl(d.eventSlug, d.market.slug)!} field="polymarket">Open on Polymarket</LinkOut></div>
       ) : null}
       <div className="scr-label mono" data-field="calibration-label">CALIBRATION · {LABEL} · {d.category}
         {d.horizon ? ` · ${HORIZON_LABELS[d.horizon as keyof typeof HORIZON_LABELS]}` : ''}

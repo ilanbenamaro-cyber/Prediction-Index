@@ -36,8 +36,8 @@ test('ErrorState: title, the ref, a retry link; no error-message prop', () => {
   const src = read('components/ui/ErrorState.tsx');
   assert.match(src, /export function ErrorState\(\{ title, errorRef, retryHref, hint \}: Props\)/);
   assert.match(src, /role="alert"/);
-  assert.match(src, /<code data-field="error-ref">\{errorRef\}<\/code>/);
-  assert.match(src, /<a href=\{retryHref\} data-field="error-retry">Try again<\/a>/);
+  assert.match(src, /<code className="num" data-field="error-ref">\s*\{errorRef\}\s*<\/code>/);
+  assert.match(src, /<a className="btn btn-neutral" href=\{retryHref\} data-field="error-retry">\s*Try again\s*<\/a>/);
   const code = src.replace(/\/\/.*$/gm, '').replace(/\/\*\*?[\s\S]*?\*\//g, '');
   assert.doesNotMatch(code, /message|\berror\??\s*:|Error\b/); // no message / error prop, no Error object
 });

@@ -9,6 +9,8 @@
 // new colors; (3) compute FRESHNESS client-side (live `now`), mirroring docs/index.html
 // renderFreshness, so the stale pill is honest and there's no SSR hydration mismatch.
 
+import { StateChip } from '@/components/ui/StateChip';
+import { ConfidenceMeter } from '@/components/ui/ConfidenceMeter';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -43,7 +45,7 @@ export interface ScanRow {
   has_scan: boolean;
 }
 
-const CONF_LABEL: Record<string, string> = { high: 'HIGH', medium: 'MED', low: 'LOW' };
+const CONF_LABEL: Record<string, string> = { high: 'high', medium: 'medium', low: 'low' };
 
 const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
 
@@ -67,22 +69,10 @@ function Freshness({ now, staleAfter, fetchedAt, isFinal, lifecycleState }:
   const ageH = (now - Date.parse(fetchedAt)) / 3_600_000;
   const stale = staleAfter != null && now > Date.parse(staleAfter);
   return (
-    <span className={`wl-fresh ${stale ? 'is-stale' : 'faint'}`}>
-      {ageLabel(ageH)}{stale && <span className="wl-stale-pill"> stale</span>}
+    <span className="wl-fresh faint">
+      {ageLabel(ageH)}{stale && <> <StateChip icon="stale" field="stale-pill">stale</StateChip></>}
     </span>
   );
-}
-
-/** Signature element: the split signal bar's per-segment colors. Reliability (top) and
- *  liquidity (bottom) tier → semantic token; unknown half → structural border gray; a
- *  RESOLVED/final market carries no live signal → both segments go faint gray. */
-const TIER_VAR: Record<string, string> = { high: 'var(--c-high)', medium: 'var(--c-med)', low: 'var(--c-low)' };
-function signalBarVars(r: ScanRow): { rel: string; liq: string } {
-  if (r.lifecycle_state === 'RESOLVED' || r.is_final) return { rel: 'var(--text-faint)', liq: 'var(--text-faint)' };
-  return {
-    rel: r.reliability_tier ? TIER_VAR[r.reliability_tier] : 'var(--border-strong)',
-    liq: r.liquidity_tier ? TIER_VAR[r.liquidity_tier] : 'var(--border-strong)',
-  };
 }
 
 type View = { mode: 'personal' } | { mode: 'org'; orgId: string };
@@ -232,11 +222,8 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
         const relLabel = r.reliability_tier ? CONF_LABEL[r.reliability_tier] : '—';
         const liqLabel = r.liquidity_tier ? CONF_LABEL[r.liquidity_tier] : '—';
         const lifeClass = r.lifecycle_state ? LIFECYCLE_CLASS[r.lifecycle_state] : 'is-flat';
-        // Signature element: the split signal bar (reliability top / liquidity bottom) replaces
-        // the two confidence dots, the volume-tint gradient, and the state pill boxes. Rendered
-        // as an absolutely-positioned ::before (NOT border-left — that would enter the box model
-        // and shift the row layout). Staleness fades the bar: aged data = attenuated signal.
-        const bar = signalBarVars(r);
+        // Confidence is a neutral meter (ruling R3; the coloured split signal bar is gone): reliability
+        // as ●●○ with its words for screen readers; liquidity stays in the title and the detail view.
         const resolved = r.lifecycle_state === 'RESOLVED' || r.is_final;
         const stale = !resolved && now != null && r.stale_after != null && now > Date.parse(r.stale_after);
         return (
@@ -245,8 +232,7 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
               href={`/watchlist?m=${encodeURIComponent(r.market_id)}`}
               scroll={false}
               className={`wl-row${isSel ? ' wl-selected' : ''}${isFocus ? ' wl-focused' : ''}${stale ? ' is-stale-row' : ''}`}
-              style={{ ['--sig-rel' as string]: bar.rel, ['--sig-liq' as string]: bar.liq }}
-              title={`Reliability ${relLabel} · Liquidity ${liqLabel}`}
+              title={`Reliability: ${relLabel} · Liquidity: ${liqLabel}`}
               aria-current={isSel ? 'true' : undefined}
               data-market-id={r.market_id}
               data-selected={isSel ? 'true' : undefined}
@@ -268,6 +254,7 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
                 {r.volume_24hr != null && (
                   <span className="wl-vol24 faint" data-field="volume-24h" title="24h volume (recent liquidity)">{fmtUsdCompact(r.volume_24hr)}/24h</span>
                 )}
+                {!resolved && <ConfidenceMeter dimension="Reliability" tier={r.reliability_tier} compact field="row-reliability" />}
                 <Freshness now={now} staleAfter={r.stale_after} fetchedAt={r.fetched_at} isFinal={r.is_final} lifecycleState={r.lifecycle_state} />
               </div>
             </Link>

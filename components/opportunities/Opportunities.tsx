@@ -10,39 +10,49 @@ import { oppHref, MISSING_TEXT, valueTone, stabilityTone, untradableLine, hurdle
 import { LABEL } from '@/lib/calibration-format.mjs';
 import { EdgeBooksVerify } from '@/components/screener/EdgeBooksVerify';
 import { LiveQuote } from './LiveQuote';
+import { KindBadge } from '@/components/ui/KindBadge';
+import { StateChip, type StateIcon } from '@/components/ui/StateChip';
+import { FilterChips } from '@/components/ui/FilterChips';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type SP = Record<string, string | undefined>;
 export type Item = any;
 
 const openFor = (m: number | null) => (m == null ? null : `open ${fmtMinutes(m)}`);
-// The value / stability colours and the untradable line come from lib/opportunities-format.mjs (PR 3.6, CQ P2-9).
+// The value colour and the untradable line come from lib/opportunities-format.mjs (PR 3.6, CQ P2-9). Ruling R3: only
+// the kind badge, the value, the section rule and the live Trade button carry the kind colour; every state (flickering,
+// stale, untradable, missing, dust, below hurdle, resolution risk) is a neutral StateChip.
 
 /** R7: a guaranteed edge that does not clear the user's hurdle keeps its row, with this NEUTRAL chip (never the
  *  kind's colour: it is the user's threshold, not a fault of the edge). Text from lib/opportunities-format.mjs. */
 export function HurdleChip({ it }: { it: Item }) {
   if (!it.hurdleChip) return null;
-  return <span className="opp-chip-neutral" data-field="below-hurdle">{it.hurdleChip}</span>;
+  return <StateChip icon="hurdle" field="below-hurdle">{it.hurdleChip}</StateChip>;
 }
 
 /** The hurdle control: server-rendered links (0/2/4/8 %/yr), the current one marked; `?hurdle=` takes any 0–50. */
 export function HurdleNav({ sp, apr }: { sp: SP; apr: number }) {
   const { links, custom } = hurdleLinks(sp, apr);
   return (
-    <nav className="opp-hurdle muted" aria-label="Your hurdle" data-field="hurdle">
-      <span>{HURDLE_LABEL}:</span>
-      {links.map((l) => (
-        <Link key={l.label} href={l.href} className={`chip ${l.on ? 'is-on' : ''}`} aria-current={l.on ? 'true' : undefined}>{l.label}</Link>
-      ))}
+    <div className="opp-hurdle muted" data-field="hurdle">
+      <FilterChips label="Your hurdle" field="hurdle-chips" lead={`${HURDLE_LABEL}:`} chips={links.map((l) => ({ label: l.label, href: l.href, on: l.on, key: l.label }))} />
       {custom && <span className="chip is-on" aria-current="true">{custom}</span>}
       <span className="opp-hurdle-note">the best edge must earn at least this per year to headline</span>
-    </nav>
+    </div>
   );
 }
 
-export function Badge({ kind, short = false }: { kind: 'guaranteed' | 'statistical'; short?: boolean }) {
-  const g = kind === 'guaranteed';
-  return <span className={`opp-badge ${g ? 'is-g' : 'is-s'}`}>{short ? (g ? 'G' : 'S') : g ? 'Guaranteed' : 'Statistical'}</span>;
+/** Steady is plain text; flickering is a neutral chip (R3: never amber). */
+function StabilityLabel({ it }: { it: Item }) {
+  const s = it.stability;
+  if (it.missing) return <span className="muted">{s.label}</span>;
+  return stabilityTone(it) === 'flickering' ? <StateChip icon="flicker" field="stability">{s.label}</StateChip> : <span data-field="stability">{s.label}</span>;
+}
+
+/** Why an item is not tradable now, as a neutral chip (missing, stale or the stored reason). */
+function Untradable({ it, sentence = false }: { it: Item; sentence?: boolean }) {
+  const u = untradableLine(it, sentence);
+  return <StateChip icon={u.icon as StateIcon} field={it.missing ? 'missing' : 'untradable'}>{u.text}</StateChip>;
 }
 
 function Stability({ it }: { it: Item }) {
@@ -50,7 +60,7 @@ function Stability({ it }: { it: Item }) {
   const s = it.stability;
   return (
     <div className="opp-stab">
-      <span className={stabilityTone(it)}>{s.label}</span>
+      <StabilityLabel it={it} />
       <span className="muted"> · {s.label === 'flickering' ? `reopened ${s.reopens}× in 24h` : openFor(s.openForMin) ?? 'open'}</span>
     </div>
   );
@@ -62,7 +72,7 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
     <article className={`opp-card ${g ? '' : 'is-stat'} ${it.tradable ? '' : 'is-untradable'}`} data-field="opp-card" data-kind={it.kind}>
       <div className="opp-card-top">
         <span className="opp-card-title" title={it.title}>{it.title}</span>
-        <Badge kind={it.kind} />
+        <KindBadge kind={it.kind} />
       </div>
       <div className={`opp-value num ${valueTone(it)}`}>
         {fmtUsd(it.valueUsd, { sign: true, floor: true })}
@@ -82,7 +92,7 @@ export function OppCard({ it, sp }: { it: Item; sp: SP }) {
         <div className="opp-stab muted">similar markets: {fmtRate(it.bin.rate)} [{fmtRate(it.bin.lo)}–{fmtRate(it.bin.hi)}], n = {fmtNum(it.bin.n)}</div>
       )}
       {it.exposureLine && <div className="opp-stab muted" data-field="exposure">{it.exposureLine}</div>}
-      {!it.tradable && <div className={`opp-stab ${untradableLine(it).cls}`} data-field={it.missing ? 'missing' : undefined}>{untradableLine(it).text}</div>}
+      {!it.tradable && <div className="opp-stab"><Untradable it={it} /></div>}
       <div className="opp-actions">
         {it.url
           ? <LiveQuote href={it.url} kind={it.kind} tradable={it.tradable} stale={it.stale} computedAt={it.computedAt} field="trade" />
@@ -108,15 +118,14 @@ export function OppChips({ sp }: { sp: SP }) {
     { label: 'Show untradable', k: 'all', v: '1' },
   ];
   return (
-    <nav className="opp-chips" aria-label="Filters">
-      {CHIPS.map((c) => (
-        <Link key={c.label} href={oppHref(sp, { ...c.patch, open: undefined })} className={`chip ${c.on(sp) ? 'is-on' : ''}`} aria-current={c.on(sp) ? 'true' : undefined}>{c.label}</Link>
-      ))}
-      <span className="chip-sep" aria-hidden="true" />
-      {extra.map((c) => (
-        <Link key={c.label} href={oppHref(sp, { ...toggle(c.k, c.v), open: undefined })} className={`chip ${sp[c.k] === c.v ? 'is-on' : ''}`} aria-pressed={sp[c.k] === c.v}>{c.label}</Link>
-      ))}
-    </nav>
+    <FilterChips
+      label="Filters"
+      field="opp-chips"
+      groups={[
+        CHIPS.map((c) => ({ label: c.label, href: oppHref(sp, { ...c.patch, open: undefined }), on: c.on(sp), key: c.label })),
+        extra.map((c) => ({ label: c.label, href: oppHref(sp, { ...toggle(c.k, c.v), open: undefined }), on: sp[c.k] === c.v, key: c.label })),
+      ]}
+    />
   );
 }
 
@@ -126,22 +135,22 @@ export function OppTable({ items, sp }: { items: Item[]; sp: SP }) {
     <div className="opp-table-wrap">
       <table className="opp-table" data-field="opp-table">
         <thead>
-          <tr><th>Type</th><th>Market · trade</th><th className="r">Value</th><th className="r">Annualized</th><th className="r">Per share</th><th className="r">Size</th><th className="r">Days</th><th>Stability</th><th /></tr>
+          <tr><th scope="col">Type</th><th scope="col">Market · trade</th><th scope="col" className="r">Value</th><th scope="col" className="r">Annualized</th><th scope="col" className="r">Per share</th><th scope="col" className="r">Size</th><th scope="col" className="r">Days</th><th scope="col">Stability</th><th scope="col"><span className="sr-only">Trade</span></th></tr>
         </thead>
         <tbody>
           {items.map((it) => (
             <tr key={it.key} className={it.tradable ? '' : 'is-untradable'}>
-              <td><Badge kind={it.kind} short /></td>
+              <td><KindBadge kind={it.kind} short /></td>
               <td>
                 <Link href={oppHref(sp, { open: it.key })} scroll={false} className="opp-row-title">{it.title}</Link>
-                <div className="muted num opp-row-trade">{it.trade}{it.dust ? <> <span className="opp-chip-neutral" data-field="dust">{DUST_TEXT}</span></> : null} <HurdleChip it={it} /></div>
+                <div className="muted num opp-row-trade">{it.trade}{it.dust ? <> <StateChip icon="dust" field="dust">{DUST_TEXT}</StateChip></> : null} <HurdleChip it={it} /></div>
               </td>
               <td className={`r num ${valueTone(it)}`}>{fmtUsd(it.valueUsd, { floor: true })}{it.kind === 'statistical' ? ' exp.' : ''}</td>
               <td className="r num">{it.aprText}</td>
               <td className="r num">{fmtCents(it.perShare)}</td>
               <td className="r num">{fmtUsd(it.sizeUsd, { floor: true })}</td>
               <td className="r num">{fmtDays(it.days)}</td>
-              <td>{it.missing ? <span className="muted" data-field="missing">{MISSING_TEXT}</span> : it.kind === 'guaranteed' ? <span className={stabilityTone(it)}>{it.stability.label}</span> : <span className="muted">—</span>}</td>
+              <td>{it.missing ? <StateChip icon="missing" field="missing">{MISSING_TEXT}</StateChip> : it.kind === 'guaranteed' ? <StabilityLabel it={it} /> : <span className="muted">—</span>}</td>
               <td className="r">{it.url ? <LiveQuote href={it.url} kind={it.kind} tradable={it.tradable} stale={it.stale} computedAt={it.computedAt} variant="ext" field="row-trade" /> : null}</td>
             </tr>
           ))}
@@ -162,7 +171,7 @@ export function StatGroups({ groups, sp }: { groups: any[]; sp: SP }) {
       {groups.map((g) => (
         <details key={g.key} className="opp-group" data-field="exposure-group">
           <summary>
-            <span className="opp-badge is-s">S</span> <span className="opp-group-title">{g.title}</span>
+            <KindBadge kind="statistical" short /> <span className="opp-group-title">{g.title}</span>
             <span className="muted"> · {g.sub}</span>
           </summary>
           {g.events.map((ev: any) => (
@@ -193,11 +202,11 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
     <aside className="opp-drawer" aria-label="Opportunity details" data-field="drawer">
       <div className="opp-drawer-head">
         <div>
-          <Badge kind={g ? 'guaranteed' : 'statistical'} />
+          <KindBadge kind={g ? 'guaranteed' : 'statistical'} />
           <h2 className="opp-drawer-title">{it?.title ?? (g ? rec.eventTitle ?? rec.legs?.[0]?.question : rec.question)}</h2>
           <div className="muted">{g ? 'Buy every leg: the payout is locked in whatever happens.' : `${LABEL}: based on how similar markets resolved.`}</div>
         </div>
-        <Link href={close} scroll={false} className="opp-close" aria-label="Close details">✕</Link>
+        <Link href={close} scroll={false} className="opp-close" aria-label="Close details"><span aria-hidden="true">✕</span></Link>
       </div>
 
       <div className="opp-drawer-sec">
@@ -219,7 +228,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
         ) : (
           <>
             <div>similar markets resolved {rec.side === 'NO' ? 'NO' : 'YES'} {fmtRate(it?.bin?.rate ?? null)} [{fmtRate(it?.bin?.lo ?? null)}–{fmtRate(it?.bin?.hi ?? null)}] · n = {rec.bin?.n}</div>
-            <div>expected {fmtCents(rec.evPerShare)}/sh × {fmtShares(rec.shares)} sh = <span className={it?.missing ? '' : 'tone-s'}>{fmtUsd(rec.evPerShare * rec.shares, { floor: true })}</span></div>
+            <div>expected {fmtCents(rec.evPerShare)}/sh × {fmtShares(rec.shares)} sh = <span className={it?.missing ? '' : 'tone-s'} data-kind-value="statistical">{fmtUsd(rec.evPerShare * rec.shares, { floor: true })}</span></div>
             <div className="muted">pessimistic bound still beats ask + fee by {fmtCents(rec.edgeAtBound)}/sh · bins v{rec.binsVersion}</div>
           </>
         )}
@@ -231,7 +240,7 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
         <div className="label">History</div>
         {spells.length === 0 ? <div className="muted">No logged events.</div> : spells.slice(0, 4).map((s: any, i: number) => (
           <div key={i} className="num muted opp-spell">
-            {s.truncated ? '… ' : ''}{s.from} → {s.open ? (d.absentScans > 0 ? <span className="muted">still open · {MISSING_TEXT}</span> : <span className="tone-g">still open</span>) : `${s.to} (${fmtMinutes(s.minutes)})`}
+            {s.truncated ? '… ' : ''}{s.from} → {s.open ? (d.absentScans > 0 ? <span className="muted">still open · {MISSING_TEXT}</span> : <span>still open</span>) : `${s.to} (${fmtMinutes(s.minutes)})`}
             {s.reopens ? ` · reopened ${s.reopens}×` : ''}{s.resizes ? ` · ${s.resizes} size change${s.resizes === 1 ? '' : 's'}` : ''}{gapsText(s.gaps) ? ` · ${gapsText(s.gaps)}` : ''}
           </div>
         ))}
@@ -246,12 +255,12 @@ export function OppDrawer({ d, it, sp, canonical }: { d: any; it: Item | null; s
         </div>
       )}
 
-      {g && <div className="opp-drawer-sec tone-s opp-risk">{RESOLUTION_RISK_NOTE}</div>}
+      {g && <div className="opp-drawer-sec opp-risk" data-field="risk-note"><div><StateChip icon="risk">Resolution risk</StateChip></div>{RESOLUTION_RISK_NOTE}</div>}
 
       {tradeUrl && (
         <LiveQuote href={tradeUrl} kind={g ? 'guaranteed' : 'statistical'} tradable={tradable} stale={it?.stale ?? true} computedAt={it?.computedAt ?? null} variant="drawer" legs={legs.length} field="drawer-trade" />
       )}
-      {it && !tradable && <div className={`${untradableLine(it, true).cls} opp-stab`}>{untradableLine(it, true).text}</div>}
+      {it && !tradable && <div className="opp-stab"><Untradable it={it} sentence /></div>}
       <div className="opp-drawer-foot muted">
         <Link href={g ? `/edge/${rec.id}` : `/calibration/${encodeURIComponent(rec.marketId)}`}>Open full page</Link>
         {it?.stale ? ' · quote is stale' : ''}

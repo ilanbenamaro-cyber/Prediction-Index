@@ -150,9 +150,17 @@ The hues are unchanged from D31; their meaning is narrowed so that a trader can 
 A separate warning orange was considered and rejected: next to statistical amber it brings back the confusion this rule
 removes. Green and red price deltas were rejected for the same reason.
 
-PR 5.0 only introduces the tokens. The old names (`--c-high`, `--c-med`, `--c-low`, `--accent-amber`, `--tier1`, …) are
-kept as aliases for one PR so nothing breaks; PR 5.1 replaces their uses with neutral chips and meters and deletes the
-aliases. `--border-focus` (green) is removed outright, and `--tier1` (teal) now aliases a neutral grey.
+PR 5.0 introduced the tokens with the old names (`--c-high`, `--c-med`, `--c-low`, `--accent-amber`, `--tier1`, …) as
+aliases. PR 5.1 replaced every use and deleted the aliases (`test/design-tokens.test.js` fails on any old name in app/,
+components/ or lib/). Confidence became the neutral `ConfidenceMeter`; stale, missing, untradable, flickering, below
+hurdle, dust, fee unknown, resolution risk and lifecycle became the neutral `StateChip`; the coloured split signal bar
+on rail rows and detail headlines is gone; amber chart highlights (median, leading outcome, tracked rung, touch bounds,
+crosshair) moved to `--info` or `--text`; price movement is neutral text with ▲ / ▼.
+
+Enforced by `test/kind-colour.test.js`: a CSS rule that uses `--g`, `--s` or their wash/ink, and any source line that
+applies `tone-g`, `tone-s`, `btn-g` or `btn-s`, must be listed in `test/kind-colour-allow.json` with the kind element it
+colours (badge, value, section rule or card edge, primary Trade button). An entry that matches nothing fails, so the list
+stays exact.
 
 ## 4. Type
 
@@ -200,15 +208,18 @@ sets real pixel sizes from this scale, after which the allow-list should be empt
 - Interactive targets are at least 28px tall (`--target-min`), 44px under a coarse pointer (`--target-coarse`, applied
   by a `pointer: coarse` media rule), with at least 4px between neighbours (`--target-gap`). PR 5.1 applies these to the
   shell and primitives.
-- Focus: a 2px `--focus` outline with a 2px offset (applied globally in PR 5.1).
+- Focus: one global `:focus-visible` rule, a 2px `--focus` outline with a 2px offset (PR 5.1). No rule may remove an
+  outline (`test/kind-colour.test.js`). Bordered inputs (the search box, the login fields) also turn their border blue.
 
 ## 7. Component inventory (plan)
 
-PR 5.0 adds no new components; it puts every existing one in the gallery. The target set, built in PR 5.1 (shell and
-primitives) and PR 5.2 (charts), each with its own gallery entry:
+PR 5.0 added no new components; it put every existing one in the gallery. PR 5.1 built the shell and the primitives in
+`components/ui/` (gallery page `primitives`; `test/ui-primitives.test.js` checks their accessible names); the data and
+chart sets follow in PRs 5.2 to 5.6, each with its own gallery entry:
 
-- **Shell:** top bar; phone bottom bar with icons and one label set (Opportunities, Markets, Watchlist, Record, Method);
-  skip link; user menu that works at 375px; page header.
+- **Shell:** top bar; phone bottom bar with icons and one label set (Opportunities, Markets, Watchlist, Record, Method)
+  and `env(safe-area-inset-bottom)` padding; skip link to `<main id="main">`; user menu (a native `<details>`, so no
+  client JS) with the email and the sign-out Server Action form, at every width; page header.
 - **Primitives:** card, stat tile, kind badge (the full word available to screen readers), neutral state chip,
   confidence meter, button (guaranteed primary, statistical primary, neutral, quiet, danger), external link (announces
   "opens in new tab"), filter chips, tabs, tooltip, skeleton, empty state, error state (reference plus retry), "as of"

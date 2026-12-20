@@ -8,7 +8,7 @@
   gap: var(--sp-2) var(--sp-4);
   padding: var(--sp-2) var(--sp-6);
   background: var(--bg-sunk);
-  border-bottom: 1px dashed var(--border-strong);
+  border-top: 1px dashed var(--border-strong);
   font-size: var(--fs-12);
   color: var(--text-2);
 }
@@ -133,6 +133,29 @@
 }
 .gal-components .gal-rail {
   max-width: var(--rail-w);
+}
+.gal-components .gal-row + .gal-row {
+  margin-top: var(--sp-3);
+}
+.gal-components .gal-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.gal-components .gal-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+/* The gallery bar renders after the page (so a shell page's own skip link is the first Tab stop); below 860px it
+ * clears the fixed bottom bar. */
+@media (max-width: 860px) {
+  .gal-bar {
+    margin-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (max-width: 640px) {

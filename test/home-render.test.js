@@ -109,7 +109,7 @@ test('the sum detector finds a total and ignores unrelated figures', () => {
 test('home: hurdle headline, neutral below-hurdle chip, annualized and lock-up on cards, hurdle links, dust count', () => {
   const html = render({});
   assert.match(headlineOf(html), /\+\$11\.03/); // the 6.1 %/yr edge, not the 0.98 %/yr $31.03 one
-  assert.match(html, /data-field="below-hurdle">below hurdle</);
+  assert.match(html, /class="state-chip" data-field="below-hurdle" data-state="hurdle">.*?<span class="state-chip-text">below hurdle</);
   assert.doesNotMatch(html, /class="[^"]*tone-[gsr][^"]*" data-field="below-hurdle"/); // neutral, never kind-coloured
   assert.match(html, /data-field="annualized">0\.98%\/yr</);
   assert.match(html, /data-field="annualized">6\.10%\/yr</);
@@ -127,7 +127,7 @@ test('home: hurdle headline, neutral below-hurdle chip, annualized and lock-up o
   const dust = render({ dust: '1' });
   assert.match(dust, /[-−]\$1\.03/);
   assert.doesNotMatch(dust, /class="r num tone-g">[-−]\$/); // a negative net is never green
-  assert.match(dust, /data-field="dust">dust: fees exceed the edge</);
+  assert.match(dust, /class="state-chip" data-field="dust" data-state="dust">.*?<span class="state-chip-text">dust: fees exceed the edge</);
   assert.match(dust, /data-field="dust-count">2 dust shown/);
 });
 

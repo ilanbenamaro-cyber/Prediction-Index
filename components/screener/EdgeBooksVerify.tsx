@@ -18,7 +18,7 @@ export function EdgeBooksVerify({ canonical, publishedHash }: { canonical: strin
       {tampered
         ? <button type="button" className="ed-btn mono" onClick={() => setCurrent(canonical)} data-field="reset-btn">reset</button>
         : <button type="button" className="ed-btn mono" onClick={() => setCurrent(tamperCanonical(canonical))} data-field="tamper-btn">tamper one level</button>}
-      {tampered && <span className="is-down mono ed-tamper" data-field="tamper-note">books altered in this page (demo)</span>}
+      {tampered && <span className="tone-r mono ed-tamper" data-field="tamper-note">books altered in this page (demo)</span>}
       <details className="ed-canon">
         <summary className="label">canonical books string</summary>
         <code className="mono ed-canon-str" data-field="canonical">{current}</code>

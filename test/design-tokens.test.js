@@ -4,7 +4,7 @@
 //      floors in FLOORS).
 //   2. No hex colour and no `font-size: <n>px` outside the token block, in app/ and components/ (.css .ts .tsx);
 //      justified exceptions live in test/design-tokens-allow.json, each with a reason, and an unused entry fails.
-//   3. The 10.2 removals stay removed, the old names stay as aliases for this PR, the type floor is 11px, and the
+//   3. The 10.2 removals stay removed, the PR 5.0 aliases are gone (PR 5.1) and unused, the type floor is 11px, and the
 //      fonts are self-hosted at the 10.2 weights (no next/font/google: a build needs no network).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,7 +38,7 @@ test('contrast(): the WCAG formula on known pairs', () => {
   assert.throws(() => luminance('rgba(0,0,0,.5)'));
 });
 
-test('token block: present once, parsed, aliases resolve', () => {
+test('token block: present once, parsed, every 10.2 token defined', () => {
   const tokens = resolveTokens(CSS);
   for (const name of [
     '--bg',
@@ -73,10 +73,6 @@ test('token block: present once, parsed, aliases resolve', () => {
   ]) {
     assert.ok(tokens.get(name), `${name} is defined`);
   }
-  assert.equal(tokens.get('--bg-card'), tokens.get('--surface-1'), 'old name aliases the new token');
-  assert.equal(tokens.get('--text-faint'), tokens.get('--text-3'));
-  assert.equal(tokens.get('--c-high'), tokens.get('--g'));
-  assert.equal(tokens.get('--fs-micro'), '11px', 'the 10.5px label size is gone: its alias is the 11px floor');
   assert.match(splitTokenBlock(CSS).block, /color-scheme: dark;/, 'dark only (R13)');
 });
 
@@ -109,8 +105,28 @@ test('type scale: 11px floor, no size between 10.5 and the floor, the 10.2 steps
 test('10.2 removals: no --border-focus, no teal --tier1 value, no 9.5/10.5px', () => {
   const tokens = parseTokens(CSS);
   assert.ok(!tokens.some((t) => t.name === '--border-focus'), '--border-focus (green) removed');
-  assert.equal(tokens.find((t) => t.name === '--tier1').value, 'var(--text-2)', '--tier1 is a neutral alias for one PR');
+  assert.ok(!tokens.some((t) => t.name === '--tier1'), '--tier1 removed (PR 5.1)');
   assert.doesNotMatch(CSS, /\b(9\.5|10\.5)px/);
+});
+
+// PR 5.1: the PR 5.0 aliases are deleted, and nothing in app/ components/ lib/ still uses an old name.
+const OLD_NAMES = ['--bg-base', '--bg-card', '--bg-card-2', '--bg-elev', '--text-muted', '--text-faint', '--c-high', '--c-med', '--c-low',
+  '--c-flat', '--up', '--down', '--flat', '--accent-blue', '--accent-amber', '--accent-violet', '--tier1', '--accent-green-ink',
+  '--accent-amber-ink', '--fs-micro', '--fs-tiny', '--fs-emph', '--fs-sec', '--fs-lg', '--fs-hero', '--t-fast'];
+test('PR 5.1: the deprecated aliases are gone from the token block and from every source file', () => {
+  const tokens = parseTokens(CSS).map((t) => t.name);
+  for (const n of OLD_NAMES) assert.ok(!tokens.includes(n), `${n} is not a token`);
+  const files = [];
+  const walk = (d) =>
+    readdirSync(join(ROOT, d)).forEach((n) => {
+      const p = join(d, n);
+      if (statSync(join(ROOT, p)).isDirectory()) walk(p);
+      else if (/\.(css|tsx?|mjs)$/.test(n)) files.push(p);
+    });
+  ['app', 'components', 'lib'].forEach(walk);
+  const re = new RegExp(`(${OLD_NAMES.join('|')})(?![\\w-])`);
+  const hits = files.flatMap((f) => readFileSync(join(ROOT, f), 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => re.test(l)).map(([f, i, l]) => `${f}:${i}: ${l.trim()}`));
+  assert.deepEqual(hits, []);
 });
 
 // ── chart palette (coordinator ruling, PR 5.0) ──────────────────────────────

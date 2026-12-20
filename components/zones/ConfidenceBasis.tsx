@@ -14,32 +14,19 @@
 // worst-of LOW dimension those specific reasons are NOT failures, so marking them ✗ alongside a
 // real failing reason reads as a false failure. A reason matching /^(moderate |market resolved)/
 // always gets the caveat mark '·', regardless of the dimension's tier; every other reason keeps
-// the dimension mark. LEDGER: the glyph carries the tier colour (✓ green / ✗ red / · muted) and
-// the reasons render as one plain separated text line — the glyph IS the chip; boxing it was
-// double-encoding.
+// the dimension mark. The glyph's SHAPE carries the tier (✓ / ✗ / ·), in neutral text (ruling R3:
+// confidence is never green, amber or red), and the reasons render as one plain separated line.
+// The headline cell is two neutral ConfidenceMeters (●●○ + "Reliability: medium").
 
-import type { Confidence, ConfidenceDimension, Tier } from './market-record';
-
-const CONF_CLASS: Record<string, string> = { high: 'conf-high', medium: 'conf-med', low: 'conf-low' };
+import type { Confidence, ConfidenceDimension } from './market-record';
+import { ConfidenceMeter } from '@/components/ui/ConfidenceMeter';
 
 // Reasons that are caveats/informational, never a "failure", no matter which tier they render
 // under — a worst-of LOW dimension must not paint these ✗.
 const CAVEAT_REASON = /^(moderate |market resolved)/;
 
-const MARK_CLASS: Record<string, string> = { '✓': 'conf-high', '✗': 'conf-low', '·': 'muted' };
-
-/** LEDGER signature element: the split signal bar's inline custom props (--sig-rel/--sig-liq)
- *  for a detail headline band — same visual language as the rail rows. Resolved/final markets
- *  carry no live signal → both segments faint gray; an unknown half → structural border gray. */
-const TIER_VAR: Record<string, string> = { high: 'var(--c-high)', medium: 'var(--c-med)', low: 'var(--c-low)' };
-export function signalBarStyle(confidence?: Confidence | null, resolved = false): React.CSSProperties {
-  const seg = (t?: string | null) =>
-    resolved ? 'var(--text-faint)' : (t && TIER_VAR[t]) ? TIER_VAR[t] : 'var(--border-strong)';
-  return {
-    ['--sig-rel' as string]: seg(confidence?.reliability?.tier),
-    ['--sig-liq' as string]: seg(confidence?.liquidity?.tier),
-  };
-}
+const MARK_CLASS: Record<string, string> = { '✓': '', '✗': '', '·': 'muted' };
+const MARK_SR: Record<string, string> = { '✓': 'met: ', '✗': 'not met: ', '·': 'note: ' };
 
 export function ConfidenceBasis({ reasons, tier, label = 'Confidence basis', field }:
   { reasons?: string[] | null; tier?: string | null; label?: string; field?: string }) {
@@ -52,7 +39,8 @@ export function ConfidenceBasis({ reasons, tier, label = 'Confidence basis', fie
         const mark = CAVEAT_REASON.test(r) ? '·' : dimMark;
         return (
           <span key={i} className="trust-reason">
-            <span className={`trust-mark ${MARK_CLASS[mark]}`} aria-hidden="true">{mark}</span> {r}
+            <span className={`trust-mark ${MARK_CLASS[mark]}`} aria-hidden="true">{mark}</span>{' '}
+            <span className="sr-only">{MARK_SR[mark]}</span>{r}
           </span>
         );
       })}
@@ -73,25 +61,20 @@ export function ConfidenceBasisGroup({ confidence }: { confidence?: Confidence |
   );
 }
 
-function Badge({ dim, label, field }: { dim?: ConfidenceDimension | null; label: string; field: string }) {
-  const tier = dim?.tier as Tier | undefined;
+function Meter({ dim, label, field }: { dim?: ConfidenceDimension | null; label: 'Reliability' | 'Liquidity'; field: string }) {
   return (
     <span className="detail-conf-badge" data-field={field}>
-      <span className="detail-conf-badge-label">{label}</span>
-      <span className={`detail-conf ${tier ? CONF_CLASS[tier] : ''}`} data-field={`${field}-tier`}
-        title={dim?.score != null ? `score ${dim.score}` : ''}>
-        {tier ? tier.toUpperCase() : '—'}
-      </span>
+      <ConfidenceMeter dimension={label} tier={dim?.tier ?? null} field={`${field}-tier`} title={dim?.score != null ? `score ${dim.score}` : undefined} />
     </span>
   );
 }
 
-/** The headline confidence cell: two stacked badges, RELIABILITY + LIQUIDITY. */
+/** The headline confidence cell: two stacked neutral meters, reliability + liquidity. */
 export function ConfidenceBadges({ confidence }: { confidence?: Confidence | null }) {
   return (
     <span className="detail-conf-split" data-field="confidence">
-      <Badge dim={confidence?.reliability} label="Reliability" field="reliability" />
-      <Badge dim={confidence?.liquidity} label="Liquidity" field="liquidity" />
+      <Meter dim={confidence?.reliability} label="Reliability" field="reliability" />
+      <Meter dim={confidence?.liquidity} label="Liquidity" field="liquidity" />
     </span>
   );
 }

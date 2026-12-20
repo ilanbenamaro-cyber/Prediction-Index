@@ -24,6 +24,7 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 const { requireGallery } = await import(`../${GAL}/_lib/guard.ts`);
 const V = await import(`../${GAL}/_lib/views.tsx`);
 const { ROUTES, COMPONENTS, FEATURES, SHAPES } = await import(`../${GAL}/_lib/registry.ts`);
+const P = await import(`../${GAL}/_lib/primitives.tsx`);
 const { MARKET_SHAPES, marketRecord } = await import('./fixtures/gallery/index.mjs');
 
 test('flag: only the exact string "on" enables the gallery', () => {
@@ -113,6 +114,7 @@ function viewFor(path) {
     '': V.IndexView,
     tokens: V.TokensView,
     components: V.ComponentsView,
+    primitives: P.PrimitivesView,
     opportunities: V.OpportunitiesView,
     markets: V.MarketsLandingView,
     watchlist: V.WatchlistView,
@@ -141,6 +143,7 @@ test('every gallery view renders from fixtures, cleanly', () => {
       assert.ok(i < 0, `${r.path}: markup contains "${bad}": …${html.slice(Math.max(0, i - 120), i + 60)}`);
     }
     if (r.shell) assert.match(html, /class="topbar"/, `${r.path}: inside the app shell`);
+    if (r.shell) assert.ok(html.indexOf('data-field="skip-link"') < html.indexOf('class="topbar"'), `${r.path}: the skip link comes before the top bar`);
   }
   assert.match(HTML.opportunities, /data-field="headline">Best: /, 'the home has a headline edge');
   assert.match(HTML['opportunities/drawer'], /data-field="drawer"/, 'the drawer is open');
@@ -203,4 +206,15 @@ test('stored market records: one per shape, each validates and routes to its vie
     if (s !== 'touch') assert.equal(validateRecord(rec), true, `${s}: validates`);
   }
   assert.equal(marketRecord('nope'), null);
+});
+
+test('PR 5.1: every components/ui file has a checked gallery entry (a marker, never "unchecked") on the primitives or shell pages', () => {
+  const ui = readdirSync(join(ROOT, 'components/ui')).filter((n) => n.endsWith('.tsx')).map((n) => `components/ui/${n}`);
+  assert.ok(ui.length >= 22, `found ${ui.length} components/ui files`);
+  for (const f of ui) {
+    const c = COMPONENTS.find((x) => x.file === f);
+    assert.ok(c, `${f}: a registry entry`);
+    assert.ok(!c.unchecked && c.marker, `${f}: a checked marker`);
+    assert.ok(c.routes.includes('primitives') || c.routes.includes('components'), `${f}: shown on the primitives (or components) page`);
+  }
 });
