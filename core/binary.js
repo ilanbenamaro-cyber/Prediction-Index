@@ -9,6 +9,7 @@
 
 import { buildFreshness } from './freshness.js';
 import { SCHEMA_VERSION } from './snapshot.js';
+import { assetOf } from './market-config.js';
 import { windowedVolumeSignal, depthSignal, spreadToleranceMultiplier, expiryNote, daysUntil, worstTier } from './confidence.js';
 
 const SPREAD_HIGH = 0.04; // mirror the ladder's spread thresholds (4pp / 8pp)
@@ -177,7 +178,7 @@ export function buildBinaryRecord(live, methodologyVersion, config, lifecycle = 
     schema_version: SCHEMA_VERSION,
     methodology_version: methodologyVersion,
     assumptions_version: null, // binary carries no Tier-2 scenarios
-    asset: { id: config.id, name: config.name, platform: config.platform, market_url: config.market_url, resolves: config.resolves },
+    asset: assetOf(config),
     snapshot,
   };
 }

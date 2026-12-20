@@ -13,7 +13,7 @@ import { LinkOut } from '@/components/ui/LinkOut';
 import Link from 'next/link';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { boundText } from '@/lib/bounds-format.mjs';
-import { displayTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
+import { marketTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { windowLabel, medianText, bandText, notComparableText, orderBreakItems, windowHazards, windowBoundsText, hazardText } from '@/lib/deadline-cdf-format.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
@@ -71,7 +71,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
     <article className="detail-view" data-zone="detail-view" data-kind="deadline_cdf" data-market-id={envelope?.market_id} data-lifecycle={lifecycleState}>
       <header className="detail-head">
         <div>
-          <h1 className="detail-title" data-field="title">{displayTitle(asset.name, envelope?.market_id)}</h1>
+          <h1 className="detail-title" data-field="title">{marketTitle(record, envelope?.market_id)}</h1>
           <div className="detail-sub muted">
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {!isFinal && daysToExpiryLabel(asset.resolves) && <span data-field="days-to-expiry"> · {daysToExpiryLabel(asset.resolves)}</span>}

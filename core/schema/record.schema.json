@@ -51,6 +51,11 @@
             "string",
             "null"
           ]
+        },
+        "title": {
+          "description": "The exchange's own event title (gamma), omit-when-absent; never the slug. Schema 2.7.0.",
+          "type": "string",
+          "minLength": 1
         }
       }
     },

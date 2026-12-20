@@ -13,7 +13,7 @@ import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { isPlaceholderLeg } from '@/core/categorical.js';
 import { boundText } from '@/lib/bounds-format.mjs';
 import { isUnprovenDateLadder, dateOrdered, dateLadderNarrative, UNPROVEN_DATES_LABEL, UNPROVEN_DATES_NOTICE } from '@/lib/categorical-dates.mjs';
-import { displayTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
+import { marketTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
 import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { CategoricalBars } from '@/components/charts/CategoricalBars';
@@ -96,7 +96,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
     <article className="detail-view" data-zone="detail-view" data-kind="categorical" data-market-id={envelope?.market_id} data-lifecycle={lifecycleState}>
       <header className="detail-head">
         <div>
-          <h1 className="detail-title" data-field="title">{displayTitle(asset.name, envelope?.market_id)}</h1>
+          <h1 className="detail-title" data-field="title">{marketTitle(record, envelope?.market_id)}</h1>
           <div className="detail-sub muted">
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — it no longer applies. */}

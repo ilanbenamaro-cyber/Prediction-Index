@@ -198,7 +198,7 @@ export interface Snapshot {
 export interface MarketRecord {
   schema_version?: string;
   methodology_version?: string;
-  asset?: { id?: string; name?: string; platform?: string; market_url?: string; resolves?: string };
+  asset?: { id?: string; name?: string; platform?: string; market_url?: string; resolves?: string; /** gamma title, schema 2.7.0 */ title?: string };
   snapshot?: Snapshot;
 }
 

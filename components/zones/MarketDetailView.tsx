@@ -19,7 +19,7 @@ import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { loadDetailData, type NarrativeBits } from '@/lib/detail-data.mjs';
 import { DETAIL_DEPS } from '@/lib/detail-deps';
 import { resolvedBand, settledRangeLabel, analyticsCards } from '@/lib/detail-format.mjs';
-import { unitFromLadder, fmtMoney, fmtRange, impliedMedianLabel, tailMeanNote, displayTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
+import { unitFromLadder, fmtMoney, fmtRange, impliedMedianLabel, tailMeanNote, marketTitle, fmtDeltaPp, deltaSign, meanRobustnessLabel, modeBucket, detailNarrative, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { DistributionChart } from '@/components/charts/DistributionChart';
 import { SettlementConsensus } from './SettlementConsensus';
 import { TrendHistorySection, type HistoryUI } from './TrendHistory';
@@ -103,7 +103,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
       {/* HEADER */}
       <header className="detail-head">
         <div>
-          <h1 className="detail-title" data-field="title">{displayTitle(asset.name, envelope?.market_id)}</h1>
+          <h1 className="detail-title" data-field="title">{marketTitle(record, envelope?.market_id)}</h1>
           <div className="detail-sub muted">
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — it no longer applies. */}
