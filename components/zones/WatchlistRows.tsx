@@ -19,6 +19,7 @@ import { KBD } from './kbd';
 import { PendingMembers } from './PendingMembers';
 import { PendingNotice } from './PendingNotice';
 import { fmtUsdCompact } from '@/lib/fmt.mjs';
+import { Sparkline, type SparkFormat } from '@/components/charts/Sparkline';
 
 export interface ScanRow {
   market_id: string;
@@ -43,6 +44,13 @@ export interface ScanRow {
   volume_24hr: number | null; // Increment 1: 24h primary liquidity signal
   near_settlement: boolean; // Enh 2: near-settlement clock
   has_scan: boolean;
+  // PR 5.5 quote board (lib/rail-quote.mjs): what the headline is ("0 cuts", "Yes", "median"), the 24h change
+  // ("▲ +0.4 pp", neutral arrows; null = no two consecutive days yet) and the 7-day series for the sparkline.
+  lead_label: string;
+  change_text: string | null;
+  change_dir: 'up' | 'down' | 'flat';
+  spark: { points: { date: string; value: number }[]; format: SparkFormat; unit: string; name: string };
+  history_error?: boolean;
 }
 
 const CONF_LABEL: Record<string, string> = { high: 'high', medium: 'medium', low: 'low' };
@@ -247,9 +255,24 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
                 {r.kind === 'binary' && <span className="wl-chip label" title="binary (Yes/No) market">Y·N</span>}
                 {r.scopes.includes('org') && <span className="wl-chip label" title="shared org watchlist">ORG</span>}
               </div>
+              {/* PR 5.5 quote board: "0 cuts 99% · ▲ +0.4 pp 24h · sparkline" — every number beside what it is. */}
+              <div className="wl-row-quote">
+                <span className="wl-quote" data-field="quote">
+                  <span className="wl-lead" data-field="lead">{r.lead_label}</span>{' '}
+                  <span className="wl-median num" data-field="median">{r.median_display}</span>
+                </span>
+                <span className="wl-change num" data-field="change" data-dir={r.change_dir}>
+                  {r.change_text ?? '—'} <span className="wl-change-label">24h</span>
+                </span>
+                <span className="wl-spark">
+                  {r.history_error ? (
+                    <span className="faint" data-field="history-error">history unavailable</span>
+                  ) : (
+                    <Sparkline name={`${r.spark.name}, 7 days`} points={r.spark.points} format={r.spark.format} unit={r.spark.unit} width={72} height={20} />
+                  )}
+                </span>
+              </div>
               <div className="wl-row-data num">
-                <span className="wl-median" data-field="median">{r.median_display}</span>
-                <span className={`wl-delta is-${r.delta_dir}`} data-field="delta">{r.delta_display ?? '—'}</span>
                 {/* Increment 1: 24h volume — the primary liquidity signal (recent, not all-time). */}
                 {r.volume_24hr != null && (
                   <span className="wl-vol24 faint" data-field="volume-24h" title="24h volume (recent liquidity)">{fmtUsdCompact(r.volume_24hr)}/24h</span>
