@@ -10,11 +10,10 @@ ai-workspace: run git as `git -C Projects/polymarket-tracker …`. Code map: `no
 
 ## Resume here (updated 2026-12-19)
 
-- **Last done:** enhancement Phases 1–5 + PRs 6.2, 6.4, 6.5 built, gated and merged into the LOCAL branch `enh/integration`
-  (56 branches, 2126/2126 tests, both typechecks, lint 0 errors, build green). Migrations 0023–0033 applied + verified on
-  DEV only. Pushes/PRs/prod SQL are refused for the executor; queue + prod SQL list:
-  `.private/2026-12-owner-queue-active.md`.
-- **Next step:** finish Phase 6 (6.1 public surface, 6.3 CSV export in progress), then Phase 7 final verification.
+- **Last done:** enhancement Phases 1–6 built, gated and merged into the LOCAL branch `enh/integration` (58 queue
+  branches, 2167/2167 tests, both typechecks, lint 0 errors, build green); migrations 0023–0033 applied + verified on DEV
+  only. Pushes/PRs/prod SQL are refused for the executor; queue + prod SQL list: `.private/2026-12-owner-queue-active.md`.
+- **Next step:** Phase 7 closure (open audit items, CSP enforce branch), then the owner pushes the queue in order.
 - **Blockers:** owner: push the queue in order (prod calibration and scoring stall until it lands), prod migrations 0023→0033 in the listed order, Supabase Pro before **2027-01-10** (O1), revoke the leaked
   token (O2), sign in again on localhost for signed-in UI checks.
 
@@ -31,7 +30,7 @@ ai-workspace: run git as `git -C Projects/polymarket-tracker …`. Code map: `no
   `core/deadline-cdf.js`. **UI** (D31): routes in `notes/ARCHITECTURE.md`; state in the URL.
 - **DB/auth: Supabase.** Dev ref `dxoyxjxcfbgygvjvrrfk`, prod `pcmdavmstcwxjpmpmhce`. `.env.local` = dev; `.env.prod`
   (gitignored) only via operator `--prod` (`scripts/operator-env.mjs` prints the target, refuses mismatches).
-  Migrations `supabase/migrations/0001…0031` (+ `_down`) applied by hand in order: 0001–0022 dev + prod; 0023–0031 dev
+  Migrations `supabase/migrations/0001…0033` (+ `_down`) applied by hand in order: 0001–0022 dev + prod; 0023–0031 dev
   only. Ledger 0031 `schema_migrations`; every later migration ends with its ledger insert (`verify-migrations --ledger-line`).
 - **CI:** `ci.yml` `hermetic-tests` REQUIRED on `main` (steps in README; zero secrets, SHA-pinned). Live gates operator-run.
 - **Legacy v1:** Pages serves `docs/` (frozen SpaceX record, provenance anchor); v1 pipeline deleted 2026-12. pm2 is gone
@@ -150,7 +149,7 @@ Full gate table (runs-where, live-API dependency, "if red, check first"): archiv
 - ⚠ Signal record: anchorless events surface only in `verify-scores`; carried exclusions not re-derived; `verify-scores --prod` near its 60 s budget.
 - ⚠ Egress: crons ≈ 1.18 GiB/day on prod data (target 0.9); PR 2.2/2.3 address the two biggest reads; every prod after-deploy check waits on the push queue.
 - ⚠ UI: `/?m=<number>` deep-links go to `/watchlist`.
-- ⚠ `nba-lebron-james-next-team` (prod browse): resolved market, OPEN latest snapshot (R7 AMBER) → dry-run → OK → apply.
+- ⚠ `nba-lebron-james-next-team` (prod browse): resolved market, OPEN latest snapshot (R7 RED) → dry-run → OK → apply.
 - ⚠ Backfill history swings up to 0.94/day (cron max 0.34): investigate before narration uses it.
 - ⚠ Time-CDF: threshold-nested ladders unshaped; abbreviated/numeric/quarter dates `unparsed`; validator accepts out-of-range band indices (UI guards). PR #39.
 - ⚠ Parked (unobserved live, D12): laso rung order; `TOUCH_RE .some()`; BUCKET_RE needs "between"; touch `boundLabel` hardcodes `$`; `nullif(lower(email),'')` hook hardening; GC v2 single-transaction delete.
