@@ -1,9 +1,9 @@
-// app/(app)/how-it-works/page.tsx — the method page (plan 10.6, PR 5.8): five short steps in the order a reader checks
+// app/(public)/how-it-works/page.tsx — the method page (plan 10.6, PR 5.8): five short steps in the order a reader checks
 // a trade, each with one diagram (components/how/HowDiagrams.tsx): proof (why some prices must agree) → price (what
 // you would actually pay) → edge (the two kinds) → record (logged once, scored later) → verify (re-hash in the
 // browser). Static; the calibration constants come from the same config the code uses and the record's small-sample
 // rule from lib/record-format.mjs, so the words cannot drift from the code. The Phase 4 fee, top-up and calibration
-// paragraphs are kept word for word.
+// paragraphs are kept word for word. Public and static since PR 6.1 (ruling R1): no session, no Supabase.
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KindBadge } from '@/components/ui/KindBadge';
@@ -29,7 +29,7 @@ const SAMPLE_BOOKS = [
   [{ price: 0.55, size: 1500 }],
 ];
 
-export const metadata: Metadata = { title: TITLES.howItWorks };
+export const metadata: Metadata = { title: TITLES.howItWorks, alternates: { canonical: '/how-it-works' } };
 
 function Step({ n, id, title, figure, children }: { n: number; id: string; title: string; figure: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -179,8 +179,9 @@ export default function HowItWorksPage() {
         </details>
       </Step>
 
+      {/* public and static (PR 6.1): the page cannot tell a member from a visitor, so it offers both ways on */}
       <p className="muted">
-        <Link href="/">← Back to opportunities</Link>
+        Members: <Link href="/">back to Opportunities</Link>. New here: <Link href="/welcome">see a real scored example</Link>.
       </p>
     </div>
   );

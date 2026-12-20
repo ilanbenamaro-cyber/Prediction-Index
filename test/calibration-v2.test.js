@@ -964,7 +964,7 @@ test('monthly review gate: RED from the 2nd 06:00 UTC when v2 was live before th
 });
 
 test('/how-it-works explains tails, clustering and the monthly review from the same config', () => {
-  const page = readFileSync(new URL('../app/(app)/how-it-works/page.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/(public)/how-it-works/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /CONFIG\.tailExclusion\.atOrBelow \* 100/);
   assert.match(page, /widened to count them as fewer independent observations/);
   assert.match(page, /once a month, on the 1st; every switch is logged/);

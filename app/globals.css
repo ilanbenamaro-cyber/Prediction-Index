@@ -694,8 +694,9 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
   /* visually hidden, still part of the menu button's name */
   .user-menu-email { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .page-inner { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
-  /* every page clears the fixed bottom nav and the home indicator (review 2026-12-07; VX P2-1) */
-  .page { padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px)); }
+  /* every page clears the fixed bottom nav and the home indicator (review 2026-12-07; VX P2-1); the shell pads, so the
+     disclaimer footer (plan 6.1) sits above the bar too */
+  .app { padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px)); }
   .bottombar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     min-height: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px)); padding: 0 var(--sp-1) env(safe-area-inset-bottom, 0px);
     justify-content: space-around; align-items: stretch; background: color-mix(in srgb, var(--bg) 96%, transparent);
@@ -1466,6 +1467,98 @@ a.link-out, .dp-back, .verify-btn, .detail-add-btn, .detail-refresh, .dt-more a,
 }
 /* DT-LIST:END */
 
+/* ── public surface (plan 6.1, ruling R1): disclaimer footer on every page, the public shell, /welcome, /terms ── */
+.site-foot { border-top: 1px solid var(--border); background: var(--bg-sunk); color: var(--text-3); font-size: var(--fs-12); }
+.site-foot-inner { max-width: 1240px; margin: 0 auto; padding: var(--sp-4) var(--sp-6); display: flex; flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-8); justify-content: space-between; align-items: flex-start; }
+.site-foot-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); max-width: 80ch;
+  line-height: var(--lh-data); }
+.site-foot-links { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+.site-foot-links a { display: inline-flex; align-items: center; min-height: var(--target-min); color: var(--text-2); text-decoration: underline; }
+.site-foot-links a:hover { color: var(--info); }
+
+.pub { min-height: 100vh; display: flex; flex-direction: column; }
+.pub-bar { display: flex; align-items: center; gap: var(--sp-4); height: var(--cmdbar-h); padding: 0 var(--sp-6);
+  border-bottom: 1px solid var(--border); }
+.pub-nav { display: flex; gap: var(--sp-1); margin-left: auto; min-width: 0; }
+.pub-nav a { display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0 var(--sp-3); color: var(--text-2);
+  font-size: var(--fs-12); font-weight: var(--fw-medium); border-radius: var(--radius-pill); white-space: nowrap; }
+.pub-nav a:hover { color: var(--text); background: var(--surface-1); text-decoration: none; }
+.pub-nav a[aria-current="page"] { color: var(--text); background: var(--surface-3); }
+.pub-signin { flex: 0 0 auto; }
+.pub-main { flex: 1 1 auto; width: 100%; }
+.pub-inner { width: 100%; max-width: 1240px; margin: 0 auto; padding: var(--sp-8) var(--sp-6) var(--sp-12); min-width: 0; }
+.pub-main > .page-inner { padding-top: var(--sp-8); }
+.pub-section { margin-top: var(--sp-12); max-width: 72ch; }
+.pub-h2 { font-size: var(--fs-17); font-weight: var(--fw-semibold); margin: 0 0 var(--sp-2); line-height: var(--lh-tight); }
+.pub-p { margin: 0 0 var(--sp-3); color: var(--text-2); line-height: var(--lh-prose); max-width: 72ch; }
+.pub-small { margin: 0 0 var(--sp-3); color: var(--text-2); font-size: var(--fs-12); line-height: var(--lh-prose); }
+.pub-record { margin: 0 0 var(--sp-3); padding-left: var(--sp-4); line-height: var(--lh-prose); }
+
+/* /welcome: the promise beside the receipt of one real scored edge; the two charts below */
+.welcome-hero { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--sp-12); align-items: start; }
+.welcome-pitch { padding-top: var(--sp-8); min-width: 0; }
+.welcome-title { font-size: var(--fs-40); font-weight: var(--fw-semibold); line-height: var(--lh-tight); letter-spacing: -0.01em;
+  margin: 0 0 var(--sp-6); max-width: 20ch; }
+.welcome-lead { font-size: var(--fs-15); line-height: var(--lh-prose); color: var(--text-2); margin: 0 0 var(--sp-8); max-width: 60ch; }
+.welcome-cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.welcome-how { display: inline-flex; align-items: center; min-height: var(--target-min); text-decoration: underline; }
+.receipt { padding: var(--sp-6); min-width: 0; }
+.receipt-head { display: flex; align-items: center; gap: var(--sp-2); }
+.receipt-tag { font-size: var(--fs-12); color: var(--text-2); border: 1px dashed var(--border-strong); border-radius: var(--radius-pill);
+  padding: 2px var(--sp-2); }
+.receipt-title { font-size: var(--fs-17); font-weight: var(--fw-semibold); line-height: var(--lh-tight); margin: var(--sp-3) 0 var(--sp-1); }
+.receipt-note { margin: 0 0 var(--sp-4); color: var(--text-2); font-size: var(--fs-12); line-height: var(--lh-data); }
+.receipt-legs { list-style: none; margin: 0 0 var(--sp-3); padding: 0; border-top: 1px solid var(--border); }
+.receipt-legs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--border); }
+.receipt-q { color: var(--text); min-width: 0; }
+.receipt-buy { color: var(--text); white-space: nowrap; }
+.receipt-out { grid-column: 1 / -1; color: var(--text-3); font-size: var(--fs-12); }
+.receipt-promise { margin: 0 0 var(--sp-3); color: var(--text-2); font-size: var(--fs-12); line-height: var(--lh-prose); }
+.receipt-sums { margin: 0 0 var(--sp-3); display: flex; flex-direction: column; }
+.receipt-sums > div { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-1) 0; }
+.receipt-sums dt { color: var(--text-2); }
+.receipt-sums dd { margin: 0; color: var(--text); }
+.receipt-sums .receipt-total { border-top: 1px solid var(--border-strong); margin-top: var(--sp-1); padding-top: var(--sp-2); font-weight: var(--fw-semibold); }
+.receipt-sums .receipt-total dt { color: var(--text); }
+.receipt-met, .receipt-counted { margin: 0 0 var(--sp-2); font-size: var(--fs-12); line-height: var(--lh-prose); color: var(--text-2); }
+.receipt-proof { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--sp-2); }
+.receipt-h3 { font-size: var(--fs-15); font-weight: var(--fw-semibold); margin: 0; }
+.receipt-small { margin: 0; font-size: var(--fs-12); color: var(--text-2); line-height: var(--lh-data); }
+.receipt-hash { word-break: break-all; color: var(--text-2); font-size: var(--fs-11); }
+.welcome-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); margin-top: var(--sp-12); align-items: start; }
+.welcome-chart { padding: var(--sp-6); min-width: 0; }
+
+/* /terms */
+.terms { max-width: 80ch; }
+.terms section { margin-top: var(--sp-8); }
+.terms-draft { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-4); border: 1px dashed var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface-1); color: var(--text); line-height: var(--lh-prose); }
+.terms-list { margin: 0 0 var(--sp-3); padding-left: var(--sp-6); color: var(--text-2); line-height: var(--lh-prose); }
+.terms-list li { margin: var(--sp-1) 0; }
+
+@media (max-width: 1120px) {
+  .welcome-hero { grid-template-columns: minmax(0, 1fr); gap: var(--sp-8); }
+  .welcome-pitch { padding-top: 0; }
+}
+@media (max-width: 860px) {
+  .welcome-charts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .pub-bar { padding: 0 var(--sp-3); gap: var(--sp-2); }
+  .pub-bar .topbar-brand > span:last-child { display: none; }
+  .pub-nav a { padding: 0 var(--sp-2); }
+  .pub-inner { padding: var(--sp-6) var(--sp-3) var(--sp-8); }
+  .welcome-title { font-size: var(--fs-28); }
+  .receipt, .welcome-chart { padding: var(--sp-4); }
+  .receipt-legs li { grid-template-columns: minmax(0, 1fr); }
+  .site-foot-inner { padding: var(--sp-4) var(--sp-3); }
+}
+@media (pointer: coarse) {
+  .pub-nav a, .site-foot-links a, .welcome-how { min-height: var(--target-coarse); }
+}
+
 /* ── chart kit (PR 5.2, components/charts). Marks use --ch-1/2/3, --ch-ref and --ch-band only (never --g/--s/--neg);
  *    highlights are --info or a --text ring. Every label is HTML at the type scale (11px floor), never SVG text. */
 .ck { margin: var(--sp-3) 0 0; min-width: 0; }
@@ -1572,3 +1665,4 @@ a.link-out, .dp-back, .verify-btn, .detail-add-btn, .detail-refresh, .dt-more a,
 .ck-more > summary { cursor: pointer; width: max-content; font-size: var(--fs-11); color: var(--text-2); padding: 2px 0; }
 .ck-more > summary:hover { color: var(--info); }
 .ck-more .ck-bars { margin-top: var(--sp-1); }
+

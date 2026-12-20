@@ -510,10 +510,11 @@ test('middleware: the export paths are session-gated (not exempt); unauthenticat
   }
   for (const p of ['/', '/apix', '/track-record', '/api-docs']) assert.equal(isApiPath(p), false, p);
   const src = read('middleware.ts');
-  const gate = src.slice(src.indexOf('if (!user && !isAuthRoute && !isNonSessionApi)'));
+  // PR 6.1 adds the public allow-list to the same condition (exact paths, lib/public-paths.mjs)
+  const gate = src.slice(src.indexOf('if (!user && !isAuthRoute && !isNonSessionApi'));
   assert.match(
     gate,
-    /^if \(!user && !isAuthRoute && !isNonSessionApi\) \{\s+if \(isApiPath\(pathname\)\) \{\s+return new NextResponse\(JSON\.stringify\(\{ error: 'unauthorized' \}\), \{\s+status: 401,/,
+    /^if \(!user && !isAuthRoute && !isNonSessionApi && !isPublicPath\(pathname, flags\)\) \{\s+if \(isApiPath\(pathname\)\) \{\s+return new NextResponse\(JSON\.stringify\(\{ error: 'unauthorized' \}\), \{\s+status: 401,/,
   );
   assert.match(gate, /'cache-control': 'no-store'/);
 });

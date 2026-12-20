@@ -29,19 +29,21 @@ const pp = (v: number) => fmtPp(v, { space: true });
 const ret = (v: number) => fmtPct(v, { digits: 1, sign: true, floor: false });
 const DASH = '—';
 
-/** "2 open · 0 void · 1 excluded (reason), not in these counts". */
+/** "2 open · 0 void · 1 excluded (reason), not in these counts". The public view (open = null, plan 6.1) leaves the
+ *  open count out: open signals are never shown signed out. */
 function Footnote({ c, kind }: { c: CardModel; kind: K }) {
   const reasons = c.excludedReasons.map((r) => (r.n > 1 ? `${r.reason} ×${r.n}` : r.reason)).join('; ');
   return (
     <p className="rec-foot">
-      {c.open} open · {c.void} void
+      {c.open != null && `${c.open} open · `}
+      {c.void} void
       {c.excluded > 0 && (
         <span data-field={`excluded-${kind}`}>
           {' · '}
           {c.excluded} excluded ({reasons})
         </span>
       )}
-      <span className="rec-faint"> · open, void and excluded rows are not in these counts</span>
+      <span className="rec-faint"> · {c.open != null ? 'open, void' : 'void'} and excluded rows are not in these counts</span>
     </p>
   );
 }
@@ -291,7 +293,8 @@ export function Pager({ page, pages, href }: { page: number; pages: number; href
 export function RecordRows({ v, base = '/track-record' }: { v: TrackRecordPage; base?: string }) {
   const t = v.table;
   const kinds: RecordKind[] = ['all', 'guaranteed', 'statistical'];
-  const statuses: RecordStatus[] = ['counted', 'scored', 'void', 'excluded', 'not-counted'];
+  // the public view (plan 6.1) has no hypothetical "not counted" filter
+  const statuses: RecordStatus[] = v.public ? ['counted', 'scored', 'void', 'excluded'] : ['counted', 'scored', 'void', 'excluded', 'not-counted'];
   const notCounted = t.status === 'not-counted';
   const caption = `${t.total} ${t.total === 1 ? 'row' : 'rows'}, newest first: ${KIND_LABEL[t.kind].toLowerCase()}, ${STATUS_LABEL[t.status].toLowerCase()}`;
   const filtered = t.kind !== 'all' || t.status !== 'counted';

@@ -181,14 +181,17 @@ test('bins: observed YES rate with a Wilson interval vs the MEAN ASK PAID (impli
 const PAGE_GLOBAL = '__TRACK_RECORD_PAGE_FIXTURE__';
 register('../scripts/dev/tsx-hooks.mjs', import.meta.url);
 const fakeReader = `data:text/javascript,${encodeURIComponent(`export async function readTrackRecordPage() { return globalThis.${PAGE_GLOBAL}; }`)}`;
+// the page asks who is reading (plan 6.1: members get the full view); here, always a member
+const fakeSession = `data:text/javascript,${encodeURIComponent(`export async function getSessionUser() { return { id: 'member', email: '' }; }`)}`;
 register(
   `data:text/javascript,${encodeURIComponent(`
   export async function resolve(s, c, next) {
     if (s === '@/lib/record-read.mjs') return { url: ${JSON.stringify(fakeReader)}, shortCircuit: true };
+    if (s === '@/lib/auth/session') return { url: ${JSON.stringify(fakeSession)}, shortCircuit: true };
     return next(s, c);
   }`)}`,
 );
-const { default: TrackRecordPage } = await import('../app/(app)/track-record/page.tsx');
+const { default: TrackRecordPage } = await import('../app/(record)/track-record/page.tsx');
 
 function recordWorld() {
   nextId = 1;

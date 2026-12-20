@@ -72,16 +72,23 @@ Rule: formulas live once, in `core/` (D3). `lib/` orchestrates and stores; the U
 
 ## app/ (routes and crons)
 
-- **Pages** `app/(app)/`: `/` Opportunities, `/markets`, `/watchlist`, `/how-it-works`, `/edge/[id]`,
-  `/calibration/[marketId]`, `/track-record`, `/alerts` (inbox + rule editor; the bell in the top bar);
-  `/screener*` redirect. Auth pages `app/(auth)/{login,signup}`.
+- **Pages** `app/(app)/` (signed in, `components/shell/AppFrame.tsx`): `/` Opportunities, `/markets`, `/watchlist`,
+  `/edge/[id]`, `/calibration/[marketId]`, `/alerts` (inbox + rule editor; the bell in the top bar); `/screener*`
+  redirect. Auth pages `app/(auth)/{login,signup}`.
+- **Public surface** (PR 6.1, ruling R1; exact paths in `lib/public-paths.mjs`): `app/(public)/` `/welcome` (static
+  snapshot `lib/welcome-snapshot.json` from `scripts/dry/welcome-snapshot.mjs`), `/how-it-works`, `/terms`, plus
+  `app/robots.ts`, `app/sitemap.ts`, `app/opengraph-image.tsx`; static, never Supabase, public shell
+  `components/public/PublicShell.tsx`. `app/(record)/track-record`: app frame for members; public view (settled rows
+  and aggregates) for signed-out visitors only while `flags.publicTrackRecord` is on (default off, O5). Disclaimer
+  footer `components/public/SiteFooter.tsx` on every layout (words in `lib/legal-copy.mjs`).
 - **UI gallery** `app/(gallery)/dev/gallery/` (local only, `UI_GALLERY=on`; 404 and gated otherwise, `lib/ui-gallery.mjs`):
   every page view and component on fixtures from `test/fixtures/gallery/`. Design tokens and rules:
   `notes/2026-12-design-system-active.md`.
 - **API** `app/api/`: `market` (session or cron bearer), `search`, `health` (public, ages only).
 - **Crons** (`vercel.json`, CRON_SECRET bearer): `snapshot` 02:00 + 18:00 UTC, `universe` every 15 min, `scan` every
   minute, `calibration-refresh` 03:30 UTC, `score` hourly; `backfill` is a bearer route kicked per market.
-- `middleware.ts`: session refresh + auth gate (Node runtime; the gallery skips it only with the flag on); `next.config.mjs`: security headers.
+- `middleware.ts`: session refresh + auth gate (Node runtime; the gallery skips it only with the flag on; static public
+  paths skip the session; signed-out `/` → `/welcome`); `next.config.mjs`: security headers.
 
 ## components/
 

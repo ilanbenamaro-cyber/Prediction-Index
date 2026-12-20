@@ -43,7 +43,10 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'alerts', title: 'Alerts', about: 'The inbox (unread and read alerts of every rule type) beside the rule editor.', shell: true },
   { path: 'alerts/delivery', title: 'Alerts · delivery', about: 'The rule editor with email and Telegram keys present, and a refused-change notice.', shell: true },
   { path: 'alerts/empty', title: 'Alerts · first visit', about: 'No rules and no alerts yet: the empty inbox and the add-a-rule forms.', shell: true },
-  { path: 'how-it-works', title: 'How it works', about: 'The method page: five steps, one diagram each (static).', shell: true },
+  { path: 'how-it-works', title: 'How it works', about: 'The method page: five steps, one diagram each (public and static, in the public shell).', shell: false },
+  { path: 'welcome', title: 'Welcome (public)', about: 'The public landing page: the promise, a real scored edge as a receipt with its hash, its open spells, a timing curve snapshot, the record headline (flag on), access.', shell: false },
+  { path: 'terms', title: 'Terms (public)', about: 'Plain-language terms and disclaimers, marked as a draft pending legal review.', shell: false },
+  { path: 'track-record/public', title: 'Track record · public', about: 'The signed-out record (flag on): settled rows and aggregates, no open signals, no hypothetical rows, no links into gated pages.', shell: false },
   { path: 'not-found', title: 'Not found', about: 'The 404 inside the shell, as /nope renders it signed in.', shell: true },
   { path: 'loading', title: 'Loading states', about: 'Every route’s loading skeleton (app/(app)/**/loading.tsx).', shell: true },
   { path: 'error', title: 'Error boundary', about: 'The route error boundary: a server error with its reference, and a client-side error.', shell: true },
@@ -68,7 +71,20 @@ const DETAIL = [...MARKETS, 'watchlist'];
 /** Pages where a kit chart draws from the market fixtures (every detail page has a price history with points). */
 const CHARTS_LIVE = ['market/survival', 'market/bucket', 'market/touch', 'market/categorical', 'watchlist'];
 
+const PUBLIC = ['how-it-works', 'welcome', 'terms', 'track-record/public'];
+
 export const COMPONENTS: ComponentEntry[] = [
+  // PR 6.1 public surface: the app frame (every shell page), the public shell, the disclaimer footer on both
+  { file: 'components/shell/AppFrame.tsx', routes: SHELL, marker: '<div class="app">' },
+  { file: 'components/public/PublicShell.tsx', routes: PUBLIC, marker: 'data-field="public-bar"' },
+  { file: 'components/public/SiteFooter.tsx', routes: [...SHELL, ...PUBLIC], marker: 'data-field="site-footer"' },
+  { file: 'components/public/Welcome.tsx', routes: ['welcome'], marker: 'data-field="welcome-example"' },
+  { file: 'components/public/Terms.tsx', routes: ['terms'], marker: 'data-field="terms-draft"' },
+  {
+    file: 'components/public/RecordHeadline.tsx',
+    routes: [],
+    unchecked: 'The async, flag-gated half of the record headline: it reads the cached track record, so the fixture-only gallery renders RecordHeadlineCard (Welcome.tsx) from the fixture record world on the welcome page instead.',
+  },
   // PR 5.1 shell (every shell page) and primitives (the primitives page, plus where the app already uses them)
   { file: 'components/ui/SkipLink.tsx', routes: SHELL, marker: 'data-field="skip-link"' },
   { file: 'components/ui/TopBar.tsx', routes: SHELL, marker: 'data-field="topbar"' },
@@ -131,8 +147,8 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/ui/TradeTicket.tsx', routes: ['components', 'opportunities/drawer', 'opportunities/signal', 'edge', 'calibration'], marker: 'data-field="trade-ticket"' },
   { file: 'components/ui/LegList.tsx', routes: ['components', 'opportunities/drawer', 'edge'], marker: 'data-field="leg-list"' },
   { file: 'components/ui/MathLine.tsx', routes: ['components', 'opportunities/drawer', 'edge'], marker: 'data-field="maths"' },
-  { file: 'components/record/TrackRecord.tsx', routes: ['track-record'], marker: 'rec-panel' },
-  { file: 'components/record/TrackRecordView.tsx', routes: ['track-record'], marker: 'data-field="record-sub"' },
+  { file: 'components/record/TrackRecord.tsx', routes: ['track-record', 'track-record/public'], marker: 'rec-panel' },
+  { file: 'components/record/TrackRecordView.tsx', routes: ['track-record', 'track-record/public'], marker: 'data-field="record-sub"' },
   { file: 'components/zones/MarketDetailView.tsx', routes: DETAIL, marker: 'data-zone="detail-view"' },
   // PR 5.4: the ONE market view (both routes), its row chips and its async data boundary
   { file: 'components/market/MarketView.tsx', routes: DETAIL, marker: 'data-zone="market-view"' },

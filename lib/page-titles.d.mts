@@ -6,6 +6,8 @@ export declare const TITLES: {
   trackRecord: string;
   alerts: string;
   howItWorks: string;
+  welcome: string;
+  terms: string;
   login: string;
   signup: string;
   notFound: string;
