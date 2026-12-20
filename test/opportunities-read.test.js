@@ -39,7 +39,10 @@ function fakeClient(tables, { missing = [], throwOn = [] } = {}) {
         // the 0023 views of this file have no 0027 packed column
         if (/_list$/.test(table) && /\bpacked\b/.test(q.cols ?? '')) return { data: null, error: { code: '42703', message: `column ${table}.packed does not exist` } };
         let rows = (tables[table] ?? []).slice();
-        for (const [op, col, v] of q.filters) rows = rows.filter((r) => (op === 'eq' ? r[col] === v : op === 'gt' ? r[col] > v : r[col] >= v));
+        for (const [op, col, v] of q.filters) {
+          rows = rows.filter((r) => (op === 'eq' ? r[col] === v : op === 'gt' ? r[col] > v
+            : op === 'notnull' ? r[col.split('->>')[0]]?.[col.split('->>')[1]] != null : r[col] >= v));
+        }
         return { data: rows, error: null };
       };
       const b = {
@@ -47,6 +50,7 @@ function fakeClient(tables, { missing = [], throwOn = [] } = {}) {
         eq(col, v) { q.filters.push(['eq', col, v]); return b; },
         gte(col, v) { q.filters.push(['gte', col, v]); return b; },
         gt(col, v) { q.filters.push(['gt', col, v]); return b; },
+        not(col, op, v) { assert.ok(op === 'is' && v === null); q.filters.push(['notnull', col, null]); return b; },
         order(col) { q.order = col; return b; },
         range(from, to) { const r = result(); return Promise.resolve(r.error ? r : { data: r.data.slice(from, to + 1), error: null }); },
         limit(n) { const r = result(); return Promise.resolve(r.error ? r : { data: r.data.slice(0, n), error: null }); },
@@ -102,9 +106,11 @@ test('list read: views, no booksUsed column, opened counts on the 0023 partial-i
     ['calibration_list.packed', 'edges_list.packed', 'rpc calibration_bins_summary', 'rpc opened_counts']);
   assert.ok(client.calls.some((q) => q.table === 'edges_list' && q.cols === EDGE_LIST_COLS));
   assert.ok(client.calls.some((q) => q.table === 'edges_list' && q.cols === EDGE_LIST_COLS_0023));
-  // the current tables only for 0028's absent ids (id + absent_scans where absent_scans > 0), never the payloads
+  // the current tables only for 0028's absent ids (id + absent_scans where absent_scans > 0) and 6.4's flagged ids
+  // (resolution present), never the payloads
   assert.ok(client.calls.filter((q) => q.table === 'edges_current' || q.table === 'calibration_current')
-    .every((q) => q.cols === 'id, absent_scans' && q.filters.length === 1 && q.filters[0][0] === 'gt'));
+    .every((q) => (q.cols === 'id, absent_scans' && q.filters.length === 1 && q.filters[0][0] === 'gt')
+      || (/^id, resolution:(edge|signal)->resolution(, legs:edge->legs)?$/.test(q.cols) && q.filters.length === 1 && q.filters[0][0] === 'notnull')));
   assert.deepEqual(d.edgeRows[0].leg_asks, [0.41, null, '0.274']);
   assert.deepEqual(d.openedEdges, [[hex('a'), 1]]); // only kind=opened within 24 h
   const opened = client.calls.find((q) => q.table === 'edge_events' && q.filters.length);

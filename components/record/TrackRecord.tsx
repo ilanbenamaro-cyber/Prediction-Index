@@ -13,7 +13,7 @@ import type { Card as CardModel, BinRow, TableRow, TrackRecordPage, RecordKind, 
 import { NOT_COUNTED_NOTE } from '@/lib/record-format.mjs';
 import { Card } from '@/components/ui/Card';
 import { StatTile } from '@/components/ui/StatTile';
-import { StateChip } from '@/components/ui/StateChip';
+import { StateChip, ResolutionChip } from '@/components/ui/StateChip';
 import { FilterChips } from '@/components/ui/FilterChips';
 import { RecordBarsPanel } from '@/components/charts/RecordBars';
 import { ReliabilityDiagram, type ReliabilityBin } from '@/components/charts/ReliabilityDiagram';
@@ -236,6 +236,11 @@ export function RecordTable({ rows, caption, hypothetical = false }: { rows: Tab
                     <div className="opp-row-trade muted">
                       {r.status === 'excluded' ? 'excluded: ' : ''}
                       {r.reason}
+                    </div>
+                  )}
+                  {r.resolution && (
+                    <div className="opp-row-trade">
+                      <ResolutionChip status={r.resolution} />
                     </div>
                   )}
                   {r.status === 'excluded' && <div className="opp-row-trade muted">would-be score, not counted</div>}

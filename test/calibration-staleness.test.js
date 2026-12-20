@@ -146,7 +146,7 @@ const detect = (extra) => detectCalibration(cand, books, {
 }, ratingConfigOf(null)); // v1 bins
 
 test('binsBuiltAt: stamped when known, key omitted when absent; both validate; schema 1.3.0 (PR 4.2 fee models + band 0..19)', () => {
-  assert.equal(SIGNAL_SCHEMA_VERSION, '1.3.0');
+  assert.equal(SIGNAL_SCHEMA_VERSION, '1.4.0'); // 1.4.0: PR 6.4 optional resolution (additive)
   const [withIt] = detect({ binsBuiltAt: ago(5) });
   assert.equal(withIt.binsBuiltAt, ago(5));
   assert.deepEqual(validateSignal(withIt), { ok: true });

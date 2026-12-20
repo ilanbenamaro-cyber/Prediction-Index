@@ -1,6 +1,7 @@
 // test/helpers/fake-postgrest.mjs — in-memory supabase-js fake that honours the SELECT LIST like PostgREST does, so
 // projection tests see exactly the columns a query asked for. Subset in use by the stores: select (plain columns, `*`,
-// `alias:col->key`, `alias:col->>key`, `alias:col->N`, nested `alias:col->a->0->b`), eq / in / gt / gte / lt / order /
+// `alias:col->key`, `alias:col->>key`, `alias:col->N`, nested `alias:col->a->0->b`), eq / in / gt / gte / lt /
+// not(col, 'is', null) (col may be a JSON path) / order /
 // range / limit, insert (+ `.select(cols)` = return=representation), upsert (onConflict, ignoreDuplicates), update,
 // delete, maxRows cap (1,000), missing tables (PGRST205), missing columns (opts.missingColumns: table -> [col]; a
 // select naming one -> 42703, an insert/upsert/update carrying one -> PGRST204, as PostgREST answers), rpc (opts.rpcs: name -> (T, args) => data; a handler
@@ -80,6 +81,12 @@ export function fakeDb(seed = {}, { maxRows = 1000, missing = [], missingColumns
       gt: (c, v) => f('gt', c, v, (r) => r[c] > v),
       gte: (c, v) => f('gte', c, v, (r) => r[c] >= v),
       lt: (c, v) => f('lt', c, v, (r) => r[c] < v),
+      // .not(col, 'is', null) only (col may be a JSON path like `edge->>resolution`), as the list read uses it
+      not: (c, op, v) => {
+        if (op !== 'is' || v !== null) throw new Error(`fake-postgrest: unsupported not(${c}, ${op}, ${v})`);
+        const it = parseSelect(c)[0];
+        return f('not', c, [op, v], (r) => (it.path ? jsonPath(r[it.col], it.path) : (r[it.col] ?? null)) !== null);
+      },
       order(c, o) { q.ord.push([c, o?.ascending !== false]); return b; },
       range(a, z) { q.rng = [a, z]; return b; },
       limit(n) { q.lim = n; return b; },

@@ -10,7 +10,7 @@
 // Every title is a fixture: nothing here is live market data.
 import { detectEdges } from '../../../core/edges/detect.js';
 import { feeFnFromSchedule } from '../../../lib/ingest/fees.mjs';
-import { edgeListRowFromCurrent } from '../../../lib/opportunities-list-read.mjs';
+import { edgeListRowFromCurrent, resolutionFields } from '../../../lib/opportunities-list-read.mjs';
 import { buildOpportunities, parseOppParams } from '../../../lib/opportunities-format.mjs';
 import { buildTrackRecord, trackRecordPage } from '../../../lib/record-format.mjs';
 import { buildHistory, narrativeBitsOf } from '../../../lib/detail-data.mjs';
@@ -29,14 +29,15 @@ const asks = (levels) => ({ asks: levels.map(([p, s]) => ({ price: String(p), si
 /** Two threshold boards and one deadline board, each with one YES-low + NO-high pair. */
 function boards(nowMs) {
   const end = (days) => iso(nowMs + days * DAY);
-  const leg = (marketId, question, key, slug, days) => ({ marketId, question, key, yesToken: `y-${marketId}`, noToken: `n-${marketId}`, endDate: end(days), slug });
+  // `resolution` (PR 6.4): the leg market's UMA state as the universe carries it (gamma umaResolutionStatus)
+  const leg = (marketId, question, key, slug, days, resolution) => ({ marketId, question, key, yesToken: `y-${marketId}`, noToken: `n-${marketId}`, endDate: end(days), slug, ...(resolution ? { resolution } : {}) });
   return [
     {
       structure: {
         family: 'threshold', direction: 'above', eventId: 'gx-btc-mar', eventSlug: 'gallery-bitcoin-above-on-march-31',
         eventTitle: 'Bitcoin above ___ on March 31?',
         legs: [leg('g101', 'Bitcoin above $110,000 on March 31?', 110000, 'bitcoin-above-110k-mar-31', 102),
-          leg('g102', 'Bitcoin above $115,000 on March 31?', 115000, 'bitcoin-above-115k-mar-31', 102)],
+          leg('g102', 'Bitcoin above $115,000 on March 31?', 115000, 'bitcoin-above-115k-mar-31', 102, 'proposed')], // PR 6.4 chip
       },
       books: new Map([['y-g101', asks([[0.85, 1400], [0.855, 900]])], ['n-g102', asks([[0.098, 1500], [0.1, 700]])]]),
     },
@@ -68,6 +69,17 @@ function boards(nowMs) {
       },
       books: new Map([['y-g401', asks([[0.87, 900]])], ['n-g402', asks([[0.098, 1000]])]]),
     },
+    {
+      // PR 6.4: one leg's UMA resolution is disputed, so the edge is untradable (reason resolution_disputed) even though
+      // its books lock in a profit; listed with "Show untradable" (opportunities/all)
+      structure: {
+        family: 'threshold', direction: 'above', eventId: 'gx-sol-feb', eventSlug: 'gallery-solana-above-on-february-6',
+        eventTitle: 'Solana above ___ on February 6?',
+        legs: [leg('g501', 'Solana above $200 on February 6?', 200, 'solana-above-200-feb-6', 49, 'disputed'),
+          leg('g502', 'Solana above $220 on February 6?', 220, 'solana-above-220-feb-6', 49)],
+      },
+      books: new Map([['y-g501', asks([[0.6, 1200]])], ['n-g502', asks([[0.35, 1100]])]]),
+    },
   ];
 }
 
@@ -83,7 +95,7 @@ export function galleryEdges(nowMs) {
 // signal carries the smaller. buyShares tops the order up so the held shares survive a fee taken in shares.
 // The four crypto signals (two events) share one driver, so they form one exposure group (DQ P1-4).
 const SIGNALS = [
-  { c: 'a', q: 'Will the SEC approve a spot SOL ETF by January 31?', ev: 'gallery-sol-etf', et: 'SOL ETF approved by January 31?', side: 'NO', ask: 0.913, bin: { n: 1840, rate: 0.03, lo: 0.02, hi: 0.04 }, binKey: 'crypto|9|H2', shares: 1000, perShareCost: 0.917, fee: 0.004, daysToEnd: 9 },
+  { c: 'a', q: 'Will the SEC approve a spot SOL ETF by January 31?', ev: 'gallery-sol-etf', et: 'SOL ETF approved by January 31?', side: 'NO', ask: 0.913, bin: { n: 1840, rate: 0.03, lo: 0.02, hi: 0.04 }, binKey: 'crypto|9|H2', shares: 1000, perShareCost: 0.917, fee: 0.004, daysToEnd: 9, resolution: 'proposed' },
   { c: 'd', q: 'Will the SEC approve a spot XRP ETF by January 31?', ev: 'gallery-sol-etf', et: 'SOL ETF approved by January 31?', side: 'NO', ask: 0.921, bin: { n: 1840, rate: 0.03, lo: 0.02, hi: 0.04 }, binKey: 'crypto|9|H2', shares: 640, perShareCost: 0.924, fee: 0.0037, daysToEnd: 9 },
   { c: 'e', q: 'Will Ethereum hit $5,000 by January 15?', ev: 'gallery-eth-5k', et: 'Ethereum hits ___ by January 15?', side: 'NO', ask: 0.902, bin: { n: 2015, rate: 0.041, lo: 0.031, hi: 0.052 }, binKey: 'crypto|9|H2', shares: 380, perShareCost: 0.905, fee: 0.0044, daysToEnd: 11 },
   { c: 'f', q: 'Will Ethereum hit $5,500 by January 15?', ev: 'gallery-eth-5k', et: 'Ethereum hits ___ by January 15?', side: 'NO', ask: 0.934, bin: { n: 1702, rate: 0.022, lo: 0.014, hi: 0.031 }, binKey: 'crypto|10|H2', shares: 510, perShareCost: 0.936, fee: 0.0031, daysToEnd: 11 },
@@ -106,12 +118,17 @@ function signalOf(s, computedAt) {
     perShareFee: s.fee, evPerShare: Math.min(evUsdcFee, evShareFee), evUsdcFee, evShareFee, edgeAtBound: r6(bound - s.perShareCost - s.fee),
     feeModel: 'worst_of_two_topup', buyShares, booksUsed: [[{ price: s.ask, size: r6(buyShares * 0.6) }, { price: r6(s.ask + 0.004), size: r6(buyShares * 0.4) }]],
     booksSha256: s.c.repeat(64), daysToEnd: s.daysToEnd, minOrderShares: 5, tradable: true, reason: null, computedAt,
+    ...(s.resolution ? { resolution: s.resolution } : {}), // PR 6.4: UMA proposal running (chip only)
   };
 }
 
 function calRows(nowMs) {
   const fresh = iso(nowMs - 25_000);
-  return SIGNALS.map((s) => ({ first_seen_at: iso(nowMs - 3 * 3_600_000), signal: signalOf(s, fresh) }));
+  // as the list read returns them: the flag of a flagged signal rides on the row (lib/opportunities-list-read.mjs)
+  return SIGNALS.map((s) => {
+    const signal = signalOf(s, fresh);
+    return { first_seen_at: iso(nowMs - 3 * 3_600_000), signal, ...resolutionFields(signal) };
+  });
 }
 
 function edgeRows(nowMs) {
@@ -262,8 +279,13 @@ export function calibrationFixture(nowMs) {
 /** /track-record page model: the seeded record world (scores + logs), one page of the filtered rows. */
 export function trackRecordFixture(nowMs, filter = {}, p = 1) {
   const { T } = recordWorld(5);
-  const v = buildTrackRecord({ scores: T.signal_scores, logs: logsOf(T) });
-  return trackRecordPage(v, p, filter, { asOf: iso(nowMs - 4 * 60_000), source: 'display' });
+  // PR 6.4: the newest scored edge's logged events carry a "proposed" UMA flag, so its record row shows the chip
+  const logs = logsOf(T);
+  const page = (lg) => trackRecordPage(buildTrackRecord({ scores: T.signal_scores, logs: lg }), p, filter, { asOf: iso(nowMs - 4 * 60_000), source: 'display' });
+  const edgeRow = page(logs).table.rows.find((r) => r.kind === 'edge');
+  const flagged = logs.map((l) => (l.kind === 'edge' && l.signalId === edgeRow?.signalId
+    ? { ...l, events: l.events.map((e) => ({ ...e, payload: e.payload ? { ...e.payload, resolution: 'proposed' } : e.payload })) } : l));
+  return page(flagged);
 }
 
 /** Watchlist rail rows (ScanRow), one per kind and lifecycle state. */
@@ -337,15 +359,15 @@ const MARKET_OPPS = {
     oppS('c:gal-ink-2', { side: 'NO', question: 'Will Ink FDV be above $2B one day after launch?', ask: 0.951 }, 18.4),
   ],
   'deadline-cdf': [
-    oppG('e:gal-noble-1', 'YES December 31, 2026? + NO June 30, 2027?', 2.07, [
+    { ...oppG('e:gal-noble-1', 'YES December 31, 2026? + NO June 30, 2027?', 2.07, [
       { side: 'YES', question: 'Will Noble launch a token by December 31, 2026?', ask: 0.08 },
-      { side: 'NO', question: 'Will Noble launch a token by June 30, 2027?', ask: 0.9 },
-    ]),
+      { side: 'NO', question: 'Will Noble launch a token by June 30, 2027?', ask: 0.9, resolution: 'proposed' }, // PR 6.4
+    ]), resolution: 'proposed' },
     oppS('c:gal-noble-2', { side: 'NO', question: 'Will Noble launch a token by June 30, 2027?', groupItemTitle: 'June 30, 2027', ask: 0.874 }, 9.3),
   ],
   categorical: [oppS('c:gal-fed-1', { side: 'NO', question: 'Will the Fed cut rates 2 times in 2026?', groupItemTitle: '2 (50 bps)', ask: 0.962 }, 12.6)],
   touch: [oppS('c:gal-wti-1', { side: 'NO', question: 'Will WTI hit $100 in January 2027?', ask: 0.941 }, 7.9)],
-  binary: [oppS('c:gal-bin-1', { side: 'NO', question: 'Will X happen before 2027?', ask: 0.994 }, 3.1)],
+  binary: [{ ...oppS('c:gal-bin-1', { side: 'NO', question: 'Will X happen before 2027?', ask: 0.994, resolution: 'proposed' }, 3.1), resolution: 'proposed' }],
 };
 
 /** The opportunities panel state of a gallery market page (lib/opportunities-view.mjs sidebarState shape). */

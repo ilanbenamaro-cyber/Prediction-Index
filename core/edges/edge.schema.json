@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Edge",
-  "version": "1.1.0",
-  "$comment": "Edge contract semver (D22), independent of methodology/record/signal schemas. 1.0.0 = phase-1 contract (unversioned until 1.1.0). 1.1.0 (PR 4.2, additive): optional feeModel 'worst_of_two_topup' + legShares (shares to buy per leg, topped up by 1/(1 − rate·(1−p)) so each leg delivers `shares` if the fee is taken in shares) + netUsdcFee / netShareFee (net under each fee model at that sizing; omitted when a leg's fee is unknown). With feeModel, shares = delivered shares per leg, perShareCost = cost of the shares bought / shares, net = the smaller net and tradable needs it > 0. Rows without feeModel were computed under the pre-4.2 USDC-only rule.",
+  "version": "1.2.0",
+  "$comment": "Edge contract semver (D22), independent of methodology/record/signal schemas. 1.0.0 = phase-1 contract (unversioned until 1.1.0). 1.1.0 (PR 4.2, additive): optional feeModel 'worst_of_two_topup' + legShares (shares to buy per leg, topped up by 1/(1 − rate·(1−p)) so each leg delivers `shares` if the fee is taken in shares) + netUsdcFee / netShareFee (net under each fee model at that sizing; omitted when a leg's fee is unknown). With feeModel, shares = delivered shares per leg, perShareCost = cost of the shares bought / shares, net = the smaller net and tradable needs it > 0. Rows without feeModel were computed under the pre-4.2 USDC-only rule. 1.2.0 (PR 6.4, additive): optional resolutionRule 'uma_status_v1' (the rule marker: rows with it were computed under the reason order fee_unknown > past_end_date > resolution_disputed > deadline_unverified > below_min_order > net_not_positive; rows without it under the order without resolution_disputed), optional per-leg resolution 'proposed' | 'disputed' (gamma umaResolutionStatus at universe time, omitted when not flagged) and optional edge-level resolution = the worst leg flag (disputed > proposed). A disputed leg makes the edge untradable with reason resolution_disputed.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -75,6 +75,12 @@
           "slug": {
             "type": "string",
             "minLength": 1
+          },
+          "resolution": {
+            "enum": [
+              "proposed",
+              "disputed"
+            ]
           }
         }
       }
@@ -131,6 +137,7 @@
       "enum": [
         "fee_unknown",
         "past_end_date",
+        "resolution_disputed",
         "deadline_unverified",
         "below_min_order",
         "net_not_positive",
@@ -198,6 +205,15 @@
         "type": "number",
         "exclusiveMinimum": 0
       }
+    },
+    "resolutionRule": {
+      "const": "uma_status_v1"
+    },
+    "resolution": {
+      "enum": [
+        "proposed",
+        "disputed"
+      ]
     }
   },
   "dependentRequired": {
@@ -214,6 +230,9 @@
     ],
     "legShares": [
       "feeModel"
+    ],
+    "resolution": [
+      "resolutionRule"
     ]
   }
 }

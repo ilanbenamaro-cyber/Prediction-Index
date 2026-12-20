@@ -3,6 +3,7 @@
 // icon and words inside a dashed --border-strong pill, never green, amber or red, so "green = guaranteed" stays true.
 // The icon is decorative (aria-hidden); the words carry the meaning.
 import type { ReactNode } from 'react';
+import { resolutionChip } from '@/lib/resolution-format.mjs';
 
 export type StateIcon =
   'stale' | 'missing' | 'untradable' | 'flicker' | 'steady' | 'hurdle' | 'fee' | 'risk' | 'dust' | 'open' | 'pending' | 'resolved' | 'info';
@@ -62,6 +63,18 @@ export function LifecycleChip({
   return (
     <StateChip icon={l.icon} field={field}>
       {l.text}
+    </StateChip>
+  );
+}
+
+/** UMA resolution state of a leg, edge, signal or record row (PR 6.4): "Resolution proposed" / "Resolution disputed" as a
+ *  neutral chip with the explanation as its title. Anything else renders nothing. */
+export function ResolutionChip({ status, field }: { status: unknown; field?: string }) {
+  const c = resolutionChip(status);
+  if (!c) return null;
+  return (
+    <StateChip icon="risk" field={field ?? c.field} title={c.title}>
+      {c.text}
     </StateChip>
   );
 }

@@ -148,6 +148,7 @@ export function detectCalibration(candidate, books, { liveBins, binsVersion, bin
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
   if (!Number.isFinite(nowMs)) throw new TypeError('detectCalibration: now is required');
   if (!liveBins || typeof liveBins !== 'object') return [];
+  if (candidate?.resolution === 'disputed') return []; // PR 6.4: a disputed market never gets a signal (defence in depth)
   const horizon = openHorizon(candidate, nowMs, cfg);
   if (!horizon) return [];
   const yesId = String(candidate.yesToken);
@@ -184,6 +185,7 @@ export function detectCalibration(candidate, books, { liveBins, binsVersion, bin
       ...(candidate.slug ? { slug: candidate.slug } : {}), // display only
       ...(candidate.eventSlug ? { eventSlug: candidate.eventSlug } : {}),
       ...(candidate.eventTitle ? { eventTitle: candidate.eventTitle } : {}),
+      ...(candidate.resolution === 'proposed' ? { resolution: 'proposed' } : {}), // PR 6.4: UMA proposal running (chip)
       side,
       token: assetId,
       category: candidate.category,

@@ -164,10 +164,16 @@ test('0027 applied: no bins JSON, no event rows, narrow list columns, nothing th
   assert.ok(!db.log.some((q) => q.t === 'calibration_bins'), 'calibration_bins is never selected');
   const ev = db.log.filter((q) => q.t === 'edge_events' || q.t === 'calibration_events');
   assert.deepEqual(ev.map((q) => [q.t, q.cols, q.lim]), [['edge_events', 'at', 1]], 'only the one-row last-event read');
-  // the current tables are read only for 0028's absent ids (close grace): id + absent_scans, absent_scans > 0
-  for (const q of db.log.filter((x) => x.t === 'edges_current' || x.t === 'calibration_current')) {
-    assert.equal(q.cols, 'id, absent_scans'); assert.deepEqual(q.desc, [['gt', 'absent_scans', 0]]);
+  // the current tables are read only for 0028's absent ids (close grace: id + absent_scans, absent_scans > 0) and for
+  // 6.4's flagged ids (id + the flag, plus the legs for edges, where the payload's resolution is not null)
+  const cur = db.log.filter((x) => x.t === 'edges_current' || x.t === 'calibration_current');
+  for (const q of cur) {
+    if (q.cols === 'id, absent_scans') { assert.deepEqual(q.desc, [['gt', 'absent_scans', 0]]); continue; }
+    const col = q.t === 'edges_current' ? 'edge' : 'signal';
+    assert.equal(q.cols, col === 'edge' ? 'id, resolution:edge->resolution, legs:edge->legs' : 'id, resolution:signal->resolution');
+    assert.deepEqual(q.desc, [['not', `${col}->>resolution`, ['is', null]]]);
   }
+  assert.equal(cur.length, 4);
   assert.deepEqual(db.log.filter((q) => q.t.endsWith('_list')).map((q) => [q.t, q.cols]).sort(), [['calibration_list', CAL_LIST_COLS], ['edges_list', EDGE_LIST_COLS]]);
   assert.equal(EDGE_LIST_COLS, 'packed, leg_asks, first_seen_at');
   assert.equal(CAL_LIST_COLS, 'packed, first_seen_at');

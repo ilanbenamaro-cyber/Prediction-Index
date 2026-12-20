@@ -20,7 +20,7 @@
 import { operatorClients } from '../operator-env.mjs';
 import { decodeUniverse, isSharded } from '../../lib/universe-codec.mjs';
 import {
-  checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine, isWorstOfTwo,
+  checkUniverse, checkEdgesFresh, checkEdge, checkAnchors, buildTokenFeeFn, buildStructureIndex, classifyProbe, checkCount, summaryLine, isWorstOfTwo, isResolutionRule,
   checkAbsent, checkDuplicateOpened,
 } from '../../lib/verify-edges-checks.mjs';
 
@@ -111,13 +111,16 @@ try {
   const tokenFeeFn = u.decoded ? buildTokenFeeFn(u.decoded) : new Map();
   const structureOf = u.decoded ? buildStructureIndex(u.decoded) : null;
   if (!u.decoded && rows.length) notes.push('universe unreadable: fee replay skipped for all edges');
-  let skipped = 0, newRuleRows = 0, oldRuleRows = 0;
+  let skipped = 0, newRuleRows = 0, oldRuleRows = 0, resRuleRows = 0;
+  const resFlags = { proposed: 0, disputed: 0 };
   const flips = [];
   for (const r of rows) {
     const c = checkEdge(r.edge, { tokenFeeFn, logged: r.logged_edge, rowId: r.id, structureOf, absent: r.absent_scans > 0 });
     failures.push(...c.failures);
     if (c.replaySkipped) skipped++;
     if (isWorstOfTwo(r.edge)) newRuleRows++; else oldRuleRows++;
+    if (isResolutionRule(r.edge)) resRuleRows++;
+    if (r.edge?.resolution === 'proposed' || r.edge?.resolution === 'disputed') resFlags[r.edge.resolution]++;
     if (c.newRule?.flips) flips.push({ id: r.edge.id, ...c.newRule });
   }
   notes.push(`${rows.length} edges checked (schema, hash, replay, tradable invariants, logged_edge)`);
@@ -128,6 +131,9 @@ try {
     notes.push(`pre-4.2 tradable rows that the 4.2 rule (top-up, worst of two) would make untradable, on their stored books: ${flips.length}`);
     for (const f of flips.slice(0, 10)) notes.push(`  would flip: edge ${f.id} net USDC ${f.netUsdcFee} / shares ${f.netShareFee} (${f.shares} sh)`);
   }
+
+  // PR 6.4: each row is replayed under the reason order it was computed under (resolutionRule present = 6.4 order)
+  notes.push(`reason order: ${resRuleRows} row(s) uma_status_v1, ${rows.length - resRuleRows} row(s) pre-6.4 (replayed under their own order); resolution flags: ${resFlags.proposed} proposed, ${resFlags.disputed} disputed`);
 
   // anchors
   const events = await pageAll(() => sr.from('edge_events').select('edge_id,kind,seq,at').eq('kind', 'opened').order('seq'));
