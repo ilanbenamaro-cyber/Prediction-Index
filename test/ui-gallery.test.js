@@ -23,7 +23,7 @@ const GAL = 'app/(gallery)/dev/gallery';
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 const { requireGallery } = await import(`../${GAL}/_lib/guard.ts`);
 const V = await import(`../${GAL}/_lib/views.tsx`);
-const { ROUTES, COMPONENTS, SHAPES } = await import(`../${GAL}/_lib/registry.ts`);
+const { ROUTES, COMPONENTS, FEATURES, SHAPES } = await import(`../${GAL}/_lib/registry.ts`);
 const { MARKET_SHAPES, marketRecord } = await import('./fixtures/gallery/index.mjs');
 
 test('flag: only the exact string "on" enables the gallery', () => {
@@ -108,7 +108,7 @@ test('env files: UI_GALLERY is blank in .env.example (on only in your own .env.l
 function viewFor(path) {
   const shell = (el) => createElement(V.AppShell, null, el);
   if (path.startsWith('market/')) return shell(createElement(V.MarketView, { shape: path.slice('market/'.length) }));
-  if (path === 'opportunities/drawer') return shell(createElement(V.OpportunitiesView, { withDrawer: true }));
+  if (path.startsWith('opportunities/')) return shell(createElement(V.OpportunitiesView, { variant: path.slice('opportunities/'.length) }));
   const map = {
     '': V.IndexView,
     tokens: V.TokensView,
@@ -169,6 +169,19 @@ test('registry: every component file is listed once; each marker renders in ever
     assert.ok(c.routes.length > 0 && c.marker, `${c.file}: routes and a marker`);
     for (const p of c.routes) assert.ok(HTML[p]?.includes(c.marker), `${c.file}: marker ${c.marker} missing from ${p || '(index)'}`);
   }
+});
+
+test('Phase 4 UI pieces: each renders, from fixtures, on every gallery page named for it', () => {
+  const paths = new Set(ROUTES.map((r) => r.path));
+  assert.ok(FEATURES.length >= 10);
+  for (const f of FEATURES) {
+    assert.ok(f.routes.length > 0, `${f.name}: a route`);
+    for (const p of f.routes) {
+      assert.ok(paths.has(p), `${f.name}: unknown route ${p}`);
+      assert.ok(HTML[p]?.includes(f.marker), `${f.name}: ${f.marker} missing from ${p}`);
+    }
+  }
+  assert.match(HTML['opportunities/signal'], /data-field="drawer"/, 'the statistical drawer is open');
 });
 
 test('stored market records: one per shape, each validates and routes to its view', () => {

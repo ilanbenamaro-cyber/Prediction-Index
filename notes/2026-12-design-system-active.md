@@ -74,20 +74,56 @@ text that sits on a solid kind fill (the primary Trade buttons) and clear the st
 
 ### Chart colours
 
-| Token | Value | Lowest ratio over the five surfaces |
-|---|---|---|
-| `--ch-1` | `#8ab4ff` | 7.07 |
-| `--ch-2` | `#a78bfa` | 5.43 |
-| `--ch-3` | `#f0abfc` | 8.40 |
-| `--ch-ref` | `#8b93a3` | 4.79 |
-| `--ch-band` | `#8ab4ff` at 18% | (fill behind a line) |
+| Token | Value | Hue | Lowest ratio over the five surfaces |
+|---|---|---|---|
+| `--ch-1` | `#8ab4ff` (= `--info`) | blue | 7.07 |
+| `--ch-2` | `#00909c` | teal-cyan | 3.85 |
+| `--ch-3` | `#964afe` | violet | 3.31 |
+| `--ch-ref` | `#8b93a3` | neutral reference lines | 4.79 |
+| `--ch-band` | `#8ab4ff` at 18% | fill behind a line | — |
 
-**Open finding for PR 5.2.** The three chart colours pass contrast, but as a *categorical* set they fail the dataviz
-palette check (OKLab distance): `--ch-1` and `--ch-2` are only about 10.5 apart for normal vision (the floor is 15) and
-about 6.7 apart for red-green colour blindness. Do not put `--ch-1` and `--ch-2` side by side as two series identified by
-colour alone. Until the palette is revised, a chart with more than one series labels each series directly or uses a
-dash pattern as well. Fixing this means choosing new hues outside green, amber and red (those belong to kind and loss),
-which is a design decision for the owner, not a token tweak.
+**Ruling (coordinator, 2026-12-19).** `--ch-1` stays the `--info` blue, because ruling R3 makes blue the primary series.
+`--ch-2` and `--ch-3` were replaced. The plan's lilac and pink (`#a78bfa`, `#f0abfc`) failed the dataviz palette check:
+the lilac sat only 10.5 from the blue for normal vision (floor 15) and 6.7 apart under deuteranopia. The new pair was
+picked by searching the sRGB grid for the two colours that keep every series pair furthest apart under normal, protan and
+deutan vision. The search was restricted to colours that:
+- sit inside the dark-mode lightness band (OKLCH L 0.48–0.70) with chroma ≥ 0.10;
+- reach at least 3:1 on all five surfaces;
+- stay at least 40° of hue and 20 ΔE away from guaranteed green, statistical amber and loss red.
+
+Only a cyan plus violet pair can get every pair above 15; with magenta or pink, at least one pair under colour blindness
+always fell below 15.
+
+Distances (OKLab ΔE×100; the same model and thresholds as the skill's `validate_palette.js`, all pairs):
+
+| Pair | Normal | Protan | Deutan | Tritan |
+|---|---|---|---|---|
+| `--ch-1` · `--ch-2` | 20.2 | 17.4 | 18.2 | 15.4 |
+| `--ch-1` · `--ch-3` | 24.0 | 22.3 | 19.5 | 20.5 |
+| `--ch-2` · `--ch-3` | 27.4 | 19.4 | **16.8** | 12.9 |
+
+Distance from the reserved hues: `--ch-2` is 20.5 from `--g`, 26.9 from `--s` and 29.1 from `--neg`; `--ch-3` is
+41.2 / 39.1 / 30.8.
+
+Validator run (`--mode dark --surface #222834 --pairs all`, three slots):
+- PASS on chroma floor, CVD separation (worst 16.8, deutan, between `--ch-2` and `--ch-3`), normal-vision floor (worst
+  20.2) and contrast.
+- FAIL on lightness band, for `--ch-1` only: L 0.769 is above the dark band's 0.70.
+
+That failure is a direct result of the ruling, since `--ch-1` must equal `--info`, and it does not hurt separation: the
+two new colours alone pass every check. Tritanopia, which the skill only reports, is weakest between `--ch-2` and
+`--ch-3` at 12.9.
+
+`test/design-tokens.test.js` holds these rules:
+- every series pair is at least 15 apart for normal, protan and deutan vision;
+- `--ch-1` equals `--info`;
+- the band, chroma and reserved-hue limits above;
+- spot values checked against the skill's own output, so the two calculations cannot drift apart.
+
+The gallery's tokens page shows the live distance table.
+
+Series still carry a legend from two series up, and direct labels when there are few; colour is never the only
+identity.
 
 ### Elevation
 
@@ -212,9 +248,17 @@ the real detector on fixed order books; market pages use records computed from t
 - It exists only when `UI_GALLERY=on`, which is set only in a developer's `.env.local` (`.env.example` leaves it blank).
   With the flag off the middleware keeps the normal sign-in gate on the path, and the gallery's layout and every page
   return 404. On Vercel the flag is never set.
-- The index lists the routes and, for every file in `components/`, the gallery pages where it renders.
-  `test/ui-gallery.test.js` keeps that list honest: every component file must be listed, and each listed component's own
-  markup must appear in the hermetic render of each page named for it.
+- The index lists the routes; for every file in `components/`, the gallery pages where it renders; and the UI pieces the
+  Phase 4 PRs added, each on the gallery page that shows it:
+  - hurdle links and the below-hurdle chip;
+  - the dust count, the toggle and dust rows (`opportunities/all`);
+  - exposure groups and per-card exposure lines;
+  - the price age beside quotes;
+  - top-up ticket and fee lines for both kinds (`opportunities/drawer`, `opportunities/signal`, `edge`, `calibration`);
+  - window bounds and hazard on the timing view;
+  - the record's Wilson and confidence intervals and the small-sample verdict.
+  `test/ui-gallery.test.js` keeps both lists honest: every component file must be listed, and each listed component's
+  or piece's own markup must appear in the hermetic render of each page named for it.
 - The tokens page shows each token's value and the live contrast table.
 - Visual acceptance for every Phase 5 PR: each gallery page at 1440×900 and 375×812 on a fresh production build, zero
   console errors, and `document.documentElement.scrollWidth <= clientWidth`.

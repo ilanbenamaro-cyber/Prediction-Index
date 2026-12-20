@@ -50,10 +50,12 @@
   --info: #8ab4ff;
   --focus: #8ab4ff;           /* 2px outline, 2px offset */
 
-  /* ── charts (never g / s / neg) ── */
+  /* ── charts (never g / s / neg). --ch-1 is the --info blue (R3: blue = primary series); --ch-2 teal-cyan and
+   *    --ch-3 violet are ≥ 15 OKLab ΔE×100 from each other and from --ch-1 for normal, protan and deutan vision
+   *    (test/design-tokens.test.js; the dataviz validator, see notes/2026-12-design-system-active.md) ── */
   --ch-1: #8ab4ff;
-  --ch-2: #a78bfa;
-  --ch-3: #f0abfc;
+  --ch-2: #00909c;
+  --ch-3: #964afe;
   --ch-ref: #8b93a3;
   --ch-band: rgba(138, 180, 255, 0.18);
 
@@ -123,7 +125,7 @@
   --flat: var(--text-2);
   --accent-blue: var(--info);
   --accent-amber: var(--s);
-  --accent-violet: var(--ch-2);
+  --accent-violet: var(--ch-3);
   --tier1: var(--text-2);
   --accent-green-ink: var(--g-ink);
   --accent-amber-ink: var(--s-ink);

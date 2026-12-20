@@ -28,7 +28,9 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'tokens', title: 'Tokens', about: 'Colour, type, space, radius and motion tokens with computed contrast.', shell: false },
   { path: 'components', title: 'Components', about: 'Shell, controls and states on their own.', shell: true },
   { path: 'opportunities', title: 'Opportunities', about: 'The home page: headline, guaranteed and statistical sections, table.', shell: true },
+  { path: 'opportunities/all', title: 'Opportunities · all', about: 'The home page with dust, small and untradable rows shown.', shell: true },
   { path: 'opportunities/drawer', title: 'Opportunities · drawer', about: 'The home page with a guaranteed edge open in the Details drawer.', shell: true },
+  { path: 'opportunities/signal', title: 'Opportunities · signal', about: 'The home page with a statistical signal open in the Details drawer.', shell: true },
   { path: 'markets', title: 'Markets landing', about: 'Markets with opportunities right now.', shell: true },
   ...SHAPES.map((s) => ({ path: `market/${s}`, title: `Market · ${s}`, about: `Market page: ${SHAPE_ABOUT[s]}.`, shell: true })),
   { path: 'watchlist', title: 'Watchlist', about: 'The rail (one row per kind and lifecycle) beside a market.', shell: true },
@@ -40,6 +42,7 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'signup', title: 'Sign-up', about: 'The invite-acceptance form (never submitted from here).', shell: false },
 ];
 
+const HOME = ['opportunities', 'opportunities/all', 'opportunities/drawer', 'opportunities/signal'];
 const SHELL = ROUTES.filter((r) => r.shell).map((r) => r.path);
 const MARKETS = SHAPES.map((s) => `market/${s}`);
 
@@ -65,11 +68,11 @@ export const COMPONENTS: ComponentEntry[] = [
     unchecked: 'Mounted on every shell page, but it renders no markup until you press ? (the shortcuts legend opens as an overlay).',
   },
   { file: 'components/ui/ErrorState.tsx', routes: ['components'], marker: 'data-field="error-state"' },
-  { file: 'components/opportunities/HomeView.tsx', routes: ['opportunities', 'opportunities/drawer'], marker: 'data-field="headline"' },
-  { file: 'components/opportunities/Opportunities.tsx', routes: ['components', 'opportunities', 'opportunities/drawer'], marker: 'opp-badge' },
-  { file: 'components/opportunities/LiveQuote.tsx', routes: ['components', 'opportunities', 'opportunities/drawer'], marker: 'data-field="trade"' },
+  { file: 'components/opportunities/HomeView.tsx', routes: HOME, marker: 'data-field="headline"' },
+  { file: 'components/opportunities/Opportunities.tsx', routes: ['components', ...HOME], marker: 'opp-badge' },
+  { file: 'components/opportunities/LiveQuote.tsx', routes: ['components', ...HOME], marker: 'data-field="trade"' },
   { file: 'components/opportunities/MarketOpportunities.tsx', routes: MARKETS, marker: 'data-field="market-opportunities"' },
-  { file: 'components/screener/EdgeBooksVerify.tsx', routes: ['opportunities/drawer', 'edge'], marker: 'class="ed-verify"' },
+  { file: 'components/screener/EdgeBooksVerify.tsx', routes: ['opportunities/drawer', 'opportunities/signal', 'edge'], marker: 'class="ed-verify"' },
   { file: 'components/screener/EdgeDetail.tsx', routes: ['edge'], marker: 'class="ed"' },
   { file: 'components/screener/CalibrationPanel.tsx', routes: ['calibration'], marker: 'data-zone="calibration-market"' },
   { file: 'components/screener/ScreenerStyles.tsx', routes: ['calibration'], marker: '.scr-table' },
@@ -93,12 +96,13 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/zones/TrendHistory.tsx', routes: DETAIL, marker: 'data-field="trend-history"' },
   { file: 'components/zones/ConfidenceBasis.tsx', routes: DETAIL, marker: 'data-field="confidence"' },
   { file: 'components/zones/VolumeCard.tsx', routes: [...MARKETS_NO_GUARD, 'watchlist'], marker: 'data-field="volume-card"' },
-  { file: 'components/zones/HashVerify.tsx', routes: [...DETAIL, 'opportunities/drawer', 'edge'], marker: 'class="hashverify"' },
+  { file: 'components/zones/HashVerify.tsx', routes: [...DETAIL, 'opportunities/drawer', 'opportunities/signal', 'edge'], marker: 'class="hashverify"' },
   { file: 'components/zones/DetailFreshness.tsx', routes: DETAIL, marker: 'data-field="freshness"' },
   { file: 'components/zones/RefreshButton.tsx', routes: DETAIL, marker: 'data-field="refresh-btn"' },
   { file: 'components/zones/AddToWatchlist.tsx', routes: ['components', ...MARKETS], marker: 'data-field="add-to-watchlist"' },
   { file: 'components/zones/WatchlistRail.tsx', routes: ['components', 'watchlist'], marker: 'data-zone="rail' },
   { file: 'components/zones/WatchlistRows.tsx', routes: ['watchlist'], marker: 'wl-row' },
+  { file: 'components/zones/PriceAge.tsx', routes: DETAIL, marker: 'data-field="price-age"' },
   {
     file: 'components/zones/PendingNotice.tsx',
     routes: ['watchlist'],
@@ -111,4 +115,35 @@ export const COMPONENTS: ComponentEntry[] = [
     unchecked:
       'An org admin panel that loads pending members from Supabase on mount: it needs a signed-in admin session, so the fixture-only gallery does not mount it.',
   },
+];
+
+/** UI pieces added by the Phase 4 PRs (4.1–4.7), each with where the gallery shows it and a marker from its markup. */
+export interface FeatureEntry {
+  name: string;
+  pr: string;
+  routes: string[];
+  marker: string;
+}
+
+export const FEATURES: FeatureEntry[] = [
+  { name: 'Hurdle links (your hurdle, %/yr)', pr: '4.3', routes: HOME, marker: 'data-field="hurdle"' },
+  { name: 'Below-hurdle chip', pr: '4.3', routes: ['opportunities'], marker: 'data-field="below-hurdle"' },
+  { name: 'Dust count and toggle', pr: '4.3', routes: ['opportunities', 'opportunities/all'], marker: 'data-field="dust-count"' },
+  { name: 'Dust row (fees exceed the edge)', pr: '4.3', routes: ['opportunities/all'], marker: 'data-field="dust"' },
+  { name: 'Exposure groups', pr: '4.4', routes: HOME, marker: 'data-field="exposure-groups"' },
+  { name: 'Exposure line on a card', pr: '4.4', routes: HOME, marker: 'data-field="exposure">' },
+  { name: 'Price age beside a quote', pr: '4.6', routes: DETAIL, marker: 'data-field="price-age"' },
+  { name: 'Top-up ticket lines (guaranteed)', pr: '4.2', routes: ['opportunities/drawer'], marker: 'data-field="buy-line"' },
+  { name: 'Top-up ticket line (statistical)', pr: '4.2', routes: ['opportunities/signal', 'calibration'], marker: 'data-field="buy-line"' },
+  {
+    name: 'Fee model line (worst of two)',
+    pr: '4.2',
+    routes: ['opportunities/drawer', 'opportunities/signal', 'edge', 'calibration'],
+    marker: 'data-field="fee-line"',
+  },
+  { name: 'Window bounds', pr: '4.7', routes: ['market/deadline-cdf'], marker: 'data-field="window-bounds"' },
+  { name: 'Window hazard', pr: '4.7', routes: ['market/deadline-cdf'], marker: 'data-field="window-hazard"' },
+  { name: 'Record hit rate with Wilson interval', pr: '4.5', routes: ['track-record'], marker: 'data-field="hit-rate-' },
+  { name: 'Record alpha with confidence interval', pr: '4.5', routes: ['track-record'], marker: 'data-field="alpha-' },
+  { name: 'Record small-n verdict', pr: '4.5', routes: ['track-record'], marker: 'data-field="verdict-' },
 ];

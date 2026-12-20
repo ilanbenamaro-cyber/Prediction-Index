@@ -56,33 +56,60 @@ function boards(nowMs) {
       },
       books: new Map([['y-g301', asks([[0.888, 200]])], ['n-g302', asks([[0.098, 100]])]]),
     },
+    {
+      // tradable but locked for over a year: below the default 4%/yr hurdle (R7), so it shows the "below hurdle" chip
+      structure: {
+        family: 'threshold', direction: 'above', eventId: 'gx-btc-2027', eventSlug: 'gallery-bitcoin-above-end-of-2027',
+        eventTitle: 'Bitcoin above ___ at the end of 2027?',
+        legs: [leg('g401', 'Bitcoin above $100,000 at the end of 2027?', 100000, 'bitcoin-above-100k-2027', 380),
+          leg('g402', 'Bitcoin above $105,000 at the end of 2027?', 105000, 'bitcoin-above-105k-2027', 380)],
+      },
+      books: new Map([['y-g401', asks([[0.87, 900]])], ['n-g402', asks([[0.098, 1000]])]]),
+    },
   ];
 }
 
-/** Guaranteed edges priced by core (validated shape; the gold pair is untradable: fees exceed it). */
+/** Guaranteed edges priced by core (validated shape; the gold pair is untradable: fees exceed it, i.e. dust). */
 export function galleryEdges(nowMs) {
   const computed = iso(nowMs - 20_000);
   return boards(nowMs).flatMap(({ structure, books }) =>
     detectEdges(structure, books, { feeFnOf: () => FEE, now: Date.parse(computed) }));
 }
 
+// Statistical signals. Money fields follow core's worst-of-two fee rule (core/calibration/signal.js): with the side's
+// resolved rate r, cost c and fee f per share, EV in USDC = r − c − f, EV with the fee taken in shares = r − c, and the
+// signal carries the smaller. buyShares tops the order up so the held shares survive a fee taken in shares.
+// The four crypto signals (two events) share one driver, so they form one exposure group (DQ P1-4).
 const SIGNALS = [
-  { c: 'a', q: 'Will the SEC approve a spot SOL ETF by January 31?', ev: 'gallery-sol-etf', et: 'SOL ETF approved by January 31?', side: 'NO', ask: 0.913, bin: { n: 1840, rate: 0.03, lo: 0.02, hi: 0.04 }, binKey: 'crypto|9|H2', evPerShare: 0.0313, shares: 1000, perShareCost: 0.917, daysToEnd: 9 },
-  { c: 'b', q: 'Will Arsenal win on December 28?', ev: 'gallery-arsenal-dec-28', et: 'Arsenal vs Brentford', side: 'NO', ask: 0.962, bin: { n: 2210, rate: 0.012, lo: 0.007, hi: 0.019 }, binKey: 'sports|11|H1', evPerShare: 0.0181, shares: 820, perShareCost: 0.966, daysToEnd: 2 },
-  { c: 'c', q: 'Will the 10-year yield close above 5% on December 31?', ev: 'gallery-10y-yield', et: '10-year yield above 5% on December 31?', side: 'NO', ask: 0.874, bin: { n: 960, rate: 0.07, lo: 0.051, hi: 0.093 }, binKey: 'economy|8|H2', evPerShare: 0.0402, shares: 460, perShareCost: 0.879, daysToEnd: 12 },
+  { c: 'a', q: 'Will the SEC approve a spot SOL ETF by January 31?', ev: 'gallery-sol-etf', et: 'SOL ETF approved by January 31?', side: 'NO', ask: 0.913, bin: { n: 1840, rate: 0.03, lo: 0.02, hi: 0.04 }, binKey: 'crypto|9|H2', shares: 1000, perShareCost: 0.917, fee: 0.004, daysToEnd: 9 },
+  { c: 'd', q: 'Will the SEC approve a spot XRP ETF by January 31?', ev: 'gallery-sol-etf', et: 'SOL ETF approved by January 31?', side: 'NO', ask: 0.921, bin: { n: 1840, rate: 0.03, lo: 0.02, hi: 0.04 }, binKey: 'crypto|9|H2', shares: 640, perShareCost: 0.924, fee: 0.0037, daysToEnd: 9 },
+  { c: 'e', q: 'Will Ethereum hit $5,000 by January 15?', ev: 'gallery-eth-5k', et: 'Ethereum hits ___ by January 15?', side: 'NO', ask: 0.902, bin: { n: 2015, rate: 0.041, lo: 0.031, hi: 0.052 }, binKey: 'crypto|9|H2', shares: 380, perShareCost: 0.905, fee: 0.0044, daysToEnd: 11 },
+  { c: 'f', q: 'Will Ethereum hit $5,500 by January 15?', ev: 'gallery-eth-5k', et: 'Ethereum hits ___ by January 15?', side: 'NO', ask: 0.934, bin: { n: 1702, rate: 0.022, lo: 0.014, hi: 0.031 }, binKey: 'crypto|10|H2', shares: 510, perShareCost: 0.936, fee: 0.0031, daysToEnd: 11 },
+  { c: 'b', q: 'Will Arsenal win on December 28?', ev: 'gallery-arsenal-dec-28', et: 'Arsenal vs Brentford', side: 'NO', ask: 0.962, bin: { n: 2210, rate: 0.012, lo: 0.007, hi: 0.019 }, binKey: 'sports|11|H1', shares: 820, perShareCost: 0.966, fee: 0.0018, daysToEnd: 2 },
+  { c: 'c', q: 'Will the 10-year yield close above 5% on December 31?', ev: 'gallery-10y-yield', et: '10-year yield above 5% on December 31?', side: 'NO', ask: 0.874, bin: { n: 960, rate: 0.07, lo: 0.051, hi: 0.093 }, binKey: 'economy|8|H2', shares: 460, perShareCost: 0.879, fee: 0.0055, daysToEnd: 12 },
 ];
+
+const r6 = (x) => Math.round(x * 1e6) / 1e6;
+
+/** A signal row as the scan stores it, money fields derived from the fixture's rate, cost and fee. */
+function signalOf(s, computedAt) {
+  const rate = s.side === 'NO' ? 1 - s.bin.rate : s.bin.rate;
+  const bound = s.side === 'NO' ? 1 - s.bin.hi : s.bin.lo;
+  const evUsdcFee = r6(rate - s.perShareCost - s.fee);
+  const evShareFee = r6(rate - s.perShareCost);
+  const buyShares = r6(s.shares / (1 - s.fee / s.ask));
+  return {
+    id: s.c.repeat(16), marketId: `gal-${s.c}`, question: s.q, eventSlug: s.ev, eventTitle: s.et, slug: `${s.ev}-m`,
+    side: s.side, ask: s.ask, bin: s.bin, binKey: s.binKey, binsVersion: 'g7', shares: s.shares, perShareCost: s.perShareCost,
+    perShareFee: s.fee, evPerShare: Math.min(evUsdcFee, evShareFee), evUsdcFee, evShareFee, edgeAtBound: r6(bound - s.perShareCost - s.fee),
+    feeModel: 'worst_of_two_topup', buyShares, booksUsed: [[{ price: s.ask, size: r6(buyShares * 0.6) }, { price: r6(s.ask + 0.004), size: r6(buyShares * 0.4) }]],
+    booksSha256: s.c.repeat(64), daysToEnd: s.daysToEnd, tradable: true, reason: null, computedAt,
+  };
+}
 
 function calRows(nowMs) {
   const fresh = iso(nowMs - 25_000);
-  const hex16 = (c) => c.repeat(16);
-  return SIGNALS.map((s) => ({
-    first_seen_at: iso(nowMs - 3 * 3_600_000),
-    signal: {
-      id: hex16(s.c), marketId: `gal-${s.c}`, question: s.q, eventSlug: s.ev, eventTitle: s.et, slug: `${s.ev}-m`,
-      side: s.side, ask: s.ask, bin: s.bin, binKey: s.binKey, binsVersion: 'g7', evPerShare: s.evPerShare,
-      shares: s.shares, perShareCost: s.perShareCost, daysToEnd: s.daysToEnd, tradable: true, reason: null, computedAt: fresh,
-    },
-  }));
+  return SIGNALS.map((s) => ({ first_seen_at: iso(nowMs - 3 * 3_600_000), signal: signalOf(s, fresh) }));
 }
 
 function edgeRows(nowMs) {
@@ -118,6 +145,16 @@ export function drawerFixture(nowMs) {
     key: `e:${edge.id}`,
     drawer: { kind: 'guaranteed', edge, current: true, firstSeenAt: iso(nowMs - 2 * 3_600_000), updatedAt: edge.computedAt,
       events: edgeEvents(edge, nowMs), olderOmitted: false, absentScans: 0, gaps: 0 },
+  };
+}
+
+/** Drawer data (readDrawer's "c:" shape) for the first statistical signal, and its list item key. */
+export function signalDrawerFixture(nowMs) {
+  const signal = calRows(nowMs)[0].signal;
+  return {
+    key: `c:${signal.id}`,
+    drawer: { kind: 'statistical', signal, current: true, firstSeenAt: iso(nowMs - 3 * 3_600_000),
+      events: [{ seq: 1, kind: 'opened', at: iso(nowMs - 3 * 3_600_000), edge: signal }], olderOmitted: false, absentScans: 0, gaps: 0 },
   };
 }
 

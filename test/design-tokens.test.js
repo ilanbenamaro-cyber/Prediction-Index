@@ -11,7 +11,18 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { splitTokenBlock, parseTokens, resolveTokens, contrast, checkFloors, luminance } from '../lib/design-tokens.mjs';
+import {
+  splitTokenBlock,
+  parseTokens,
+  resolveTokens,
+  contrast,
+  checkFloors,
+  luminance,
+  chartPairs,
+  deltaE,
+  oklch,
+  CHART_MIN_DE,
+} from '../lib/design-tokens.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -100,6 +111,44 @@ test('10.2 removals: no --border-focus, no teal --tier1 value, no 9.5/10.5px', (
   assert.ok(!tokens.some((t) => t.name === '--border-focus'), '--border-focus (green) removed');
   assert.equal(tokens.find((t) => t.name === '--tier1').value, 'var(--text-2)', '--tier1 is a neutral alias for one PR');
   assert.doesNotMatch(CSS, /\b(9\.5|10\.5)px/);
+});
+
+// ── chart palette (coordinator ruling, PR 5.0) ──────────────────────────────
+test('chart palette: --ch-1 is the --info blue; every series pair ≥ 15 ΔE for normal, protan and deutan vision', () => {
+  const t = resolveTokens(CSS);
+  assert.equal(t.get('--ch-1'), t.get('--info'), 'R3: blue = the primary series');
+  const pairs = chartPairs(CSS);
+  assert.equal(pairs.length, 3);
+  for (const p of pairs) {
+    assert.ok(p.worst >= CHART_MIN_DE, `${p.a}↔${p.b}: normal ${p.normal.toFixed(1)}, protan ${p.protan.toFixed(1)}, deutan ${p.deutan.toFixed(1)}`);
+  }
+});
+
+test('chart palette: --ch-2/--ch-3 sit in the dark lightness band, read as colour, and stay clear of the kind and loss hues', () => {
+  const t = resolveTokens(CSS);
+  const hueGap = (x, y) => {
+    const d = Math.abs(x - y) % 360;
+    return d > 180 ? 360 - d : d;
+  };
+  for (const ch of ['--ch-2', '--ch-3']) {
+    const [L, C, h] = oklch(t.get(ch));
+    assert.ok(L >= 0.48 && L <= 0.7, `${ch}: OKLCH L ${L.toFixed(3)} in the dark band 0.48–0.70`);
+    assert.ok(C >= 0.1, `${ch}: chroma ${C.toFixed(3)} ≥ 0.10`);
+    for (const k of ['--g', '--s', '--neg']) {
+      assert.ok(hueGap(h, oklch(t.get(k))[2]) >= 40, `${ch}: hue at least 40° from ${k}`);
+      assert.ok(deltaE(t.get(ch), t.get(k)) >= 20, `${ch}: ΔE ≥ 20 from ${k}`);
+    }
+  }
+});
+
+test('chart palette maths match the dataviz validator (validate_palette.js) on its own numbers', () => {
+  // values printed by the skill's validator for "#8ab4ff,#00909c,#964afe" --pairs all (2026-12-19)
+  const r1 = (x) => Math.round(x * 10) / 10;
+  assert.equal(r1(deltaE('#00909c', '#8ab4ff')), 20.2);
+  assert.equal(r1(deltaE('#964afe', '#00909c', 'deutan')), 16.8);
+  assert.equal(r1(deltaE('#964afe', '#00909c', 'tritan')), 12.9);
+  assert.equal(r1(deltaE('#a78bfa', '#8ab4ff')), 10.5, 'the replaced --ch-2 failed the normal-vision floor');
+  assert.equal(r1(deltaE('#a78bfa', '#8ab4ff', 'deutan')), 6.7);
 });
 
 // ── no literals outside the token block ─────────────────────────────────────

@@ -8,6 +8,7 @@ import {
   FIXTURE_NOTE,
   homeFixture,
   drawerFixture,
+  signalDrawerFixture,
   edgePageFixture,
   calibrationFixture,
   trackRecordFixture,
@@ -16,7 +17,7 @@ import {
 } from '@/test/fixtures/gallery/index.mjs';
 import { canonicalJson } from '@/core/edges/detect.js';
 import { landingState, sidebarState } from '@/lib/opportunities-view.mjs';
-import { checkFloors, parseTokens, resolveTokens } from '@/lib/design-tokens.mjs';
+import { checkFloors, parseTokens, resolveTokens, chartPairs, CHART_MIN_DE } from '@/lib/design-tokens.mjs';
 import { CommandBar, BottomBar } from '@/components/zones/CommandBar';
 import { KeyboardShortcuts } from '@/components/zones/KeyboardShortcuts';
 import { HomeView } from '@/components/opportunities/HomeView';
@@ -37,7 +38,7 @@ import { SettlementConsensus } from '@/components/zones/SettlementConsensus';
 import HowItWorksPage from '@/app/(app)/how-it-works/page';
 import LoginPage from '@/app/(auth)/login/page';
 import SignupPage from '@/app/(auth)/signup/page';
-import { ROUTES, COMPONENTS, type Shape } from './registry';
+import { ROUTES, COMPONENTS, FEATURES, type Shape } from './registry';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const GALLERY_EMAIL = 'gallery@example.test';
@@ -91,6 +92,39 @@ export function IndexView() {
           </li>
         ))}
       </ul>
+      <h2 className="gal-h2">Phase 4 pieces</h2>
+      <div className="gal-scroll">
+        <table className="gal-table" data-field="gallery-features">
+          <caption className="muted">Where each UI piece from PRs 4.1–4.7 shows</caption>
+          <thead>
+            <tr>
+              <th scope="col">Piece</th>
+              <th scope="col">PR</th>
+              <th scope="col">Shown in</th>
+            </tr>
+          </thead>
+          <tbody>
+            {FEATURES.map((f) => (
+              <tr key={f.name}>
+                <td>{f.name}</td>
+                <td className="num">{f.pr}</td>
+                <td>
+                  {f.routes.length > 6 ? (
+                    <span className="muted">{f.routes.length} pages</span>
+                  ) : (
+                    f.routes.map((r, i) => (
+                      <span key={r}>
+                        {i ? ', ' : ''}
+                        <Link href={href(r)}>{r}</Link>
+                      </span>
+                    ))
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <h2 className="gal-h2">Component inventory</h2>
       <div className="gal-scroll">
         <table className="gal-table" data-field="gallery-components">
@@ -148,6 +182,7 @@ export function TokensView() {
   const resolved = resolveTokens(css);
   const sizes = parseTokens(css).filter((t) => /^--fs-\d+$|^--fs-body$/.test(t.name));
   const floors = checkFloors(css);
+  const pairs = chartPairs(css);
   return (
     <div className="gal-page">
       <h1 className="page-title">Tokens</h1>
@@ -181,6 +216,42 @@ export function TokensView() {
             </span>
           </div>
         ))}
+      </div>
+      <h2 className="gal-h2">Chart series separation</h2>
+      <div className="gal-scroll">
+        <table className="gal-table" data-field="gallery-chart-pairs">
+          <caption className="muted">OKLab ΔE×100 between series, normal vision and simulated colour blindness (floor {CHART_MIN_DE})</caption>
+          <thead>
+            <tr>
+              <th scope="col">Pair</th>
+              <th scope="col" className="r">
+                Normal
+              </th>
+              <th scope="col" className="r">
+                Protan
+              </th>
+              <th scope="col" className="r">
+                Deutan
+              </th>
+              <th scope="col" className="r">
+                Tritan
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {pairs.map((p) => (
+              <tr key={`${p.a}|${p.b}`}>
+                <td className="num">
+                  {p.a} · {p.b}
+                </td>
+                <td className="num r">{p.normal.toFixed(1)}</td>
+                <td className="num r">{p.protan.toFixed(1)}</td>
+                <td className="num r">{p.deutan.toFixed(1)}</td>
+                <td className="num r">{p.tritan.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       <h2 className="gal-h2">Contrast floors</h2>
       <div className="gal-scroll">
@@ -312,15 +383,18 @@ export function ComponentsView() {
   );
 }
 
-export function OpportunitiesView({ withDrawer = false }: { withDrawer?: boolean }) {
+/** The home page in four states: default; everything shown (dust, small, untradable, hurdle 0); a guaranteed edge's
+ *  drawer; a statistical signal's drawer. `sp` is the URL state the real page would parse. */
+export function OpportunitiesView({ variant = '' }: { variant?: '' | 'all' | 'drawer' | 'signal' }) {
   const now = Date.now();
-  if (!withDrawer) {
-    const { data, v, f, sp } = homeFixture(now, {});
-    return <HomeView data={data} v={v} f={f} sp={sp} />;
+  if (variant === 'drawer' || variant === 'signal') {
+    const { key, drawer } = variant === 'drawer' ? drawerFixture(now) : signalDrawerFixture(now);
+    const { data, v, f, sp } = homeFixture(now, { open: key });
+    const rec = (drawer as any).edge ?? (drawer as any).signal;
+    return <HomeView data={data} v={v} f={f} sp={sp} drawer={drawer} canonical={canonicalJson(rec.booksUsed)} />;
   }
-  const { key, drawer } = drawerFixture(now);
-  const { data, v, f, sp } = homeFixture(now, { open: key });
-  return <HomeView data={data} v={v} f={f} sp={sp} drawer={drawer} canonical={canonicalJson(drawer.edge.booksUsed)} />;
+  const { data, v, f, sp } = homeFixture(now, variant === 'all' ? { dust: '1', all: '1', small: '1' } : {});
+  return <HomeView data={data} v={v} f={f} sp={sp} />;
 }
 
 function okView(now: number) {

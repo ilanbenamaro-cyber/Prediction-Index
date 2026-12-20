@@ -8,7 +8,7 @@ export default function Page() {
   requireGallery();
   return (
     <AppShell>
-      <OpportunitiesView withDrawer />
+      <OpportunitiesView variant="drawer" />
     </AppShell>
   );
 }
