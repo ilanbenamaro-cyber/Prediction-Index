@@ -37,6 +37,7 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'markets', title: 'Markets landing', about: 'Markets with opportunities right now.', shell: true },
   ...SHAPES.map((s) => ({ path: `market/${s}`, title: `Market · ${s}`, about: `Market page: ${SHAPE_ABOUT[s]}.`, shell: true })),
   { path: 'watchlist', title: 'Watchlist', about: 'The rail (one row per kind and lifecycle) beside a market.', shell: true },
+  { path: 'watchlist/org', title: 'Watchlist · org', about: 'The rail in an org view: the scope select, the pending-approval banner and the admin panel (join code, pending members).', shell: true },
   { path: 'edge', title: 'Edge page', about: 'One guaranteed edge: hero, legs, maths, depth per leg, spell timeline, and the action card.', shell: true },
   { path: 'calibration', title: 'Calibration page', about: 'One market against its bins: the reliability diagram, both sides, and the action card.', shell: true },
   { path: 'track-record', title: 'Track record', about: 'Scored signals from the seeded record world.', shell: true },
@@ -190,18 +191,10 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/zones/RefreshButton.tsx', routes: DETAIL, marker: 'data-field="refresh-btn"' },
   { file: 'components/zones/AddToWatchlist.tsx', routes: ['components', ...MARKETS], marker: 'data-field="add-to-watchlist"' },
   { file: 'components/zones/WatchlistRail.tsx', routes: ['components', 'watchlist'], marker: 'data-zone="rail' },
-  { file: 'components/zones/WatchlistRows.tsx', routes: ['watchlist'], marker: 'wl-row' },
+  { file: 'components/zones/WatchlistRows.tsx', routes: ['watchlist', 'watchlist/org'], marker: 'wl-row' },
   { file: 'components/zones/PriceAge.tsx', routes: DETAIL, marker: 'data-field="price-age"' },
-  {
-    file: 'components/zones/PendingNotice.tsx',
-    routes: [],
-    unchecked: 'Renders only when the rail\'s server read finds a pending org membership; the watchlist gallery page passes none.',
-  },
-  {
-    file: 'components/zones/PendingMembers.tsx',
-    routes: [],
-    unchecked: 'The org admin panel; it renders only in an org view of the rail with server-read panel data, which the watchlist gallery page does not pass.',
-  },
+  { file: 'components/zones/PendingNotice.tsx', routes: ['watchlist/org'], marker: 'data-field="pending-notice"' },
+  { file: 'components/zones/PendingMembers.tsx', routes: ['watchlist/org'], marker: 'data-field="pending-panel"' },
 ];
 
 /** UI pieces added by the Phase 4 PRs (4.1–4.7), each with where the gallery shows it and a marker from its markup. */

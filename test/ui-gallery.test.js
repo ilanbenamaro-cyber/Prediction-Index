@@ -122,6 +122,7 @@ function viewFor(path) {
     opportunities: V.OpportunitiesView,
     markets: V.MarketsLandingView,
     watchlist: V.WatchlistView,
+    'watchlist/org': V.WatchlistOrgView,
     edge: V.EdgeView,
     calibration: V.CalibrationView,
     'track-record': V.TrackRecordGalleryView,

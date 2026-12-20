@@ -89,11 +89,13 @@ type View = { mode: 'personal' } | { mode: 'org'; orgId: string };
 
 const NO_MEMBERSHIP: RailMembership = { pending: false, panels: {}, fallback: { kind: 'not-admin' } };
 
-export function WatchlistRows({ rows, orgs = [], membership = NO_MEMBERSHIP }: {
+export function WatchlistRows({ rows, orgs = [], membership = NO_MEMBERSHIP, initialOrgId }: {
   rows: ScanRow[];
   orgs?: Array<{ id: string; name: string }>;
   /** Server-read org membership (lib/rail-membership.ts): the pending banner and each admin org's panel. */
   membership?: RailMembership;
+  /** Open in this org's view instead of Personal (the UI gallery's org page; the app always starts on Personal). */
+  initialOrgId?: string;
 }) {
   const router = useRouter();
   const selected = useSearchParams().get('m');
@@ -113,7 +115,7 @@ export function WatchlistRows({ rows, orgs = [], membership = NO_MEMBERSHIP }: {
   // Item 3: Personal/Org toggle. Pure client-side filter over the union rows we already have
   // (each row carries `personal` + `org_ids`). Default is Personal; the toggle is hidden when the
   // user has no orgs (the list is then just their personal watchlist, unchanged).
-  const [view, setView] = useState<View>({ mode: 'personal' });
+  const [view, setView] = useState<View>(initialOrgId ? { mode: 'org', orgId: initialOrgId } : { mode: 'personal' });
   const activeOrg = view.mode === 'org' ? view.orgId : null;
 
   // The admin panels' rows live here, not in PendingMembers, so an approve or a new join code survives switching the
