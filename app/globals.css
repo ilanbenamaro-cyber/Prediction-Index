@@ -643,7 +643,9 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 /* FE P2-6: a touch screen has no hover, so the remove button is always visible there, at a 44px target */
 @media (hover: none), (pointer: coarse) {
   .wl-remove { opacity: 1; width: var(--target-coarse); height: var(--target-coarse); top: 0; right: 0; }
-  .wl-row-top { padding-right: calc(var(--target-coarse) - var(--sp-2)); }
+  /* the whole row makes room, so the button never covers the quote line or the sparkline */
+  .wl-row { padding-right: calc(var(--target-coarse) + var(--sp-1)); }
+  .wl-row-top { padding-right: 0; }
 }
 
 /* ── pending members / approval panel (self-service invites) ── */
