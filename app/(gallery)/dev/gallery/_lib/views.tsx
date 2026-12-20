@@ -18,10 +18,13 @@ import {
 import { canonicalJson } from '@/core/edges/detect.js';
 import { landingState, sidebarState } from '@/lib/opportunities-view.mjs';
 import { checkFloors, parseTokens, resolveTokens, chartPairs, CHART_MIN_DE } from '@/lib/design-tokens.mjs';
-import { CommandBar, BottomBar } from '@/components/zones/CommandBar';
+import { SkipLink, MAIN_ID } from '@/components/ui/SkipLink';
+import { TopBar } from '@/components/ui/TopBar';
+import { BottomBar } from '@/components/ui/BottomBar';
+import { KindBadge } from '@/components/ui/KindBadge';
 import { KeyboardShortcuts } from '@/components/zones/KeyboardShortcuts';
 import { HomeView } from '@/components/opportunities/HomeView';
-import { Badge, OppCard, OppChips, HurdleNav, type Item } from '@/components/opportunities/Opportunities';
+import { OppCard, OppChips, HurdleNav, type Item } from '@/components/opportunities/Opportunities';
 import { LiveQuote } from '@/components/opportunities/LiveQuote';
 import { MarketOpportunitiesCard, MarketsLanding } from '@/components/opportunities/MarketOpportunities';
 import { EdgeDetail } from '@/components/screener/EdgeDetail';
@@ -48,9 +51,10 @@ const href = (path: string) => (path ? `/dev/gallery/${path}` : '/dev/gallery');
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="app">
+      <SkipLink />
       <KeyboardShortcuts />
-      <CommandBar userEmail={GALLERY_EMAIL} />
-      <main className="page" data-zone="page">
+      <TopBar userEmail={GALLERY_EMAIL} />
+      <main className="page" id={MAIN_ID} tabIndex={-1} data-zone="page">
         {children}
       </main>
       <BottomBar />
@@ -58,7 +62,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The strip above every gallery page: what this is, and the route list. */
+/** The gallery strip: what this is, and the route list. It renders AFTER the page (gallery layout), so on a shell page
+ *  the app's own skip link is the first thing Tab reaches, as in the real app. */
 export function GalleryBar() {
   return (
     <div className="gal-bar" data-zone="gallery-bar">
@@ -301,10 +306,10 @@ export function ComponentsView() {
 
       <h2 className="gal-h2">Kind badges</h2>
       <div className="gal-row">
-        <Badge kind="guaranteed" />
-        <Badge kind="statistical" />
-        <Badge kind="guaranteed" short />
-        <Badge kind="statistical" short />
+        <KindBadge kind="guaranteed" />
+        <KindBadge kind="statistical" />
+        <KindBadge kind="guaranteed" short />
+        <KindBadge kind="statistical" short />
       </div>
 
       <h2 className="gal-h2">Filters and hurdle</h2>

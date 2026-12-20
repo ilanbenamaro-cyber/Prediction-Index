@@ -6,7 +6,9 @@ import Link from 'next/link';
 import { sidebarLines } from '@/lib/opportunities-format.mjs';
 import { OPPS_ERROR_TITLE, type sidebarState, type landingState } from '@/lib/opportunities-view.mjs';
 import { polymarketUrl } from '@/lib/screener-format.mjs';
-import { Badge, type Item } from '@/components/opportunities/Opportunities';
+import { type Item } from '@/components/opportunities/Opportunities';
+import { KindBadge } from '@/components/ui/KindBadge';
+import { LinkOut } from '@/components/ui/LinkOut';
 import { ErrorState } from '@/components/ui/ErrorState';
 
 export function MarketOpportunitiesCard({ slug, st }: { slug: string; st: ReturnType<typeof sidebarState> }) {
@@ -24,15 +26,15 @@ export function MarketOpportunitiesCard({ slug, st }: { slug: string; st: Return
             const lines = sidebarLines(items);
             return items.map((it, i) => (
               <Link key={it.key} href={`/?open=${encodeURIComponent(it.key)}&small=1`} className="mkt-opp" data-field="market-opp">
-                <Badge kind={it.kind} short />
+                <KindBadge kind={it.kind} short />
                 <span className="mkt-opp-trade num">{lines[i]}</span>
               </Link>
             ));
           })()
         )}
-        <a className="mkt-pm" href={polymarketUrl(slug) ?? '#'} target="_blank" rel="noopener noreferrer">
-          Open on Polymarket ↗
-        </a>
+        <LinkOut className="mkt-pm" href={polymarketUrl(slug) ?? '#'}>
+          Open on Polymarket
+        </LinkOut>
       </div>
     </aside>
   );

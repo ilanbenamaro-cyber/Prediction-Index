@@ -1,5 +1,6 @@
 // app/(app)/how-it-works/page.tsx — what the two kinds of opportunity are, how calibration is built, and how to verify
 // any number on the site. Static; the calibration constants are read from the same config the code uses.
+import { KindBadge } from '@/components/ui/KindBadge';
 import Link from 'next/link';
 import CONFIG from '@/core/calibration/config.json';
 import { LABEL } from '@/lib/calibration-format.mjs';
@@ -14,7 +15,7 @@ export default function HowItWorksPage() {
       <p className="muted how-lead">Prediction Index scans every multi-outcome Polymarket event every minute and shows two kinds of opportunity. Every number on the site is computed from stored order books and can be re-checked in your browser.</p>
 
       <section className="how-card">
-        <h2><span className="opp-badge is-g">Guaranteed</span> Contradictions between related markets</h2>
+        <h2><KindBadge kind="guaranteed" /> Contradictions between related markets</h2>
         <p>Some markets in the same event must agree with each other: &ldquo;by June&rdquo; can&apos;t be less likely than &ldquo;by March&rdquo;; &ldquo;above $115k&rdquo; can&apos;t be more likely than &ldquo;above $110k&rdquo;; and at most one candidate can win an election. When their prices break that logic, buying the right combination of legs pays at least $1 per share whatever happens.</p>
         <ul>
           <li>Priced at the <b>best asks</b> in the real order books (never midpoints), after Polymarket&apos;s taker fee. Until a real fill confirms whether that fee is charged in USDC or taken out of the shares bought, each leg is bought with a small top-up (shown on the ticket) so it still holds the full basket if the fee is taken in shares, the edge is priced both ways at that size, and it counts as tradable only if it still pays under the worse one; taker rebates are not counted (conservative).</li>
@@ -25,7 +26,7 @@ export default function HowItWorksPage() {
       </section>
 
       <section className="how-card">
-        <h2><span className="opp-badge is-s">Statistical</span> Calibration: how similar markets resolved</h2>
+        <h2><KindBadge kind="statistical" /> Calibration: how similar markets resolved</h2>
         <p>{LABEL[0].toUpperCase() + LABEL.slice(1)}. We sample every resolved Polymarket Yes/No market since {start} that traded at least {fmtUsd(CONFIG.historyMinVolume, { digits: 0 })} and resolved cleanly, at the price {CONFIG.horizons.map((h) => h.anchorDays).join(', ')} days before its end date (only if it was still open then, so no hindsight).</p>
         <ul>
           <li>Markets are grouped into bins by category (from event tags) × price band × time to end.</li>

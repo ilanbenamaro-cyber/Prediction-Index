@@ -43,8 +43,8 @@ const DAY_MS = 86_400_000;
 const PROB_CLASSES = ['hist-line-p0', 'hist-line-p1', 'hist-line-p2']; // up to 3 threshold lines
 // Multi-prob series colours: touch sides are FIXED (HIGH = warm amber, LOW = cool blue — the
 // direction must read at a glance); other keys take the palette by index. CSS variables only.
-const KEY_COLORS: Record<string, string> = { high: 'var(--accent-amber)', low: 'var(--accent-blue)' };
-const SERIES_PALETTE = ['var(--accent-amber)', 'var(--accent-blue)', 'var(--tier1)', 'var(--accent-violet)'];
+const KEY_COLORS: Record<string, string> = { high: 'var(--ch-1)', low: 'var(--ch-2)' };
+const SERIES_PALETTE = ['var(--ch-1)', 'var(--ch-2)', 'var(--ch-3)', 'var(--ch-ref)'];
 const lineColor = (l: ChartLine, i: number) => KEY_COLORS[l.key] ?? SERIES_PALETTE[i % SERIES_PALETTE.length];
 
 const ms = (date: string) => Date.parse(`${date}T00:00:00Z`);
@@ -179,8 +179,8 @@ function Plot({ points, kind, unit, label }: { points: HistoryPoint[]; kind: str
   // Hover (snap): the headline value on that date.
   const anchors: SnapAnchor[] = points.map((p, i) => ({
     x: xScale(xs[i]),
-    payload: { title: fmtDateShort(p.date, { year: true }), rows: [{ label, swatch: 'var(--accent-blue)', value: valueText(p.value, kind, unit) }] },
-    dots: [{ y: yScale(p.value), color: 'var(--accent-blue)' }],
+    payload: { title: fmtDateShort(p.date, { year: true }), rows: [{ label, swatch: 'var(--info)', value: valueText(p.value, kind, unit) }] },
+    dots: [{ y: yScale(p.value), color: 'var(--info)' }],
   }));
 
   return (
@@ -258,8 +258,8 @@ function DualPlot({ probLines, valueLines, lowDays, unit, band = null }:
   // Hover (snap): ONE tooltip showing every plotted series' value on that date (all P(>X) lines +
   // median + mean), colours matching the legend. Anchored on the union of dates across all lines.
   const swatchColor = (cls: string): string =>
-    ({ 'hist-line-p0': 'var(--accent-amber)', 'hist-line-p1': 'var(--accent-blue)', 'hist-line-p2': 'var(--text-muted)',
-       'hist-line-median': 'var(--tier1)', 'hist-line-mean': 'var(--tier1)' } as Record<string, string>)[cls] ?? 'var(--text-muted)';
+    ({ 'hist-line-p0': 'var(--ch-2)', 'hist-line-p1': 'var(--info)', 'hist-line-p2': 'var(--text-2)',
+       'hist-line-median': 'var(--text-2)', 'hist-line-mean': 'var(--text-2)' } as Record<string, string>)[cls] ?? 'var(--text-2)';
   const bandByDate = new Map((band ?? []).map((b) => [b.date, b]));
   const allDateStrs = [...new Set([...probLines, ...valueLines].flatMap((l) => l.points.map((p) => p.date)))].sort();
   const anchors: SnapAnchor[] = allDateStrs.map((date) => {
@@ -280,7 +280,7 @@ function DualPlot({ probLines, valueLines, lowDays, unit, band = null }:
       dots.push({ y: yV(pt.value), color });
     });
     const b = bandByDate.get(date);
-    if (b) rows.push({ label: 'IQR (P25–P75)', swatch: 'var(--tier1)', value: `${fmtUnit(b.lo, unit)}–${fmtUnit(b.hi, unit)}` });
+    if (b) rows.push({ label: 'IQR (P25–P75)', swatch: 'var(--text-2)', value: `${fmtUnit(b.lo, unit)}–${fmtUnit(b.hi, unit)}` });
     return { x: xScale(ms(date)), payload: { title: fmtDateShort(date, { year: true }), rows }, dots };
   });
 
@@ -329,10 +329,10 @@ function DualPlot({ probLines, valueLines, lowDays, unit, band = null }:
 function DualLegend({ probLines, valueLines, unit, hasBand = false }: { probLines: ChartLine[]; valueLines: ChartLine[]; unit: string; hasBand?: boolean }) {
   const swatch = (cls: string) => {
     const map: Record<string, string> = {
-      'hist-line-p0': 'var(--accent-amber)', 'hist-line-p1': 'var(--accent-blue)', 'hist-line-p2': 'var(--text-muted)',
-      'hist-line-median': 'var(--tier1)', 'hist-line-mean': 'var(--tier1)',
+      'hist-line-p0': 'var(--ch-2)', 'hist-line-p1': 'var(--info)', 'hist-line-p2': 'var(--text-2)',
+      'hist-line-median': 'var(--text-2)', 'hist-line-mean': 'var(--text-2)',
     };
-    return { borderTopColor: map[cls] ?? 'var(--text-muted)', opacity: cls === 'hist-line-mean' ? 0.4 : 1 };
+    return { borderTopColor: map[cls] ?? 'var(--text-2)', opacity: cls === 'hist-line-mean' ? 0.4 : 1 };
   };
   return (
     <>

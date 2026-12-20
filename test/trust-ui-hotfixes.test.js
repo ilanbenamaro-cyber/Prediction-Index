@@ -79,7 +79,10 @@ test('rendered markup: a stale item (fixture through edgeItem/calItem) renders a
   // the fresh twin is kind-coloured (the test would catch a model that is always quiet)
   const fresh = renderToStaticMarkup(createElement(QuoteLink, { href: 'https://polymarket.com/event/x', kind: 'guaranteed', tradable: true, stale: false }));
   assert.match(fresh, /class="btn btn-g"/);
-  assert.match(fresh, />Trade on Polymarket ↗</);
+  assert.match(fresh, />Trade on Polymarket<span aria-hidden="true"> ↗<\/span><span class="sr-only"> \(opens in new tab\)<\/span></);
+  // FE P2-2: the icon-only table link is named, and says it opens a new tab
+  const ext = renderToStaticMarkup(createElement(QuoteLink, { href: 'https://polymarket.com/event/x', kind: 'guaranteed', tradable: true, stale: false, variant: 'ext' }));
+  assert.match(ext, /aria-label="Trade on Polymarket \(opens in new tab\)"/);
 });
 
 test('shouldRefresh: only aged + visible, at most once per minute', () => {

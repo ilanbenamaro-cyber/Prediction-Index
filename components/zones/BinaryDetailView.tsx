@@ -5,9 +5,11 @@
 // The TRUST layer (confidence, freshness, provenance + hash-verify) is identical to the
 // ladder detail (reusing HashVerify + DetailFreshness), and the RESOLVED banner shows the
 // settled Yes/No outcome. Server component; canonicalizes raw_inputs server-side for verify.
+import { LifecycleChip } from '@/components/ui/StateChip';
+import { LinkOut } from '@/components/ui/LinkOut';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { displayTitle, pointChange, binaryNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, noProbLabel, platformLabel } from '@/lib/format-detail.mjs';
-import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
+import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
@@ -17,8 +19,6 @@ import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, ResolvedLeg } from './market-record';
 import { fmtDateTime, fmtRelative, fmtPct, fmtPp, fmtUsd } from '@/lib/fmt.mjs';
 
-const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
-const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
 
 /** Settled Yes/No from the single resolved leg (threshold 1 = YES). */
@@ -53,10 +53,10 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
   // rounded NO (a genuine overround) when they don't. Falls back to pctStr's own dash on absence.
   const noLabel = noProbLabel(d.probability ?? null, d.probability_no ?? null) ?? fmtPct(d.probability_no);
   const consensus = p == null ? null
-    : p >= 0.8 ? { label: 'STRONG · YES', cls: 'conf-high' }
-    : p <= 0.2 ? { label: 'STRONG · NO', cls: 'conf-high' }
-    : p >= 0.6 || p <= 0.4 ? { label: 'LEANING', cls: 'conf-med' }
-    : { label: 'CONTESTED', cls: 'conf-low' };
+    : p >= 0.8 ? { label: 'STRONG · YES', cls: '' }
+    : p <= 0.2 ? { label: 'STRONG · NO', cls: '' }
+    : p >= 0.6 || p <= 0.4 ? { label: 'LEANING', cls: '' }
+    : { label: 'CONTESTED', cls: '' };
 
   // v1 ITEM 1/5: the YES-probability move over the last 30d/7d (from the lean history series the
   // view already holds). Gated by days_have so a short window isn't mislabelled "past month".
@@ -75,16 +75,14 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — "days to expiry" reads
                 as live-market present tense on a market that has already settled. */}
             {!isFinal && daysToExpiryLabel(asset.resolves) && <span data-field="days-to-expiry"> · {daysToExpiryLabel(asset.resolves)}</span>}
-            {asset.market_url && <> · <a href={asset.market_url} target="_blank" rel="noopener">view market ↗</a></>}
+            {asset.market_url && <> · <LinkOut href={asset.market_url}>view market</LinkOut></>}
             <> · binary (Yes/No)</>
           </div>
         </div>
         <div className="detail-head-actions">
           {addControl}
           {envelope?.market_id && lifecycleState !== 'RESOLVED' && <RefreshButton slug={envelope.market_id} />}
-          <span className={`detail-lifecycle ${LIFECYCLE_CLASS[lifecycleState] ?? ''}`} data-field="lifecycle">
-            ● {LIFECYCLE_LABEL[lifecycleState] ?? lifecycleState}
-          </span>
+          <LifecycleChip state={lifecycleState} />
         </div>
       </header>
 
@@ -97,7 +95,7 @@ export function BinaryDetailView({ record, envelope, hist, addControl }: { recor
       )}
 
       {/* HEADLINE — the single probability, large */}
-      <div className="detail-headline" style={signalBarStyle(conf, isFinal)}>
+      <div className="detail-headline">
         <div className="detail-metric">
           <span className="label">Implied probability · YES</span>
           <span className="detail-hero num" data-field="probability">{fmtPct(d.probability)}</span>

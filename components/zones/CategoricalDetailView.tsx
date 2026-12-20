@@ -7,12 +7,14 @@
 // consensus meter (Shannon entropy), and a volume table. The TRUST layer (confidence,
 // freshness, provenance + hash-verify) is identical to every other detail. Server component;
 // canonicalizes raw_inputs server-side for the in-browser verify.
+import { LifecycleChip } from '@/components/ui/StateChip';
+import { LinkOut } from '@/components/ui/LinkOut';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { isPlaceholderLeg } from '@/core/categorical.js';
 import { boundText } from '@/lib/bounds-format.mjs';
 import { isUnprovenDateLadder, dateOrdered, dateLadderNarrative, UNPROVEN_DATES_LABEL, UNPROVEN_DATES_NOTICE } from '@/lib/categorical-dates.mjs';
 import { displayTitle, pointChange, categoricalNarrative, fmtDeltaPp, deltaSign, daysToExpiryLabel, platformLabel, resolvedCategoricalWinners } from '@/lib/format-detail.mjs';
-import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
+import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { CategoricalOutcomeBars } from './CategoricalOutcomeBars';
 import { ShapeNotice } from './ShapeNotice';
@@ -24,17 +26,15 @@ import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, CategoricalOutcome } from './market-record';
 import { fmtDateTime, fmtRelative, fmtDec, fmtPct, fmtUsd } from '@/lib/fmt.mjs';
 
-const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
-const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
 const NO_CONSENSUS_FLOOR = 0.10; // Bug A item 4: below this the leader is too weak to name
 
 /** Consensus descriptor from normalized Shannon entropy (0 = certain, 1 = wide open). */
 function consensusLabel(entropy: number | undefined): { label: string; cls: string } {
   if (entropy == null) return { label: '—', cls: '' };
-  if (entropy < 0.5) return { label: 'HIGH CONSENSUS', cls: 'conf-high' };
-  if (entropy < 0.78) return { label: 'CONTESTED', cls: 'conf-med' };
-  return { label: 'WIDE OPEN', cls: 'conf-low' };
+  if (entropy < 0.5) return { label: 'HIGH CONSENSUS', cls: '' };
+  if (entropy < 0.78) return { label: 'CONTESTED', cls: '' };
+  return { label: 'WIDE OPEN', cls: '' };
 }
 
 /** The settled winner banner for a RESOLVED categorical event, derived from `derived.outcomes`'
@@ -101,16 +101,14 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — it no longer applies. */}
             {!isFinal && daysToExpiryLabel(asset.resolves) && <span data-field="days-to-expiry"> · {daysToExpiryLabel(asset.resolves)}</span>}
-            {asset.market_url && <> · <a href={asset.market_url} target="_blank" rel="noopener">view market ↗</a></>}
+            {asset.market_url && <> · <LinkOut href={asset.market_url}>view market</LinkOut></>}
             <> · <span className="cat-tag">CATEGORICAL</span></>
           </div>
         </div>
         <div className="detail-head-actions">
           {addControl}
           {envelope?.market_id && lifecycleState !== 'RESOLVED' && <RefreshButton slug={envelope.market_id} />}
-          <span className={`detail-lifecycle ${LIFECYCLE_CLASS[lifecycleState] ?? ''}`} data-field="lifecycle">
-            ● {LIFECYCLE_LABEL[lifecycleState] ?? lifecycleState}
-          </span>
+          <LifecycleChip state={lifecycleState} />
         </div>
       </header>
 
@@ -123,7 +121,7 @@ export function CategoricalDetailView({ record, envelope, hist, addControl }: { 
       )}
 
       {/* HEADLINE — the dominant outcome (exclusive) or the honest raw headline (guarded) */}
-      <div className="detail-headline" style={signalBarStyle(conf, isFinal)} data-exclusivity={excl?.verdict ?? 'exclusive'}>
+      <div className="detail-headline" data-exclusivity={excl?.verdict ?? 'exclusive'}>
         <div className="detail-metric detail-metric-wide">
           {guarded ? (
             <>

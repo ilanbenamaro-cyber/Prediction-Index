@@ -8,6 +8,8 @@
 // History-dependent sections (trends/Δ-columns/movers) are cut: /api/market carries no
 // history; analytics.velocity conveys movement. Tier-2 scenarios cut (locked 2c scope).
 // Defensive: optional-chaining + per-section fallbacks so a thin record degrades, never throws.
+import { LifecycleChip } from '@/components/ui/StateChip';
+import { LinkOut } from '@/components/ui/LinkOut';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { AddToWatchlist } from './AddToWatchlist';
 import { ShapeNotice } from './ShapeNotice';
@@ -25,7 +27,7 @@ import { HashVerify } from './HashVerify';
 import { DetailFreshness } from './DetailFreshness';
 import { PriceAge } from './PriceAge';
 import { RefreshButton } from './RefreshButton';
-import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
+import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { LadderThresholdTable } from './LadderThresholdTable';
 import { BinaryDetailView } from './BinaryDetailView';
@@ -35,8 +37,6 @@ import { DeadlineCdfDetailView } from './DeadlineCdfDetailView';
 import type { MarketRecord, ServeBody, Analytics, ResolvedLeg, LadderRow, ThresholdDelta, BiggestMoves, Mover, LegMovement } from './market-record';
 import { fmtDateTime, fmtRelative, fmtPct } from '@/lib/fmt.mjs';
 
-const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
-const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
 
 
@@ -106,7 +106,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — it no longer applies. */}
             {!isFinal && daysToExpiryLabel(asset.resolves) && <span data-field="days-to-expiry"> · {daysToExpiryLabel(asset.resolves)}</span>}
-            {asset.market_url && <> · <a href={asset.market_url} target="_blank" rel="noopener">view market ↗</a></>}
+            {asset.market_url && <> · <LinkOut href={asset.market_url}>view market</LinkOut></>}
           </div>
         </div>
         <div className="detail-head-actions">
@@ -115,13 +115,9 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
               refuses (SERVE_FINAL shield) — don't invite a guaranteed-refusal click. */}
           {envelope?.market_id && lifecycleState !== 'RESOLVED' && <RefreshButton slug={envelope.market_id} />}
           {near ? (
-            <span className="detail-lifecycle state-pending" data-field="lifecycle" data-near-settlement="true">
-              ◐ NEAR SETTLEMENT
-            </span>
+            <LifecycleChip state={lifecycleState} nearSettlement />
           ) : (
-            <span className={`detail-lifecycle ${LIFECYCLE_CLASS[lifecycleState] ?? ''}`} data-field="lifecycle">
-              ● {LIFECYCLE_LABEL[lifecycleState] ?? lifecycleState}
-            </span>
+            <LifecycleChip state={lifecycleState} />
           )}
         </div>
       </header>
@@ -136,7 +132,7 @@ export function MarketDetailView({ record, envelope, hist, deltas, movers, narra
       )}
 
       {/* HEADLINE */}
-      <div className="detail-headline" style={signalBarStyle(conf, isFinal)}>
+      <div className="detail-headline">
         <div className="detail-metric">
           <span className="label">Implied median</span>
           <span className="detail-hero num" data-field="median">{rawOnly ? 'No distribution' : impliedMedianLabel(d.markets, d.implied_median ?? null, unit)}</span>

@@ -6,8 +6,13 @@ import type { ReactNode } from 'react';
 import { fmtUsd, fmtPct, fmtRate, fmtPp, fmtShares, fmtDay } from '@/lib/fmt.mjs';
 import type { Card, BinRow, TableRow } from '@/lib/record-format.mjs';
 import { binInterval } from '@/lib/record-format.mjs';
+import { StateChip } from '@/components/ui/StateChip';
 
-const tone = (v: number | null) => (v == null ? 'muted' : v > 0 ? 'tone-g' : v < 0 ? 'tone-r' : 'muted');
+// Ruling R3: a gain takes the panel's OWN kind colour (green in guaranteed, amber in statistical), never across panels;
+// a loss is red; zero or unknown is neutral.
+type K = 'guaranteed' | 'statistical';
+const gainTone = (kind: K) => (kind === 'guaranteed' ? 'tone-g' : 'tone-s');
+const tone = (v: number | null, kind: K) => (v == null ? 'muted' : v > 0 ? gainTone(kind) : v < 0 ? 'tone-r' : 'muted');
 // per-share means are shown in percentage points of the $1 payout (a mean, never a dollar total): fmtPp, spaced
 const pp = (v: number) => fmtPp(v, { space: true });
 
@@ -21,7 +26,7 @@ function Stats({ kind, c }: { kind: 'guaranteed' | 'statistical'; c: Card }) {
     <div className="rec-stats" data-field={`stats-${kind}`}>
       {c.verdict && (
         <div className="rec-note" data-field={`verdict-${kind}`}>
-          <b className={c.verdict.call === 'ahead' ? 'tone-g' : c.verdict.call === 'behind' ? 'tone-r' : undefined}>{c.verdict.text}</b>
+          <b className={c.verdict.call === 'ahead' ? gainTone(kind) : c.verdict.call === 'behind' ? 'tone-r' : undefined}>{c.verdict.text}</b>
         </div>
       )}
       {h && (
@@ -62,12 +67,12 @@ export function RecordCard({ kind, c }: { kind: 'guaranteed' | 'statistical'; c:
       <div className="rec-kpis">
         <Kpi label="Scored">{none ? <span className="rec-faint">Collecting</span> : c.scored}</Kpi>
         <Kpi label={g ? 'Paid ≥ promised' : 'Won'}>
-          {none ? <span className="rec-faint">—</span> : <span className={hit === n ? 'tone-g' : undefined}>{hit} / {n}</span>}
+          {none ? <span className="rec-faint">—</span> : <span className={hit === n ? gainTone(kind) : undefined}>{hit} / {n}</span>}
         </Kpi>
         <Kpi label="Median return">
-          {c.medianReturn == null ? <span className="rec-faint">—</span> : <span className={tone(c.medianReturn)}>{fmtPct(c.medianReturn, { digits: 1, sign: true, floor: false })}</span>}
+          {c.medianReturn == null ? <span className="rec-faint">—</span> : <span className={tone(c.medianReturn, kind)}>{fmtPct(c.medianReturn, { digits: 1, sign: true, floor: false })}</span>}
         </Kpi>
-        <Kpi label="Open · void">{c.open} · <span className={c.void > 0 ? 'tone-s' : undefined}>{c.void}</span></Kpi>
+        <Kpi label="Open · void">{c.open} · {c.void}</Kpi>
       </div>
       <Stats kind={kind} c={c} />
       {c.excluded > 0 && (
@@ -122,8 +127,8 @@ export function BinsHeld({ bins }: { bins: BinRow[] }) {
 }
 
 function TypeBadge({ r }: { r: TableRow }) {
-  if (r.status === 'void') return <span className="rec-badge is-r">void</span>;
-  if (r.status === 'excluded') return <span className="rec-badge is-r">excluded</span>;
+  if (r.status === 'void') return <StateChip icon="info">void</StateChip>;
+  if (r.status === 'excluded') return <StateChip icon="untradable">excluded</StateChip>;
   return r.kind === 'edge'
     ? <span className="rec-badge is-g">{r.family ?? 'edge'}</span>
     : <span className="rec-badge is-s">statistical</span>;
@@ -134,12 +139,13 @@ export function RecordTable({ rows, hypothetical = false }: { rows: TableRow[]; 
     <div className="opp-table-wrap">
       <table className="opp-table rec-table" data-field={hypothetical ? 'not-counted-table' : 'scored-table'}>
         <thead>
-          <tr><th>Resolved</th><th>Event</th><th>Type</th><th className="r">Shares</th><th className="r">Cost</th>
-            <th className="r">Paid</th><th className="r">P&amp;L</th><th className="r">Return</th><th>Verify</th></tr>
+          <tr><th scope="col">Resolved</th><th scope="col">Event</th><th scope="col">Type</th><th scope="col" className="r">Shares</th><th scope="col" className="r">Cost</th>
+            <th scope="col" className="r">Paid</th><th scope="col" className="r">P&amp;L</th><th scope="col" className="r">Return</th><th scope="col">Verify</th></tr>
         </thead>
         <tbody>
           {rows.map((r) => {
             const muted = r.status !== 'scored';
+            const kind: K = r.kind === 'edge' ? 'guaranteed' : 'statistical';
             return (
               <tr key={r.key} className={muted ? 'is-untradable' : undefined}>
                 <td className="num">{fmtDay(r.resolvedAt)}</td>
@@ -153,8 +159,8 @@ export function RecordTable({ rows, hypothetical = false }: { rows: TableRow[]; 
                 <td className="r num">{fmtShares(r.shares)}</td>
                 <td className="r num">{r.cost == null ? '—' : fmtUsd(r.cost, { floor: true })}</td>
                 <td className="r num">{r.status === 'void' || r.paid == null ? '—' : fmtUsd(r.paid, { floor: true })}</td>
-                <td className={`r num ${muted ? '' : tone(r.pnl)}`}>{r.pnl == null ? '—' : fmtUsd(r.pnl, { sign: true, floor: true })}</td>
-                <td className={`r num ${muted ? '' : tone(r.ret)}`}>{r.ret == null ? '—' : fmtPct(r.ret, { digits: 1, sign: true, floor: false })}</td>
+                <td className={`r num ${muted ? '' : tone(r.pnl, kind)}`}>{r.pnl == null ? '—' : fmtUsd(r.pnl, { sign: true, floor: true })}</td>
+                <td className={`r num ${muted ? '' : tone(r.ret, kind)}`}>{r.ret == null ? '—' : fmtPct(r.ret, { digits: 1, sign: true, floor: false })}</td>
                 <td className="num">
                   {r.sha && r.href ? <Link href={r.href} title={r.verifyTitle ?? undefined}>verify {r.shaShort}</Link>
                     : r.sha ? <span title={r.verifyTitle ?? undefined}>{r.shaShort}</span> : '—'}

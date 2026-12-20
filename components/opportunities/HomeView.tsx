@@ -2,6 +2,7 @@
 // a hermetic test can render it with fixtures (renderToStaticMarkup via scripts/dev/tsx-hooks.mjs). The page does
 // the reads; this renders the view model from lib/opportunities-format.mjs and never computes money itself.
 import { ErrorState } from '@/components/ui/ErrorState';
+import { StateChip } from '@/components/ui/StateChip';
 import { fmtAge, fmtUsd } from '@/lib/fmt.mjs';
 import { oppHref } from '@/lib/opportunities-format.mjs';
 import { OppCard, OppChips, OppTable, OppDrawer, HurdleNav, StatGroups, type Item } from './Opportunities';
@@ -61,7 +62,7 @@ export function HomeView({
         </div>
         {v.scan.banner && (
           <div className="opp-banner" role="alert">
-            {v.scan.banner}
+            <StateChip icon="stale">Stale</StateChip> {v.scan.banner}
           </div>
         )}
         <OppChips sp={sp} />
@@ -165,7 +166,7 @@ export function HomeView({
           <div className="opp-drawer-head">
             <div className="tone-r">Details unavailable</div>
             <a href={oppHref(sp, { open: undefined })} className="opp-close" aria-label="Close details">
-              ✕
+              <span aria-hidden="true">✕</span>
             </a>
           </div>
           {drawerErrorRef ? (

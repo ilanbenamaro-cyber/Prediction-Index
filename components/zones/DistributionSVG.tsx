@@ -17,8 +17,8 @@ const VB_W = 480;
 const VB_H = 210;
 const PAD = { t: 12, r: 14, b: 48, l: 34 }; // generous bottom for the rotated X labels
 const Y_TICKS = [0, 25, 50, 75, 100];
-const CDF_COLOR = 'var(--accent-blue)';
-const BUCKET_COLOR = 'var(--accent-blue)';
+const CDF_COLOR = 'var(--info)';
+const BUCKET_COLOR = 'var(--info)';
 
 function xScale(t: number, lo: number, hi: number): number {
   if (hi === lo) return PAD.l;
@@ -118,9 +118,9 @@ function DensityPanel({ markets, impliedMedian, unit }: { markets: LadderPoint[]
   const anchors: SnapAnchor[] = bars.map((b, i) => {
     const h = (b.v / maxV) * (VB_H - PAD.t - PAD.b);
     const cx = PAD.l + i * bw + bw * 0.12 + bw * 0.38;
-    const rows: TooltipRow[] = [{ label: 'P(in bucket)', swatch: b.isMedian ? 'var(--accent-amber)' : BUCKET_COLOR, value: fmtPct(b.v, { digits: 1 }) }];
+    const rows: TooltipRow[] = [{ label: 'P(in bucket)', swatch: b.isMedian ? 'var(--info)' : BUCKET_COLOR, value: fmtPct(b.v, { digits: 1 }) }];
     if (b.vol != null) rows.push({ label: 'volume', value: fmtUsd(b.vol, { digits: 0 }) });
-    return { x: cx, payload: { title: b.label, rows }, dots: [{ y: VB_H - PAD.b - h, color: b.isMedian ? 'var(--accent-amber)' : BUCKET_COLOR }] };
+    return { x: cx, payload: { title: b.label, rows }, dots: [{ y: VB_H - PAD.b - h, color: b.isMedian ? 'var(--info)' : BUCKET_COLOR }] };
   });
   return (
     <ChartCrosshair vbW={VB_W} vbH={VB_H} plotLeft={PAD.l} plotRight={VB_W - PAD.r} plotTop={PAD.t} plotBottom={VB_H - PAD.b}

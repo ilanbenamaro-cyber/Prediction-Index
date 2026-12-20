@@ -8,12 +8,14 @@
 // and the dates left off the curve. Every number is read from the record — nothing is interpolated or filled in
 // between dates. Bars use the neutral data colour: green/amber/red carry D31 meanings and never mark the curve.
 // Server component (no client state); canonicalizes raw_inputs server-side for the in-browser verify.
+import { LifecycleChip } from '@/components/ui/StateChip';
+import { LinkOut } from '@/components/ui/LinkOut';
 import Link from 'next/link';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { boundText } from '@/lib/bounds-format.mjs';
 import { displayTitle, fmtDeltaPp, daysToExpiryLabel, platformLabel } from '@/lib/format-detail.mjs';
 import { windowLabel, medianText, bandText, notComparableText, orderBreakItems, windowHazards, windowBoundsText, hazardText } from '@/lib/deadline-cdf-format.mjs';
-import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
+import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { ShapeNotice } from './ShapeNotice';
 import { HashVerify } from './HashVerify';
@@ -24,8 +26,6 @@ import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, DeadlineCdfDerived, DeadlineLeg, LegMovement, LegMovementHorizon } from './market-record';
 import { fmtDateTime, fmtRelative, fmtDay, fmtPct } from '@/lib/fmt.mjs';
 
-const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
-const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
 
 /** One horizon's change for one leg: "+1.2 pp", "—" (no matching day), or "collecting (n/N days)". */
@@ -75,16 +75,14 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
           <div className="detail-sub muted">
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {!isFinal && daysToExpiryLabel(asset.resolves) && <span data-field="days-to-expiry"> · {daysToExpiryLabel(asset.resolves)}</span>}
-            {asset.market_url && <> · <a href={asset.market_url} target="_blank" rel="noopener">view market ↗</a></>}
+            {asset.market_url && <> · <LinkOut href={asset.market_url}>view market</LinkOut></>}
             <> · <span className="tl-tag">TIMING</span></>
           </div>
         </div>
         <div className="detail-head-actions">
           {addControl}
           {envelope?.market_id && lifecycleState !== 'RESOLVED' && <RefreshButton slug={envelope.market_id} />}
-          <span className={`detail-lifecycle ${LIFECYCLE_CLASS[lifecycleState] ?? ''}`} data-field="lifecycle">
-            ● {LIFECYCLE_LABEL[lifecycleState] ?? lifecycleState}
-          </span>
+          <LifecycleChip state={lifecycleState} />
         </div>
       </header>
 
@@ -97,7 +95,7 @@ export function DeadlineCdfDetailView({ record, envelope, hist, movement, edges,
       )}
 
       {/* HEADLINE — when it happens (median window + range), or "happened by", or no curve */}
-      <div className="detail-headline" style={signalBarStyle(conf, isFinal)}>
+      <div className="detail-headline">
         <div className="detail-metric detail-metric-wide">
           {happened ? (
             <>

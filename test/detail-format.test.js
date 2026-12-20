@@ -77,23 +77,24 @@ test('velocityCard / dispersionCard', () => {
   });
 });
 
-test('Opportunities tones: kind colour only while not missing; stability; untradable line', () => {
+test('Opportunities tones: kind colour only while not missing; stability and untradable are neutral states (R3)', () => {
   assert.equal(valueTone({ kind: 'guaranteed' }), 'tone-g');
   assert.equal(valueTone({ kind: 'statistical' }), 'tone-s');
   assert.equal(valueTone({ kind: 'guaranteed', missing: true }), '');
-  assert.equal(stabilityTone({ stability: { label: 'steady' } }), 'tone-g');
-  assert.equal(stabilityTone({ stability: { label: 'flickering' } }), 'tone-s');
-  assert.equal(stabilityTone({ missing: true, stability: { label: 'steady' } }), 'muted');
-  assert.deepEqual(untradableLine({ missing: true }), { cls: 'muted', text: 'missing at last scan: not tradable now' });
-  assert.deepEqual(untradableLine({ missing: true }, true), { cls: 'muted', text: 'Missing at last scan: not tradable now.' });
-  assert.deepEqual(untradableLine({ stale: true }), { cls: 'tone-s', text: 'stale quote: not tradable now' });
-  assert.deepEqual(untradableLine({ reason: 'fee_unknown' }, true), { cls: 'tone-s', text: 'Untradable: fee_unknown.' });
+  assert.equal(stabilityTone({ stability: { label: 'steady' } }), 'steady');
+  assert.equal(stabilityTone({ stability: { label: 'flickering' } }), 'flickering');
+  assert.equal(stabilityTone({ missing: true, stability: { label: 'steady' } }), 'missing');
+  assert.deepEqual(untradableLine({ missing: true }), { icon: 'missing', text: 'missing at last scan: not tradable now' });
+  assert.deepEqual(untradableLine({ missing: true }, true), { icon: 'missing', text: 'Missing at last scan: not tradable now.' });
+  assert.deepEqual(untradableLine({ stale: true }), { icon: 'stale', text: 'stale quote: not tradable now' });
+  assert.deepEqual(untradableLine({ reason: 'fee_unknown' }, true), { icon: 'untradable', text: 'Untradable: fee_unknown.' });
+  for (const it of [{ stability: { label: 'steady' } }, { stability: { label: 'flickering' } }]) assert.doesNotMatch(stabilityTone(it), /tone-/);
 });
 
-test('edge page net colour: green only for a positive net on a live edge', () => {
-  assert.equal(netClass(1, { feesUnknown: false, live: true }), 'is-up');
+test('edge page net colour: the guaranteed green only for a positive net on a live edge; red for a loss', () => {
+  assert.equal(netClass(1, { feesUnknown: false, live: true }), 'tone-g');
   assert.equal(netClass(1, { feesUnknown: false, live: false }), '');
-  assert.equal(netClass(-1, { feesUnknown: false, live: true }), 'is-down');
-  assert.equal(netClass(0, { feesUnknown: false, live: true }), 'is-down');
+  assert.equal(netClass(-1, { feesUnknown: false, live: true }), 'tone-r');
+  assert.equal(netClass(0, { feesUnknown: false, live: true }), 'tone-r');
   assert.equal(netClass(1, { feesUnknown: true, live: true }), '');
 });

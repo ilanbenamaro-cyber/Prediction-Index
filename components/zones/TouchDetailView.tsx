@@ -6,12 +6,14 @@
 // bug). So this view shows what the data actually is: the IMPLIED RANGE (from the HIGH/LOW
 // 50% crossovers) as a horizontal range bar, plus a touch-probability table. The TRUST layer
 // (confidence, freshness, provenance + hash-verify) is identical to every other detail.
+import { LifecycleChip } from '@/components/ui/StateChip';
+import { LinkOut } from '@/components/ui/LinkOut';
 import { canonicalizeRawInputs } from '@/core/fetch.js';
 import { displayTitle, pointChange, touchNarrative, daysToExpiryLabel, barrierPathUncertainty, platformLabel } from '@/lib/format-detail.mjs';
 import { rangeBarLayout, niceTicks, buildAxisSamples, resolveBound } from '@/lib/touch-rangebar.mjs';
 import { ChartCrosshair, type InterpConfig, type InterpChannel } from './ChartCrosshair';
 import { interpSeriesAtLevel } from '@/lib/chart-hover.mjs';
-import { ConfidenceBadges, ConfidenceBasisGroup, signalBarStyle } from './ConfidenceBasis';
+import { ConfidenceBadges, ConfidenceBasisGroup } from './ConfidenceBasis';
 import { VolumeCard } from './VolumeCard';
 import { TouchProbabilityTable } from './TouchProbabilityTable';
 import { HashVerify } from './HashVerify';
@@ -22,8 +24,6 @@ import { TrendHistorySection, type HistoryUI } from './TrendHistory';
 import type { MarketRecord, ServeBody, TouchPoint } from './market-record';
 import { fmtDateTime, fmtRelative, fmtUsd, fmtUnit } from '@/lib/fmt.mjs';
 
-const LIFECYCLE_CLASS: Record<string, string> = { OPEN: 'state-open', CLOSED_PENDING: 'state-pending', RESOLVED: 'state-resolved' };
-const LIFECYCLE_LABEL: Record<string, string> = { OPEN: 'OPEN', CLOSED_PENDING: 'CLOSED · PENDING', RESOLVED: 'RESOLVED' };
 
 
 /** FIX 1b: the settled touch label for a RESOLVED market — mirrors lib/compute.mjs's
@@ -96,8 +96,8 @@ function RangeBar({ low, high, lowLabel, highLabel, levels, unit, highPts, lowPt
   // price. min/max here are the [dMin,dMax] the axis ticks use → crosshair and ticks can't disagree.
   const { xs: sampleX, prices: samplePrice } = buildAxisSamples(min, max, RB_PLOT_L, RB_PLOT_W);
   const rows: InterpChannel[] = [];
-  if (highPts.length) rows.push({ label: 'P(touch ≥)', swatch: 'var(--accent-blue)', values: samplePrice.map((p) => interpSeriesAtLevel(highPts, p)), fmt: { scale: 100, digits: 0, suffix: '%' } });
-  if (lowPts.length) rows.push({ label: 'P(touch ≤)', swatch: 'var(--accent-amber)', values: samplePrice.map((p) => interpSeriesAtLevel(lowPts, p)), fmt: { scale: 100, digits: 0, suffix: '%' } });
+  if (highPts.length) rows.push({ label: 'P(touch ≥)', swatch: 'var(--info)', values: samplePrice.map((p) => interpSeriesAtLevel(highPts, p)), fmt: { scale: 100, digits: 0, suffix: '%' } });
+  if (lowPts.length) rows.push({ label: 'P(touch ≤)', swatch: 'var(--ch-2)', values: samplePrice.map((p) => interpSeriesAtLevel(lowPts, p)), fmt: { scale: 100, digits: 0, suffix: '%' } });
   const interp: InterpConfig = {
     anchorsVbX: sampleX,
     titleValues: samplePrice,
@@ -145,10 +145,10 @@ function RangeBar({ low, high, lowLabel, highLabel, levels, unit, highPts, lowPt
       {bandFades && (
         <defs>
           <linearGradient id={RB_BAND_GRAD} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--accent-blue)" stopOpacity={extendLow ? 0 : 0.18} />
-            <stop offset={`${FADE_FRAC * 100}%`} stopColor="var(--accent-blue)" stopOpacity={0.18} />
-            <stop offset={`${(1 - FADE_FRAC) * 100}%`} stopColor="var(--accent-blue)" stopOpacity={0.18} />
-            <stop offset="100%" stopColor="var(--accent-blue)" stopOpacity={extendHigh ? 0 : 0.18} />
+            <stop offset="0%" stopColor="var(--info)" stopOpacity={extendLow ? 0 : 0.18} />
+            <stop offset={`${FADE_FRAC * 100}%`} stopColor="var(--info)" stopOpacity={0.18} />
+            <stop offset={`${(1 - FADE_FRAC) * 100}%`} stopColor="var(--info)" stopOpacity={0.18} />
+            <stop offset="100%" stopColor="var(--info)" stopOpacity={extendHigh ? 0 : 0.18} />
           </linearGradient>
         </defs>
       )}
@@ -225,7 +225,7 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
             {platformLabel(asset.platform)}{asset.resolves ? ` · resolves ${asset.resolves}` : ''}
             {/* FIX 1: a RESOLVED market omits the days-to-expiry segment — it no longer applies. */}
             {!isFinal && daysToExpiryLabel(asset.resolves) && <span data-field="days-to-expiry"> · {daysToExpiryLabel(asset.resolves)}</span>}
-            {asset.market_url && <> · <a href={asset.market_url} target="_blank" rel="noopener">view market ↗</a></>}
+            {asset.market_url && <> · <LinkOut href={asset.market_url}>view market</LinkOut></>}
             <> · <span className="touch-tag">TOUCH MARKET</span></>
           </div>
         </div>
@@ -233,13 +233,9 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
           {addControl}
           {envelope?.market_id && lifecycleState !== 'RESOLVED' && <RefreshButton slug={envelope.market_id} />}
           {near ? (
-            <span className="detail-lifecycle state-pending" data-field="lifecycle" data-near-settlement="true">
-              ◐ NEAR SETTLEMENT
-            </span>
+            <LifecycleChip state={lifecycleState} nearSettlement />
           ) : (
-            <span className={`detail-lifecycle ${LIFECYCLE_CLASS[lifecycleState] ?? ''}`} data-field="lifecycle">
-              ● {LIFECYCLE_LABEL[lifecycleState] ?? lifecycleState}
-            </span>
+            <LifecycleChip state={lifecycleState} />
           )}
         </div>
       </header>
@@ -263,7 +259,7 @@ export function TouchDetailView({ record, envelope, hist, addControl }: { record
       </p>
 
       {/* HEADLINE — the implied range */}
-      <div className="detail-headline" style={signalBarStyle(conf, isFinal)}>
+      <div className="detail-headline">
         <div className="detail-metric detail-metric-wide">
           <span className="label">Implied barrier range <span className="faint">({Math.round((range.confidence ?? 0.5) * 100)}% confidence)</span></span>
           <span className="detail-hero num" data-field="implied-range">{range.low_label ?? '—'} <span className="faint">–</span> {range.high_label ?? '—'}</span>
