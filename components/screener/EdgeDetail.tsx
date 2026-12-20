@@ -309,7 +309,7 @@ export function EdgeDetail({
                   Event log ({hist.length}
                   {olderOmitted ? `, ${OLDER_OMITTED_TEXT}` : ''})
                 </summary>
-                <div className="dp-scroll">
+                <div className="dp-scroll" tabIndex={0} role="region" aria-label="Open spells">
                   <table className="dp-table" data-field="history-spells">
                     <caption className="sr-only">Open spells</caption>
                     <thead>

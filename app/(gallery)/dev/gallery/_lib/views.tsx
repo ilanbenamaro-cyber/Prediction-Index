@@ -71,7 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="app">
       <SkipLink />
       <KeyboardShortcuts />
-      <TopBar userEmail={GALLERY_EMAIL} bell={<AlertBell count={GALLERY_UNREAD} />} />
+      <TopBar userEmail={GALLERY_EMAIL} bell={<AlertBell count={GALLERY_UNREAD} />} searchEndpoint={`${href('')}/search`} />
       <main className="page" id={MAIN_ID} tabIndex={-1} data-zone="page">
         {children}
       </main>
@@ -116,7 +116,7 @@ export function IndexView() {
         ))}
       </ul>
       <h2 className="gal-h2">Phase 4 pieces</h2>
-      <div className="gal-scroll">
+      <div className="gal-scroll" tabIndex={0} role="region" aria-label="Phase 4 pieces">
         <table className="gal-table" data-field="gallery-features">
           <caption className="muted">Where each UI piece from PRs 4.1–4.7 shows</caption>
           <thead>
@@ -149,7 +149,7 @@ export function IndexView() {
         </table>
       </div>
       <h2 className="gal-h2">Component inventory</h2>
-      <div className="gal-scroll">
+      <div className="gal-scroll" tabIndex={0} role="region" aria-label="Component inventory">
         <table className="gal-table" data-field="gallery-components">
           <caption className="muted">Where each file in components/ renders</caption>
           <thead>
@@ -241,7 +241,7 @@ export function TokensView() {
         ))}
       </div>
       <h2 className="gal-h2">Chart series separation</h2>
-      <div className="gal-scroll">
+      <div className="gal-scroll" tabIndex={0} role="region" aria-label="Chart colour distances">
         <table className="gal-table" data-field="gallery-chart-pairs">
           <caption className="muted">OKLab ΔE×100 between series, normal vision and simulated colour blindness (floor {CHART_MIN_DE})</caption>
           <thead>
@@ -277,8 +277,9 @@ export function TokensView() {
         </table>
       </div>
       <h2 className="gal-h2">Contrast floors</h2>
-      <div className="gal-scroll">
+      <div className="gal-scroll" tabIndex={0} role="region" aria-label="Contrast floors">
         <table className="gal-table" data-field="gallery-contrast">
+          <caption className="muted">Each text and control colour pair against its WCAG floor</caption>
           <thead>
             <tr>
               <th scope="col">Foreground</th>

@@ -11,7 +11,9 @@
 // keyInScope (lib/kbd-scope.mjs): only on the pages that use them, only when the target is the
 // body or the rail, and switchable off from the `?` legend (WCAG 2.1.1 / 2.1.4, audit FE P0-1).
 // Everywhere else ↑/↓ keep their native scroll.
-import { useEffect, useState } from 'react';
+// The legend is a native <dialog> opened with showModal() (PR 5.9, FE P2-9): the browser makes the page inert, traps
+// focus, closes on Esc (the `cancel` event) and returns focus to where it was; a click on the backdrop also closes it.
+import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { KBD, emit } from './kbd';
 import { keyInScope, shortcutsEnabled, KBD_STORAGE_KEY } from '@/lib/kbd-scope.mjs';
@@ -27,10 +29,12 @@ const SHORTCUTS: Array<[string, string]> = [
   ['?', 'Toggle this legend'],
 ];
 
+const NON_TEXT_INPUTS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset']);
 function isTyping(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   if (!el || !el.tagName) return false;
-  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
+  if (el.tagName === 'INPUT') return !NON_TEXT_INPUTS.has((el as HTMLInputElement).type); // "?" still toggles over a checkbox
+  return el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 }
 function targetOf(t: EventTarget | null) {
   const el = t as HTMLElement | null;
@@ -46,6 +50,15 @@ export function KeyboardShortcuts() {
   const pathname = usePathname() ?? '/';
   const [legend, setLegend] = useState(false);
   const [enabled, setEnabled] = useState(true);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const headingId = `${useId()}-kbd-h`;
+  // state → the native dialog (showModal gives the focus trap, inert page and Esc)
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    if (legend && !d.open) d.showModal();
+    else if (!legend && d.open) d.close();
+  }, [legend]);
   useEffect(() => { setEnabled(readEnabled()); }, []);
   const toggleEnabled = () => {
     const next = !enabled;
@@ -92,11 +105,26 @@ export function KeyboardShortcuts() {
     return () => window.removeEventListener('keydown', onKey);
   }, [legend, router, pathname, enabled]);
 
-  if (!legend) return null;
   return (
-    <div className="kbd-legend-backdrop" onClick={() => setLegend(false)} data-field="kbd-legend">
-      <div className="kbd-legend" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Keyboard shortcuts">
-        <div className="kbd-legend-head label">Keyboard shortcuts</div>
+    <dialog
+      ref={dialogRef}
+      className="kbd-legend"
+      aria-labelledby={headingId}
+      data-field="kbd-legend"
+      // Esc (cancel) and any other close path keep the state in step; a click on the backdrop (the dialog box itself,
+      // outside its content) closes
+      onClose={() => setLegend(false)}
+      onClick={(e) => { if (e.target === e.currentTarget) setLegend(false); }}
+    >
+      {/* showModal() focuses the first focusable element, the Close button (no autoFocus: the closed dialog is in
+          the server HTML, where an autofocus attribute would fight the page's own focus) */}
+      <div className="kbd-legend-body">
+        <div className="kbd-legend-top">
+          <h2 className="kbd-legend-head label" id={headingId}>Keyboard shortcuts</h2>
+          <button type="button" className="kbd-legend-close" onClick={() => setLegend(false)} data-field="kbd-close">
+            Close
+          </button>
+        </div>
         <ul className="kbd-legend-list">
           {SHORTCUTS.map(([k, d]) => (
             <li key={k}><kbd>{k}</kbd><span>{d}</span></li>
@@ -106,8 +134,8 @@ export function KeyboardShortcuts() {
           <input type="checkbox" checked={enabled} onChange={toggleEnabled} data-field="kbd-toggle" />
           <span>Single-key shortcuts {enabled ? 'on' : 'off'}</span>
         </label>
-        <div className="kbd-legend-foot faint">J/K/↑/↓/Enter work on the watchlist; R/H on the watchlist and market pages. Esc or ? to close</div>
+        <p className="kbd-legend-foot faint">J/K/↑/↓/Enter work on the watchlist; R/H on the watchlist and market pages. Esc or ? to close</p>
       </div>
-    </div>
+    </dialog>
   );
 }

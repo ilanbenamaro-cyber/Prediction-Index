@@ -15,4 +15,6 @@ export declare function ariaSort(s: SortState, key: string): 'ascending' | 'desc
 export declare function sortRows<T>(items: T[], s: SortState, valueOf: (it: T, key: string) => number | null | undefined, groupOf?: (it: T) => string): T[];
 export declare function pageRows<T>(items: T[], rowsParam: unknown, limit?: number): { rows: T[]; total: number; shown: number; cut: boolean };
 export declare const LIST_MAX_PX: number;
-export declare function listModeCss(id: string, slots: string[]): string;
+export declare const LIST_MAX_COLS: number;
+export declare function listModeAttrs(slots: string[]): Record<string, string>;
+export declare function listModeStaticCss(): string;

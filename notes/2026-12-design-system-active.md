@@ -208,6 +208,10 @@ sets real pixel sizes from this scale, after which the allow-list should be empt
 - Interactive targets are at least 28px tall (`--target-min`), 44px under a coarse pointer (`--target-coarse`, applied
   by a `pointer: coarse` media rule), with at least 4px between neighbours (`--target-gap`). PR 5.1 applies these to the
   shell and primitives.
+- PR 5.9 measured every control in the gallery (1440 fine pointer, 375 coarse) and closed the gaps in one block of
+  `app/globals.css` ("Tap targets"): summaries, the search box, external and back links, verify/refresh/add buttons,
+  "Show all", the rail's remove button (28px, 44px on touch), the sign-in fields. Links inside a line of text keep their
+  flow (WCAG 2.5.8 inline exception) and are underlined so colour is not their only cue.
 - Focus: one global `:focus-visible` rule, a 2px `--focus` outline with a 2px offset (PR 5.1). No rule may remove an
   outline (`test/kind-colour.test.js`). Bordered inputs (the search box, the login fields) also turn their border blue.
 
@@ -231,6 +235,12 @@ chart sets follow in PRs 5.2 to 5.6, each with its own gallery entry:
   PR 5.3 built the data table (`components/ui/DataTable.tsx`, logic in `lib/data-table.mjs`), the drawer
   (`components/ui/Drawer.tsx`, `lib/drawer-focus.mjs`; the drawer shows the shared `TradeTicket` from PR 5.6) and the
   exposure group on the home page.
+  PR 5.9 made the search an ARIA 1.2 combobox (key logic in `lib/combobox.mjs`; the gallery's top bar searches fixture
+  markets through `/dev/gallery/search`) and the shortcuts legend a native `<dialog>` opened with `showModal()`. Table
+  scroll wrappers are focusable regions, every table has a caption and scoped headers (`test/a11y-tables.test.js`).
+- **No inline `<style>` (PR 5.9):** the report-only CSP (`lib/csp.mjs`) gives `<style>` elements a nonce requirement, so
+  CSS lives in `.css` files; the data table's phone layout is static rules read from `data-l<n>` attributes on its
+  wrapper (`listModeStaticCss`, pasted between the DT-LIST markers in `globals.css` and checked by a test).
 - **Page weight (PR 5.3):** a server-rendered element costs its markup and again its element tree in the page's flight
   payload. Long repeated lists (the home's table rows and cards) therefore render from compact, server-formatted data
   in one small client component each (`AllRows`, `OppCardBody`): the payload carries the data once, the markup is the

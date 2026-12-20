@@ -216,7 +216,7 @@ export function CalibrationPanel({ d, nowMs = Date.now(), canonical = null }: { 
               <h2 className="dp-h2" id="cal-sides">
                 Both sides against their bin
               </h2>
-              <div className="dp-scroll">
+              <div className="dp-scroll" tabIndex={0} role="region" aria-label="Each side against its bin">
                 <table className="dp-table" data-field="calibration-panel">
                   <caption className="sr-only">Each side&apos;s ask against the bin for its YES-price band</caption>
                   <thead>
@@ -278,7 +278,7 @@ export function CalibrationPanel({ d, nowMs = Date.now(), canonical = null }: { 
                   Event log ({d.events.length}
                   {d.olderOmitted ? `, ${OLDER_OMITTED_TEXT}` : ''})
                 </summary>
-                <div className="dp-scroll">
+                <div className="dp-scroll" tabIndex={0} role="region" aria-label="Signal log">
                   <table className="dp-table" data-field="signal-log">
                     <caption className="sr-only">Every logged signal event, newest first</caption>
                     <thead>

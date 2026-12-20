@@ -36,9 +36,10 @@ export function BucketGuardNotice({ guard }: { guard: BucketGuard }) {
 /** Each bucket at its raw market price (raw-only records), in bucket order. */
 export function RawBucketTable({ buckets }: { buckets: RawBucket[] }) {
   return (
-    <div className="detail-table-wrap">
+    <div className="detail-table-wrap" tabIndex={0} role="region" aria-label="Raw bucket prices">
       <table className="detail-table num" data-field="raw-buckets-table">
-        <thead><tr><th className="tl">Bucket</th><th>Raw price</th><th>Quote</th></tr></thead>
+        <caption className="sr-only">Each bucket at its raw market price</caption>
+        <thead><tr><th scope="col" className="tl">Bucket</th><th scope="col">Raw price</th><th scope="col">Quote</th></tr></thead>
         <tbody>
           {buckets.map((b, i) => (
             <tr key={i}>

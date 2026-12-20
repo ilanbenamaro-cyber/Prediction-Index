@@ -148,6 +148,9 @@ html, body {
 
 a { color: var(--info); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* a link inside running text is underlined, so colour is not the only thing telling it apart (WCAG 1.4.1; axe
+   link-in-text-block, PR 5.9). Links that stand alone (nav, buttons, table cells) keep the plain look. */
+p a:not(.btn) { text-decoration: underline; text-underline-offset: 0.15em; text-decoration-thickness: 1px; }
 
 .muted { color: var(--text-2); }
 .faint { color: var(--text-3); }
@@ -204,6 +207,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .user-menu-avatar { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center;
   justify-content: center; background: var(--surface-3); border: 1px solid var(--border-input); color: var(--text);
   font-weight: var(--fw-semibold); font-size: var(--fs-12); }
+.user-menu-avatar::before { content: attr(data-initial); }
 .user-menu-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-menu-caret { font-size: var(--fs-11); color: var(--text-3); }
 .user-menu-panel { position: absolute; right: 0; top: calc(100% + var(--sp-2)); z-index: 60; width: min(280px, calc(100vw - var(--sp-6)));
@@ -375,18 +379,24 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .wl-focused { box-shadow: inset 0 0 0 2px var(--focus); }
 
 /* keyboard-shortcut legend (Enh 8) */
-.kbd-legend-backdrop { position: fixed; inset: 0; background: var(--scrim); z-index: 50;
-  display: flex; align-items: center; justify-content: center; }
-.kbd-legend { width: 320px; background: var(--surface-1); border: 1px solid var(--border-strong);
-  border-radius: var(--radius); padding: var(--sp-4); }
-.kbd-legend-head { margin-bottom: var(--sp-3); }
+.kbd-legend { width: min(320px, calc(100vw - 2 * var(--sp-4))); max-height: calc(100dvh - 2 * var(--sp-4)); overflow-y: auto;
+  margin: auto; padding: 0; color: var(--text); background: var(--surface-1); border: 1px solid var(--border-strong);
+  border-radius: var(--radius); }
+.kbd-legend::backdrop { background: var(--scrim); }
+.kbd-legend-body { padding: var(--sp-4); }
+.kbd-legend-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.kbd-legend-close { display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0 10px; font: inherit;
+  font-size: var(--fs-12); color: var(--text-2); background: transparent; border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm); cursor: pointer; }
+.kbd-legend-close:hover { color: var(--text); }
+.kbd-legend-head { margin: 0; font-size: var(--fs-11); }
 .kbd-legend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .kbd-legend-list li { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-12); }
 .kbd-legend-list kbd { flex: 0 0 64px; font-family: var(--font-mono); font-size: var(--fs-11);
   color: var(--text); background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   padding: 2px 6px; text-align: center; }
-.kbd-legend-toggle { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-12); cursor: pointer; }
-.kbd-legend-foot { margin-top: var(--sp-3); font-size: var(--fs-11); text-align: center; }
+.kbd-legend-toggle { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--target-min); margin-top: var(--sp-3); font-size: var(--fs-12); cursor: pointer; }
+.kbd-legend-foot { margin: var(--sp-3) 0 0; font-size: var(--fs-11); text-align: center; }
 
 .wl-row-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .wl-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
@@ -618,7 +628,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .search-row { display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left;
   padding: var(--sp-2) var(--sp-4); background: transparent; border: none; border-bottom: 1px solid var(--border);
   color: var(--text); cursor: pointer; font: inherit; transition: background var(--dur-state) var(--ease); }
-.search-row.is-highlighted { background: var(--surface-1); }
+.search-row.is-highlighted { background: var(--surface-1); box-shadow: inset 2px 0 0 var(--focus); } /* the active option (aria-activedescendant) */
 .search-row:disabled { opacity: 0.6; cursor: default; }
 .search-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); }
 .search-vol { flex: 0 0 auto; font-size: var(--fs-11); }
@@ -681,7 +691,8 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
   .topbar { padding: 0 var(--sp-3); gap: var(--sp-2); }
   .topnav, .topbar-name { display: none; }
   .topbar-search { max-width: none; min-width: 0; }
-  .user-menu-email { display: none; }
+  /* visually hidden, still part of the menu button's name */
+  .user-menu-email { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .page-inner { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
   /* every page clears the fixed bottom nav and the home indicator (review 2026-12-07; VX P2-1) */
   .page { padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px)); }
@@ -994,7 +1005,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
     align-items: start; gap: 0 var(--sp-2); padding: 6px var(--sp-2) 6px var(--sp-3); border-bottom: 1px solid var(--border); }
   .dt tbody tr:last-child { border-bottom: none; }
   .dt td { display: block; padding: 0; border: 0; }
-  /* each table's cell placement comes from its own scoped rules (lib/data-table.mjs listModeCss) */
+  /* each table's cell placement: the DT-LIST block below (lib/data-table.mjs listModeAttrs) */
   .dt .opp-row-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .dt .opp-row-trade { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .opp-row-meta { display: inline; }
@@ -1344,6 +1355,114 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
   .alert-row { flex-direction: column; gap: var(--sp-2); padding-left: var(--sp-3); }
   .alert-row-actions { flex-wrap: wrap; }
 }
+
+/* sign-in and sign-up pages (were inline <style> blocks; the PR 5.9 CSP allows no un-nonced style element) */
+.login-wrap { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:24px 16px; }
+.login-card { width:100%; max-width:360px; background:var(--surface-1); border:1px solid var(--border);
+  border-radius:var(--radius); padding:28px 26px; display:flex; flex-direction:column; gap:14px; }
+.login-brand { display:flex; align-items:center; gap:var(--sp-2); margin:0; font-size:var(--fs-21); font-weight:600;
+  line-height:var(--lh-tight); color:var(--text); }
+.login-brand .topbar-mark { flex:0 0 auto; }
+.login-sub { margin:-6px 0 6px; color:var(--text-2); font-size:var(--fs-body); line-height:var(--lh-data); }
+.login-sub span { display:block; color:var(--text-3); font-size:var(--fs-12); }
+.login-field { display:flex; flex-direction:column; gap:5px; }
+.login-field input { background:var(--bg); border:1px solid var(--border-input); color:var(--text);
+  border-radius:var(--radius-sm); padding:9px 11px; font-size:var(--fs-body); font-family:var(--font-mono); }
+.login-field input:focus { border-color:var(--focus); }
+.login-field input[data-field="signup-code"] { text-transform:uppercase; letter-spacing:0.5px; }
+.login-err { color:var(--neg); font-size:var(--fs-12); }
+.login-ok { color:var(--text); font-size:var(--fs-12); line-height:var(--lh-prose);
+  background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:11px; }
+.login-btn { margin-top:6px; background:var(--info); color:var(--bg); border:none;
+  border-radius:var(--radius-sm); padding:10px; font-size:var(--fs-body); font-weight:600;
+  cursor:pointer; transition:opacity var(--dur-state) var(--ease); }
+.login-btn:disabled { opacity:0.6; cursor:default; }
+.login-foot { font-size:var(--fs-12); text-align:center; margin-top:2px; display:flex; flex-direction:column; align-items:center; gap:var(--sp-1); }
+.login-foot a { display:inline-flex; align-items:center; min-height:var(--target-min); }
+.login-field input, .login-btn { min-height:var(--target-min); } /* 44px under a coarse pointer (PR 5.9) */
+
+/* Tap targets (PR 5.9, audit FE P2-5; WCAG 2.5.8): every control is at least --target-min tall (28px; 44px under a
+   coarse pointer, see the token block), measured in the gallery. Links inside a line of text are exempt (2.5.8 inline
+   exception) and keep their text flow. */
+summary { min-height: var(--target-min); padding-block: 4px; }
+.ck-data > summary, .ck-more > summary { display: flex; align-items: center; min-height: var(--target-min); padding: 0; }
+.topbar-brand, .cmdbar-search { min-height: var(--target-min); }
+.cmdbar-search { padding-block: 0; }
+.cmdbar-input { align-self: stretch; min-height: var(--target-min); }
+a.link-out, .dp-back, .verify-btn, .detail-add-btn, .detail-refresh, .dt-more a, .rec-row-head .opp-row-title {
+  display: inline-flex; align-items: center; min-height: var(--target-min); }
+.detail-add-select, .mkt-opp { min-height: var(--target-min); }
+.skip-link { display: inline-flex; align-items: center; min-height: var(--target-min); }
+:is(p, .detail-sub) a.link-out { display: inline; min-height: 0; }
+.wl-remove { width: var(--target-min); height: var(--target-min); top: 0; right: 0; }
+.wl-row-top { padding-right: calc(var(--target-min) + var(--sp-1)); }
+@media (hover: none), (pointer: coarse) {
+  .wl-remove { width: var(--target-coarse); height: var(--target-coarse); }
+  .wl-row-top { padding-right: 0; }
+}
+/* the phone list layout's row title is the row's link: a full-height target under a coarse pointer */
+@media (pointer: coarse) {
+  .dt .opp-row-title { display: flex; align-items: center; min-height: var(--target-min); }
+}
+/* links that sit in a line of text are underlined (WCAG 1.4.1; axe link-in-text-block) */
+:is(.detail-sub, .drawer-foot, .muted, .faint) a:not(.btn), a.link-out { text-decoration: underline; text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px; }
+
+/* DT-LIST:BEGIN — generated by lib/data-table.mjs listModeStaticCss(); the DataTable phone layout per column slot
+   (data-l<n> on .dt-wrap). Static so the CSP needs no inline <style> (PR 5.9). Edit the generator, then paste. */
+@media (max-width: 640px) {
+  .dt-wrap[data-l1="lead"] td:nth-child(1),
+  .dt-wrap[data-l2="lead"] td:nth-child(2),
+  .dt-wrap[data-l3="lead"] td:nth-child(3),
+  .dt-wrap[data-l4="lead"] td:nth-child(4),
+  .dt-wrap[data-l5="lead"] td:nth-child(5),
+  .dt-wrap[data-l6="lead"] td:nth-child(6),
+  .dt-wrap[data-l7="lead"] td:nth-child(7),
+  .dt-wrap[data-l8="lead"] td:nth-child(8),
+  .dt-wrap[data-l9="lead"] td:nth-child(9),
+  .dt-wrap[data-l10="lead"] td:nth-child(10) { grid-area:lead;padding-top:1px; }
+  .dt-wrap[data-l1="title"] td:nth-child(1),
+  .dt-wrap[data-l2="title"] td:nth-child(2),
+  .dt-wrap[data-l3="title"] td:nth-child(3),
+  .dt-wrap[data-l4="title"] td:nth-child(4),
+  .dt-wrap[data-l5="title"] td:nth-child(5),
+  .dt-wrap[data-l6="title"] td:nth-child(6),
+  .dt-wrap[data-l7="title"] td:nth-child(7),
+  .dt-wrap[data-l8="title"] td:nth-child(8),
+  .dt-wrap[data-l9="title"] td:nth-child(9),
+  .dt-wrap[data-l10="title"] td:nth-child(10) { grid-area:title;min-width:0; }
+  .dt-wrap[data-l1="value"] td:nth-child(1),
+  .dt-wrap[data-l2="value"] td:nth-child(2),
+  .dt-wrap[data-l3="value"] td:nth-child(3),
+  .dt-wrap[data-l4="value"] td:nth-child(4),
+  .dt-wrap[data-l5="value"] td:nth-child(5),
+  .dt-wrap[data-l6="value"] td:nth-child(6),
+  .dt-wrap[data-l7="value"] td:nth-child(7),
+  .dt-wrap[data-l8="value"] td:nth-child(8),
+  .dt-wrap[data-l9="value"] td:nth-child(9),
+  .dt-wrap[data-l10="value"] td:nth-child(10) { grid-area:value;text-align:right;font-weight:600; }
+  .dt-wrap[data-l1="action"] td:nth-child(1),
+  .dt-wrap[data-l2="action"] td:nth-child(2),
+  .dt-wrap[data-l3="action"] td:nth-child(3),
+  .dt-wrap[data-l4="action"] td:nth-child(4),
+  .dt-wrap[data-l5="action"] td:nth-child(5),
+  .dt-wrap[data-l6="action"] td:nth-child(6),
+  .dt-wrap[data-l7="action"] td:nth-child(7),
+  .dt-wrap[data-l8="action"] td:nth-child(8),
+  .dt-wrap[data-l9="action"] td:nth-child(9),
+  .dt-wrap[data-l10="action"] td:nth-child(10) { grid-area:action;justify-self:end;align-self:center;margin:-6px 0; }
+  .dt-wrap[data-l1="hide"] td:nth-child(1),
+  .dt-wrap[data-l2="hide"] td:nth-child(2),
+  .dt-wrap[data-l3="hide"] td:nth-child(3),
+  .dt-wrap[data-l4="hide"] td:nth-child(4),
+  .dt-wrap[data-l5="hide"] td:nth-child(5),
+  .dt-wrap[data-l6="hide"] td:nth-child(6),
+  .dt-wrap[data-l7="hide"] td:nth-child(7),
+  .dt-wrap[data-l8="hide"] td:nth-child(8),
+  .dt-wrap[data-l9="hide"] td:nth-child(9),
+  .dt-wrap[data-l10="hide"] td:nth-child(10) { display:none; }
+}
+/* DT-LIST:END */
 
 /* ── chart kit (PR 5.2, components/charts). Marks use --ch-1/2/3, --ch-ref and --ch-band only (never --g/--s/--neg);
  *    highlights are --info or a --text ring. Every label is HTML at the type scale (11px floor), never SVG text. */

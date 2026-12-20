@@ -72,13 +72,14 @@ export function LadderThresholdTable({ markets, deltas, atmThreshold, vol24ByThr
   const colSpan = hasVol24 ? 8 : 7;
 
   return (
-    <div className="detail-table-wrap">
+    <div className="detail-table-wrap" tabIndex={0} role="region" aria-label="Threshold table">
       <table className="detail-table num" data-field="ladder">
+        <caption className="sr-only">Each threshold with its probability, price changes and volume</caption>
         <thead><tr>
-          <th className="tl">Threshold</th><th>P(&gt;X)</th><th>Bucket %</th>
-          <th>24h Δ</th><th>7d Δ</th><th>30d Δ</th>
-          {hasVol24 && <th>24h volume</th>}
-          <th>All-time volume</th>
+          <th scope="col" className="tl">Threshold</th><th scope="col">P(&gt;X)</th><th scope="col">Bucket %</th>
+          <th scope="col">24h Δ</th><th scope="col">7d Δ</th><th scope="col">30d Δ</th>
+          {hasVol24 && <th scope="col">24h volume</th>}
+          <th scope="col">All-time volume</th>
         </tr></thead>
         <tbody>
           {items.map((it, i) => it.type === 'toggle' ? (

@@ -48,10 +48,11 @@ test('middleware exemption: gallery path AND flag on; anything else takes the se
   assert.equal(galleryBypassesGate('/dev/galleryx', { UI_GALLERY: 'on' }), false);
   const mw = read('middleware.ts');
   assert.match(mw, /import \{ galleryBypassesGate \} from '@\/lib\/ui-gallery\.mjs';/);
-  // the exemption is the first statement and returns before the Supabase client exists; no other gallery mention
+  // the exemption is the first statement and returns before the Supabase client exists (with the PR 5.9 report-only
+  // CSP, so the gallery walk counts CSP reports); no other gallery mention
   assert.match(
     mw,
-    /export async function middleware\(request: NextRequest\) \{\n {2}\/\/[^\n]*\n {2}if \(galleryBypassesGate\(request\.nextUrl\.pathname\)\) return NextResponse\.next\(\{ request \}\);\n/,
+    /export async function middleware\(request: NextRequest\) \{\n {2}\/\/[^\n]*\n {2}if \(galleryBypassesGate\(request\.nextUrl\.pathname\)\) return nextWithCsp\(request, cspFor\(request\)\);\n/,
   );
   assert.equal(mw.match(/galleryBypassesGate\(/g).length, 1);
   const code = mw.replace(/^\s*\/\/.*$/gm, '');

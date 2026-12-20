@@ -8,7 +8,8 @@ import { MarketSearch } from '@/components/zones/MarketSearch';
 import { NavLinks } from './NavLinks';
 import { UserMenu } from './UserMenu';
 
-export function TopBar({ userEmail, bell }: { userEmail: string; bell?: ReactNode }) {
+// `searchEndpoint`: the UI gallery passes its fixture search route; the app uses the default (/api/search).
+export function TopBar({ userEmail, bell, searchEndpoint }: { userEmail: string; bell?: ReactNode; searchEndpoint?: string }) {
   return (
     <header className="topbar" data-field="topbar">
       <Link href="/" className="topbar-brand" aria-label={`${NAME} home`}>
@@ -17,7 +18,7 @@ export function TopBar({ userEmail, bell }: { userEmail: string; bell?: ReactNod
       </Link>
       <NavLinks variant="top" />
       <div className="topbar-search">
-        <MarketSearch />
+        <MarketSearch endpoint={searchEndpoint} />
       </div>
       {bell}
       <UserMenu email={userEmail} />
