@@ -7,6 +7,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { readEdgeOnce } from '@/lib/page-reads';
 import { edgeTitle, TITLES } from '@/lib/page-titles.mjs';
+import { edgeHeading } from '@/lib/format-detail.mjs';
 import { canonicalJson } from '@/core/edges/detect.js';
 import { EdgeDetail, type EdgeData, type EdgeEvent } from '@/components/screener/EdgeDetail';
 
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   try {
     const r = await readEdgeOnce(id);
-    return { title: r ? edgeTitle(r.edge, id) : TITLES.notFound };
+    return { title: r ? edgeTitle(r.edge, id, edgeHeading(r.edge)) : TITLES.notFound };
   } catch {
     return { title: TITLES.edge }; // the page's own read fails the same way and shows the error boundary
   }

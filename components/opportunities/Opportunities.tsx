@@ -20,6 +20,7 @@ import { EdgeDetail } from '@/components/screener/EdgeDetail';
 import { LiveQuote } from './LiveQuote';
 import { AllRows, type AllRow } from './AllRows';
 import { OppCardBody, type CardData } from './OppCardBody';
+import { edgeHeading } from '@/lib/format-detail.mjs';
 import { TradeTicket } from '@/components/ui/TradeTicket';
 import { KindBadge } from '@/components/ui/KindBadge';
 import { StateChip, ResolutionChip, type StateIcon } from '@/components/ui/StateChip';
@@ -218,7 +219,7 @@ export function OppDrawer({ d, it, sp, canonical, base = '/' }: { d: any; it: It
         <div>
           <KindBadge kind={g ? 'guaranteed' : 'statistical'} />
           <h2 className="drawer-title" id="drawer-title" tabIndex={-1}>
-            {it?.title ?? (g ? rec.eventTitle ?? rec.legs?.[0]?.question : rec.question)}
+            {it?.title ?? (g ? edgeHeading(rec) : rec.question)}
           </h2>
           <p className="muted drawer-lede">{g ? 'Buy every leg: the payout is locked in whatever happens.' : `${LABEL}: based on how similar markets resolved.`}</p>
         </div>

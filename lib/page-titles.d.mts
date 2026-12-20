@@ -18,6 +18,6 @@ export declare const TITLES: {
 };
 export declare const APP_ERROR_TITLE: string;
 export declare function marketTitle(record: unknown, slug?: string | null, shown?: string | null): string;
-export declare function edgeTitle(edge: unknown, id?: string | null): string;
+export declare function edgeTitle(edge: unknown, id?: string | null, shown?: string | null): string;
 export declare function calibrationTitle(d: unknown, marketId?: string | null): string;
 export declare const ROUTE_TITLES: { route: string; key: keyof typeof TITLES; file: string; dynamic?: string }[];

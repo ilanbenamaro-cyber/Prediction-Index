@@ -229,3 +229,13 @@ test('PR 5.1: every components/ui file has a checked gallery entry (a marker, ne
     assert.ok(c.routes.includes('primitives') || c.routes.includes('components'), `${f}: shown on the primitives (or components) page`);
   }
 });
+
+test('VX P1-14: no gamma "___" title blank renders on the home, drawer, edge, calibration or watchlist pages', () => {
+  const pages = ['opportunities', 'opportunities/all', 'opportunities/drawer', 'opportunities/signal', 'opportunities/volume', 'edge', 'calibration', 'watchlist', 'watchlist/org', 'markets'];
+  for (const p of pages) {
+    assert.ok(HTML[p], `${p} rendered`);
+    const text = HTML[p].replace(/<[^>]+>/g, ' '); // visible text only (row ids escape spaces to "_")
+    const i = text.indexOf('___');
+    assert.ok(i < 0, `${p}: "___" in …${text.slice(Math.max(0, i - 80), i + 40)}`);
+  }
+});

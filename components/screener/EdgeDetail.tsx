@@ -28,6 +28,7 @@ import { LiveQuote } from '@/components/opportunities/LiveQuote';
 import { KindBadge } from '@/components/ui/KindBadge';
 import { LinkOut } from '@/components/ui/LinkOut';
 import { StateChip, ResolutionChip } from '@/components/ui/StateChip';
+import { edgeHeading } from '@/lib/format-detail.mjs';
 import { TradeTicket } from '@/components/ui/TradeTicket';
 import { LegList } from '@/components/ui/LegList';
 import { MathLine } from '@/components/ui/MathLine';
@@ -132,7 +133,7 @@ export function EdgeDetail({
   const spells = historySpells(events, { openGaps: gaps });
   const hist = historyRows(events);
   const eventUrl = polymarketUrl(edge.eventSlug);
-  const title = edge.eventTitle ?? edge.legs[0]?.question ?? `Edge ${edge.id}`;
+  const title = edgeHeading(edge) ?? `Edge ${edge.id}`; // VX P1-14: the gamma title's "___" filled from the legs
 
   const status = live ? (
     <span className="dp-status-live" data-field="status">

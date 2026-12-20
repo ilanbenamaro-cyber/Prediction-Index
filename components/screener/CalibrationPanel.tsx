@@ -16,6 +16,7 @@ import { LOG_CADENCE_NOTE, OLDER_OMITTED_TEXT, HISTORY_LIMIT } from '@/lib/edge-
 import { HORIZON_LABELS, LABEL, fmtBinsAsOf, panelModel } from '@/lib/calibration-format.mjs';
 import { calFocus, calHero, calTrade, reliabilityModel } from '@/lib/detail-view.mjs';
 import { polymarketUrl } from '@/lib/screener-format.mjs';
+import { fillTitlePlaceholder } from '@/lib/format-detail.mjs';
 import { fmtDateTime, fmtDec, fmtNum, fmtRate } from '@/lib/fmt.mjs';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -94,7 +95,7 @@ export function CalibrationPanel({ d, nowMs = Date.now(), canonical = null }: { 
         </div>
         <h1 className="dp-title">{d.market.question ?? d.market.id}</h1>
         <p className="dp-sub">
-          {d.eventTitle ? <>{d.eventTitle} · </> : null}
+          {d.eventTitle ? <>{fillTitlePlaceholder(d.eventTitle, null)} · </> : null}
           {d.market.endDate ? (
             <>
               ends <time dateTime={d.market.endDate}>{fmtDateTime(d.market.endDate)}</time>
