@@ -331,14 +331,16 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 /* Item 3: rail Personal/Org scope toggle */
 .wl-toggle { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-4);
   border-bottom: 1px solid var(--border); }
-.wl-toggle-btn { flex: 0 0 auto; background: transparent; border: 1px solid var(--border);
+/* FE P2-5: both scope controls reach the target floor (28 px; 44 px under a coarse pointer). */
+.wl-toggle-btn { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: var(--target-min);
+  background: transparent; border: 1px solid var(--border);
   color: var(--text-2); font-family: var(--font-mono); font-size: var(--fs-11); font-weight: 600;
   letter-spacing: var(--track-label); padding: 2px var(--sp-2); border-radius: var(--radius-sm); cursor: pointer;
   transition: color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease); max-width: 14ch;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-toggle-btn:hover { color: var(--info); border-color: var(--border-strong); }
 .wl-toggle-btn.is-active { color: var(--text); border-color: var(--border-input); background: var(--surface-3); }
-.wl-toggle-select { flex: 0 1 auto; min-width: 0; max-width: 16ch; background: transparent;
+.wl-toggle-select { flex: 0 1 auto; min-width: 0; max-width: 16ch; min-height: var(--target-min); background: transparent;
   border: 1px solid var(--border); color: var(--text-2); font-family: var(--font-mono);
   font-size: var(--fs-11); font-weight: 600; padding: 2px var(--sp-1); border-radius: var(--radius-sm);
   cursor: pointer; }
@@ -670,7 +672,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
   font-family: var(--font-mono); font-size: var(--fs-11); color: var(--text-2);
 }
 .pm-row {
-  display: flex; align-items: baseline; gap: var(--sp-2); padding: 3px 0;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); padding: 3px 0;
   border-top: 1px solid var(--border);
 }
 .pm-row:first-child { border-top: none; }
@@ -678,7 +680,8 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .pm-email { color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-date { color: var(--text-3); }
 .pm-act {
-  background: none; border: none; padding: 0; font: inherit; font-family: var(--font-mono);
+  display: inline-flex; align-items: center; min-height: var(--target-min); /* FE P2-5: the admin panel's targets too */
+  background: none; border: none; padding: 0 var(--sp-1); font: inherit; font-family: var(--font-mono);
   font-size: var(--fs-11); color: var(--info); cursor: pointer;
 }
 .pm-act:hover { text-decoration: underline; }
@@ -1206,6 +1209,7 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
   font-size: var(--fs-12); line-height: var(--lh-data); }
 .ticket-orders li { counter-increment: ticket; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--sp-2); overflow-wrap: anywhere; }
 .ticket-orders li::before { content: counter(ticket); color: var(--text-3); text-align: right; }
+.ticket-why { margin: 0; font-size: var(--fs-12); color: var(--text-2); line-height: var(--lh-data); overflow-wrap: anywhere; }
 .ticket-reason { margin: 0; }
 .ticket-note, .ticket-fee { margin: 0; font-size: var(--fs-11); color: var(--text-2); line-height: var(--lh-data); }
 .ticket-kv { margin: 0; display: flex; flex-direction: column; gap: var(--sp-1); border-top: 1px solid var(--border); padding-top: var(--sp-2); }
@@ -1258,6 +1262,22 @@ main[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .rec-badge.is-g { background: var(--g-wash); color: var(--g); }
 .rec-badge.is-s { background: var(--s-wash); color: var(--s); }
 .rec-rows { margin-top: var(--sp-8); }
+/* the 7-day card (PR P1-3): one quiet band above the panels; per kind, counts only */
+.rec-week { margin-bottom: var(--sp-4); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-sunk); display: flex; flex-direction: column; gap: var(--sp-3); }
+.rec-week-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-1) var(--sp-3); flex-wrap: wrap; }
+.rec-week-title { margin: 0; font-size: var(--fs-15); font-weight: 600; line-height: var(--lh-tight); }
+.rec-week-head .rec-faint { font-size: var(--fs-12); }
+.rec-week-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-6); }
+@media (max-width: 600px) { .rec-week-grid { grid-template-columns: minmax(0, 1fr); } }
+.rec-week-kind { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.rec-week-k { margin: 0; font-size: var(--fs-12); font-weight: 600; }
+.rec-week-kv { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: var(--sp-1) var(--sp-6); }
+.rec-week-kv div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rec-week-kv dt { font-size: var(--fs-11); color: var(--text-3); }
+.rec-week-kv dd { margin: 0; font-size: var(--fs-15); color: var(--text); }
+.rec-week-kv dd .rec-faint { font-size: var(--fs-12); }
+.rec-week-call { margin: 0; font-size: var(--fs-12); color: var(--text-2); }
 .rec-rows-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
 .rec-rows-title { margin: 0; font-size: var(--fs-15); font-weight: 600; }
 .rec-rows-head .rec-faint { font-size: var(--fs-12); }
@@ -1634,7 +1654,7 @@ a.link-out, .dp-back, .verify-btn, .detail-add-btn, .detail-refresh, .dt-more a,
 .ck-data thead th { color: var(--text-3); font-weight: 500; position: sticky; top: 0; background: var(--surface-1); }
 .ck-hist { margin-top: var(--sp-3); }
 .ck-ranges legend { padding: 0; }
-.ck-ranges { display: inline-flex; gap: 2px; margin: 0 0 var(--sp-1); padding: 0; border: 0; float: right; position: relative; z-index: 1; }
+.ck-ranges { display: inline-flex; gap: var(--target-gap); margin: 0 0 var(--sp-1); padding: 0; border: 0; float: right; position: relative; z-index: 1; }
 .ck-range { position: relative; display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0 10px;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text-2);
   font-family: var(--font-mono); font-size: var(--fs-11); cursor: pointer; }

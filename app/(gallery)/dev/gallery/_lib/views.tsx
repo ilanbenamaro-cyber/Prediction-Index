@@ -590,4 +590,6 @@ export function ErrorBoundaryView() {
   );
 }
 export const LoginView = LoginPage;
+// views added by the audit closure (2026-12-19) live in more-views.tsx (this file is at the 600-line cap)
+export { WatchlistOrgView, ResetRequestView, ResetUpdateView } from './more-views';
 export const SignupView = SignupPage;

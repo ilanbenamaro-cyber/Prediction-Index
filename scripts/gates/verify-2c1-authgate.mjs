@@ -22,6 +22,7 @@
 //   BASE_URL=https://your-preview.vercel.app CRON_SECRET=… node scripts/gates/verify-2c1-authgate.mjs
 // Exit: 0 pass · 1 a check failed (gate leaks) · 2 not run (missing BASE_URL / CRON_SECRET).
 import { PUBLIC_PAGES, PUBLIC_STATIC_PATHS, PUBLIC_RECORD_PATH, SIGNED_OUT_HOME } from '../../lib/public-paths.mjs';
+import { PASSWORD_RESET_PATHS } from '../../lib/public-paths.mjs';
 import { readFlags } from '../../lib/flags.mjs';
 
 const BASE = process.env.BASE_URL;
@@ -61,6 +62,18 @@ for (const p of PUBLIC_STATIC_PATHS) {
   if (p === '/opengraph-image') ok(/^image\/png/.test(res.headers.get('content-type') ?? ''), `/opengraph-image is a PNG (got ${res.headers.get('content-type')})`);
 }
 for (const p of ['/welcomex', '/welcome/x', '/termsx', '/terms/x', '/how-it-works/x', '/robots.txt/x', '/opengraph-imagex']) {
+  const res = await get(p);
+  ok(loginRedirect(res), `near-miss ${p} is not public → redirect to /login (got ${describe(res)})`);
+}
+// P2. the password reset pages (SEC S-12): 200 signed out with the form, no dashboard; near misses stay gated.
+for (const p of PASSWORD_RESET_PATHS) {
+  const res = await get(p);
+  const body = res.status === 200 ? await res.text() : '';
+  ok(res.status === 200, `public GET ${p} → 200 (got ${describe(res)})`);
+  ok(body.includes(p === '/reset-password' ? 'data-field="reset-request"' : 'data-field="reset-update"'), `${p} serves its form`);
+  ok(!/data-zone="(rail|detail|search)"/.test(body), `public ${p} serves no dashboard markup`);
+}
+for (const p of ['/reset-passwordx', '/reset-password/x', '/reset-password/update/x', '/reset-password/updatex']) {
   const res = await get(p);
   ok(loginRedirect(res), `near-miss ${p} is not public → redirect to /login (got ${describe(res)})`);
 }

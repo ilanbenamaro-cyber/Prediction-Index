@@ -6,7 +6,7 @@
 // sections and are never summed or ranked together (lib/opportunities-format.mjs; a sorted table sorts within kind).
 import Link from 'next/link';
 import { fmtCents, fmtDays, fmtAge, fmtUsd, fmtDec, fmtMinutes, fmtShares } from '@/lib/fmt.mjs';
-import { historySpells, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
+import { historySpells, whyLegsLine, gapsText, OLDER_OMITTED_TEXT, LOG_CADENCE_NOTE } from '@/lib/edge-format.mjs';
 import {
   oppHref, MISSING_TEXT, valueTone, stabilityTone, untradableLine, hurdleLinks, HURDLE_LABEL, DUST_TEXT, statRiskLines,
 } from '@/lib/opportunities-format.mjs';
@@ -20,6 +20,7 @@ import { EdgeDetail } from '@/components/screener/EdgeDetail';
 import { LiveQuote } from './LiveQuote';
 import { AllRows, type AllRow } from './AllRows';
 import { OppCardBody, type CardData } from './OppCardBody';
+import { edgeHeading } from '@/lib/format-detail.mjs';
 import { TradeTicket } from '@/components/ui/TradeTicket';
 import { KindBadge } from '@/components/ui/KindBadge';
 import { StateChip, ResolutionChip, type StateIcon } from '@/components/ui/StateChip';
@@ -92,6 +93,7 @@ export function GuaranteedCard({ it, detailsHref, spark }: { it: Item; detailsHr
     facts: [`${fmtCents(it.perShare)}/sh`, fmtUsd(it.sizeUsd, { floor: true }), it.aprText, `${fmtDays(it.days)}d`],
     lock: it.lockText ?? null,
     legs: it.legs.map((l: any) => `${l.side} ${l.label} @ ${fmtDec(l.ask, 3)}`).join(' + '),
+    why: whyLegsLine(it),
     stab: {
       label: s.label,
       tail: s.label === 'flickering' ? `reopened ${s.reopens}× in 24h` : openFor(s.openForMin) ?? 'open',
@@ -217,7 +219,7 @@ export function OppDrawer({ d, it, sp, canonical, base = '/' }: { d: any; it: It
         <div>
           <KindBadge kind={g ? 'guaranteed' : 'statistical'} />
           <h2 className="drawer-title" id="drawer-title" tabIndex={-1}>
-            {it?.title ?? (g ? rec.eventTitle ?? rec.legs?.[0]?.question : rec.question)}
+            {it?.title ?? (g ? edgeHeading(rec) : rec.question)}
           </h2>
           <p className="muted drawer-lede">{g ? 'Buy every leg: the payout is locked in whatever happens.' : `${LABEL}: based on how similar markets resolved.`}</p>
         </div>

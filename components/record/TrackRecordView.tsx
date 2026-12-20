@@ -7,7 +7,7 @@
 import { RECORD_LEAD, RECORD_SINCE, RECORD_CSV_HREF, TABLE_MISSING_NOTE, asOfUtc } from '@/lib/record-format.mjs';
 import type { TrackRecordPage as Model } from '@/lib/record-format.mjs';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { GuaranteedPanel, StatisticalPanel, RecordRows, HowScoring } from '@/components/record/TrackRecord';
+import { GuaranteedPanel, StatisticalPanel, RecordRows, HowScoring, WeekCard } from '@/components/record/TrackRecord';
 
 export { recordHref } from '@/components/record/TrackRecord';
 
@@ -54,6 +54,8 @@ export function TrackRecordView({ v, base = '/track-record' }: { v: Model; base?
           Read from the full signal log (the faster record index is not set up yet).
         </p>
       )}
+
+      <WeekCard w={v.week} />
 
       <div className="rec-panels">
         <GuaranteedPanel c={v.guaranteed} />

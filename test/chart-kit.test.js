@@ -276,7 +276,7 @@ test('no kind colour in chart output (render + grep) or in the kit CSS', () => {
   // every colour the kit's marks take comes from the chart tokens (or a text/surface token for rings and labels)
   const vars = new Set([...kitCss.matchAll(/var\(--([a-z0-9-]+)\)/g)].map((m) => m[1]));
   const allowed =
-    /^(f|ch-1|ch-2|ch-3|ch-ref|ch-band|ck-c|ck-h|ck-l|ck-r|text|text-2|text-3|info|focus|border|border-strong|surface-1|surface-3|font-mono|font-sans|fs-11|fs-12|sp-\d+|radius-sm|lh-data|target-min)$/;
+    /^(f|ch-1|ch-2|ch-3|ch-ref|ch-band|ck-c|ck-h|ck-l|ck-r|text|text-2|text-3|info|focus|border|border-strong|surface-1|surface-3|font-mono|font-sans|fs-11|fs-12|sp-\d+|radius-sm|lh-data|target-min|target-gap)$/;
   for (const v of vars) assert.match(v, allowed, `kit CSS token --${v}`);
   // the seven SVG font-size exceptions are gone (the kit measures; labels are HTML at token sizes)
   const allow = JSON.parse(readFileSync(new URL('./design-tokens-allow.json', import.meta.url), 'utf8'));

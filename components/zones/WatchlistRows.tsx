@@ -18,6 +18,8 @@ import { removeMarket } from '@/app/(app)/actions';
 import { KBD } from './kbd';
 import { PendingMembers } from './PendingMembers';
 import { PendingNotice } from './PendingNotice';
+// type-only: lib/rail-membership.ts is server-only (the types are erased from this client bundle)
+import type { AdminPanelData, RailMembership } from '@/lib/rail-membership';
 import { fmtUsdCompact } from '@/lib/fmt.mjs';
 import { Sparkline, type SparkFormat } from '@/components/charts/Sparkline';
 
@@ -85,7 +87,16 @@ function Freshness({ now, staleAfter, fetchedAt, isFinal, lifecycleState }:
 
 type View = { mode: 'personal' } | { mode: 'org'; orgId: string };
 
-export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Array<{ id: string; name: string }> }) {
+const NO_MEMBERSHIP: RailMembership = { pending: false, panels: {}, fallback: { kind: 'not-admin' } };
+
+export function WatchlistRows({ rows, orgs = [], membership = NO_MEMBERSHIP, initialOrgId }: {
+  rows: ScanRow[];
+  orgs?: Array<{ id: string; name: string }>;
+  /** Server-read org membership (lib/rail-membership.ts): the pending banner and each admin org's panel. */
+  membership?: RailMembership;
+  /** Open in this org's view instead of Personal (the UI gallery's org page; the app always starts on Personal). */
+  initialOrgId?: string;
+}) {
   const router = useRouter();
   const selected = useSearchParams().get('m');
   const [removing, startRemove] = useTransition();
@@ -104,8 +115,16 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
   // Item 3: Personal/Org toggle. Pure client-side filter over the union rows we already have
   // (each row carries `personal` + `org_ids`). Default is Personal; the toggle is hidden when the
   // user has no orgs (the list is then just their personal watchlist, unchanged).
-  const [view, setView] = useState<View>({ mode: 'personal' });
+  const [view, setView] = useState<View>(initialOrgId ? { mode: 'org', orgId: initialOrgId } : { mode: 'personal' });
   const activeOrg = view.mode === 'org' ? view.orgId : null;
+
+  // The admin panels' rows live here, not in PendingMembers, so an approve or a new join code survives switching the
+  // scope toggle away and back (the panel unmounts in the Personal view). A fresh server render replaces them.
+  const [panels, setPanels] = useState<Record<string, AdminPanelData>>(membership.panels);
+  useEffect(() => setPanels(membership.panels), [membership]);
+  const panelOf = (orgId: string) => panels[orgId] ?? membership.fallback;
+  const updatePanel = (orgId: string) => (update: (prev: AdminPanelData) => AdminPanelData) =>
+    setPanels((prev) => ({ ...prev, [orgId]: update(prev[orgId] ?? membership.fallback) }));
   const filtered = rows.filter((r) => (view.mode === 'personal' ? r.personal : r.org_ids.includes(view.orgId)));
 
   // Keyboard navigation (Enh 8): a focus CURSOR distinct from the URL selection — J/K move
@@ -202,8 +221,10 @@ export function WatchlistRows({ rows, orgs = [] }: { rows: ScanRow[]; orgs?: Arr
           )}
         </div>
       )}
-      <PendingNotice />
-      {view.mode === 'org' && <PendingMembers orgId={view.orgId} />}
+      <PendingNotice pending={membership.pending} />
+      {view.mode === 'org' && (
+        <PendingMembers key={view.orgId} orgId={view.orgId} data={panelOf(view.orgId)} onData={updatePanel(view.orgId)} />
+      )}
       {removeError && (
         <div className="wl-error faint" role="alert" data-field="remove-error">✗ {removeError}</div>
       )}

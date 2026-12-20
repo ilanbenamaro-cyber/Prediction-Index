@@ -90,7 +90,8 @@ test('cards carry legs with asks and Polymarket links; calibration shows the sid
   const it = edgeItem(edgeRow('a'), { nowMs: NOW });
   assert.deepEqual(it.legs.map((l) => [l.side, l.ask, l.url]), [
     ['YES', 0.71, 'https://polymarket.com/event/btc-above/btc-110k'], ['NO', 0.274, 'https://polymarket.com/event/btc-above/btc-115k']]);
-  assert.equal(it.title, 'BTC above ___ on Dec 31?');
+  assert.equal(it.title, 'BTC above $110k–$115k on Dec 31?'); // VX P1-14: the blank filled from the legs
+  assert.equal(it.eventSlug, 'btc-above');
   const c = calItem(calRow('e'), { nowMs: NOW });
   assert.ok(Math.abs(c.bin.rate - 0.81) < 1e-9 && Math.abs(c.bin.lo - 0.78) < 1e-9 && Math.abs(c.bin.hi - 0.84) < 1e-9);
   assert.equal(c.url, 'https://polymarket.com/event/nba-lal/lal');

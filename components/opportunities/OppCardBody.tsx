@@ -23,6 +23,8 @@ export interface CardData {
   facts: string[];
   lock?: string;
   legs?: string;
+  /** guaranteed: why the legs never all lose, one sentence (lib/edge-format.mjs whyLegsLine, PR P1-7) */
+  why?: string;
   /** guaranteed stability: label, flickering?, missing?, the tail ("open 2h 0m") */
   stab?: { label: string; flick?: boolean; missing?: boolean; tail: string };
   hurdle?: string;
@@ -67,6 +69,11 @@ export function OppCardBody({ c, spark = null }: { c: CardData; spark?: ReactNod
         </div>
       )}
       {c.legs && <div className="opp-legs num">{c.legs}</div>}
+      {c.why && (
+        <div className="opp-line muted" data-field="why-line">
+          {c.why}
+        </div>
+      )}
       {c.risk && (
         <div className="opp-line num" data-field="risk-line">
           {c.risk}

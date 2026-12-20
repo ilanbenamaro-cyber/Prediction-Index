@@ -37,6 +37,7 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'markets', title: 'Markets landing', about: 'Markets with opportunities right now.', shell: true },
   ...SHAPES.map((s) => ({ path: `market/${s}`, title: `Market · ${s}`, about: `Market page: ${SHAPE_ABOUT[s]}.`, shell: true })),
   { path: 'watchlist', title: 'Watchlist', about: 'The rail (one row per kind and lifecycle) beside a market.', shell: true },
+  { path: 'watchlist/org', title: 'Watchlist · org', about: 'The rail in an org view: the scope select, the pending-approval banner and the admin panel (join code, pending members).', shell: true },
   { path: 'edge', title: 'Edge page', about: 'One guaranteed edge: hero, legs, maths, depth per leg, spell timeline, and the action card.', shell: true },
   { path: 'calibration', title: 'Calibration page', about: 'One market against its bins: the reliability diagram, both sides, and the action card.', shell: true },
   { path: 'track-record', title: 'Track record', about: 'Scored signals from the seeded record world.', shell: true },
@@ -52,6 +53,8 @@ export const ROUTES: GalleryRoute[] = [
   { path: 'error', title: 'Error boundary', about: 'The route error boundary: a server error with its reference, and a client-side error.', shell: true },
   { path: 'login', title: 'Login', about: 'The sign-in form (never submitted from here).', shell: false },
   { path: 'signup', title: 'Sign-up', about: 'The invite-acceptance form (never submitted from here).', shell: false },
+  { path: 'reset-password', title: 'Reset password', about: 'Step 1 of the password reset: the email form (never submitted from here).', shell: false },
+  { path: 'reset-password/update', title: 'Reset password · new password', about: 'Steps 2–3: the new-password form as a recovery session sees it (never submitted from here).', shell: false },
 ];
 
 const ALERTS = ['alerts', 'alerts/delivery', 'alerts/empty'];
@@ -190,20 +193,10 @@ export const COMPONENTS: ComponentEntry[] = [
   { file: 'components/zones/RefreshButton.tsx', routes: DETAIL, marker: 'data-field="refresh-btn"' },
   { file: 'components/zones/AddToWatchlist.tsx', routes: ['components', ...MARKETS], marker: 'data-field="add-to-watchlist"' },
   { file: 'components/zones/WatchlistRail.tsx', routes: ['components', 'watchlist'], marker: 'data-zone="rail' },
-  { file: 'components/zones/WatchlistRows.tsx', routes: ['watchlist'], marker: 'wl-row' },
+  { file: 'components/zones/WatchlistRows.tsx', routes: ['watchlist', 'watchlist/org'], marker: 'wl-row' },
   { file: 'components/zones/PriceAge.tsx', routes: DETAIL, marker: 'data-field="price-age"' },
-  {
-    file: 'components/zones/PendingNotice.tsx',
-    routes: ['watchlist'],
-    unchecked:
-      'Mounted in the rail, but renders nothing unless the signed-in user has a pending org membership (it reads that itself; signed out it stays empty and makes no request).',
-  },
-  {
-    file: 'components/zones/PendingMembers.tsx',
-    routes: [],
-    unchecked:
-      'An org admin panel that loads pending members from Supabase on mount: it needs a signed-in admin session, so the fixture-only gallery does not mount it.',
-  },
+  { file: 'components/zones/PendingNotice.tsx', routes: ['watchlist/org'], marker: 'data-field="pending-notice"' },
+  { file: 'components/zones/PendingMembers.tsx', routes: ['watchlist/org'], marker: 'data-field="pending-panel"' },
 ];
 
 /** UI pieces added by the Phase 4 PRs (4.1–4.7), each with where the gallery shows it and a marker from its markup. */
@@ -241,4 +234,7 @@ export const FEATURES: FeatureEntry[] = [
   { name: 'Resolution disputed: untradable edge', pr: '6.4', routes: ['opportunities/all'], marker: 'data-field="resolution-disputed"' },
   { name: 'Resolution chip on market tables', pr: '6.4', routes: ['market/binary', 'market/deadline-cdf'], marker: 'data-field="resolution-proposed"' },
   { name: 'Resolution chip on a record row', pr: '6.4', routes: ['track-record'], marker: 'data-field="resolution-proposed"' },
+  // audit closure (2026-12-19): the guarantee in one sentence (PR P1-7) on the cards, in the drawer and on the edge page
+  { name: 'Record: last 7 days, what we flagged, what paid', pr: 'P1-3', routes: ['track-record', 'track-record/public'], marker: 'data-field="record-week"' },
+  { name: 'Why the legs never all lose', pr: 'P1-7', routes: [...HOME, 'opportunities/drawer', 'edge'], marker: 'data-field="why-line"' },
 ];

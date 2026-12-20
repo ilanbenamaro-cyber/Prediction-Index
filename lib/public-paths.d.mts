@@ -4,6 +4,7 @@ export declare const PUBLIC_METADATA: readonly string[];
 export declare const PUBLIC_STATIC_PATHS: readonly string[];
 export declare const PUBLIC_RECORD_PATH: string;
 export declare const SIGNED_OUT_HOME: string;
+export declare const PASSWORD_RESET_PATHS: readonly string[];
 export declare function isPublicStaticPath(pathname: unknown): boolean;
 export declare function isPublicPath(pathname: unknown, flags?: { publicTrackRecord?: boolean }): boolean;
 export declare function indexablePaths(flags?: { publicTrackRecord?: boolean }): string[];
