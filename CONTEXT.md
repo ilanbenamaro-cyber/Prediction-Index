@@ -10,12 +10,12 @@ ai-workspace: run git as `git -C Projects/polymarket-tracker …`. Code map: `no
 
 ## Resume here (updated 2026-12-19)
 
-- **Last done:** enhancement Phases 1–4 built, gated and merged into the LOCAL branch `enh/integration`
-  (43 branches, 1891/1891 tests, both typechecks, lint 0 errors, build green). Migrations 0023–0032 applied + verified on
+- **Last done:** enhancement Phases 1–5 + PRs 6.2, 6.4, 6.5 built, gated and merged into the LOCAL branch `enh/integration`
+  (56 branches, 2126/2126 tests, both typechecks, lint 0 errors, build green). Migrations 0023–0033 applied + verified on
   DEV only. Pushes/PRs/prod SQL are refused for the executor; queue + prod SQL list:
   `.private/2026-12-owner-queue-active.md`.
-- **Next step:** Phase 5 from `enh/integration`: PR 5.0 (tokens + `/dev/gallery`) is in progress, then 5.1–5.9.
-- **Blockers:** owner: push the queue in order (prod calibration and scoring stall until it lands), prod migrations 0023→0032 in the listed order, Supabase Pro before **2027-01-10** (O1), revoke the leaked
+- **Next step:** finish Phase 6 (6.1 public surface, 6.3 CSV export in progress), then Phase 7 final verification.
+- **Blockers:** owner: push the queue in order (prod calibration and scoring stall until it lands), prod migrations 0023→0033 in the listed order, Supabase Pro before **2027-01-10** (O1), revoke the leaked
   token (O2), sign in again on localhost for signed-in UI checks.
 
 ## Stack & deploy
@@ -87,6 +87,7 @@ Pre-2026-12 rows (D1–D26) detail: `notes/archive/workflows-2026-08/decisions.m
 | D42 | **Calibration v2 (PR 4.1, quant-v2 note):** 20 fine bands in SQL (0032); tails ≤ 0.2¢/≥ 99.8¢ excluded and never rated; cluster-robust Wilson; status changes only on the 1st (flips logged; missed review RED); guard ½ band. | Wide bands rated asks by a mean they never had (prod: 142 → 0 signals). |
 | D43 | **Fees and carry (PRs 4.2–4.4, fee-model note):** worse of two fee models with top-up sizing; headline needs annualized ≥ user hurdle (4%/yr, `?hurdle=`); dust hidden; exposures grouped, never summed. | One instruction guaranteed under both fee models. |
 | D44 | **Quote quality (PRs 4.5–4.7):** liquidity from book depth ±1¢/±5¢; "as of" by every price; spread-weighted PAVA (not SpaceX); window bounds + hazard; record CIs, "Too early to call" below n 30. | Tiers must match what can be filled. |
+| D45 | **Design system (Phase 5, design-system note):** 10.2 tokens test-enforced (contrast floors, no literals); green/amber = kind only, red = loss/error, blue = interactive, all else neutral chips/meters (grep-enforced); server-rendered SVG chart kit (d3 pure, never in the browser) with summaries, keyboard stepping and data tables; `/dev/gallery` (fixtures, `UI_GALLERY=on` only) is where UI is checked without sign-in; nonce CSP in Report-Only. | One visual language; trust rules survive the redesign. |
 
 ## Hard rules
 
